@@ -1,33 +1,30 @@
 // app/api/cron/generate-invoices/route.ts
 /**
- * Monthly billing job for Growth/Business (metered) tenants.
+ * Monthly billing job: Booking & Queue (Growth/Business), Shisha, Orders, Events and Staff invoices.
  *
- * WIRING THIS UP: add to vercel.json —
- *   {
- *     "crons": [{ "path": "/api/cron/generate-invoices", "schedule": "0 3 1 * *" }]
- *   }
- * That's "03:00 UTC on the 1st of every month" — after midnight in every
- * SA timezone, so "last month" is unambiguously over everywhere.
+ * WIRING: vercel.json has
+ *   { "crons": [{ "path": "/api/cron/generate-invoices", "schedule": "0 3 1 * *" }] }
+ * That's "03:00 UTC on the 1st of every month" — after midnight in every SA timezone, so "last month" is
+ * unambiguously over. Vercel only registers a cron when a deployment containing it goes live, and the
+ * Hobby plan allows each cron to run at most once a day.
  *
- * SECURITY: Vercel Cron calls this with an `Authorization: Bearer
- * $CRON_SECRET` header automatically once CRON_SECRET is set as an env
- * var — this route just checks it matches. Without that check, this
- * would be a public, unauthenticated "generate invoices" endpoint.
- * Generate a random secret (e.g. `openssl rand -hex 32`) and set it in
- * both Vercel's env vars and CRON_SECRET.
+ * SECURITY: Vercel Cron sends `Authorization: Bearer $CRON_SECRET` automatically once CRON_SECRET is set as
+ * an env var (Production). Without that check this would be a public "generate invoices" endpoint.
+ * CHANGED: if CRON_SECRET is not set at all the route now refuses every request. Before, a missing secret
+ * made the expected header the text "Bearer undefined", which anyone could send.
  *
- * Idempotent: generateMonthlyInvoices() skips tenants already invoiced
- * for the period, so a retried or manually-triggered run never
- * double-bills.
+ * Idempotent: a shop already invoiced for a product and month is skipped, so a retried or manual run never
+ * double-bills. Every run is recorded in platform_job_runs (shown on Platform admin > Invoices), see
+ * lib/services/run-invoices.ts.
  */
 
 import { NextResponse } from "next/server"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
-import { generateMonthlyInvoices } from "@/lib/services/plans"
+import { runInvoiceJob } from "@/lib/services/run-invoices"
 
 export async function GET(request: Request) {
-  const authHeader = request.headers.get("authorization")
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  const secret = process.env.CRON_SECRET
+  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
@@ -36,15 +33,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Supabase isn't configured." }, { status: 500 })
   }
 
-  try {
-    const invoices = await generateMonthlyInvoices(supabase)
-    console.log("[cron] generate-invoices completed", {
-      count: invoices.length,
-      totalCents: invoices.reduce((sum, inv) => sum + inv.amountCents, 0),
-    })
-    return NextResponse.json({ ok: true, generated: invoices.length, invoices })
-  } catch (error) {
-    console.error("[cron] generate-invoices failed", error)
-    return NextResponse.json({ ok: false, error: "Invoice generation failed." }, { status: 500 })
-  }
+  const result = await runInvoiceJob(supabase, "cron")
+  return NextResponse.json(result, { status: result.ok ? 200 : 500 })
 }
