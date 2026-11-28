@@ -34,6 +34,7 @@ import { storeIncomingMessage, storeOutboundMessage } from "@/lib/whatsapp/store
 import { isAIEnabled, shouldEscalate, escalateToHumanAndNotify } from "@/lib/handover"
 import { getSignatureMode, verifyMetaSignature } from "@/lib/whatsapp/verify-signature"
 import { handleTemplateStatusUpdates } from "@/lib/whatsapp/template-status-webhook"
+import { logDeliveryStatuses } from "@/lib/whatsapp/delivery-status-webhook"
 import { prepareVoiceNote } from "@/lib/whatsapp/voice-note"
 
 export const runtime = "nodejs"
@@ -128,6 +129,9 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   // Template approvals/rejections from Meta. Never throws; does not affect message handling below.
   await handleTemplateStatusUpdates(supabase, payload)
+
+  // Delivery receipts (sent / delivered / read / failed). Logging only; never throws.
+  logDeliveryStatuses(payload)
 
   const messages = parseIncomingMessages(payload)
 
