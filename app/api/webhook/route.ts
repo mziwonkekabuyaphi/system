@@ -130,8 +130,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   // Template approvals/rejections from Meta. Never throws; does not affect message handling below.
   await handleTemplateStatusUpdates(supabase, payload)
 
-  // Delivery receipts (sent / delivered / read / failed). Logging only; never throws.
-  logDeliveryStatuses(payload)
+  // Delivery receipts (sent / delivered / read / failed). Logs them, and raises/clears the settings-page alert when Meta
+  // blocks the whole account (e.g. unpaid balance). Never throws; awaited so the database write isn't cut off.
+  await logDeliveryStatuses(supabase, payload)
 
   const messages = parseIncomingMessages(payload)
 
