@@ -211,6 +211,8 @@ type Ticket = KioskBookingTicket | KioskQueueTicket
 
 interface KioskAppProps {
   slug: string
+  /** The branch this kiosk is pinned to (page's ?loc=). Omitted = the whole shop / default, exactly as before. */
+  locationId?: string
   branding: KioskBranding
   initialServices: CatalogService[]
   // From queue_settings.require_service_selection (resolved server-side in
@@ -320,6 +322,7 @@ function PoweredByFooter() {
 
 export function KioskApp({
   slug,
+  locationId,
   branding,
   initialServices,
   requireServiceSelection,
@@ -473,7 +476,7 @@ export function KioskApp({
     setError(null)
     setStep("date")
     setBusy(true)
-    const result = await fetchKioskDateOptions(slug)
+    const result = await fetchKioskDateOptions(slug, locationId)
     setBusy(false)
     if (!result.ok) {
       setError(result.error)
@@ -533,7 +536,7 @@ export function KioskApp({
     }
 
     setBusy(true)
-    const result = await fetchKioskDateOptions(slug)
+    const result = await fetchKioskDateOptions(slug, locationId)
     setBusy(false)
     if (!result.ok) {
       setError(result.error)
@@ -570,6 +573,7 @@ export function KioskApp({
       chosen[0]?.id ?? null,
       option.date,
       chosen.slice(1).map((s) => s.id),
+      locationId,
     )
     setBusy(false)
     if (!result.ok) {
@@ -628,6 +632,7 @@ export function KioskApp({
         return
       }
       const result = await submitKioskBooking(slug, {
+        locationId,
         serviceId: selectedServices[0]?.id ?? null,
         extraServiceIds: selectedServices.slice(1).map((s) => s.id),
         dateISO: selectedDate.date,
@@ -653,6 +658,7 @@ export function KioskApp({
     }
 
     const result = await submitKioskQueueJoin(slug, {
+      locationId,
       serviceId: selectedServices[0]?.id ?? null,
       extraServiceIds: selectedServices.slice(1).map((s) => s.id),
       ...details,
@@ -1018,7 +1024,7 @@ function BrandLogo({ url, size, ringWidth, dotSize }: { url: string; size: LogoL
 // Sized from the SHORT side of the screen (not the width x height ratio the other screens use), so
 // turning the tablet between portrait and landscape never changes the sizes: the short side is the
 // same either way. Applied inline as plain px so the logo and the text always move together. The logo
-// is also capped at 24% of the short side so it can never take over the page.
+// is also capped at 16% of the short side so it can never take over the page.
 function WelcomeScreen({ branding, tagline, onTap }: { branding: KioskBranding; tagline: string; onTap: () => void }) {
   const [short, setShort] = useState(768)
   useEffect(() => {
@@ -1042,12 +1048,11 @@ function WelcomeScreen({ branding, tagline, onTap }: { branding: KioskBranding; 
       onClick={onTap}
       type="button"
       aria-label="Tap to begin"
-      // Extra room at the bottom keeps the fixed "Powered by" line clear of the content in landscape.
       style={{ gap: px(22), padding: `${px(32)}px ${px(32)}px ${px(56)}px` }}
     >
       {branding.logoUrl && (
         <span className="logoSlot" style={{ marginBottom: px(22) }}>
-          <BrandLogo url={branding.logoUrl} size={`min(${px(110)}px, 24vmin)`} ringWidth={Math.max(2, px(2))} dotSize={px(8)} />
+          <BrandLogo url={branding.logoUrl} size={`min(${px(80)}px, 16vmin)`} ringWidth={Math.max(2, px(2))} dotSize={px(7)} />
         </span>
       )}
       <h1 style={{ fontSize: px(60) }}>{branding.displayName}</h1>
@@ -1057,7 +1062,12 @@ function WelcomeScreen({ branding, tagline, onTap }: { branding: KioskBranding; 
 
       <style jsx>{`
         .welcome {
-          flex: 1;
+          /* The whole screen is the tap target: pinned to the viewport instead of relying on flex growth. */
+          position: fixed;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          z-index: 0;
           box-sizing: border-box;
           display: flex;
           flex-direction: column;
@@ -2234,7 +2244,11 @@ function PayScreen({
             <img className="qr" src={payment.qrDataUrl} alt="Scan to pay" width={300} height={300} />
           )}
           <p className="payNote">
-            {isWeb ? "Pay on the secure page, then come back here." : "Scan with your phone's camera to pay. We also sent the link to your WhatsApp."}
+            {isWeb
+              ? "Pay on the secure page, then come back here."
+              : payment.whatsappSent
+                ? "Scan with your phone's camera to pay. We also sent the link to your WhatsApp."
+                : "Scan with your phone's camera to pay."}
           </p>
           <p className="timer">
             Holding your time for {minutes}:{seconds}
@@ -2334,7 +2348,9 @@ function TicketScreen({
     <Screen centered hideStartOver>
       <div className="stub">
         <div className="top">
-          <p className="eyebrow">{isBooking ? bookingEyebrow : queueEyebrow}</p>
+          <p className="eyebrow">
+            {isBooking ? ((ticket as KioskBookingTicket).pendingApproval ? "Booking requested" : bookingEyebrow) : queueEyebrow}
+          </p>
           <p className="number">{ticket.ticketNumber}</p>
         </div>
 
@@ -2357,7 +2373,14 @@ function TicketScreen({
         </div>
       </div>
 
-      {showTextNote && <p className="sms">We'll text you a confirmation shortly.</p>}
+      {isBooking && (ticket as KioskBookingTicket).pendingApproval ? (
+        <p className="sms">
+          Your time is being held. The shop will confirm your booking shortly
+          {showTextNote ? " and we'll text you." : "."}
+        </p>
+      ) : (
+        showTextNote && <p className="sms">We'll text you a confirmation shortly.</p>
+      )}
 
       {/* Never blocks "Done" or hides the ticket number above — printing
           is a bonus, the screen is the source of truth either way. */}
