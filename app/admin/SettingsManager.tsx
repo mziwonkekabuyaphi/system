@@ -211,12 +211,14 @@ const SETTINGS_NAV: Array<{
         description: "The clock-in pad your team uses to clock in and out: link, colours and wording.",
       },
       {
-        // Card payments (the shop's own Yoco account) are used by Passport top-ups and event tickets.
+        // Card payments (the shop's own Yoco account) are used by Passport top-ups, event tickets, paid
+        // bookings (Booking rules > Payment), WhatsApp orders and shisha. "booking" must be listed: the
+        // Booking rules toggle tells the owner to connect Yoco HERE, so a booking-only shop has to see it.
         id: "payments",
         label: "Payments",
         title: "Payments",
         description: "Connect your own Yoco account so customers can pay by card. The money goes straight to you.",
-        anyOf: ["wallet", "events"],
+        anyOf: ["booking", "wallet", "events", "orders", "shisha"],
       },
     ],
   },
