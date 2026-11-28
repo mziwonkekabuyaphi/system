@@ -99,7 +99,7 @@ function ConnectionBody({
 
       {status.lastError && (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
-          {status.state === "connected" ? "The last reconnect attempt didn't finish: " : ""}
+          {status.state === "connected" && !status.lastError.startsWith("Delivery blocked") ? "The last reconnect attempt didn't finish: " : ""}
           {status.lastError}
         </p>
       )}
