@@ -28,6 +28,7 @@ const GROUPS: Group[] = [
     items: [
       { href: "/platform/tenants", label: "Shops", icon: ico("M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6"), badge: "tenants" },
       { href: "/platform/upgrades", label: "Upgrade requests", icon: ico("M12 20V5M6 11l6-6 6 6"), badge: "upgrades" },
+      { href: "/platform/invoices", label: "Invoices", icon: ico("M7 3h10l3 3v15H4V3zM8 9h8M8 13h8M8 17h5") },
     ],
   },
   {
