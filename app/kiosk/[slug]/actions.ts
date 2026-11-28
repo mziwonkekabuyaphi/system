@@ -440,6 +440,8 @@ export interface KioskBookingPayment {
   holdMinutes: number
   /** The ticket to show (and print) once the payment has gone through. */
   ticket: KioskBookingTicket
+  /** True only when WhatsApp actually accepted the payment-link message. The screen must not claim it was sent otherwise. */
+  whatsappSent: boolean
 }
 
 export async function submitKioskBooking(
@@ -513,14 +515,20 @@ export async function submitKioskBooking(
     // kiosk show a QR code. The signed webhook confirms the booking and messages the customer once paid.
     if (result.status === "awaiting_payment" && result.payment) {
       const amountLabel = formatMoneyFor(result.payment.currency, result.payment.amount)
+      let whatsappSent = false
       try {
-        if (await kioskWhatsAppAllowed(tenantId)) await sendWhatsAppTextMessage(
-          tenantId,
-          input.phone,
-          `Hi${name ? ` ${name}` : ""}! To confirm your booking${serviceNames ? ` for ${serviceNames}` : ""} on ${input.dateLabel} at ${input.slot.label}, ` +
-            `please pay ${amountLabel} here: ${result.payment.url}\n\nWe're holding your time for ${result.payment.holdMinutes} minutes.`,
-        )
+        if (await kioskWhatsAppAllowed(tenantId)) {
+          await sendWhatsAppTextMessage(
+            tenantId,
+            input.phone,
+            `Hi${name ? ` ${name}` : ""}! To confirm your booking${serviceNames ? ` for ${serviceNames}` : ""} on ${input.dateLabel} at ${input.slot.label}, ` +
+              `please pay ${amountLabel} here: ${result.payment.url}\n\nWe're holding your time for ${result.payment.holdMinutes} minutes.`,
+          )
+          whatsappSent = true
+        }
       } catch (sendError) {
+        // Most common cause: the customer has not messaged the shop in the last 24 hours, so WhatsApp refuses a
+        // free-form message. The QR code / pay page still works; the screen just must not say the link was sent.
         console.error("[kiosk] Booking payment link WhatsApp send failed", { tenantId, error: sendError })
       }
       const qrDataUrl = await QRCode.toDataURL(result.payment.url, { margin: 1, width: 360, errorCorrectionLevel: "M" })
@@ -534,6 +542,7 @@ export async function submitKioskBooking(
           amountLabel,
           holdMinutes: result.payment.holdMinutes,
           ticket,
+          whatsappSent,
         },
       }
     }
