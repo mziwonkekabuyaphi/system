@@ -93,6 +93,17 @@ function graphMessagesUrl(phoneNumberId: string): string {
   return `https://graph.facebook.com/${GRAPH_API_VERSION}/${phoneNumberId}/messages`
 }
 
+/** Logs that Meta accepted a send, with Meta's message id. Acceptance is NOT delivery: the matching
+ *  "[wa-status]" line (lib/whatsapp/delivery-status-webhook.ts) says whether it reached the phone. Never throws. */
+async function logAccepted(kind: string, response: Response, to: string, tenantId: string): Promise<void> {
+  try {
+    const json = (await response.clone().json()) as { messages?: Array<{ id?: string }> }
+    console.log("[wa-send] accepted by Meta", { kind, tenantId, to: maskRecipient(to), wamid: json.messages?.[0]?.id ?? null })
+  } catch {
+    /* logging only */
+  }
+}
+
 async function logAndThrowGraphError(kind: string, response: Response, to: string, normalizedTo: string, tenantId: string): Promise<never> {
   const errorBody = await response.text().catch(() => "")
   console.error(`WhatsApp ${kind} API Error`)
@@ -154,6 +165,7 @@ export async function sendWhatsAppTextMessage(tenantId: string, to: string, body
   if (!response.ok) {
     await logAndThrowGraphError("Text", response, to, normalizedTo, tenantId)
   }
+  await logAccepted("Text", response, to, tenantId)
 }
 
 /**
@@ -189,6 +201,7 @@ export async function sendWhatsAppImageMessage(
   if (!response.ok) {
     await logAndThrowGraphError("Image", response, to, normalizedTo, tenantId)
   }
+  await logAccepted("Image", response, to, tenantId)
 }
 
 export interface WhatsAppListRow {
@@ -271,6 +284,7 @@ export async function sendWhatsAppListMessage(
   if (!response.ok) {
     await logAndThrowGraphError("List", response, to, normalizedTo, tenantId)
   }
+  await logAccepted("List", response, to, tenantId)
 }
 
 /**
@@ -329,4 +343,5 @@ export async function sendWhatsAppButtonsMessage(tenantId: string, to: string, b
   if (!response.ok) {
     await logAndThrowGraphError("Buttons", response, to, normalizedTo, tenantId)
   }
+  await logAccepted("Buttons", response, to, tenantId)
 }
