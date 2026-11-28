@@ -174,6 +174,9 @@ const GREETINGS = new Set([
   "good morning", "good afternoon", "good evening",
   // isiXhosa / isiZulu / Afrikaans / Sesotho-Setswana greetings
   "molo", "molweni", "sawubona", "sanibonani", "hallo", "goeie more", "goeie middag", "goeie naand", "goeiedag", "dumela",
+  // "Menu"-type words just show the welcome + menu, exactly like a greeting. Handled here so they never
+  // depend on the AI classifier (which, when its key is invalid or slow, left customers without an answer).
+  "menu", "main menu", "start", "restart", "home",
 ])
 const THANKS = new Set(["thanks", "thank you", "thx", "thank", "enkosi", "ngiyabonga", "baie dankie", "dankie", "ke a leboha"])
 
