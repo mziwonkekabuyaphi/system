@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignupForm } from "@/components/auth/SignupForm";
 
-export const metadata = { title: "Create account · QLess" };
+export const metadata = { title: "Create account · ZozoQueue" };
 
 export default function SignupPage() {
   return (
