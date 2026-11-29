@@ -1,0 +1,151 @@
+/* Plan cards (landing + /demo/pricing). Same look as the website: white cards, 12px corners,
+   DM Sans, green buttons; the middle plan is the dark green card used on the landing page.
+   Palette: ink #14221d, muted #68736d, line #e3e8e1, green #126849, dark #12392f, lime #c8f36a. */
+
+.plans {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+  margin-top: 48px;
+  text-align: left;
+  font-family: "DM Sans", -apple-system, "Segoe UI", sans-serif;
+}
+
+.plan {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 28px 26px 26px;
+  border: 1px solid #e3e9e1;
+  border-radius: 12px;
+  background: #fff;
+  color: #14221d;
+  box-shadow: 0 18px 38px -30px rgba(21, 61, 41, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.plan:hover {
+  transform: translateY(-3px);
+  border-color: #b9d3bd;
+  box-shadow: 0 22px 42px -28px rgba(21, 61, 41, 0.3);
+}
+
+/* the highlighted plan: the dark green card from the landing page */
+.featured {
+  background: #12392f;
+  border-color: #12392f;
+  color: #fff;
+}
+.featured:hover { border-color: #12392f; }
+
+.name {
+  margin: 0 0 18px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: #126849;
+}
+.featured .name { color: #c8f36a; }
+
+.price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: clamp(2.4rem, 3.4vw, 3rem);
+  font-weight: 700;
+  letter-spacing: -2.5px;
+  line-height: 1;
+}
+.unit {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #68736d;
+}
+.featured .unit { color: #aec0b4; }
+
+.meter {
+  margin: 0 0 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #e3e8e1;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #68736d;
+}
+.featured .meter { border-bottom-color: rgba(255, 255, 255, 0.16); color: #bdcec2; }
+
+.plans .tagline {
+  min-height: 2.9em;
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  line-height: 1.45;
+  color: inherit;
+}
+
+.features {
+  flex: 1;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #3b4d43;
+}
+.featured .features li { color: #e4ede6; }
+
+.tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: #e9f3e5;
+  color: #126849;
+}
+.featured .tick { background: rgba(200, 243, 106, 0.16); color: #c8f36a; }
+
+.plans .cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  margin-top: auto;
+  padding: 14px 18px;
+  border-radius: 8px;
+  background: #126849;
+  color: #fff !important;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.plans .cta:hover { background: #0d573f; transform: translateY(-1px); }
+.plans .featured .cta { background: #c8f36a; color: #183a2d !important; }
+.plans .featured .cta:hover { background: #d6f78a; }
+.plans .cta:focus-visible { outline: 3px solid #126849; outline-offset: 3px; }
+.plans .featured .cta:focus-visible { outline-color: #c8f36a; }
+
+@media (max-width: 900px) {
+  .plans { grid-template-columns: 1fr; max-width: 520px; margin-inline: auto; }
+  .plans .tagline { min-height: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan, .plans .cta { transition: none; }
+  .plan:hover, .plans .cta:hover { transform: none; }
+}
