@@ -12,8 +12,8 @@ import { SettingsCard, Toggle, inputClass, secondaryButtonClass } from "./ui"
 
 // ---------------------------------------------------------------------------
 // Landing Page > Booking & Queue: the page's look and its optional sections. Each section is a switch;
-// switching it on opens its editor right underneath. Nothing here saves by itself: it edits the same draft
-// as the rest of the page, and Save draft / Preview / Publish (WebsitePanel) keep it. Everything typed is
+// switching it on opens its editor right underneath. It edits the same draft as the rest of the page.
+// WebsitePanel autosaves that draft a moment after every change; Publish (WebsitePanel) puts it live. Everything typed is
 // cleaned again on the server (sanitizeContent), so this file only has to be convenient, not safe.
 // ---------------------------------------------------------------------------
 

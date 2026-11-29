@@ -28,6 +28,9 @@ const SECTIONS: { key: keyof SiteContent["show"]; label: string; live?: boolean;
   { key: "contact", label: "Address and map link" },
 ]
 
+/** What "saved" is compared against: the template plus every field, so any change at all makes the page dirty. */
+const keyOf = (content: SiteContent, t: SiteTemplate) => JSON.stringify([t, content])
+
 export function WebsitePanel() {
   const [state, setState] = useState<WebsiteState | null>(null)
   const [c, setC] = useState<SiteContent | null>(null)
@@ -42,6 +45,9 @@ export function WebsitePanel() {
   const [language, setLanguage] = useState("English")
   const [notes, setNotes] = useState("")
   const [previous, setPrevious] = useState<Pick<SiteContent, "headline" | "subheadline" | "about"> | null>(null)
+  /** keyOf() of the last thing the server has as the draft. null until the page has loaded. */
+  const [savedKey, setSavedKey] = useState<string | null>(null)
+  const [auto, setAuto] = useState<"idle" | "saving" | "saved">("idle")
 
   useEffect(() => {
     void (async () => {
@@ -50,10 +56,44 @@ export function WebsitePanel() {
       setState(r.state)
       setC(r.state.draft)
       setTemplate(r.state.template)
+      setSavedKey(keyOf(r.state.draft, r.state.template))
       const st = await getWebsiteStats()
       if (st.ok) setStats(st.stats)
     })()
   }, [])
+
+  const dirty = c !== null && savedKey !== null && keyOf(c, template) !== savedKey
+
+  // Autosave: every change (toggles included) is kept as a DRAFT about a second after the owner stops
+  // editing, so nothing is lost by switching tabs or refreshing. Going live is still the Publish button.
+  useEffect(() => {
+    if (!c || !dirty || pending || uploading || writing) return
+    const key = keyOf(c, template)
+    const timer = setTimeout(async () => {
+      setAuto("saving")
+      const r = await saveWebsiteDraft(c, template)
+      if (!r.ok) {
+        setAuto("idle")
+        return setError(r.error)
+      }
+      setError(null)
+      setState(r.state)
+      setSavedKey(key)
+      setAuto("saved")
+    }, 1200)
+    return () => clearTimeout(timer)
+  }, [c, template, dirty, pending, uploading, writing])
+
+  // Last line of defence: closing or refreshing the tab with something not yet saved asks first.
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ""
+    }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [dirty])
 
   if (error && !state) return <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
   if (!state || !c) return <p className="text-sm text-stone-500">Loading…</p>
@@ -84,7 +124,7 @@ export function WebsitePanel() {
     } else {
       set("gallery", [...c.gallery, ...urls])
     }
-    setNote("Photo added. Save the draft or Publish to keep it.")
+    setNote("Photo added. It is saved to your draft automatically. Publish to put it live.")
   }
 
   /** One photo for the team editor. Returns its URL, or null after showing the error. */
@@ -100,7 +140,7 @@ export function WebsitePanel() {
       setError(r.error)
       return null
     }
-    setNote("Photo added. Save the draft or Publish to keep it.")
+    setNote("Photo added. It is saved to your draft automatically. Publish to put it live.")
     return r.url
   }
 
@@ -146,6 +186,7 @@ export function WebsitePanel() {
       setState(r.state)
       setC(r.state.draft)
       setTemplate(r.state.template)
+      setSavedKey(keyOf(r.state.draft, r.state.template))
       if (tab) tab.location.href = "/site-preview"
       else setNote("Draft saved. Your browser blocked the new tab, so open /site-preview yourself.")
     })
@@ -164,6 +205,7 @@ export function WebsitePanel() {
       setState(r.state)
       setC(r.state.draft)
       setTemplate(r.state.template)
+      setSavedKey(keyOf(r.state.draft, r.state.template))
       setNote(done)
     })
   }
@@ -333,6 +375,21 @@ export function WebsitePanel() {
       </SettingsCard>
 
       {template === "booking" && <BookingSectionsEditor c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />}
+
+      {/* Always in view, because the section switches are far below the buttons in the first card. */}
+      <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur">
+        <p role="status" className="text-sm text-ink">
+          {pending ? "Working…" : auto === "saving" ? "Saving draft…" : dirty ? "Unsaved changes…" : state.hasUnpublishedChanges ? "Draft saved. Press Publish to put it live." : "Everything is saved and live."}
+        </p>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <button type="button" className={secondaryButtonClass} disabled={pending || uploading} onClick={() => run(() => saveWebsiteDraft(c, template), "Draft saved.")}>
+            Save draft
+          </button>
+          <button type="button" className={primaryButtonClass} disabled={pending || uploading} onClick={() => run(() => publishWebsite(c, template), "Published. Your landing page is live.")}>
+            {pending ? "Working…" : "Publish"}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
