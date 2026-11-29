@@ -42,10 +42,10 @@ function Header() {
     <div className={styles.headerInner}>
       <Brand />
       <nav className={styles.nav} aria-label="Main navigation">
-        <a href="#how">How it works</a><a href="#features">Features</a><a href="#businesses">For businesses</a><a href="#faq">FAQ</a><Link href="/demo/docs">Docs</Link>
+        <Link href="/demo/how-it-works">How it works</Link><a href="#features">Features</a><a href="#businesses">For businesses</a><a href="#faq">FAQ</a><Link href="/demo/docs">Docs</Link>
       </nav>
       <div className={styles.headerActions}><Link className={styles.login} href="https://system-eta-azure.vercel.app/login">Sign in</Link><Link className={styles.navCta} href="https://system-eta-azure.vercel.app/signup">Try it free <ArrowUpRight size={15} /></Link></div>
-      <details className={styles.mobileMenu}><summary aria-label="Open navigation"><Menu size={22} /></summary><nav aria-label="Mobile navigation"><a href="#how">How it works</a><a href="#features">Features</a><a href="#businesses">For businesses</a><a href="#faq">FAQ</a><Link href="/demo/docs">Docs</Link><Link href="https://system-eta-azure.vercel.app/login">Sign in</Link><Link href="https://system-eta-azure.vercel.app/signup">Try it free</Link></nav></details>
+      <details className={styles.mobileMenu}><summary aria-label="Open navigation"><Menu size={22} /></summary><nav aria-label="Mobile navigation"><Link href="/demo/how-it-works">How it works</Link><a href="#features">Features</a><a href="#businesses">For businesses</a><a href="#faq">FAQ</a><Link href="/demo/docs">Docs</Link><Link href="https://system-eta-azure.vercel.app/login">Sign in</Link><Link href="https://system-eta-azure.vercel.app/signup">Try it free</Link></nav></details>
     </div>
   </header>
 }
