@@ -2,7 +2,7 @@
 "use server"
 
 /**
- * Server Actions for Settings > Website (ZozoWeb: Shisha, Events and Booking templates).
+ * Server Actions for Settings > Landing Page (ZozoWeb: Shisha, Events, Booking & Queue and Orders templates).
  * Same layers as the Custom domain actions:
  *   1. requireTenantPermission("settings.manage"): tenantId comes from the membership, never the browser.
  *   2. isModuleEnabled(tenantId, "web"): switched on by the platform admin.
@@ -16,7 +16,7 @@ import { revalidatePath } from "next/cache"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
-import { TEMPLATES, isTemplate, sanitizeContent, type SiteContent, type SiteTemplate } from "@/lib/site/types"
+import { TEMPLATES, contentImages, isTemplate, sanitizeContent, type SiteContent, type SiteTemplate } from "@/lib/site/types"
 
 type Fail = { ok: false; error: string }
 type ServerClient = NonNullable<ReturnType<typeof getSupabaseServerClient>>
@@ -29,7 +29,7 @@ async function scoped(): Promise<Scope> {
   const check = await requireTenantPermission("settings.manage")
   if (!check.ok) return fail(check.error)
   const tenantId = check.member.tenantId
-  if (!(await isModuleEnabled(tenantId, "web"))) return fail("Website isn't switched on for your business.")
+  if (!(await isModuleEnabled(tenantId, "web"))) return fail("The landing page isn't switched on for your business.")
   const db = getSupabaseServerClient()
   if (!db) return fail("Supabase isn't configured.")
   const { data: tenant } = await db.from("tenants").select("name, slug").eq("id", tenantId).maybeSingle()
@@ -183,7 +183,7 @@ export async function uploadSiteImage(formData: FormData): Promise<{ ok: true; u
  */
 async function cleanUnusedImages(s: Extract<Scope, { ok: true }>, used: SiteContent): Promise<void> {
   try {
-    const keep = new Set([used.heroImageUrl, ...used.gallery].filter(Boolean).map((u) => decodeURIComponent(u.split("?")[0]).split(`/${BUCKET}/`)[1]))
+    const keep = new Set(contentImages(used).map((u) => decodeURIComponent(u.split("?")[0]).split(`/${BUCKET}/`)[1]))
     const { data: files } = await s.db.storage.from(BUCKET).list(s.tenantId, { limit: 200 })
     const cutoff = Date.now() - 3_600_000
     const stale = (files ?? [])
