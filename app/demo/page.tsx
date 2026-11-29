@@ -1,495 +1,93 @@
-import type { ReactNode } from "react";
-import "../auth/theme.css"; // reuse the same --qless-* tokens as login/signup
-import styles from "./demo.module.css";
-import { SiteNav } from "./SiteNav"
-import { SiteFooter } from "./SiteFooter";
-import { QueueScenes } from "./QueueScenes";
-import { StoryScene } from "./StoryScene";
-import { ContactForm } from "./ContactForm";
-import { getPublicPricing, overageFaq, freePlanFaq } from "@/lib/services/pricing";
+import Link from "next/link"
+import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  CalendarDays,
+  Check,
+  Clock3,
+  MessageCircle,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Users,
+  Zap,
+} from "lucide-react"
+import styles from "./landing.module.css"
+import { SiteFooter } from "./demo/SiteFooter"
+import { SiteNav } from "./demo/SiteNav"
 
-export const metadata = {
-  title: "ZozoQueue — WhatsApp & kiosk booking and queueing for real shops",
-  description:
-    "Give your shop two front doors: a WhatsApp number that books and queues customers, and a self-serve kiosk for walk-ins. Bookings that can’t clash, one live board, and payroll.",
-};
+const industries = [
+  ["Barbershops & salons", "Saturday slots on WhatsApp. Walk-ins on a ticket. One list, no clashes."],
+  ["Beauty & nail studios", "Offer the right time for every treatment, and let a waitlist fill cancellations."],
+  ["Clinics & practices", "Turn after-hours messages into appointments instead of missed patients."],
+  ["Auto & repair shops", "Keep drop-ins moving and tell customers when their vehicle is ready."],
+]
 
-// Pricing is still read from the database (it feeds the FAQ answers below), so
-// re-generate every 5 minutes to pick up price changes. The Plans section itself
-// was moved out of this page: see PlansSection.tsx.
-export const revalidate = 300;
+const faqs = [
+  ["Do I need a new WhatsApp number?", "You connect a WhatsApp number that belongs to your business through Meta’s official Cloud API. A number currently used in the regular WhatsApp app may need to be migrated, so talk to us before making changes."],
+  ["Do customers need WhatsApp?", "No. The kiosk works with just a name and phone number. Customers can optionally choose WhatsApp updates; consent is never pre-selected."],
+  ["Can two customers book the same person at once?", "No. Overlapping bookings are rejected at the database level, including when two customers confirm at the same moment."],
+  ["What happens when a day is fully booked?", "Customers can join a waitlist. When a slot opens, the next person is notified and can claim it themselves."],
+  ["Can I take a deposit?", "Yes. On the Business plan, connect a supported payment provider and choose whether to collect a deposit, full payment, or payment after the service."],
+  ["Do I get a website for my business?", "Yes. The Business plan includes a branded booking and queue page with your services, prices, opening hours, and live booking links. Publish it on a free address or your own domain."],
+]
 
-/** The full pricing page. Change this if your landing page doesn't live at /demo. */
-const PRICING_URL = "/demo/pricing";
-/** The "How it works" page: a day in the shop, how it works, and what's included. */
-const HOW_URL = "/demo/how-it-works";
-/** The interactive demo page (WhatsApp, kiosk, waiting-area screen, dashboard). */
-const DEMO_URL = "/demo/live";
-const CONTACT_EMAIL = "hello@ndithini.com";
-/** Legal pages. Leave empty until the pages exist: the footer only shows a link when it is set. */
-
-// ---------------------------------------------------------------------------
-// Copy lives in these lists so it can be edited without touching the layout.
-// "A day in the shop", "How it works" and "What's included" now live in
-// how-it-works/page.tsx.
-// ---------------------------------------------------------------------------
-
-const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" } as const;
-
-/** The navy hero panel: who is next in line, and which door they came through. */
-const HERO_QUEUE: Array<{ no: string; name: string; src: "WhatsApp" | "Kiosk" }> = [
-  { no: "Q002", name: "Naledi P.", src: "WhatsApp" },
-  { no: "Q003", name: "Zinhle D.", src: "Kiosk" },
-];
-
-/** Only things the product already does (same claims as the trust strip below). */
-const HERO_TRUST = ["Official WhatsApp Cloud API", "No double-bookings", "WhatsApp updates are opt-in"];
-
-/** A decorative QR graphic (not a working code), same pattern as the ticket on the How it works page. */
-const HERO_QR = ["1111111", "1000001", "1011101", "1011101", "1011101", "1000001", "1111111"];
-const HERO_QR_NOISE = "0110100101101001";
-
-/**
- * Trust copy. Every line here restates something this page or the product already
- * does. Do not add certifications (ISO, SOC 2, POPIA "compliant"), customer logos or
- * testimonials until they are real and you can show them.
- */
-const TRUST_STRIP: Array<{ title: string; text: string; icon: ReactNode }> = [
-  {
-    title: "Official WhatsApp API",
-    text: "Connected through Meta’s Cloud API, on your own business number.",
-    icon: <path d="M20.5 11.5a8 8 0 0 1-11.9 6.98L4 19.5l1.1-3.9A8 8 0 1 1 20.5 11.5Z" />,
-  },
-  {
-    title: "Your data stays yours",
-    text: "Every business is walled off from the others at the database level.",
-    icon: (
-      <>
-        <rect x="5" y="11" width="14" height="9" rx="2" />
-        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-      </>
-    ),
-  },
-  {
-    title: "No double-bookings",
-    text: "The database itself refuses two bookings for one person at one time.",
-    icon: (
-      <>
-        <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z" />
-        <path d="M9 12l2 2 4-4" />
-      </>
-    ),
-  },
-  {
-    title: "Customers choose",
-    text: "Kiosk WhatsApp updates are opt-in, never pre-ticked.",
-    icon: (
-      <>
-        <rect x="4" y="4" width="16" height="16" rx="3" />
-        <path d="M8.5 12l2.5 2.5 4.5-5" />
-      </>
-    ),
-  },
-];
-
-const SECURITY: Array<{ title: string; text: string }> = [
-  {
-    title: "Separate by design",
-    text: "Each business’s bookings, queue, customers and messages are isolated at the database level. There is no view or export path that crosses into another business’s data.",
-  },
-  {
-    title: "Official WhatsApp connection",
-    text: "Messages run through Meta’s official Cloud API on a WhatsApp number that belongs to your business, not a workaround or a scraped account.",
-  },
-  {
-    title: "Bookings enforced by the database",
-    text: "Overlapping bookings and bookings outside your business hours are refused by the database, so the rules hold even when two people tap at the same second.",
-  },
-  {
-    title: "Phone numbers masked in public",
-    text: "The waiting-area screen only ever shows a customer’s number masked, so nobody in the room sees someone else’s details.",
-  },
-  {
-    title: "Consent comes first",
-    text: "On the kiosk, WhatsApp updates are a tick box that is never pre-ticked. Customers without WhatsApp can still book or queue with just a name and number.",
-  },
-  {
-    title: "A person can always step in",
-    text: "Any conversation can be handed to a human with one tap. The AI steps back and nothing is locked to the bot.",
-  },
-];
-
-const FIT: Array<{ who: string; text: string }> = [
-  {
-    who: "Barbershops & hair salons",
-    text: "Regulars book Saturday slots on WhatsApp while walk-ins take a ticket at the door. One list, one set of staff, no clashes.",
-  },
-  {
-    who: "Beauty & nail studios",
-    text: "A gel set takes longer than a brow tint. The assistant only offers times that fit the treatment, a deposit can hold the slot, and a full Saturday goes on the waitlist.",
-  },
-  {
-    who: "Clinics & aesthetic practices",
-    text: "Appointment-led, but a missed message can mean a missed patient. After-hours messages get a booking, not silence until morning.",
-  },
-  {
-    who: "Auto workshops & tyre centres",
-    text: "Drop-ins for a quick job, bookings for a full service. Customers get a message when it’s their turn instead of hovering in the shop.",
-  },
-  {
-    who: "Veterinary practices",
-    text: "Check-ups booked ahead, same-day walk-ins in the same queue, and a human can take over any chat with one tap.",
-  },
-  {
-    who: "Device & phone repair shops",
-    text: "A drop-off queue that tells customers when it’s their turn, instead of “is it done yet?” at the counter.",
-  },
-];
-
-function Faq({ q, children }: { q: string; children: ReactNode }) {
-  return (
-    <details className={styles.faqItem}>
-      <summary>
-        {q}
-        <svg className={styles.faqIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-      </summary>
-      <p className={styles.faqAnswer}>{children}</p>
-    </details>
-  );
-}
-
-export default async function DemoPage() {
-  const pricing = await getPublicPricing();
-
-  return (
-    <div className={styles.page}>
-      <SiteNav current="home" />
-
-      <section className={styles.heroSplit}>
-        <div className={styles.heroMain}>
-          <div className={styles.heroPreview}>
-            <QueueScenes />
-          </div>
-          <div>
-            <h1>Whether they message or walk in, they’re already in line.</h1>
-            <p>
-              ZozoQueue gives your shop two front doors: a WhatsApp number that books and queues customers around the
-              clock, and a self-serve kiosk for walk-ins. Both feed one live board, so nobody waits on a reply and
-              nobody gets lost between them.
-            </p>
-            <div className={styles.heroCtas}>
-              <a className={`${styles.btn} ${styles.btnPrimary}`} href={`${DEMO_URL}#channels`}>
-                See both ways in
-              </a>
-              <a className={`${styles.btn} ${styles.btnSecondary}`} href="#contact">
-                Book a demo
-              </a>
-            </div>
-          </div>
-        </div>
-
-        {/* Navy ticket panel: now a band underneath the rotating hero */}
-        <aside className={styles.heroStub}>
-          <div className={styles.heroStubTicket}>
-            <span className={styles.heroStubLabel}>Now serving</span>
-            <span className={styles.heroStubNumber}>Q001</span>
-            <p className={styles.heroStubTagline}>Every business you manage, one held place in line.</p>
-          </div>
-
-          <div className={styles.heroStubSection}>
-            <span className={styles.heroStubLabel}>Up next</span>
-            <ul className={styles.heroQueue}>
-              {HERO_QUEUE.map((q) => (
-                <li key={q.no} className={styles.heroQueueRow}>
-                  <span className={styles.heroQueueNo}>{q.no}</span>
-                  <span>{q.name}</span>
-                  <span className={`${styles.heroQueueTag} ${q.src === "WhatsApp" ? styles.heroTagWhatsApp : styles.heroTagKiosk}`}>{q.src}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className={`${styles.heroStubSection} ${styles.heroStubExtra}`}>
-            <span className={styles.heroStubLabel}>Two front doors</span>
-            <div className={styles.heroDoors}>
-              <div className={styles.heroDoor}>
-                <strong>WhatsApp</strong>
-                <span>Books around the clock</span>
-              </div>
-              <div className={styles.heroDoor}>
-                <strong>Kiosk</strong>
-                <span>Walk-ins check themselves in</span>
-              </div>
-            </div>
-          </div>
-
-          <ul className={`${styles.heroTrust} ${styles.heroStubExtra}`}>
-            {HERO_TRUST.map((t) => (
-              <li key={t}>
-                <svg viewBox="0 0 24 24" {...stroke} aria-hidden="true">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M8.5 12.2l2.4 2.4 4.6-5" />
-                </svg>
-                {t}
-              </li>
-            ))}
-          </ul>
-
-          <div className={`${styles.heroQr} ${styles.heroStubExtra}`}>
-            <span className={styles.heroQrCode} aria-hidden="true">
-              {HERO_QR.flatMap((row, r) =>
-                row.split("").map((c, i) => (
-                  <i
-                    key={`${r}-${i}`}
-                    className={c === "1" || (r > 1 && r < 5 && i > 1 && i < 5 && HERO_QR_NOISE[(r * 7 + i) % HERO_QR_NOISE.length] === "1") ? styles.heroQrOn : ""}
-                  />
-                )),
-              )}
-            </span>
-            <span className={styles.heroQrText}>
-              <strong>Scan to join the queue</strong>
-              <span>A QR code at your door puts walk-ins in line.</span>
-            </span>
-          </div>
-
-          <span className={`${styles.heroStubLabel} ${styles.heroStubFoot}`}>A Ndithini product</span>
-        </aside>
-      </section>
-
-      <section className={styles.trustStrip} aria-label="Why shops trust ZozoQueue">
-        <ul className={styles.trustList}>
-          {TRUST_STRIP.map((t) => (
-            <li key={t.title} className={styles.trustItem}>
-              <svg className={styles.trustIcon} viewBox="0 0 24 24" {...stroke} aria-hidden="true">
-                {t.icon}
-              </svg>
-              <div>
-                <strong>{t.title}</strong>
-                <span>{t.text}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className={styles.flow}>
-        <div className={styles.wrap}>
-          <p className={styles.sectionLabel}>The problem</p>
-          <div className={styles.sectionHead}>
-            <h2>Bookings and walk-ins live in two different worlds, until now.</h2>
-          </div>
-          <div className={styles.split}>
-            <div className={`${styles.splitCol} ${styles.problem}`}>
-              <h3>Today, without ZozoQueue</h3>
-              <ul>
-                <li>Customers message after hours and never hear back</li>
-                <li>A walk-in queue on paper, a diary for appointments, never checked against each other</li>
-                <li>Double-bookings because two staff members took the same slot</li>
-                <li>A full day means a lost customer</li>
-                <li>No-shows, because nothing held the booking</li>
-              </ul>
-            </div>
-            <div className={`${styles.splitCol} ${styles.solution}`}>
-              <h3>With ZozoQueue</h3>
-              <ul>
-                <li>An AI receptionist replies on WhatsApp instantly, any hour</li>
-                <li>Bookings and the walk-in queue sit on one live board, fed by WhatsApp and the kiosk</li>
-                <li>A staff member can’t be booked twice for the same time</li>
-                <li>A full day becomes a waitlist, and a cancellation fills itself</li>
-                <li>Deposits hold the time, so no-shows cost you less</li>
-              </ul>
-            </div>
-          </div>
-          <p style={{ marginTop: 32 }}>
-            Curious how it all fits together? <a href={HOW_URL}>See how it works</a>.
-          </p>
-        </div>
-      </section>
-
-      <StoryScene />
-
-      <section className={styles.flow}>
-        <div className={styles.wrap}>
-          <p className={styles.sectionLabel}>Who it&rsquo;s built for</p>
-          <div className={styles.sectionHead}>
-            <h2>Any business that lives on both a calendar and a doorway.</h2>
-          </div>
-          <div className={styles.fitList}>
-            {FIT.map((row) => (
-              <div key={row.who} className={styles.fitRow}>
-                <h3>{row.who}</h3>
-                <p>{row.text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.security} id="security">
-        <div className={styles.wrapWide}>
-          <p className={styles.sectionLabel}>Security &amp; privacy</p>
-          <div className={styles.sectionHead}>
-            <h2>Your customers’ details are handled like they matter.</h2>
-          </div>
-          <p className={styles.sectionIntro}>
-            You are trusting us with your customer list and your front door. Here is what that looks like in practice.
-          </p>
-          <div className={styles.securityGrid}>
-            {SECURITY.map((s) => (
-              <div key={s.title} className={styles.securityItem}>
-                <svg className={styles.securityTick} viewBox="0 0 24 24" {...stroke} aria-hidden="true">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M8.5 12.2l2.4 2.4 4.6-5" />
-                </svg>
-                <div>
-                  <h3>{s.title}</h3>
-                  <p>{s.text}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className={styles.securityNote}>
-            Questions about security or how your data is handled? Email{" "}
-            <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and a person will answer.
-          </p>
-        </div>
-      </section>
-
-      <section id="faq">
-        <div className={styles.wrap}>
-          <p className={styles.sectionLabel}>FAQ</p>
-          <div className={styles.sectionHead}>
-            <h2>Questions we get on every demo call.</h2>
-          </div>
-          <div className={styles.faqList}>
-            <Faq q="Do I need a new WhatsApp number?">
-              You use a WhatsApp number that belongs to your business, connected from your dashboard through Meta&rsquo;s
-              official Cloud API. Meta bills you directly for the messages. A number that is currently used in the regular
-              WhatsApp app can&rsquo;t simply be switched over, so talk to us first and we&rsquo;ll walk you through your
-              options before anything changes.
-            </Faq>
-            <Faq q="Do my customers need WhatsApp to use ZozoQueue?">
-              No. The kiosk works with just a name and a phone number. If your shop has WhatsApp connected, the kiosk
-              also offers a tick box for WhatsApp updates about their visit. It&rsquo;s never pre-ticked, so customers
-              choose.
-            </Faq>
-            <Faq q="What do I need to run the kiosk?">
-              A tablet or screen with a web browser, opened on your shop&rsquo;s kiosk link. You decide whether it
-              offers bookings, the walk-in queue or both, and what each button says. The kiosk can also print a queue ticket or booking
-              reference, using a thermal receipt printer connected to it. Which plans include it is on the{" "}
-              <a href={PRICING_URL}>pricing page</a>.
-            </Faq>
-            <Faq q="What do I need for the waiting-area TV?">
-              Any TV or screen with a web browser, opened on your shop&rsquo;s display link and left on. You choose rotating
-              slides or a live board, which screens to show, and which queue details appear. A customer&rsquo;s phone number is
-              only ever shown masked, and changes you make in settings reach the TV by themselves within seconds. Which plans
-              include it is on the <a href={PRICING_URL}>pricing page</a>.
-            </Faq>
-            <Faq q="Can two customers book the same barber at the same time?">
-              No. The database itself refuses two overlapping bookings for one staff member, so even two people tapping
-              &ldquo;confirm&rdquo; in the same second can&rsquo;t both get the slot. The second one is offered another time.
-            </Faq>
-            <Faq q="What happens when a day is fully booked?">
-              The customer can ask to be told if a time opens up. When someone cancels, the people on that day&rsquo;s
-              waitlist are messaged in the order they joined, and they book the slot themselves in WhatsApp.
-            </Faq>
-            <Faq q="Can I take a deposit or payment when customers book?">
-              Yes, on the Business plan, if you want to. Connect a card provider (Yoco, Ozow, PayFast, Paystack or Peach Payments), then choose
-              whether customers pay in full, put down a deposit, or pay after the service. You set the payment deadline
-              and a refund policy. Their time is held while they pay and released if they don&rsquo;t, and the money goes
-              straight to your own account.
-            </Faq>
-            <Faq q="Can I approve bookings myself before they are confirmed?">
-              Yes. Switch on approval and each new booking is held as a request. The customer is told it is being
-              reviewed, and you approve or decline it from the Appointments screen. You can also set minimum notice, how far
-              ahead people can book, cancellation and rescheduling cut-offs, and limits per customer.
-            </Faq>
-            <Faq q="Do I get a website or landing page for my business?">
-              Yes. The Business plan includes a mobile-friendly Booking and Queue website with your words and photos,
-              services, prices, opening hours and optional WhatsApp contact. Preview it before publishing on a free
-              yourshop.zozoweb.co.za address; an own domain needs the Custom domain module. Services, prices and hours
-              refresh from your shop settings about every five minutes. The page doesn&rsquo;t show a live queue count, and
-              visitors keep seeing your normal booking page until you publish.
-            </Faq>
-            <Faq q="Can my staff use WhatsApp too?">
-              Yes, when your shop is connected to WhatsApp. Add a staff member&rsquo;s number and they can message your shop
-              to see their shifts, ask a colleague to swap, and get shift and pay alerts. Every plan includes staff and the
-              PIN-pad clock-in tablet. Rotas, swaps, payroll and the staff bot come with Growth and Business.
-            </Faq>
-            <Faq q="Can I run more than one branch?">
-              Yes, on the Business plan. Add each branch under Locations. Every branch has its own queue, bookings, staff and
-              opening hours, and its own kiosk and waiting-area screen links. A shop with one location sees no change.
-            </Faq>
-            <Faq q="Can I use my own web address?">
-              Yes, on the Business plan. Connect a domain like book.yourshop.com from Settings. You add the DNS records we show you, we check
-              them, and your booking page, kiosk and waiting-area screen appear on your own address. You can connect up to
-              three.
-            </Faq>
-            <Faq q="Can I use my own AI account?">
-              Yes, on the Business plan. Add your own API key from Claude (Anthropic) or OpenAI in your dashboard, switch the AI on and set a
-              monthly spending limit. You pay your AI provider directly, you can see what it used, and if the AI is off or
-              paused at your limit, customers get the standard menu instead.
-            </Faq>
-            <Faq q="Do I have to use WhatsApp?">
-              No. WhatsApp is optional. If you would rather not use it, the kiosk, the web booking link and the waiting-area
-              screen all work without it, and you can connect a number later.
-            </Faq>
-            <Faq q="Do you see my Facebook password when I connect WhatsApp?">
-              No. You connect your own number by signing in on Meta&rsquo;s own pop-up, so your password goes to Meta and
-              never to us. Only the business owner can connect it.
-            </Faq>
-            <Faq q="Who pays for the WhatsApp messages?">
-              You do. You connect your own WhatsApp business number through Meta&rsquo;s sign-in pop-up, and Meta bills you
-              directly for the messages. Which plans include WhatsApp is on the <a href={PRICING_URL}>pricing page</a>.
-            </Faq>
-            <Faq q="Does ZozoQueue have a dark mode?">
-              Yes. Switch the whole dashboard to a dark look from the branding settings, and choose a light or dark theme for
-              the waiting-area screen.
-            </Faq>
-            <Faq q="Can customers cancel or move a booking themselves?">
-              Yes, on WhatsApp, up to the cancellation cut-off you set. Inside the cut-off they&rsquo;re told politely that
-              it&rsquo;s too late, so your day doesn&rsquo;t change under you.
-            </Faq>
-            <Faq q="What if the AI gets something wrong, or a customer just wants a person?">
-              Any conversation can be handed to a human with one tap from the dashboard. The AI steps back and you type as
-              yourself. Nothing is locked to the bot.
-            </Faq>
-            <Faq q="Do walk-ins and appointments really share one queue?">
-              Yes, if you turn it on. A confirmed booking is automatically pulled into the live queue shortly before its
-              start time, so your staff are calling names off one list, not checking a diary and a queue separately.
-            </Faq>
-            <Faq q="What exactly counts as a “visit” against my plan limit?">
-              One completed queue entry or one completed booking, whichever actually happened. A booking that gets pulled
-              into the queue and served is counted once, not twice.
-            </Faq>
-            <Faq q="What happens if I go over my monthly visit limit?">{overageFaq(pricing?.plans)}</Faq>
-            <Faq q="Is my customer data kept separate from other businesses on ZozoQueue?">
-              Completely. Every business&rsquo;s bookings, queue, customers and messages are walled off at the database
-              level. There&rsquo;s no view or export path that can cross into another business&rsquo;s data.
-            </Faq>
-            <Faq q="How does the payroll number get calculated?">
-              From real clock-in and clock-out times at the PIN pad. Hours worked become gross pay, with a South African
-              PAYE and UIF estimate calculated alongside it automatically.
-            </Faq>
-            <Faq q="Can I try it before paying anything?">{freePlanFaq(pricing?.plans)}</Faq>
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.closing} id="contact">
-        <div className={styles.wrap} style={{ textAlign: "center" }}>
-          <h2 style={{ margin: "0 auto" }}>Stop losing customers in the inbox and at the door.</h2>
-          <p style={{ marginLeft: "auto", marginRight: "auto" }}>
-            See ZozoQueue running on your own WhatsApp number and kiosk, with your own services and hours, in a
-            20-minute walkthrough.
-          </p>
-          <ContactForm email={CONTACT_EMAIL} />
-        </div>
-      </section>
-
-      <SiteFooter />
+function ProductPreview() {
+  return <div className={styles.visual} aria-label="ZozoQueue live queue dashboard preview">
+    <div className={styles.visualGlow} />
+    <div className={styles.floatNote}><span className={styles.noteIcon}><MessageCircle size={17} /></span><span><strong>Booking confirmed</strong><small>WhatsApp · just now</small></span><Check size={16} className={styles.noteCheck} /></div>
+    <div className={styles.dashboard}>
+      <div className={styles.dashTop}><div className={styles.dashBrand}><span className={styles.miniMark}>z</span><span>Today at Mzido&apos;s</span></div><span className={styles.live}><i /> LIVE</span></div>
+      <div className={styles.dashGreeting}>Good morning, Mzido <span>✳</span><small>Here&apos;s your shop at a glance.</small></div>
+      <div className={styles.metricGrid}><div className={styles.metric}><span>Today&apos;s visits</span><strong>24</strong><small><span>↑ 18%</span> vs last week</small></div><div className={styles.metric}><span>In the queue</span><strong>06</strong><small>Avg. wait <b>12 min</b></small></div><div className={styles.metric}><span>Appointments</span><strong>08</strong><small>Next at <b>10:30</b></small></div></div>
+      <div className={styles.queueHead}><strong>Live queue</strong><a href="#how">View all <ArrowUpRight size={12} /></a></div>
+      <div className={styles.queueRow}><span className={styles.queueNumber}>01</span><span className={styles.avatar}>NP</span><span className={styles.customer}>Naledi P.<small>Haircut · 10:15</small></span><span className={styles.channel}><MessageCircle size={12} /> WhatsApp</span><span className={styles.status}>Next</span></div>
+      <div className={styles.queueRow}><span className={styles.queueNumber}>02</span><span className={`${styles.avatar} ${styles.avatarAlt}`}>ZD</span><span className={styles.customer}>Zinhle D.<small>Walk-in · 10:22</small></span><span className={styles.channel}><Smartphone size={12} /> Kiosk</span><span className={`${styles.status} ${styles.statusWaiting}`}>Waiting</span></div>
+      <div className={styles.queueRow}><span className={styles.queueNumber}>03</span><span className={`${styles.avatar} ${styles.avatarThird}`}>TM</span><span className={styles.customer}>Thabo M.<small>Beard trim · 10:28</small></span><span className={styles.channel}><MessageCircle size={12} /> WhatsApp</span><span className={`${styles.status} ${styles.statusWaiting}`}>Waiting</span></div>
+      <div className={styles.dashFoot}><span><span className={styles.greenDot} /> All systems running</span><span>Updated just now</span></div>
     </div>
-  );
+    <div className={styles.floatMini}><span className={styles.miniClock}><Clock3 size={17} /></span><span><strong>12 min</strong><small>average wait time</small></span><span className={styles.sparkline}>⌁</span></div>
+    <div className={styles.visualCaption}><span>THE WHOLE FRONT DESK, IN SYNC</span><ArrowDownRight size={16} /></div>
+  </div>
 }
+
+function LandingPage() {
+  return <main id="top" className={styles.page}>
+    <SiteNav current="home" />
+    <section className={styles.hero}>
+      <div className={styles.heroInner}>
+        <div className={styles.heroCopy}>
+          <div className={styles.eyebrow}><span className={styles.eyebrowDot} /> THE FRONT DESK, REIMAGINED</div>
+          <h1>Every customer gets a place in line. <em>Every time.</em></h1>
+          <p className={styles.heroText}>One system for WhatsApp bookings, walk-in queues, and the people who keep your business moving. No missed messages. No double-bookings. Just a calmer way to run your day.</p>
+          <div className={styles.heroButtons}><Link className={styles.primaryButton} href="https://system-eta-azure.vercel.app/signup">Get started free <ArrowUpRight size={17} /></Link><Link className={styles.secondaryButton} href="/demo/live">Explore the live demo <ArrowRight size={16} /></Link></div>
+          <div className={styles.heroProof}><div className={styles.proofAvatars}><span>N</span><span>Z</span><span>T</span></div><p><strong>Built for the way real shops work.</strong><br />WhatsApp meets the walk-in queue.</p></div>
+        </div>
+        <ProductPreview />
+      </div>
+      <div className={styles.heroBase}><span>MADE FOR BUSINESSES THAT RUN ON PEOPLE</span><span className={styles.heroBaseRight}><span>01</span> / A BETTER WAY TO BE NEXT</span></div>
+    </section>
+
+    <section className={styles.trustBand} aria-label="Product assurances"><div><MessageCircle /><span><strong>Official WhatsApp API</strong><small>Your business number. No workarounds.</small></span></div><div><ShieldCheck /><span><strong>Bookings that can&apos;t clash</strong><small>Availability enforced as it happens.</small></span></div><div><Users /><span><strong>One shared live queue</strong><small>Online bookings and walk-ins together.</small></span></div><div><Zap /><span><strong>Consent comes first</strong><small>Customer updates are always opt-in.</small></span></div></section>
+
+    <section className={styles.storySection} id="how"><div className={styles.sectionWrap}><div className={styles.sectionIntro}><div><span className={styles.kicker}>A smoother day starts here</span><h2>Two ways in.<br /><em>One way forward.</em></h2></div><p>Customers book on WhatsApp after hours or check in at your door. Your team sees every appointment and walk-in on one live board—ready to keep the day moving.</p></div>
+      <div className={styles.pathGrid}><article className={styles.pathCard}><div className={styles.pathTop}><span className={styles.pathIcon}><MessageCircle size={19} /></span><span>01 / MESSAGE</span></div><h3>Your WhatsApp receptionist never clocks out.</h3><p>Customers see real availability, book appointments, join the queue, and get answers—whenever they reach out.</p><div className={styles.chatSample}><div className={styles.chatTop}><span className={styles.chatAvatar}>M</span><span><strong>Mzido&apos;s Barbershop</strong><small>Business account</small></span><span className={styles.chatOnline} /></div><div className={styles.chatBubble}>Hi! Could I book a haircut for Saturday?<small>9:42 pm</small></div><div className={`${styles.chatBubble} ${styles.chatReply}`}>Of course. I have 10:30 or 11:15 available. Which works for you?<small>9:42 pm</small></div><div className={styles.chatCompose}><span>Message</span><span className={styles.sendIcon}><ArrowUpRight size={14} /></span></div></div></article>
+      <article className={`${styles.pathCard} ${styles.pathCardDark}`}><div className={styles.pathTop}><span className={styles.pathIcon}><Smartphone size={19} /></span><span>02 / WALK IN</span></div><h3>A check-in that takes less time than a hello.</h3><p>A tablet or QR code lets walk-ins join the queue themselves. No clipboard, no bottleneck, no lost place.</p><div className={styles.ticket}><div className={styles.ticketHeading}><span>YOUR QUEUE TICKET</span><span className={styles.ticketLive}><i /> LIVE</span></div><div className={styles.ticketBody}><span className={styles.ticketNo}>Q<span>06</span></span><span className={styles.ticketNow}>YOU&apos;RE IN LINE<small>Estimated wait · 12 min</small></span></div><div className={styles.ticketRule} /><div className={styles.ticketFoot}><span>2 people ahead</span><span>We&apos;ll let you know when it&apos;s your turn</span></div></div></article></div>
+    </div></section>
+
+    <section className={styles.featureSection} id="features"><div className={styles.sectionWrap}><div className={styles.featureIntro}><span className={styles.kicker}>Everything in its right place</span><h2>Less juggling.<br /><em>More running your business.</em></h2><p>A front desk that brings your bookings, queue, team, and customer conversations into one thoughtful system.</p></div><div className={styles.featureGrid}><article className={styles.featureCard}><span className={styles.featureIndex}>01</span><CalendarDays /><h3>Bookings that fit</h3><p>Real staff availability, business hours, booking rules, deposits, and a waitlist that fills cancellations.</p></article><article className={styles.featureCard}><span className={styles.featureIndex}>02</span><Users /><h3>One live queue</h3><p>Appointments and walk-ins together, with wait estimates, a shared board, and a screen for your waiting area.</p></article><article className={styles.featureCard}><span className={styles.featureIndex}>03</span><Sparkles /><h3>People stay in control</h3><p>AI handles the routine. Your staff can step into any conversation with one tap, whenever they need to.</p></article><article className={styles.featureCard}><span className={styles.featureIndex}>04</span><ShieldCheck /><h3>Privacy by design</h3><p>Business data stays separate. Phone numbers are masked on public screens. WhatsApp updates are opt-in.</p></article></div></div></section>
+
+    <section className={styles.industriesSection} id="businesses"><div className={styles.sectionWrap}><div className={styles.industryHead}><div><span className={styles.kicker}>Made for the work you do</span><h2>Good service starts<br /><em>before the hello.</em></h2></div><p>From the first message to the moment a customer walks out, ZozoQueue helps people feel looked after.</p></div><div className={styles.industryList}>{industries.map(([title, text], i) => <article key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{text}</p><ArrowUpRight size={17} /></article>)}</div></div></section>
+
+    <section className={styles.securitySection}><div className={styles.securityInner}><div className={styles.securitySeal}><ShieldCheck size={28} /><span>BUILT WITH CARE</span></div><div><span className={styles.kicker}>Trust is part of the product</span><h2>Your customers&apos; details deserve to be treated like they matter.</h2><p>Each business&apos;s bookings, queue, customers, and messages are isolated. Public displays mask phone numbers, and every customer chooses whether they want WhatsApp updates.</p><Link href="/#faq">More about privacy <ArrowRight size={15} /></Link></div></div></section>
+
+    <section className={styles.faqSection} id="faq"><div className={styles.faqWrap}><div className={styles.faqIntro}><span className={styles.kicker}>A few good questions</span><h2>Before the first<br /><em>customer joins.</em></h2><p>Still wondering if it fits your shop? Let&apos;s talk it through.</p><a href="mailto:hello@ndithini.com">hello@ndithini.com <ArrowUpRight size={14} /></a></div><div className={styles.faqList}>{faqs.map(([q, a]) => <details key={q} className={styles.faqItem}><summary>{q}<span>+</span></summary><p>{a}</p></details>)}</div></div></section>
+
+    <section className={styles.ctaSection}><div className={styles.ctaOrnament} aria-hidden="true">z</div><span className={styles.kicker}>YOUR NEXT CUSTOMER IS ALREADY OUT THERE</span><h2>Let&apos;s make their<br />next visit <em>effortless.</em></h2><p>See ZozoQueue running on your own services, hours, and customer journey.</p><div className={styles.ctaButtons}><a href="mailto:hello@ndithini.com?subject=Book%20a%20ZozoQueue%20demo" className={styles.ctaPrimary}>Book a personal demo <ArrowUpRight size={16} /></a><Link className={styles.ctaSecondary} href="https://system-eta-azure.vercel.app/signup">Try it free</Link></div></section>
+
+    <SiteFooter />
+  </main>
+}
+
+export default LandingPage
