@@ -1,6 +1,6 @@
 .pricingPage {
-  --pricing-accent: #c47b32;
-  --pricing-accent-soft: #f4e9dc;
+  --pricing-accent: #126849;
+  --pricing-accent-soft: #e9f3e5;
 }
 
 .pricingNav {
@@ -85,8 +85,8 @@
   overflow: hidden;
   padding-top: clamp(3.5rem, 6vw, 5.5rem) !important;
   background:
-    radial-gradient(ellipse at 90% 10%, rgba(196, 123, 50, 0.12), transparent 34rem),
-    linear-gradient(180deg, #fbf8f2 0%, var(--qless-paper) 100%);
+    radial-gradient(ellipse at 90% 10%, rgba(195, 229, 187, 0.35), transparent 34rem),
+    linear-gradient(180deg, #f0f4ed 0%, var(--qless-paper) 100%);
 }
 
 .introCopy {
@@ -124,92 +124,7 @@
 }
 
 .pricingPlans > div {
-  margin-top: 0;
-  align-items: stretch;
-  gap: 1.15rem;
-}
-
-.pricingPlans > div > div {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: clamp(1.35rem, 2.8vw, 2rem);
-  border: 1px solid rgba(31, 41, 51, 0.12);
-  border-radius: 1.25rem;
-  background: rgba(255, 255, 255, 0.74);
-  box-shadow: 0 12px 32px rgba(27, 36, 42, 0.045);
-  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
-}
-
-.pricingPlans > div > div:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 20px 40px rgba(27, 36, 42, 0.09);
-}
-
-.pricingPlans > div > div:nth-child(2) {
-  border: 1.5px solid var(--pricing-accent);
-  background: linear-gradient(160deg, #fffaf4 0%, #fff 70%);
-  box-shadow: 0 18px 42px rgba(150, 86, 27, 0.12);
-}
-
-.pricingPlans > div > div > p:first-child {
-  margin-bottom: 0.55rem;
-  color: var(--pricing-accent);
-  font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.pricingPlans > div > div > p:nth-child(2) {
-  margin-bottom: 0.35rem;
-  font-size: clamp(2rem, 3.3vw, 2.65rem);
-  letter-spacing: -0.055em;
-}
-
-.pricingPlans > div > div > p:nth-child(3) {
-  min-height: 2.7em;
-  margin-bottom: 1.2rem;
-  line-height: 1.55;
-}
-
-.pricingPlans > div > div h3 {
-  min-height: 2.5em;
-  margin-bottom: 1.1rem;
-  font-size: 1rem;
-  font-weight: 600;
-  line-height: 1.45;
-}
-
-.pricingPlans > div > div ul {
-  flex: 1;
-  margin-bottom: 1.5rem;
-}
-
-.pricingPlans > div > div li {
-  padding: 0.7rem 0;
-  border-color: rgba(31, 41, 51, 0.09);
-  font-size: 0.9rem;
-  line-height: 1.45;
-}
-
-.pricingPlans > div > div > a {
-  display: inline-flex;
-  justify-content: center;
-  width: 100%;
-  margin-top: auto;
-  padding: 0.9rem 1rem;
-  border-radius: 0.75rem;
-  font-weight: 700;
-  text-align: center;
-  text-decoration: none;
-  transition: filter 160ms ease, transform 160ms ease;
-}
-
-.pricingPlans > div > div > a:hover {
-  filter: brightness(0.96);
-  transform: translateY(-1px);
+  margin-top: 0; /* spacing comes from .pricingPlans above */
 }
 
 .calculatorPanel {
@@ -242,7 +157,7 @@
 }
 
 .calculatorPanel input:focus-visible {
-  outline: 3px solid rgba(196, 123, 50, 0.24);
+  outline: 3px solid rgba(18, 104, 73, 0.24);
   outline-offset: 2px;
 }
 
@@ -285,10 +200,6 @@
 }
 
 @media (max-width: 900px) {
-  .pricingPlans > div > div:nth-child(2) {
-    transform: none;
-  }
-
   .billSection :global(.flowSteps) {
     grid-template-columns: 1fr;
   }
@@ -311,19 +222,8 @@
     font-size: clamp(2.5rem, 12vw, 3.5rem);
   }
 
-  .pricingPlans > div > div h3,
-  .pricingPlans > div > div > p:nth-child(3) {
-    min-height: 0;
-  }
-
   .calculatorPanel {
     padding: 1rem;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pricingPlans > div > div,
-  .pricingPlans > div > div > a {
-    transition: none;
-  }
-}
