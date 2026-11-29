@@ -6,7 +6,6 @@ import {
   CalendarDays,
   Check,
   Clock3,
-  Menu,
   MessageCircle,
   ShieldCheck,
   Smartphone,
@@ -16,6 +15,7 @@ import {
 } from "lucide-react"
 import styles from "./landing.module.css"
 import { SiteFooter } from "./demo/SiteFooter"
+import { SiteNav } from "./demo/SiteNav"
 
 const industries = [
   ["Barbershops & salons", "Saturday slots on WhatsApp. Walk-ins on a ticket. One list, no clashes."],
@@ -32,23 +32,6 @@ const faqs = [
   ["Can I take a deposit?", "Yes. On the Business plan, connect a supported payment provider and choose whether to collect a deposit, full payment, or payment after the service."],
   ["Do I get a website for my business?", "Yes. The Business plan includes a branded booking and queue page with your services, prices, opening hours, and live booking links. Publish it on a free address or your own domain."],
 ]
-
-function Brand() {
-  return <Link className={styles.brand} href="#top" aria-label="ZozoQueue home"><span className={styles.brandMark}><span /><span /><span /></span><span>zozo<span className={styles.brandLight}>queue</span></span></Link>
-}
-
-function Header() {
-  return <header className={styles.header}>
-    <div className={styles.headerInner}>
-      <Brand />
-      <nav className={styles.nav} aria-label="Main navigation">
-        <Link href="/demo/how-it-works">How it works</Link><a href="#features">Features</a><a href="#businesses">For businesses</a><a href="#faq">FAQ</a><Link href="/demo/docs">Docs</Link>
-      </nav>
-      <div className={styles.headerActions}><Link className={styles.login} href="https://system-eta-azure.vercel.app/login">Sign in</Link><Link className={styles.navCta} href="https://system-eta-azure.vercel.app/signup">Try it free <ArrowUpRight size={15} /></Link></div>
-      <details className={styles.mobileMenu}><summary aria-label="Open navigation"><Menu size={22} /></summary><nav aria-label="Mobile navigation"><Link href="/demo/how-it-works">How it works</Link><a href="#features">Features</a><a href="#businesses">For businesses</a><a href="#faq">FAQ</a><Link href="/demo/docs">Docs</Link><Link href="https://system-eta-azure.vercel.app/login">Sign in</Link><Link href="https://system-eta-azure.vercel.app/signup">Try it free</Link></nav></details>
-    </div>
-  </header>
-}
 
 function ProductPreview() {
   return <div className={styles.visual} aria-label="ZozoQueue live queue dashboard preview">
@@ -71,7 +54,7 @@ function ProductPreview() {
 
 function LandingPage() {
   return <main id="top" className={styles.page}>
-    <Header />
+    <SiteNav current="home" />
     <section className={styles.hero}>
       <div className={styles.heroInner}>
         <div className={styles.heroCopy}>
