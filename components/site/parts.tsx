@@ -45,7 +45,7 @@ export function SiteFooter({ site, className = "" }: { site: PublishedSite; clas
   return (
     <footer className={`mt-14 flex flex-wrap items-center justify-between gap-2 text-xs ${className}`}>
       <span>© {new Date().getFullYear()} {site.name}</span>
-      {!site.removePoweredBy && <span>Powered by ZozoWeb</span>}
+      {!site.removePoweredBy && <span>Powered by ZozoQueue</span>}
     </footer>
   )
 }
