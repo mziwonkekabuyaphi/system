@@ -82,7 +82,7 @@ export interface PublishedSite {
   canQueue: boolean
   /** The one address search engines should index: the shop's own domain if it has one, else its free address. */
   canonicalHost: string | null
-  /** Hide the "Powered by ZozoWeb" footer: the owner turned it off in Branding AND the plan still includes remove_powered_by. */
+  /** Hide the "Powered by ZozoQueue" footer: the owner turned it off in Branding AND the plan still includes remove_powered_by. */
   removePoweredBy: boolean
   /** orders: live catalogue grouped by category (active, available, in stock). */
   catalogue: SiteCatalogueGroup[]
