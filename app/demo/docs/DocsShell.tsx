@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import styles from "./docs.module.css";
 import { SiteFooter } from "../SiteFooter";
+import { SiteNav } from "../SiteNav";
 
 // Shared by every docs page: top bar, left-hand topic list, closing help strip.
 export const SIGN_UP_URL = "https://system-eta-azure.vercel.app/signup";
@@ -36,24 +37,7 @@ export const TOC = [
 export function DocsShell({ current, hero, children }: { current?: string; hero?: ReactNode; children: ReactNode }) {
   return (
     <div className={styles.page}>
-      <header className={styles.siteNav}>
-        <div className={styles.siteNavInner}>
-          <a className={styles.brand} href="/" aria-label="ZozoQueue home">
-            <span className={styles.brandMark} aria-hidden="true"><span /><span /><span /></span>
-            <span>zozo<span className={styles.brandLight}>queue</span></span>
-          </a>
-          <nav className={styles.primaryNav} aria-label="Main navigation">
-            <a href="/">Overview</a>
-            <a href="/demo/how-it-works">How it works</a>
-            <a href="/demo/live">Live demo</a>
-            <a href="/demo/docs" aria-current="page">Docs</a>
-          </nav>
-          <div className={styles.navActions}>
-            <a className={styles.signIn} href="https://system-eta-azure.vercel.app/login">Sign in</a>
-            <a className={styles.navCta} href={SIGN_UP_URL}>Try it free</a>
-          </div>
-        </div>
-      </header>
+      <SiteNav current="docs" />
       {hero}
 
       <div className={styles.wrapWide}>
