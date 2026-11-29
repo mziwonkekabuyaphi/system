@@ -82,6 +82,8 @@ export interface PublishedSite {
   canQueue: boolean
   /** The one address search engines should index: the shop's own domain if it has one, else its free address. */
   canonicalHost: string | null
+  /** Hide the "Powered by ZozoWeb" footer: the owner turned it off in Branding AND the plan still includes remove_powered_by. */
+  removePoweredBy: boolean
   /** orders: live catalogue grouped by category (active, available, in stock). */
   catalogue: SiteCatalogueGroup[]
   /** orders: active delivery areas with fees, only when delivery is on. */
@@ -257,12 +259,15 @@ type TenantRef = { id: string; name: string; slug: string }
 async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawContent: unknown): Promise<PublishedSite> {
   const tenantId = tenant.id
   const [brandingRes, settingsRes] = await Promise.all([
-    db.from("tenant_branding").select("display_name, logo_url, primary_color").eq("tenant_id", tenantId).maybeSingle(),
+    db.from("tenant_branding").select("display_name, logo_url, primary_color, remove_powered_by").eq("tenant_id", tenantId).maybeSingle(),
     db.from("tenant_settings").select("currency, timezone").eq("tenant_id", tenantId).maybeSingle(),
   ])
 
   const name = (brandingRes.data?.display_name as string | null)?.trim() || tenant.name
   const primary = brandingRes.data?.primary_color as string | null
+  // Same rule as the kiosk: the switch must be on AND the plan must still include the module (a tenant that
+  // downgrades gets the label back). isModuleEnabled fails closed, which here means the label stays.
+  const removePoweredBy = brandingRes.data?.remove_powered_by === true && (await isModuleEnabled(tenantId, "remove_powered_by"))
   const shisha = template === "shisha" ? await loadShisha(db, tenantId) : { menu: [], areas: [] }
   const ev =
     template === "events"
@@ -290,6 +295,7 @@ async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawC
     timezone: safeTimezone(settingsRes.data?.timezone as string | null),
     content: sanitizeContent(rawContent, name, template),
     canonicalHost: null,
+    removePoweredBy,
     ...shisha,
     ...ev,
     businessHours: [],
