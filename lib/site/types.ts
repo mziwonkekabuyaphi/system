@@ -17,6 +17,38 @@ export const isTemplate = (v: unknown): v is SiteTemplate => v === "shisha" || v
 
 export interface SiteHour { label: string; value: string }
 
+/** Look of the Booking & Queue page. Colours for the accent still come from Branding. */
+export type SiteTheme = "warm" | "light" | "dark"
+export const THEMES: { id: SiteTheme; label: string; hint: string }[] = [
+  { id: "warm", label: "Warm cream", hint: "Soft, friendly, salon-style" },
+  { id: "light", label: "Clean white", hint: "Crisp and modern" },
+  { id: "dark", label: "Midnight", hint: "Dark and premium" },
+]
+export const isTheme = (v: unknown): v is SiteTheme => v === "warm" || v === "light" || v === "dark"
+
+export interface SiteOffer { title: string; text: string; code: string }
+export interface SiteHighlight { title: string; text: string }
+export interface SiteTeamMember { name: string; role: string; photoUrl: string }
+export interface SiteTestimonial { name: string; quote: string; rating: number }
+export interface SiteFaq { q: string; a: string }
+export interface SiteSocial { instagram: string; facebook: string; tiktok: string; x: string; website: string }
+export type SocialKind = keyof SiteSocial
+export const SOCIAL_KINDS: { key: SocialKind; label: string; placeholder: string }[] = [
+  { key: "instagram", label: "Instagram", placeholder: "@yourshop or https://instagram.com/yourshop" },
+  { key: "facebook", label: "Facebook", placeholder: "https://facebook.com/yourshop" },
+  { key: "tiktok", label: "TikTok", placeholder: "@yourshop" },
+  { key: "x", label: "X (Twitter)", placeholder: "@yourshop" },
+  { key: "website", label: "Other website", placeholder: "https://yourshop.co.za" },
+]
+
+/** Every on/off switch on the page. New ones default to OFF so already-published pages don't change. */
+export const SHOW_KEYS = [
+  "menu", "areas", "hours", "gallery", "contact", "events", "packages", "services",
+  "offer", "highlights", "howItWorks", "team", "testimonials", "faqs", "social", "map",
+  "openNow", "queueStatus", "serviceButtons",
+] as const
+export type ShowKey = (typeof SHOW_KEYS)[number]
+
 export interface SiteContent {
   headline: string
   subheadline: string
@@ -29,12 +61,24 @@ export interface SiteContent {
   whatsappMessage: string
   hours: SiteHour[]
   gallery: string[]
-  show: { menu: boolean; areas: boolean; hours: boolean; gallery: boolean; contact: boolean; events: boolean; packages: boolean; services: boolean }
+  /** Booking & Queue page only. */
+  theme: SiteTheme
+  offer: SiteOffer
+  highlights: SiteHighlight[]
+  team: SiteTeamMember[]
+  testimonials: SiteTestimonial[]
+  faqs: SiteFaq[]
+  social: SiteSocial
+  show: Record<ShowKey, boolean>
 }
 
 export const DEFAULT_ACCENT = "#F59E0B"
 const MAX_HOURS = 7
 const MAX_GALLERY = 8
+export const MAX_HIGHLIGHTS = 4
+export const MAX_TEAM = 6
+export const MAX_TESTIMONIALS = 6
+export const MAX_FAQS = 8
 
 export function defaultContent(shopName: string, template: SiteTemplate = "shisha"): SiteContent {
   const events = template === "events"
@@ -54,8 +98,24 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
       { label: "Sunday", value: "Closed" },
     ],
     gallery: [],
-    show: { menu: true, areas: true, hours: true, gallery: false, contact: true, events: true, packages: true, services: true },
+    theme: "warm",
+    offer: { title: "", text: "", code: "" },
+    highlights: [],
+    team: [],
+    testimonials: [],
+    faqs: [],
+    social: { instagram: "", facebook: "", tiktok: "", x: "", website: "" },
+    show: {
+      menu: true, areas: true, hours: true, gallery: false, contact: true, events: true, packages: true, services: true,
+      offer: false, highlights: false, howItWorks: false, team: false, testimonials: false, faqs: false, social: false, map: false,
+      openNow: false, queueStatus: false, serviceButtons: false,
+    },
   }
+}
+
+/** Every uploaded photo this content uses (so cleanup never deletes one that's still in use). */
+export function contentImages(c: SiteContent): string[] {
+  return [c.heroImageUrl, ...c.gallery, ...c.team.map((m) => m.photoUrl)].filter(Boolean)
 }
 
 /** wa.me link with a pre-filled message, or null when the shop has no WhatsApp number. */
@@ -84,11 +144,38 @@ export function cleanWhatsApp(v: unknown): string {
   return d.length >= 8 && d.length <= 15 ? d : ""
 }
 
+const HANDLE = /^@?[A-Za-z0-9._]{1,30}$/
+
+/** "@handle" or a full https link. Anything else becomes "". */
+export function cleanSocial(kind: SocialKind, v: unknown): string {
+  const s = text(v, 200)
+  if (!s) return ""
+  if (kind !== "website" && HANDLE.test(s)) {
+    const h = s.replace(/^@/, "")
+    return { instagram: `https://instagram.com/${h}`, facebook: `https://facebook.com/${h}`, tiktok: `https://www.tiktok.com/@${h}`, x: `https://x.com/${h}` }[kind]
+  }
+  const withProto = /^https?:\/\//i.test(s) ? s : /^[\w-]+(\.[\w-]+)+(\/|$)/.test(s) ? `https://${s}` : s
+  return cleanUrl(withProto)
+}
+
+/** Keeps at most `max` rows, each cleaned by `pick`; rows `pick` rejects (returns null) are dropped. */
+function rows<T>(v: unknown, max: number, fallback: T[], pick: (r: Record<string, unknown>) => T | null): T[] {
+  if (!Array.isArray(v)) return fallback
+  const out: T[] = []
+  for (const item of v.slice(0, max)) {
+    const picked = item && typeof item === "object" ? pick(item as Record<string, unknown>) : null
+    if (picked) out.push(picked)
+  }
+  return out
+}
+
 export function sanitizeContent(raw: unknown, shopName: string, template: SiteTemplate = "shisha"): SiteContent {
   const base = defaultContent(shopName, template)
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>
   const show = (r.show && typeof r.show === "object" ? r.show : {}) as Record<string, unknown>
-  const flag = (k: keyof SiteContent["show"]) => (typeof show[k] === "boolean" ? (show[k] as boolean) : base.show[k])
+  const flag = (k: ShowKey) => (typeof show[k] === "boolean" ? (show[k] as boolean) : base.show[k])
+  const social = (r.social && typeof r.social === "object" ? r.social : {}) as Record<string, unknown>
+  const offer = (r.offer && typeof r.offer === "object" ? r.offer : {}) as Record<string, unknown>
 
   const hours = Array.isArray(r.hours)
     ? r.hours
@@ -109,6 +196,27 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
     whatsappMessage: text(r.whatsappMessage, 200),
     hours,
     gallery,
-    show: { menu: flag("menu"), areas: flag("areas"), hours: flag("hours"), gallery: flag("gallery"), contact: flag("contact"), events: flag("events"), packages: flag("packages"), services: flag("services") },
+    theme: isTheme(r.theme) ? r.theme : base.theme,
+    offer: { title: text(offer.title, 60), text: text(offer.text, 160), code: text(offer.code, 20) },
+    highlights: rows(r.highlights, MAX_HIGHLIGHTS, base.highlights, (h) => {
+      const title = text(h.title, 40)
+      return title ? { title, text: text(h.text, 120) } : null
+    }),
+    team: rows(r.team, MAX_TEAM, base.team, (m) => {
+      const name = text(m.name, 40)
+      return name ? { name, role: text(m.role, 40), photoUrl: cleanUrl(m.photoUrl) } : null
+    }),
+    testimonials: rows(r.testimonials, MAX_TESTIMONIALS, base.testimonials, (t) => {
+      const quote = text(t.quote, 240)
+      const rating = Math.round(Number(t.rating))
+      return quote ? { quote, name: text(t.name, 40), rating: rating >= 1 && rating <= 5 ? rating : 5 } : null
+    }),
+    faqs: rows(r.faqs, MAX_FAQS, base.faqs, (f) => {
+      const q = text(f.q, 120)
+      const a = text(f.a, 400)
+      return q ? { q, a } : null  // an unanswered question is kept for editing; the public page only shows answered ones
+    }),
+    social: { instagram: cleanSocial("instagram", social.instagram), facebook: cleanSocial("facebook", social.facebook), tiktok: cleanSocial("tiktok", social.tiktok), x: cleanSocial("x", social.x), website: cleanSocial("website", social.website) },
+    show: Object.fromEntries(SHOW_KEYS.map((k) => [k, flag(k)])) as Record<ShowKey, boolean>,
   }
 }
