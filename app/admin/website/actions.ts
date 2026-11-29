@@ -13,6 +13,9 @@
 
 import { revalidatePath } from "next/cache"
 
+import { AiUnavailableError } from "@/lib/ai/gateway"
+import { COPY_LANGUAGES, COPY_TONES, writeWebsiteCopy, type CopyLanguage, type CopyTone, type WebsiteCopy } from "@/lib/site/copy"
+import { loadSiteFacts } from "@/lib/site/load-site"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
@@ -146,10 +149,10 @@ export async function unpublishWebsite(): Promise<{ ok: true; state: WebsiteStat
 // ---------------------------------------------------------------------------
 // Photos. The browser never gets storage access: the upload runs here on the service role, only after
 // the owner's permission + module are checked, and always under {tenant_id}/ so shops can't touch each
-// other's files. The bucket (site-images) has no write policies at all. Unused photos are cleaned up on Publish.
+// other's files. The bucket (site-assets) has no write policies at all. Unused photos are cleaned up on Publish.
 // ---------------------------------------------------------------------------
 
-const BUCKET = "site-images"
+const BUCKET = "site-assets"
 const MAX_BYTES = 3 * 1024 * 1024
 const MAX_FILES_PER_TENANT = 40
 const TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" }
