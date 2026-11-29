@@ -264,9 +264,9 @@ const SETTINGS_NAV: Array<{
       },
       {
         id: "website",
-        label: "Website",
-        title: "Website",
-        description: "Your public landing page: words, sections and publishing.",
+        label: "Landing Page",
+        title: "Landing Page",
+        description: "Your public page: look, words, sections and publishing.",
         anyOf: ["web"],
       },
       {
