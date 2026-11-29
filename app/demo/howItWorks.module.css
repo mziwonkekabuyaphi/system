@@ -123,7 +123,7 @@
   overflow: hidden;
   padding: 1em;
   border-radius: 11px;
-  background: #faf7f0;
+  background: var(--qless-paper, #f7f8f4);
   color: #1d2430;
   font-size: 13px;
 }
@@ -146,7 +146,7 @@
   padding: 1em 1.1em;
   border: 1px solid var(--qless-line, #e3ded2);
   border-radius: 14px;
-  background: #faf7f0;
+  background: var(--qless-paper, #f7f8f4);
 }
 .cardTitle { font-size: 0.8em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #7a7466; }
 .check { display: grid; grid-template-columns: 1.6em 4.2em 1fr; align-items: center; gap: 0.4em; padding: 0.55em 0.6em; border-radius: 0.6em; background: #ffffff; border: 1px solid #e8e3d6; }

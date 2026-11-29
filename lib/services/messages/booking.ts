@@ -25,7 +25,7 @@
  *
  * ADDED: bookingAlreadyHasUpcomingMessage(), for booking.ts's
  * BOOKING_ALREADY_HAS_UPCOMING case — the database trigger allows one
- * upcoming booking per customer, so a second attempt is refused. An
+ * upcoming booking per customer, so a second attempt is refused.. An
  * expected business rule, not an error, hence its own copy rather than
  * bookingErrorMessage()'s generic "something went wrong".
  */
