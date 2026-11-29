@@ -11,7 +11,6 @@
 
 import { useEffect, useRef, useState } from "react"
 import styles from "./demo.module.css"
-import { Logo } from "@/components/Logo"
 
 const SIGN_IN_URL = "https://system-eta-azure.vercel.app/login"
 const SIGN_UP_URL = "https://system-eta-azure.vercel.app/signup"
@@ -68,7 +67,7 @@ export function SiteNav({ current }: { current: SiteNavPage }) {
       <div className={`${styles.siteNavInner} ${styles.siteNavInnerBar}`}>
         <div className={styles.siteNavLeft}>
           <a className={styles.siteNavBrand} href="/" aria-label="ZozoQueue home">
-            <Logo size={28} />
+            <span className={styles.siteNavMark} aria-hidden="true"><span /><span /><span /></span>
             <span>zozo<span className={styles.brandLight}>queue</span></span>
           </a>
           <div

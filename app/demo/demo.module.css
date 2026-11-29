@@ -186,19 +186,36 @@
 }
 
 .siteNavBrand {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  font-family: var(--qless-font-body), -apple-system, sans-serif;
-  font-size: clamp(1.4rem, 2.4vw, 1.75rem);
+  gap: 10px;
+  flex: 0 0 auto;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 19px;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -1px;
   line-height: 1;
+  white-space: nowrap;
   color: var(--qless-ink);
   text-decoration: none;
 }
-.siteNavBrand svg { color: var(--qless-green); flex: none; }
-.siteNavBrand .brandLight { color: var(--qless-ink-soft); font-weight: 500; }
+.siteNavBrand .brandLight { color: #64746c; font-weight: 500; }
+
+/* The three green strokes. Same size and shape as the landing page (app/page.tsx) and the docs header. */
+.siteNavMark {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  transform: skewY(-25deg);
+}
+.siteNavMark span { display: block; height: 5px; border-radius: 4px; background: var(--qless-green); }
+.siteNavMark span:nth-child(1) { width: 13px; margin-left: 7px; }
+.siteNavMark span:nth-child(2) { width: 21px; }
+.siteNavMark span:nth-child(3) { width: 16px; margin-left: 5px; }
 
 /* Left side of the bar: zozoQ name, then the page links right next to it. */
 .siteNavLeft {
