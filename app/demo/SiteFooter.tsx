@@ -1,0 +1,24 @@
+import styles from "./siteFooter.module.css"
+
+export function SiteFooter() {
+  return (
+    <footer className={styles.footer}>
+      <div className={styles.inner}>
+        <div className={styles.top}>
+          <div className={styles.brandBlock}>
+            <a className={styles.brand} href="/" aria-label="ZozoQueue home">
+              <span className={styles.mark} aria-hidden="true"><i /><i /><i /></span>
+              <span>zozo<span className={styles.light}>queue</span></span>
+            </a>
+            <p>WhatsApp and kiosk booking for businesses that never stop.</p>
+          </div>
+          <nav className={styles.links} aria-label="Explore ZozoQueue">
+            <div><h2>Explore</h2><a href="/">Overview</a><a href="/demo/how-it-works">How it works</a><a href="/demo/live">Live demo</a><a href="/demo/docs">Docs</a><a href="/demo/pricing">Pricing</a></div>
+            <div><h2>Get started</h2><a href="https://system-eta-azure.vercel.app/login">Sign in</a><a href="https://system-eta-azure.vercel.app/signup">Try it free</a><a href="mailto:hello@ndithini.com">Book a demo</a><a href="mailto:hello@ndithini.com">hello@ndithini.com</a></div>
+          </nav>
+        </div>
+        <div className={styles.bottom}><span>© {new Date().getFullYear()} Ndithini. All rights reserved.</span><span>A Ndithini product</span></div>
+      </div>
+    </footer>
+  )
+}

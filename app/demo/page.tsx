@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import "../auth/theme.css"; // reuse the same --qless-* tokens as login/signup
 import styles from "./demo.module.css";
-import { Logo } from "@/components/Logo";
-import { SiteNav } from "./SiteNav";
+import { SiteNav } from "./SiteNav"
+import { SiteFooter } from "./SiteFooter";
 import { QueueScenes } from "./QueueScenes";
 import { StoryScene } from "./StoryScene";
 import { ContactForm } from "./ContactForm";
@@ -19,8 +19,6 @@ export const metadata = {
 // was moved out of this page: see PlansSection.tsx.
 export const revalidate = 300;
 
-const SIGN_IN_URL = "https://system-eta-azure.vercel.app/login";
-const SIGN_UP_URL = "https://system-eta-azure.vercel.app/signup";
 /** The full pricing page. Change this if your landing page doesn't live at /demo. */
 const PRICING_URL = "/demo/pricing";
 /** The "How it works" page: a day in the shop, how it works, and what's included. */
@@ -29,8 +27,6 @@ const HOW_URL = "/demo/how-it-works";
 const DEMO_URL = "/demo/live";
 const CONTACT_EMAIL = "hello@ndithini.com";
 /** Legal pages. Leave empty until the pages exist: the footer only shows a link when it is set. */
-const PRIVACY_URL = "";
-const TERMS_URL = "";
 
 // ---------------------------------------------------------------------------
 // Copy lives in these lists so it can be edited without touching the layout.
@@ -411,10 +407,20 @@ export default async function DemoPage() {
               ahead people can book, cancellation and rescheduling cut-offs, and limits per customer.
             </Faq>
             <Faq q="Do I get a website or landing page for my business?">
-              Yes. Every Business plan shop gets a Booking and Queue landing page. It shows your headline, photos, services
-              with prices and opening hours, and has Book now and Join the queue buttons that open your real booking page.
-              You preview it, publish it when you are happy, and it goes live on a free address or on your own domain.
-              The services, prices and hours come from your own setup, so the page can&rsquo;t go out of date.
+              Yes. The Business plan includes a mobile-friendly Booking and Queue website with your words and photos,
+              services, prices, opening hours and optional WhatsApp contact. Preview it before publishing on a free
+              yourshop.zozoweb.co.za address; an own domain needs the Custom domain module. Services, prices and hours
+              refresh from your shop settings about every five minutes. The page doesn&rsquo;t show a live queue count, and
+              visitors keep seeing your normal booking page until you publish.
+            </Faq>
+            <Faq q="Can my staff use WhatsApp too?">
+              Yes, when your shop is connected to WhatsApp. Add a staff member&rsquo;s number and they can message your shop
+              to see their shifts, ask a colleague to swap, and get shift and pay alerts. Every plan includes staff and the
+              PIN-pad clock-in tablet. Rotas, swaps, payroll and the staff bot come with Growth and Business.
+            </Faq>
+            <Faq q="Can I run more than one branch?">
+              Yes, on the Business plan. Add each branch under Locations. Every branch has its own queue, bookings, staff and
+              opening hours, and its own kiosk and waiting-area screen links. A shop with one location sees no change.
             </Faq>
             <Faq q="Can I use my own web address?">
               Yes, on the Business plan. Connect a domain like book.yourshop.com from Settings. You add the DNS records we show you, we check
@@ -425,6 +431,14 @@ export default async function DemoPage() {
               Yes, on the Business plan. Add your own API key from Claude (Anthropic) or OpenAI in your dashboard, switch the AI on and set a
               monthly spending limit. You pay your AI provider directly, you can see what it used, and if the AI is off or
               paused at your limit, customers get the standard menu instead.
+            </Faq>
+            <Faq q="Do I have to use WhatsApp?">
+              No. WhatsApp is optional. If you would rather not use it, the kiosk, the web booking link and the waiting-area
+              screen all work without it, and you can connect a number later.
+            </Faq>
+            <Faq q="Do you see my Facebook password when I connect WhatsApp?">
+              No. You connect your own number by signing in on Meta&rsquo;s own pop-up, so your password goes to Meta and
+              never to us. Only the business owner can connect it.
             </Faq>
             <Faq q="Who pays for the WhatsApp messages?">
               You do. You connect your own WhatsApp business number through Meta&rsquo;s sign-in pop-up, and Meta bills you
@@ -475,46 +489,7 @@ export default async function DemoPage() {
         </div>
       </section>
 
-      <footer className={styles.siteFooter}>
-        <div className={styles.wrapWide}>
-          <div className={styles.footerGrid}>
-            <div className={styles.footerBrandCol}>
-              <span className={styles.footerBrand}>
-                <Logo size={32} />
-                ZozoQueue
-              </span>
-              <p>WhatsApp &amp; kiosk booking and queueing for shops that never close their door.</p>
-            </div>
-            <nav aria-label="Product" className={styles.footerCol}>
-              <h4>Product</h4>
-              <a href={HOW_URL}>How it works</a>
-              <a href={DEMO_URL}>Live demo</a>
-              <a href={PRICING_URL}>Pricing</a>
-              <a href="#security">Security &amp; privacy</a>
-              <a href="#faq">FAQ</a>
-            </nav>
-            <nav aria-label="Account" className={styles.footerCol}>
-              <h4>Account</h4>
-              <a href={SIGN_IN_URL}>Sign in</a>
-              <a href={SIGN_UP_URL}>Try for free</a>
-            </nav>
-            <div className={styles.footerCol}>
-              <h4>Contact</h4>
-              <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-              <span>A Ndithini product</span>
-            </div>
-          </div>
-          <div className={styles.footerBase}>
-            <span>© {new Date().getFullYear()} Ndithini. All rights reserved.</span>
-            {(PRIVACY_URL || TERMS_URL) && (
-              <span className={styles.footerLegal}>
-                {PRIVACY_URL && <a href={PRIVACY_URL}>Privacy policy</a>}
-                {TERMS_URL && <a href={TERMS_URL}>Terms of service</a>}
-              </span>
-            )}
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
