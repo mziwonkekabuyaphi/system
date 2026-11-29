@@ -233,7 +233,7 @@ export function BookingRulesDrawer({
               Discard
             </button>
             <button type="button" className={DRAWER_BTN_PRIMARY} disabled={!canSave} onClick={() => void save()}>
-              {saving ? "Saving…" : "Save changes"}
+              {saving ? "Saving…." : "Save changes"}
             </button>
           </div>
         </div>
