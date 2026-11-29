@@ -17,7 +17,7 @@ const SIGN_IN_URL = "https://system-eta-azure.vercel.app/login"
 const SIGN_UP_URL = "https://system-eta-azure.vercel.app/signup"
 
 const LINKS = [
-  { key: "home", label: "Overview", href: "/demo" },
+  { key: "home", label: "Overview", href: "/" },
   { key: "how", label: "How it works", href: "/demo/how-it-works" },
   { key: "demo", label: "Demo", href: "/demo/live" },
   { key: "docs", label: "Docs", href: "/demo/docs" },
@@ -67,9 +67,9 @@ export function SiteNav({ current }: { current: SiteNavPage }) {
     <nav ref={navRef} className={`${styles.siteNav} ${styles.siteNavBar}`} aria-label="Main">
       <div className={`${styles.siteNavInner} ${styles.siteNavInnerBar}`}>
         <div className={styles.siteNavLeft}>
-          <a className={styles.siteNavBrand} href="/demo">
-            <Logo size={40} />
-            zozoQ
+          <a className={styles.siteNavBrand} href="/" aria-label="ZozoQueue home">
+            <Logo size={28} />
+            <span>zozo<span className={styles.brandLight}>queue</span></span>
           </a>
           <div
             id="site-nav-menu"

@@ -14,7 +14,7 @@ export const metadata = {
 
 const SIGN_IN_URL = "https://system-eta-azure.vercel.app/login";
 const SIGN_UP_URL = "https://system-eta-azure.vercel.app/signup";
-const HOME_URL = "/demo";
+const HOME_URL = "/";
 const PRICING_URL = "/demo/pricing";
 const HOW_URL = "/demo/how-it-works";
 const DEMO_URL = "/demo/live";
