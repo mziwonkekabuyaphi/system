@@ -16,6 +16,7 @@ import {
 import styles from "./landing.module.css"
 import { SiteFooter } from "./demo/SiteFooter"
 import { SiteNav } from "./demo/SiteNav"
+import { HeroShowcase } from "./demo/HeroShowcase"
 
 const industries = [
   ["Barbershops & salons", "Saturday slots on WhatsApp. Walk-ins on a ticket. One list, no clashes."],
@@ -70,6 +71,8 @@ function LandingPage() {
     </section>
 
     <section className={styles.trustBand} aria-label="Product assurances"><div><MessageCircle /><span><strong>Official WhatsApp API</strong><small>Your business number. No workarounds.</small></span></div><div><ShieldCheck /><span><strong>Bookings that can&apos;t clash</strong><small>Availability enforced as it happens.</small></span></div><div><Users /><span><strong>One shared live queue</strong><small>Online bookings and walk-ins together.</small></span></div><div><Zap /><span><strong>Consent comes first</strong><small>Customer updates are always opt-in.</small></span></div></section>
+
+    <HeroShowcase />
 
     <section className={styles.storySection} id="how"><div className={styles.sectionWrap}><div className={styles.sectionIntro}><div><span className={styles.kicker}>A smoother day starts here</span><h2>Two ways in.<br /><em>One way forward.</em></h2></div><p>Customers book on WhatsApp after hours or check in at your door. Your team sees every appointment and walk-in on one live board—ready to keep the day moving.</p></div>
       <div className={styles.pathGrid}><article className={styles.pathCard}><div className={styles.pathTop}><span className={styles.pathIcon}><MessageCircle size={19} /></span><span>01 / MESSAGE</span></div><h3>Your WhatsApp receptionist never clocks out.</h3><p>Customers see real availability, book appointments, join the queue, and get answers—whenever they reach out.</p><div className={styles.chatSample}><div className={styles.chatTop}><span className={styles.chatAvatar}>M</span><span><strong>Mzido&apos;s Barbershop</strong><small>Business account</small></span><span className={styles.chatOnline} /></div><div className={styles.chatBubble}>Hi! Could I book a haircut for Saturday?<small>9:42 pm</small></div><div className={`${styles.chatBubble} ${styles.chatReply}`}>Of course. I have 10:30 or 11:15 available. Which works for you?<small>9:42 pm</small></div><div className={styles.chatCompose}><span>Message</span><span className={styles.sendIcon}><ArrowUpRight size={14} /></span></div></div></article>
