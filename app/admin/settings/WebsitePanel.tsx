@@ -6,10 +6,11 @@ import { useEffect, useState, useTransition } from "react"
 import { generateWebsiteCopy, getWebsite, getWebsiteStats, publishWebsite, saveWebsiteDraft, unpublishWebsite, uploadSiteImage, type WebsiteState, type WebsiteStats } from "../website/actions"
 import { freeSiteHost } from "@/lib/domains/sites-domain"
 import { TEMPLATES, type SiteContent, type SiteTemplate } from "@/lib/site/types"
+import { BookingSectionsEditor } from "./BookingSectionsEditor"
 import { SettingsCard, inputClass, primaryButtonClass, secondaryButtonClass } from "./ui"
 
 // ---------------------------------------------------------------------------
-// Settings > Website (Shisha template). Edit the words, choose the sections, Publish.
+// Settings > Landing Page. Edit the words, choose the look and sections, Publish.
 // The menu and seating areas are NOT typed here: they come live from Shisha > Flavours and
 // Stations, so the site can't go stale. Every action re-checks permission + module on the server.
 // ---------------------------------------------------------------------------
@@ -57,7 +58,7 @@ export function WebsitePanel() {
   if (error && !state) return <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
   if (!state || !c) return <p className="text-sm text-stone-500">Loading…</p>
   if (state.availableTemplates.length === 0)
-    return <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Turn on Shisha, Events, Booking, Queue or Orders for your business first. Your website is built from that data.</p>
+    return <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Turn on Shisha, Events, Booking, Queue or Orders for your business first. Your landing page is built from that data.</p>
 
   async function addPhotos(files: FileList | null, target: "hero" | "gallery") {
     if (!files || files.length === 0 || !c) return
@@ -84,6 +85,23 @@ export function WebsitePanel() {
       set("gallery", [...c.gallery, ...urls])
     }
     setNote("Photo added. Save the draft or Publish to keep it.")
+  }
+
+  /** One photo for the team editor. Returns its URL, or null after showing the error. */
+  async function uploadOne(file: File): Promise<string | null> {
+    setError(null)
+    setNote(null)
+    setUploading(true)
+    const body = new FormData()
+    body.set("file", file)
+    const r = await uploadSiteImage(body)
+    setUploading(false)
+    if (!r.ok) {
+      setError(r.error)
+      return null
+    }
+    setNote("Photo added. Save the draft or Publish to keep it.")
+    return r.url
   }
 
   function removePhoto(target: "hero" | "gallery", url: string) {
@@ -159,7 +177,7 @@ export function WebsitePanel() {
   return (
     <div className="space-y-6">
       <SettingsCard
-        title="Your website"
+        title="Your landing page"
         description="Visitors see this once you publish. Until then your normal booking page is shown."
         footer={
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -171,13 +189,13 @@ export function WebsitePanel() {
               <button type="button" className={secondaryButtonClass} disabled={pending} onClick={() => run(() => saveWebsiteDraft(c, template), "Draft saved.")}>
                 Save draft
               </button>
-              <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => run(() => publishWebsite(c, template), "Published. Your site is live.")}>
+              <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => run(() => publishWebsite(c, template), "Published. Your landing page is live.")}>
                 {pending ? "Working…" : "Publish"}
               </button>
               {state.isPublished && (
                 <>
-                  <a className={secondaryButtonClass} href={freeHost ? `https://${freeHost}` : `/site/${state.slug}`} target="_blank" rel="noreferrer">View site</a>
-                  <button type="button" className={secondaryButtonClass} disabled={pending} onClick={() => run(unpublishWebsite, "Site switched off.")}>
+                  <a className={secondaryButtonClass} href={freeHost ? `https://${freeHost}` : `/site/${state.slug}`} target="_blank" rel="noreferrer">View page</a>
+                  <button type="button" className={secondaryButtonClass} disabled={pending} onClick={() => run(unpublishWebsite, "Landing page switched off.")}>
                     Unpublish
                   </button>
                 </>
@@ -249,7 +267,7 @@ export function WebsitePanel() {
         <Field label="Anything we should mention? (optional)"><textarea className={inputClass} rows={2} maxLength={300} placeholder="e.g. family run since we opened, live DJ on Fridays" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={primaryButtonClass} disabled={writing || pending || uploading} onClick={() => void writeForMe()}>
-            {writing ? "Writing…" : "Write my website for me"}
+            {writing ? "Writing…" : "Write my page for me"}
           </button>
           {previous && <button type="button" className={secondaryButtonClass} onClick={undoWrite}>Undo</button>}
         </div>
@@ -313,6 +331,8 @@ export function WebsitePanel() {
           </label>
         ))}
       </SettingsCard>
+
+      {template === "booking" && <BookingSectionsEditor c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />}
     </div>
   )
 }
