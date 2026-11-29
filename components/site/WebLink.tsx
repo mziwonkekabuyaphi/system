@@ -10,13 +10,13 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
  * without reading headers (which would stop the page being cached), so the browser decides.
  * Without JavaScript it stays "/web", which is the right link on a shop's own domain.
  */
-export function WebLink({ slug, className, style, children }: { slug: string; className?: string; style?: CSSProperties; children: ReactNode }) {
+export function WebLink({ slug, className, style, children, query }: { slug: string; className?: string; style?: CSSProperties; children: ReactNode; /** e.g. "service=ID&mode=booking": opens the booking page with that service already chosen. */ query?: string }) {
   const [href, setHref] = useState("/web")
   useEffect(() => {
     if (window.location.pathname.startsWith("/site/")) setHref(`/web/${encodeURIComponent(slug)}`)
   }, [slug])
   return (
-    <a href={href} className={className} style={style}>
+    <a href={query ? `${href}?${query}` : href} className={className} style={style}>
       {children}
     </a>
   )
