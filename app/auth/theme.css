@@ -14,11 +14,9 @@
   --qless-success: #3f7a56;
   --qless-focus: #2557a7;
 
-  /* --font-ibm-plex-mono / --font-inter come from next/font/google in app/layout.tsx.
-     Falling back to the old named-font stack in case this file is ever used
-     somewhere those variables aren't applied (e.g. an email template). */
+  /* Shared marketing and product type uses DM Sans; monospace remains for technical data. */
   --qless-font-mono: var(--font-ibm-plex-mono), "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --qless-font-body: var(--font-inter), "Inter", -apple-system, "Segoe UI", sans-serif;
+  --qless-font-body: "DM Sans", -apple-system, "Segoe UI", sans-serif;
 }
 
 .qless-auth-page {

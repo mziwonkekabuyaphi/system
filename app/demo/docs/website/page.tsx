@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import base from "../../demo.module.css"; // FAQ styles
 import styles from "../docs.module.css";
 import { Table } from "../Table";
 import { DocsShell } from "../DocsShell";
@@ -7,7 +6,7 @@ import { DocsShell } from "../DocsShell";
 export const metadata = {
   title: "Your landing page — ZozoQueue docs",
   description:
-    "The Booking and Queue landing page for Business plan shops: pick the template, add your words and photos, preview it and publish it on a free address or your own domain.",
+    "The mobile-friendly Booking and Queue website for Business plan shops: add your words and photos, preview it, then publish on a free ZozoWeb address or with the Custom domain module."
 };
 
 // Checked against Settings > Website (ZozoWeb) and the Booking & Queue template in the product.
@@ -15,7 +14,8 @@ export const metadata = {
 const LIVE = [
   ["Services and prices", "Your real services, with duration and price, from your own setup."],
   ["Opening hours", "Taken from Settings, Business hours."],
-  ["Book now and Join the queue", "Buttons that open your real booking page, so nothing is rebuilt and nothing goes out of date."],
+  ["Book now and Join the queue", "Buttons open your real booking page; each appears only when its module is enabled."],
+  ["WhatsApp contact", "Optional button shown when you add a WhatsApp number, with a message you choose pre-filled."],
   ["Colours and logo", "Taken from your Branding settings."],
 ];
 
@@ -25,12 +25,12 @@ const YOURS = [
   ["Main photo and photo gallery", "PNG, JPG or WEBP, up to 3 MB each, and up to 8 gallery photos."],
   ["Address", "Shown in the Visit section."],
   ["WhatsApp button", "Opens a chat with your number, with a message you choose already filled in."],
-  ["Sections", "Switch services, opening hours, gallery and contact on or off."],
+  ["Sections", "Switch About, services, opening hours, gallery and contact on or off."],
 ];
 
 const STEPS = [
   ["Open Website", "In Settings, open Website. You need the Business plan, and your Booking or Queue setup switched on first, because the page is built from that data."],
-  ["Pick the Booking & Queue template", "Clean and light, with your services, prices, Book now and Join the queue."],
+  ["Pick the Booking & Queue template", "A mobile-friendly page built around your services, prices, Book now and Join the queue."],
   ["Add your words and photos", "Write your headline, an optional About us, and add a main photo and gallery."],
   ["Add your WhatsApp number", "Optional. A Chat on WhatsApp button appears for visitors."],
   ["Preview it", "Check how it looks. A new look only goes live when you publish."],
@@ -38,7 +38,7 @@ const STEPS = [
 ];
 
 const NOTES = [
-  "Your page gets a free address. If you also connect your own domain, the home page of that domain shows your landing page too.",
+  "Your page gets a free yourshop.zozoweb.co.za address. To use your own domain, add the Custom domain module; the free address redirects to your connected domain.",
   "If you switch the page off, your normal booking page is shown again, so nobody’s link breaks.",
   "Publishing keeps the live page separate from your draft, so editing never changes what visitors see until you publish.",
   "The page refreshes itself every few minutes, so new services and changed prices show up soon.",
@@ -48,20 +48,20 @@ const NOTES = [
 const QA = [
   ["Who gets a landing page?", "Every shop on the Business plan."],
   ["Do I have to build the page from scratch?", "No. Pick the template, change the words and photos, and your services, prices and hours fill in by themselves."],
-  ["Can customers still book and join the queue?", "Yes. Book now and Join the queue open your real booking page, with all your booking and queue rules."],
-  ["Can I use my own domain?", "Yes. Connect it under Custom domain. See Your own domain."],
+  ["Can customers still book and join the queue?", "Yes. When those modules are enabled, the buttons open your real booking page with your existing booking and queue rules."],
+  ["Can I use my own domain?", "Yes. Add the Custom domain module, then connect your domain. See Your own domain."],
 ];
 
 function Faq({ q, children }: { q: string; children: ReactNode }) {
   return (
-    <details className={base.faqItem}>
+    <details className={styles.faqItem}>
       <summary>
         {q}
-        <svg className={base.faqIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+        <svg className={styles.faqIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <path d="M12 5v14M5 12h14" />
         </svg>
       </summary>
-      <p className={base.faqAnswer}>{children}</p>
+      <p className={styles.faqAnswer}>{children}</p>
     </details>
   );
 }
@@ -72,8 +72,8 @@ export default function WebsitePage() {
       <div className={styles.block}>
         <h1>Your landing page</h1>
         <p>
-          Included in the Business plan. Every Business plan shop gets a Booking and Queue landing page: a clean website of
-          your own that shows your services and prices, and sends customers to book or join the queue.
+          Included in the Business plan. Every shop gets a clean, mobile-friendly Booking and Queue website of its own,
+          where customers can browse services and prices, book, join the queue or chat on WhatsApp when enabled.
         </p>
       </div>
 
@@ -120,7 +120,7 @@ export default function WebsitePage() {
 
       <div id="questions" className={styles.block}>
         <h2>Common questions</h2>
-        <div className={base.faqList}>
+        <div className={styles.faqList}>
           {QA.map(([q, a]) => (
             <Faq key={q} q={q}>{a}</Faq>
           ))}
