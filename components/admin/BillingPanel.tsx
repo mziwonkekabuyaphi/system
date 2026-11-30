@@ -978,6 +978,7 @@ const INVOICE_PRODUCT_LABEL: Record<TenantInvoice["product"], string> = {
   staff: "Staff",
   orders: "Order Management",
   events: "Event Management",
+  ai: "AI usage",
 }
 const INVOICE_UNIT_LABEL: Record<TenantInvoice["product"], string> = {
   booking_queue: "visits",
@@ -985,6 +986,7 @@ const INVOICE_UNIT_LABEL: Record<TenantInvoice["product"], string> = {
   staff: "staff",
   orders: "orders",
   events: "tickets",
+  ai: "AI requests",
 }
 
 function InvoiceHistorySection({
@@ -1066,6 +1068,17 @@ function InvoiceHistorySection({
                   <div className="col-span-2 border-t border-line pt-2 sm:col-span-4">
                     <UsageStat label="Total" value={formatCents(inv.amountCents, inv.currency)} emphasize />
                   </div>
+                </dl>
+              )}
+
+              {expanded && inv.product === "ai" && (
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-line bg-canvas px-4 py-3 text-sm sm:grid-cols-3">
+                  <UsageStat label="AI requests" value={inv.visitCount.toLocaleString("en-ZA")} />
+                  <UsageStat label="Cost of AI used" value={formatCents(Math.round((inv.detail?.cost_zar ?? inv.amountCents / 100) * 100), inv.currency)} />
+                  {(inv.detail?.markup_percent ?? 0) > 0 && (
+                    <UsageStat label={`Service fee (${inv.detail?.markup_percent}%)`} value={formatCents(inv.amountCents - Math.round((inv.detail?.cost_zar ?? 0) * 100), inv.currency)} />
+                  )}
+                  <UsageStat label="Total" value={formatCents(inv.amountCents, inv.currency)} emphasize />
                 </dl>
               )}
 
