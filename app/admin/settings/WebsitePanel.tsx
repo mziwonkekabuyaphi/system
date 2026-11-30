@@ -5,6 +5,7 @@ import { useEffect, useState, useTransition } from "react"
 
 import { generateWebsiteCopy, getWebsite, getWebsiteStats, publishWebsite, saveWebsiteDraft, unpublishWebsite, uploadSiteImage, type WebsiteState, type WebsiteStats } from "../website/actions"
 import { freeSiteHost } from "@/lib/domains/sites-domain"
+import { BUTTON_FIELDS, BUTTON_MAX } from "@/lib/site/buttons"
 import { TEMPLATES, type SiteContent, type SiteTemplate } from "@/lib/site/types"
 import { BookingSectionsEditor } from "./BookingSectionsEditor"
 import { SettingsCard, inputClass, primaryButtonClass, secondaryButtonClass } from "./ui"
@@ -351,6 +352,24 @@ export function WebsitePanel() {
       <SettingsCard title="WhatsApp" description="Order, Buy tickets and Reserve buttons open a chat with this number. Booking pages use your booking link instead. Orders pages need this number.">
         <Field label="WhatsApp number"><input className={inputClass} inputMode="tel" placeholder="082 123 4567" value={c.whatsappNumber} onChange={(e) => set("whatsappNumber", e.target.value)} /></Field>
         <Field label="Message the customer starts with"><input className={inputClass} maxLength={200} value={c.whatsappMessage} onChange={(e) => set("whatsappMessage", e.target.value)} /></Field>
+      </SettingsCard>
+
+      <SettingsCard title="Button wording" description="Change what the buttons on your page say, for example “Order on WhatsApp” to “Order your shisha”. Leave a box empty to keep the original wording. This changes the words only: each button still does the same thing.">
+        {BUTTON_FIELDS[template].map((f) => (
+          <Field key={f.key} label={f.label}>
+            <input
+              className={inputClass}
+              maxLength={BUTTON_MAX}
+              placeholder={f.fallback}
+              value={c.buttons?.[f.key] ?? ""}
+              onChange={(e) => set("buttons", { ...c.buttons, [f.key]: e.target.value })}
+            />
+            <span className="mt-1 block text-xs text-ink-muted">{f.where}.</span>
+          </Field>
+        ))}
+        {BUTTON_FIELDS[template].some((f) => c.buttons?.[f.key]) && (
+          <button type="button" className={secondaryButtonClass} onClick={() => set("buttons", Object.fromEntries(Object.entries(c.buttons ?? {}).filter(([k]) => !BUTTON_FIELDS[template].some((f) => f.key === k))))}>Use the original wording</button>
+        )}
       </SettingsCard>
 
       <SettingsCard title={liveHours ? "Address" : "Opening hours and address"} description={liveHours ? "Opening hours come from Settings > Business hours, so they are always right." : undefined}>
