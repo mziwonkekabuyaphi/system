@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "../../auth/theme.css"; // same --qless-* tokens as the landing page
 import styles from "../demo.module.css";
 import { SiteNav } from "../SiteNav";
+import { SiteFooter } from "../SiteFooter";;
 import { ChatDemo } from "../ChatDemo";
 import { KioskDemo } from "../KioskDemo";
 import { WhatsAppAdminDemo } from "../WhatsAppAdminDemo";
@@ -11,6 +12,9 @@ import { DisplayDemo } from "../DisplayDemo";
 import { SetupDemo } from "../SetupDemo";
 import { PaymentDemo } from "../PaymentDemo";
 import { AiKeyDemo } from "../AiKeyDemo";
+import { LandingPageDemo } from "../LandingPageDemo";
+import { LocationsDemo } from "../LocationsDemo";
+import { StaffBotDemo } from "../StaffBotDemo";
 import { KioskPrinter } from "../KioskPrinter";
 import { HeroRotator } from "../HeroRotator";
 import hero from "../liveHero.module.css";
@@ -56,6 +60,13 @@ export default function DemoLivePage() {
           <div className={hero.pick}>
             <IndustryPicker />
           </div>
+          <nav className={hero.jump} aria-label="Jump to a product demo">
+            <span className={hero.jumpLabel}>Explore each screen</span>
+            <a className={hero.jumpLink} href="#demo">WhatsApp</a>
+            <a className={hero.jumpLink} href="#kiosk">Kiosk</a>
+            <a className={hero.jumpLink} href="#display">Waiting-room TV</a>
+            <a className={hero.jumpLink} href="#dashboard">Dashboard</a>
+          </nav>
         </div>
       </section>
 
@@ -110,8 +121,8 @@ export default function DemoLivePage() {
           <div className={styles.sectionHead}>
             <h2>On their phone, customers book in the chat they already have.</h2>
           </div>
-          <IndustryPicker />
           <ChatDemo />
+          <IndustryPicker />
 
           <div style={{ marginTop: 72 }}>
             <p className={styles.sectionLabel}>When the customer hasn&rsquo;t messaged you</p>
@@ -164,13 +175,13 @@ export default function DemoLivePage() {
           <div className={styles.sectionHead}>
             <h2>At your door, walk-ins check themselves in.</h2>
           </div>
+          <KioskDemo />
           <p className={styles.sectionIntro}>
             Choose what the kiosk offers: bookings, the walk-in queue, or both. Every button, title and colour is
             yours to change, so it fits a clinic or a tyre centre as well as a barbershop. It resets after every
             customer or after a spell of inactivity, so one person&rsquo;s details never show up for the next.
           </p>
           <IndustryPicker />
-          <KioskDemo />
 
           <div style={{ marginTop: 56 }}>
             <KioskPrinter />
@@ -184,6 +195,7 @@ export default function DemoLivePage() {
           <div className={styles.sectionHead}>
             <h2>Put a TV in the waiting area, and everyone can see where they stand.</h2>
           </div>
+          <DisplayDemo />
           <p className={styles.sectionIntro}>
             Open one link on any TV browser and leave it. No login, no app, no one to operate it. It shows your menu,
             today&rsquo;s bookings and the live queue, and keeps itself up to date. You decide what it shows: pick rotating
@@ -191,7 +203,51 @@ export default function DemoLivePage() {
             every heading. Customer phone numbers are always masked. Choose a light or dark screen to suit your waiting area, and try both below.
           </p>
           <IndustryPicker />
-          <DisplayDemo />
+        </div>
+      </section>
+
+      <section id="website">
+        <div className={styles.wrapWide}>
+          <p className={styles.sectionLabel}>Included with the Business plan · ZozoWeb</p>
+          <div className={styles.sectionHead}>
+            <h2>A shop-branded website that turns visits into bookings.</h2>
+          </div>
+          <p className={styles.sectionIntro}>
+            Give customers one clear place to meet your shop, browse your real services and choose Book now, Join the
+            queue, or WhatsApp. Your prices and opening hours stay in sync with your settings. Preview a sample site
+            below; this interactive marketing demo does not publish a real tenant website.
+          </p>
+          <LandingPageDemo />
+        </div>
+      </section>
+
+      <section id="staff" className={styles.flow}>
+        <div className={styles.wrapWide}>
+          <p className={styles.sectionLabel}>Growth and Business: your team on WhatsApp</p>
+          <div className={styles.sectionHead}>
+            <h2>Your staff get a WhatsApp bot of their own.</h2>
+          </div>
+          <p className={styles.sectionIntro}>
+            Every plan includes staff and the PIN-pad clock-in tablet. On Growth and Business, publish a rota and your
+            staff can check their shifts, ask a colleague to swap and get shift and pay alerts on WhatsApp, and managers
+            approve swaps there too. Tap through a swap below.
+          </p>
+          <StaffBotDemo />
+        </div>
+      </section>
+
+      <section id="locations">
+        <div className={styles.wrapWide}>
+          <p className={styles.sectionLabel}>Business plan: more than one branch</p>
+          <div className={styles.sectionHead}>
+            <h2>Run every branch from one business, each with its own queue.</h2>
+          </div>
+          <p className={styles.sectionIntro}>
+            Add a location for each branch. Each one has its own queue, bookings, staff and opening hours, and its own
+            kiosk and waiting-area screen links. Switch between the branches below, give one its own hours, and try the
+            archive rules.
+          </p>
+          <LocationsDemo />
         </div>
       </section>
 
@@ -225,10 +281,7 @@ export default function DemoLivePage() {
       </section>
       </IndustryProvider>
 
-      <footer>
-        ZozoQueue — WhatsApp &amp; kiosk booking and queueing for shops that never close their door.
-        <br />A Ndithini product.
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

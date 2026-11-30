@@ -2,15 +2,14 @@ import { Suspense } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { LoginForm } from "@/components/auth/LoginForm";
 
-export const metadata = { title: "Sign in · QLess" };
+export const metadata = { title: "Sign in · Ndithini" };
 
 export default function LoginPage() {
   return (
     <AuthShell
-      ticketNumber="014"
-      tagline="Every business you manage, one held place in line."
+      tagline="One sign-in for every Ndithini product."
       heading="Sign in"
-      subheading="Welcome back. Enter your details to get to your queue."
+      subheading="Welcome back. Enter your details to continue."
     >
       <Suspense fallback={null}>
         <LoginForm />

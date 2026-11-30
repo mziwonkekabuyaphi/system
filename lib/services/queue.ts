@@ -767,6 +767,49 @@ export async function getQueueSimulation(tenantId: string, locationId?: string):
   return result
 }
 
+/** What a visitor to the shop's public page may see about the line: counts and a rounded wait, nothing about people. */
+export interface PublicQueueSnapshot {
+  /** Customers waiting to be called. */
+  waiting: number
+  /** Customers called and being served right now. */
+  serving: number
+  /** About how long someone joining right now would wait, rounded to 5 minutes. 0 = straight in. */
+  estimatedWaitMinutes: number
+}
+
+/**
+ * The line as a visitor to the shop's landing page sees it. Uses the same simulation as
+ * getQueueSimulation (same staff count, durations and priority mode), with one extra
+ * "you, joining now" entry added at the back, so the number on the page matches what a
+ * customer is told when they really join. Tenant-wide. The caller (the public status route)
+ * has already checked the shop, the module and the owner's switch; no personal data is returned.
+ */
+export async function getPublicQueueSnapshot(tenantId: string): Promise<PublicQueueSnapshot> {
+  const supabase = getClientOrThrow()
+  const defaultDurationMinutes = await getDefaultServiceDurationMinutes(supabase, tenantId)
+  const todayStartIso = startOfTenantDay(await getTenantTimezone(supabase, tenantId)).toISOString()
+
+  const [entries, staffCount, bookingSettings, statusRowsResult] = await Promise.all([
+    loadSimEntries(supabase, tenantId, defaultDurationMinutes, todayStartIso),
+    getActiveStaffCount(supabase, tenantId),
+    getBookingSettings(supabase, tenantId),
+    supabase.from("queue_entries").select("id, status").eq("tenant_id", tenantId).in("status", ["waiting", "called"]),
+  ])
+  if (statusRowsResult.error) throw new Error(`Failed to load queue entry statuses: ${statusRowsResult.error.message}`)
+
+  const statusById = new Map((statusRowsResult.data ?? []).map((r: { id: string; status: "waiting" | "called" }) => [r.id, r.status]))
+  const now = Date.now()
+  const called = entries.filter((e) => statusById.get(e.id) === "called").sort((a, b) => (a.calledAtMillis ?? 0) - (b.calledAtMillis ?? 0))
+  const waiting = entries.filter((e) => statusById.get(e.id) === "waiting")
+
+  const joiner: SimEntry = { id: "__new__", joinedAtMillis: now, calledAtMillis: null, durationMinutes: defaultDurationMinutes, bookingStartMillis: null }
+  const order = buildProcessingOrder(waiting, called, staffCount, bookingSettings.queuePriorityMode, now)
+  const startAt = runServerSimulation(called, [...order, joiner], staffCount, now).get("__new__") ?? now
+  const minutes = Math.max(0, (startAt - now) / 60_000)
+
+  return { waiting: waiting.length, serving: called.length, estimatedWaitMinutes: minutes < 3 ? 0 : Math.round(minutes / 5) * 5 || 5 }
+}
+
 // ============================================================================
 // SHARED CORE — join + position. Called by handleServiceSelection
 // (WhatsApp) AND the kiosk's Server Action.

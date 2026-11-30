@@ -1,22 +1,15 @@
-// app/demo/pricing/page.tsx
-//
-// Full pricing page: plan cards, how the bill works, worked examples, a
-// "what would I pay?" calculator, and pricing FAQs.
-//
-// EVERY number and feature name on this page is read from the database
-// (plans, plan_modules, modules) via getPublicPricing(), and every example
-// total is computed by the same calculateBilling() the admin Billing panel
-// and the monthly invoice job use. Change a price in the database and this
-// page, the landing page and the admin all change together (the page is
-// re-generated every few minutes -- see `revalidate`). Only the story
-// wording -- who the example shops are, how many staff and visits they have --
-// is written here.
+// Pricing page: plan cards, bill breakdown, worked examples, calculator, and FAQs.
+// The public plan snapshot in lib/services/pricing.ts comes from the read-only
+// Supabase report supplied for this page; live data sync awaits access to the
+// original database project.
 
 import "../../auth/theme.css"
 import styles from "../demo.module.css"
 import { SiteNav } from "../SiteNav"
+import { SiteFooter } from "../SiteFooter"
 import { PlanCards } from "../PlanCards"
 import { PriceCalculator } from "./PriceCalculator"
+import pricingStyles from "./pricing.module.css"
 import {
   getPublicPricing,
   money,
@@ -31,10 +24,8 @@ import { calculateBilling } from "@/lib/services/billing-calculator"
 
 export const metadata = {
   title: "ZozoQueue pricing — simple plans that grow with your shop",
+  description: "Clear ZozoQueue plans in South African Rand. Start free, then scale with your active staff and customers served.",
 }
-
-/** Re-generate from the database every 5 minutes. */
-export const revalidate = 300
 
 
 // ---------------------------------------------------------------------------
@@ -124,7 +115,7 @@ export default async function PricingPage() {
   const choose: string[] = plans.map((plan, i) => {
     const previous = i > 0 ? plans[i - 1] : null
     if (!previous) return `Just you, and you want to try it out: ${plan.name}.`
-    const extras = plan.key === "business" ? ["card payments and deposits", "your own domain", "your own AI key", "a landing page for your business"] : []
+    const extras = plan.key === "business" ? ["card payments and deposits", "your own domain", "your own AI key"] : []
     const features = joinList([...plan.newFeatures.map((f) => f.name), ...extras])
     const upTo = plan.staffLimit !== null ? `up to ${plan.staffLimit} people` : "any number of people"
     const moreThan = previous.staffLimit !== null ? `, or more than ${previous.staffLimit} staff` : ""
@@ -146,128 +137,94 @@ export default async function PricingPage() {
       : null
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${pricingStyles.pricingPage}`}>
       <SiteNav current="pricing" />
 
-      <section>
+      <section className={pricingStyles.pricingIntro}>
         <div className={styles.wrapWide}>
-          <p className={styles.sectionLabel}>Pricing</p>
-          <div className={styles.sectionHead}>
-            <h2>Simple pricing that grows with your shop.</h2>
+          <p className={styles.sectionLabel}>Pricing, made simple</p>
+          <div className={pricingStyles.introCopy}>
+            <h1>More time with customers. A plan that fits.</h1>
+            <p>Start free, then scale with your team and the customers you serve. No surprises — just clear monthly pricing in South African Rand.</p>
+            <p className={pricingStyles.feeNote}>WhatsApp messaging fees are separate. Meta bills you directly when you connect your own WhatsApp number.</p>
           </div>
-          <p style={{ maxWidth: 640, margin: "0 0 12px" }}>
-            Start free. Pay by the size of your team. All prices are in South African Rand and are per month.
-          </p>
-          <p style={{ maxWidth: 640, margin: "0 0 32px", opacity: 0.8 }}>
-            WhatsApp fees are not part of these prices. If you connect your own WhatsApp number, Meta bills you directly for its WhatsApp messaging fees.
-          </p>
 
           {pricing ? (
-            <PlanCards plans={plans} />
+            <div className={pricingStyles.pricingPlans}>
+              <PlanCards plans={plans} showCtas />
+            </div>
           ) : (
             <p>
               Our pricing is being updated. <a href="mailto:hello@ndithini.com">Get in touch</a> and we’ll send it to you.
             </p>
+          )}
+
+          {pricing && (
+            <nav className={pricingStyles.pricingNav} aria-label="On this page">
+              <a href="#how-pricing-works">How billing works</a>
+              <a href="#estimate">Estimate my bill</a>
+              <a href="#shop-examples">Shop examples</a>
+              <a href="#pricing-faq">FAQs</a>
+            </nav>
           )}
         </div>
       </section>
 
       {pricing && (
         <>
-          <section className={styles.flow}>
+          <section className={`${styles.flow} ${pricingStyles.calcSection}`} id="estimate">
             <div className={styles.wrapWide}>
               <p className={styles.sectionLabel}>Try your own numbers</p>
               <div className={styles.sectionHead}>
                 <h2>What would I pay?</h2>
               </div>
-              <PriceCalculator plans={plans.map(({ features: _features, newFeatures: _newFeatures, ...plan }) => plan)} />
+              <div className={pricingStyles.calculatorPanel}>
+                <PriceCalculator plans={plans.map(({ features: _features, newFeatures: _newFeatures, ...plan }) => plan)} />
+              </div>
             </div>
           </section>
 
           <section>
             <div className={styles.wrap}>
               <p className={styles.sectionLabel}>Two words</p>
-              <div className={styles.sectionHead}>
-                <h2>Staff and visits. That’s all you need to know.</h2>
-              </div>
+              <div className={styles.sectionHead}><h2>Staff and visits. That’s all you need to know.</h2></div>
               <div className={styles.fitList}>
-                <div className={styles.fitRow}>
-                  <h3>Staff</h3>
-                  <p>Every person who works in your shop and is switched on in ZozoQueue. Staff you switch off are not counted.</p>
-                </div>
-                <div className={styles.fitRow}>
-                  <h3>Visits</h3>
-                  <p>One customer who has been served. A visit is counted when their booking or queue turn is finished.</p>
-                </div>
+                <div className={styles.fitRow}><h3>Staff</h3><p>Every person who works in your shop and is switched on in ZozoQueue. Staff you switch off are not counted.</p></div>
+                <div className={styles.fitRow}><h3>Visits</h3><p>One customer who has been served. A visit is counted when their booking or queue turn is finished.</p></div>
               </div>
             </div>
           </section>
 
-          <section className={styles.flow}>
+          <section className={`${styles.flow} ${pricingStyles.billSection}`} id="how-pricing-works">
             <div className={styles.wrap}>
               <p className={styles.sectionLabel}>Your bill</p>
-              <div className={styles.sectionHead}>
-                <h2>Your monthly bill, in three steps.</h2>
-              </div>
+              <div className={styles.sectionHead}><h2>Your monthly bill, in three steps.</h2></div>
               <div className={styles.flowSteps}>
-                <div className={styles.flowStep}>
-                  <span className={styles.flowNum}>1</span>
-                  <div>
-                    <h3>Start with the plan price</h3>
-                    <p>{step1}</p>
-                  </div>
-                </div>
-                <div className={styles.flowStep}>
-                  <span className={styles.flowNum}>2</span>
-                  <div>
-                    <h3>Add any extra staff</h3>
-                    <p>{step2}</p>
-                  </div>
-                </div>
-                <div className={styles.flowStep}>
-                  <span className={styles.flowNum}>3</span>
-                  <div>
-                    <h3>Add any extra visits</h3>
-                    <p>{step3}</p>
-                  </div>
-                </div>
+                <div className={styles.flowStep}><span className={styles.flowNum}>1</span><div><h3>Start with the plan price</h3><p>{step1}</p></div></div>
+                <div className={styles.flowStep}><span className={styles.flowNum}>2</span><div><h3>Add any extra staff</h3><p>{step2}</p></div></div>
+                <div className={styles.flowStep}><span className={styles.flowNum}>3</span><div><h3>Add any extra visits</h3><p>{step3}</p></div></div>
               </div>
             </div>
           </section>
 
-          <section>
+          <section className={pricingStyles.examplesSection} id="shop-examples">
             <div className={styles.wrap}>
               <p className={styles.sectionLabel}>Real examples</p>
-              <div className={styles.sectionHead}>
-                <h2>What real shops would pay.</h2>
-              </div>
+              <div className={styles.sectionHead}><h2>What real shops would pay.</h2></div>
               <div className={styles.fitList}>
                 {SCENARIOS.map((s) => {
                   const plan = byKey.get(s.planKey)
                   if (!plan) return null
                   const { lines, total } = exampleLines(plan, s.staff, s.visits)
-                  const tooBigForGrowth =
-                    s.planKey === "business" && growth?.staffLimit != null && s.staff > growth.staffLimit
-                      ? ` ${growth.name} stops at ${growth.staffLimit} staff, so this shop needs ${plan.name}.`
-                      : ""
-                  return (
-                    <div key={`${s.who}-${s.visits}`} className={styles.fitRow}>
-                      <h3>
-                        {s.who} — {plan.name}
-                      </h3>
-                      <p>
-                        {s.staff} {plural(s.staff, "staff member", "staff")}, {s.visits.toLocaleString("en-US")} visits. {lines.join(" · ")}.
-                        {tooBigForGrowth} <strong>Total: {total}{plan.priceCents > 0 ? " a month" : ""}.</strong>
-                      </p>
-                    </div>
-                  )
-                })}
-                {topPlanTip && (
-                  <div className={styles.fitRow}>
-                    <h3>A tip about {business?.name}</h3>
-                    <p>{topPlanTip}</p>
+                  const tooBigForGrowth = s.planKey === "business" && growth?.staffLimit != null && s.staff > growth.staffLimit
+                    ? ` ${growth.name} stops at ${growth.staffLimit} staff, so this shop needs ${plan.name}.`
+                    : ""
+                  return <div key={`${s.who}-${s.visits}`} className={styles.fitRow}>
+                    <h3>{s.who} — {plan.name}</h3>
+                    <p>{s.staff} {plural(s.staff, "staff member", "staff")}, {s.visits.toLocaleString("en-US")} visits. {lines.join(" · ")}.{tooBigForGrowth} <strong>Total: {total}{plan.priceCents > 0 ? " a month" : ""}.</strong></p>
                   </div>
-                )}
+                })}
+                {topPlanTip && <div className={styles.fitRow}><h3>A tip about {business?.name}</h3><p>{topPlanTip}</p></div>}
               </div>
             </div>
           </section>
@@ -275,20 +232,12 @@ export default async function PricingPage() {
           <section className={styles.flow}>
             <div className={styles.wrap}>
               <p className={styles.sectionLabel}>Which plan?</p>
-              <div className={styles.sectionHead}>
-                <h2>Which plan should I choose?</h2>
-              </div>
-              <div className={styles.fitList}>
-                {choose.map((line) => (
-                  <div key={line} className={styles.fitRow}>
-                    <p>{line}</p>
-                  </div>
-                ))}
-              </div>
+              <div className={styles.sectionHead}><h2>Which plan should I choose?</h2></div>
+              <div className={styles.fitList}>{choose.map((line) => <div key={line} className={styles.fitRow}><p>{line}</p></div>)}</div>
             </div>
           </section>
 
-          <section id="faq">
+          <section id="pricing-faq">
             <div className={styles.wrap}>
               <p className={styles.sectionLabel}>FAQ</p>
               <div className={styles.sectionHead}>
@@ -306,8 +255,8 @@ export default async function PricingPage() {
                   a="Yes. In your admin, open WhatsApp settings and connect your own WhatsApp number. Meta charges its own WhatsApp messaging fees for that number, and you pay Meta directly. Those fees are separate from your ZozoQueue plan and never appear on your ZozoQueue invoice."
                 />
                 <Faq
-                  q="Which plan has card payments, my own domain, my own AI and a landing page?"
-                  a="The Business plan. It lets you take payments or deposits from customers (Yoco, Ozow, PayFast, Paystack or Peach Payments, paid straight to your own account), put your booking page on your own domain, and add your own Claude or OpenAI key to make the WhatsApp assistant smarter. It also includes a landing page for your business. You pay your payment and AI providers directly."
+                  q="Which plan has card payments, my own domain, my own AI, a landing page and multiple locations?"
+                  a="The Business plan. It lets you take payments or deposits from customers (Yoco, Ozow, PayFast, Paystack or Peach Payments, paid straight to your own account), put your booking page on your own domain, and add your own Claude or OpenAI key to make the WhatsApp assistant smarter. It also lets you run more than one branch, each with its own queue, bookings, staff and opening hours. And it gives you a mobile-friendly Booking and Queue website with your words, photos, services, prices, opening hours and optional WhatsApp contact. Preview it before publishing on a free ZozoWeb address; use the Custom domain module for your own domain. Services, prices and hours refresh from your shop settings about every five minutes. The page has no live queue count, and visitors keep seeing your normal booking page until you publish. You pay your payment and AI providers directly."
                 />
                 <Faq
                   q="How do I upgrade?"
@@ -337,10 +286,7 @@ export default async function PricingPage() {
         </div>
       </section>
 
-      <footer>
-        ZozoQueue — WhatsApp booking &amp; queueing for shops that never close their door.
-        <br />A Ndithini product.
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

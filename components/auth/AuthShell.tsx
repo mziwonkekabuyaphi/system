@@ -1,7 +1,17 @@
 import type { ReactNode } from "react";
 import "../../app/auth/theme.css";
-import { Logo } from "@/components/Logo";
 import styles from "./AuthShell.module.css";
+
+/** The three green strokes, same shape and size as the website header. */
+function BrandMark() {
+  return (
+    <span className={styles.mark} aria-hidden="true">
+      <span />
+      <span />
+      <span />
+    </span>
+  );
+}
 
 export function AuthShell({
   ticketNumber,
@@ -10,7 +20,7 @@ export function AuthShell({
   subheading,
   children,
 }: {
-  ticketNumber: string;
+  ticketNumber?: string;
   tagline: string;
   heading: string;
   subheading: string;
@@ -19,24 +29,25 @@ export function AuthShell({
   return (
     <div className="qless-auth-page">
       <aside className={styles.stub}>
-        <span className={styles.brand}>
-          <Logo size={22} />
-          ZozoQueue
-        </span>
+        <a className={styles.brand} href="/" aria-label="Ndithini home">
+          <BrandMark />
+          <span>
+            ndi<span className={styles.brandLight}>thini</span>
+          </span>
+        </a>
         <div className={styles.ticketBlock}>
-          <span className={styles.ticketLabel}>Now serving</span>
-          <span className={styles.ticketNumber}>{ticketNumber}</span>
-          <p className={styles.tagline}>{tagline}</p>
+          {ticketNumber && <span className={styles.ticketLabel}>Now serving</span>}
+          {ticketNumber && <span className={styles.ticketNumber}>{ticketNumber}</span>}
+          <p className={ticketNumber ? styles.tagline : `${styles.tagline} ${styles.taglineLead}`}>{tagline}</p>
         </div>
         <span className={styles.ticketLabel}>A Ndithini product</span>
       </aside>
 
       <section className={styles.formPanel}>
         <div className={styles.formInner}>
-          <div className={styles.mobileBrand}>
-            <Logo size={18} />
-            ZozoQueue
-          </div>
+          <a className={styles.back} href="/">
+            ← Back to website
+          </a>
           <h1 className={styles.heading}>{heading}</h1>
           <p className={styles.subheading}>{subheading}</p>
           {children}

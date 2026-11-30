@@ -1,4 +1,6 @@
-/* AuthShell styles */
+/* AuthShell styles — deliberately NEUTRAL (warm charcoal + off-white). One sign-in serves every Ndithini
+   product (Queue, Booking, Shisha), so it must not look like any one product's brand colours.
+   Palette: ink #1c1a18, muted #6b665f, paper #f8f7f5, charcoal #24211f / #151311, accent #f3ede3. */
 
 .stub {
   position: relative;
@@ -7,8 +9,9 @@
   justify-content: space-between;
   gap: 2rem;
   padding: 2.5rem 2.25rem 2.75rem;
-  background: linear-gradient(180deg, var(--qless-navy) 0%, var(--qless-navy-deep) 100%);
-  color: var(--qless-paper);
+  background: linear-gradient(180deg, #24211f 0%, #151311 100%);
+  color: #f8f7f5;
+  font-family: "DM Sans", -apple-system, "Segoe UI", sans-serif;
 }
 
 /* punched perforation line where the "ticket" tears from the form */
@@ -19,11 +22,7 @@
   right: -1px;
   bottom: 0;
   width: 22px;
-  background-image: radial-gradient(
-    circle at 11px 11px,
-    var(--qless-paper) 5.5px,
-    transparent 6px
-  );
+  background-image: radial-gradient(circle at 11px 11px, #f8f7f5 5.5px, transparent 6px);
   background-size: 22px 22px;
   background-repeat: repeat-y;
 }
@@ -39,29 +38,52 @@
     bottom: -1px;
     width: auto;
     height: 22px;
-    background-image: radial-gradient(
-      circle at 11px 11px,
-      var(--qless-paper) 5.5px,
-      transparent 6px
-    );
+    background-image: radial-gradient(circle at 11px 11px, #f8f7f5 5.5px, transparent 6px);
     background-size: 22px 22px;
     background-repeat: repeat-x;
   }
 }
 
-/* Brand lockup sized to match the landing page's blue panel
-   (.heroStubBrand in app/demo/demo.module.css). */
+/* Brand lockup: same size and shape as the website header (19px, three skewed strokes) */
 .brand {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-family: var(--qless-font-body), -apple-system, sans-serif;
-  font-size: clamp(0.8rem, 1.5vw, 1rem);
+  gap: 10px;
+  align-self: flex-start;
+  font-family: "DM Sans", -apple-system, sans-serif;
+  font-size: 19px;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -1px;
   line-height: 1;
-  color: var(--qless-paper);
+  white-space: nowrap;
+  color: #fff;
+  text-decoration: none;
 }
+
+.brandLight {
+  font-weight: 500;
+  color: #b8b2a9;
+}
+
+.mark {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  transform: skewY(-25deg);
+}
+.mark span {
+  display: block;
+  height: 5px;
+  border-radius: 4px;
+  background: #f3ede3;
+}
+.mark span:nth-child(1) { width: 13px; margin-left: 7px; }
+.mark span:nth-child(2) { width: 21px; }
+.mark span:nth-child(3) { width: 16px; margin-left: 5px; }
 
 .ticketBlock {
   margin: auto 0;
@@ -71,24 +93,39 @@
 }
 
 .ticketLabel {
-  font-size: 0.8rem;
-  color: rgba(250, 247, 240, 0.55);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: rgba(247, 248, 244, 0.55);
 }
 
 .ticketNumber {
-  font-family: var(--qless-font-mono);
+  font-family: "DM Sans", -apple-system, sans-serif;
   font-size: clamp(3.5rem, 9vw, 5.5rem);
+  font-weight: 800;
+  letter-spacing: -4px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--qless-amber);
+  color: #f3ede3;
 }
 
 .tagline {
   max-width: 30ch;
   margin-top: 0.5rem;
   font-size: 0.95rem;
-  line-height: 1.5;
-  color: rgba(250, 247, 240, 0.75);
+  line-height: 1.6;
+  color: #bfb9b0;
+}
+
+/* Used when no ticket number is shown: the line becomes the headline of the panel. */
+.taglineLead {
+  max-width: 18ch;
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.6px;
+  line-height: 1.3;
+  color: #f3ede3;
 }
 
 .formPanel {
@@ -96,6 +133,8 @@
   align-items: center;
   justify-content: center;
   padding: 2.5rem 1.5rem;
+  background: #f8f7f5;
+  font-family: "DM Sans", -apple-system, "Segoe UI", sans-serif;
 }
 
 .formInner {
@@ -103,36 +142,31 @@
   max-width: 400px;
 }
 
-.mobileBrand {
-  display: none;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--qless-font-body), -apple-system, sans-serif;
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  color: var(--qless-ink);
+.back {
+  display: inline-block;
   margin-bottom: 1.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #5f5b55;
+  text-decoration: none;
+  transition: color 0.2s;
 }
-
-@media (max-width: 860px) {
-  .mobileBrand {
-    display: flex;
-  }
+.back:hover {
+  color: #1f1d1b;
 }
 
 .heading {
-  font-size: 1.65rem;
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.9rem, 4vw, 2.3rem);
   font-weight: 600;
-  letter-spacing: -0.01em;
-  margin: 0 0 0.4rem;
-  color: var(--qless-ink);
+  letter-spacing: -1.6px;
+  line-height: 1.1;
+  color: #1c1a18;
 }
 
 .subheading {
   margin: 0 0 2rem;
   font-size: 0.95rem;
-  line-height: 1.5;
-  color: var(--qless-ink-soft);
+  line-height: 1.65;
+  color: #6b665f;
 }

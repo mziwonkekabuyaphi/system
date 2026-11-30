@@ -18,7 +18,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   if (!slug) {
     const origin = platformOrigin()
-    return origin ? [{ url: `${origin}/` }] : []
+    if (!origin) return []
+    // The platform's front page plus the public Shisha marketing pages.
+    return [
+      { url: `${origin}/` },
+      ...["/shisha", "/shisha/how-it-works", "/shisha/guide", "/shisha/pricing"].map((path) => ({ url: `${origin}${path}` })),
+    ]
   }
 
   const db = getSupabaseServerClient()

@@ -1,6 +1,9 @@
+/* DM Sans is used by the green marketing website (app/demo, app/page.tsx). Keep this line first. */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+
 @import "tailwindcss";
 @import "./theme.css"; /* adjust this path if theme.css doesn't sit next to globals.css */
-@import "./theme-admin.css"; /* admin theme colours (cream). Rands dark theme overrides these in step 2. */
+@import "./theme-admin.css"; /* admin theme colours (cream) + the Rands dark theme (data-admin-theme="dark") */
 
 @theme {
   --color-admin-sidebar: var(--qless-navy-deep);

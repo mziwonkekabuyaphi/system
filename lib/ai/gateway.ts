@@ -33,6 +33,7 @@ export type AiPurpose =
   | "concierge_reply"
   | "ticket_entry"
   | "order_entry"
+  | "website_copy"
 export type AiKeySource = "byok" | "managed"
 
 export type AiBlockedReason =

@@ -210,6 +210,9 @@ interface DateOption {
 type Ticket = KioskBookingTicket | KioskQueueTicket
 
 interface KioskAppProps {
+  /** From the landing page's per-service buttons (/web?service=ID&mode=booking|queue), already checked against this
+   *  shop's services on the server. Only used on a customer's own phone (/web), never on the shop's kiosk. */
+  presetService?: { id: string; mode: "booking" | "queue" }
   slug: string
   /** The branch this kiosk is pinned to (page's ?loc=). Omitted = the whole shop / default, exactly as before. */
   locationId?: string
@@ -321,6 +324,7 @@ function PoweredByFooter() {
 // ----------------------------------------------------------------------------
 
 export function KioskApp({
+  presetService,
   slug,
   locationId,
   branding,
@@ -525,12 +529,13 @@ export function KioskApp({
   // How many services this path lets the customer tick (1 = single tap).
   const maxServices = clampMaxServices(path === "queue" ? maxServicesQueue : maxServicesBooking)
 
-  const chooseServices = async (chosen: CatalogService[]) => {
+  const chooseServices = async (chosen: CatalogService[], pathOverride?: Path) => {
     if (chosen.length === 0) return
     setSelectedServices(chosen)
     setError(null)
 
-    if (path === "queue") {
+    // pathOverride: the preset link sets the path in the same tick, before `path` has updated.
+    if ((pathOverride ?? path) === "queue") {
       setStep("details")
       return
     }
@@ -588,6 +593,23 @@ export function KioskApp({
     setSelectedSlot(slot)
     setStep("details")
   }
+
+  // "Book" / "Join queue" on one service of the landing page: start the flow with that service already
+  // chosen (booking goes to the date screen, queue goes to the details screen). Runs once, and only when
+  // the shop really offers that path; otherwise the customer just sees the normal welcome screen.
+  const presetApplied = useRef(false)
+  useEffect(() => {
+    if (presetApplied.current || !presetService || !isWeb) return
+    presetApplied.current = true
+    const svc = services.find((s) => s.id === presetService.id)
+    const wants: Path = presetService.mode
+    const allowed = wants === "queue" ? branding.registrationType !== "booking" : branding.registrationType !== "queue"
+    if (!svc || !allowed) return
+    setPath(wants)
+    setStep("service") // so that if loading dates fails, the error shows on a screen that can show it
+    void chooseServices([svc], wants)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // The details-screen fields this shop turned on (Settings > Kiosk > Details screen).
   const fields = useMemo(() => detailsFieldsFrom(branding), [branding])

@@ -12,7 +12,7 @@ import { safeTimezone } from "@/app/admin/tz"
 import { freeSiteHost } from "@/lib/domains/sites-domain"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
-import { DEFAULT_ACCENT, isTemplate, sanitizeContent, type SiteContent, type SiteTemplate } from "./types"
+import { DEFAULT_ACCENT, TEMPLATES, isTemplate, sanitizeContent, type SiteContent, type SiteTemplate } from "./types"
 
 export interface SiteTicketType { id: string; name: string; price: number; soldOut: boolean }
 export interface SiteEvent {
@@ -82,6 +82,8 @@ export interface PublishedSite {
   canQueue: boolean
   /** The one address search engines should index: the shop's own domain if it has one, else its free address. */
   canonicalHost: string | null
+  /** Hide the "Powered by ZozoQueue" footer: the owner turned it off in Branding AND the plan still includes remove_powered_by. */
+  removePoweredBy: boolean
   /** orders: live catalogue grouped by category (active, available, in stock). */
   catalogue: SiteCatalogueGroup[]
   /** orders: active delivery areas with fees, only when delivery is on. */
@@ -257,12 +259,15 @@ type TenantRef = { id: string; name: string; slug: string }
 async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawContent: unknown): Promise<PublishedSite> {
   const tenantId = tenant.id
   const [brandingRes, settingsRes] = await Promise.all([
-    db.from("tenant_branding").select("display_name, logo_url, primary_color").eq("tenant_id", tenantId).maybeSingle(),
+    db.from("tenant_branding").select("display_name, logo_url, primary_color, remove_powered_by").eq("tenant_id", tenantId).maybeSingle(),
     db.from("tenant_settings").select("currency, timezone").eq("tenant_id", tenantId).maybeSingle(),
   ])
 
   const name = (brandingRes.data?.display_name as string | null)?.trim() || tenant.name
   const primary = brandingRes.data?.primary_color as string | null
+  // Same rule as the kiosk: the switch must be on AND the plan must still include the module (a tenant that
+  // downgrades gets the label back). isModuleEnabled fails closed, which here means the label stays.
+  const removePoweredBy = brandingRes.data?.remove_powered_by === true && (await isModuleEnabled(tenantId, "remove_powered_by"))
   const shisha = template === "shisha" ? await loadShisha(db, tenantId) : { menu: [], areas: [] }
   const ev =
     template === "events"
@@ -290,12 +295,20 @@ async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawC
     timezone: safeTimezone(settingsRes.data?.timezone as string | null),
     content: sanitizeContent(rawContent, name, template),
     canonicalHost: null,
+    removePoweredBy,
     ...shisha,
     ...ev,
     businessHours: [],
     ...booking,
     ...orders,
   }
+}
+
+/** True when at least one module the template reads is switched on for this tenant. */
+async function templateIsOn(tenantId: string, template: SiteTemplate): Promise<boolean> {
+  const def = TEMPLATES.find((t) => t.id === template)
+  if (!def) return false
+  return (await Promise.all(def.modules.map((m) => isModuleEnabled(tenantId, m)))).some(Boolean)
 }
 
 /** Own active primary domain (when the Custom domain module is on), else the free address, else null. */
@@ -325,6 +338,9 @@ export async function loadPublishedSite(slug: string): Promise<PublishedSite | n
   if (!site?.is_published || !site.published) return null
   const template: SiteTemplate = isTemplate(site.published_template) ? site.published_template : isTemplate(site.template) ? site.template : "shisha"
 
+  // The module behind the published template was switched off: the site goes offline until they publish a template that is on.
+  if (!(await templateIsOn(tenantId, template))) return null
+
   const built = await buildSite(db, { id: tenantId, name: tenant.name as string, slug: tenant.slug as string }, template, site.published)
   return { ...built, canonicalHost: await canonicalHostFor(db, tenantId, built.slug) }
 }
@@ -344,6 +360,7 @@ export async function loadDraftSite(tenantId: string): Promise<PublishedSite | n
 
   const { data: site } = await db.from("tenant_sites").select("draft, template").eq("tenant_id", tenantId).maybeSingle()
   if (!site || !isTemplate(site.template)) return null
+  if (!(await templateIsOn(tenantId, site.template))) return null
 
   return buildSite(db, { id: tenantId, name: tenant.name as string, slug: tenant.slug as string }, site.template, site.draft)
 }

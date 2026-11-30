@@ -1,5 +1,4 @@
 import Link from "next/link"
-import type { Metadata, Viewport } from "next"
 import {
   ArrowDownRight,
   ArrowRight,
@@ -7,8 +6,6 @@ import {
   CalendarDays,
   Check,
   Clock3,
-  Mail,
-  Menu,
   MessageCircle,
   ShieldCheck,
   Smartphone,
@@ -17,16 +14,9 @@ import {
   Zap,
 } from "lucide-react"
 import styles from "./landing.module.css"
-
-export const metadata: Metadata = {
-  title: "ZozoQueue — WhatsApp booking & live queue management",
-  description: "Give your shop two front doors: WhatsApp bookings and a self-serve kiosk. One live queue for every customer, with bookings that can’t clash.",
-}
-
-export const viewport: Viewport = {
-  colorScheme: "light",
-  themeColor: "#f7f8f4",
-}
+import { SiteFooter } from "./demo/SiteFooter"
+import { SiteNav } from "./demo/SiteNav"
+import { HeroShowcase } from "./demo/HeroShowcase"
 
 const industries = [
   ["Barbershops & salons", "Saturday slots on WhatsApp. Walk-ins on a ticket. One list, no clashes."],
@@ -43,23 +33,6 @@ const faqs = [
   ["Can I take a deposit?", "Yes. On the Business plan, connect a supported payment provider and choose whether to collect a deposit, full payment, or payment after the service."],
   ["Do I get a website for my business?", "Yes. The Business plan includes a branded booking and queue page with your services, prices, opening hours, and live booking links. Publish it on a free address or your own domain."],
 ]
-
-function Brand() {
-  return <Link className={styles.brand} href="#top" aria-label="ZozoQueue home"><span className={styles.brandMark}><span /><span /><span /></span><span>zozo<span className={styles.brandLight}>queue</span></span></Link>
-}
-
-function Header() {
-  return <header className={styles.header}>
-    <div className={styles.headerInner}>
-      <Brand />
-      <nav className={styles.nav} aria-label="Main navigation">
-        <a href="#how">How it works</a><a href="#features">Features</a><a href="#businesses">For businesses</a><a href="#faq">FAQ</a><Link href="/demo/docs">Docs</Link>
-      </nav>
-      <div className={styles.headerActions}><Link className={styles.login} href="https://system-eta-azure.vercel.app/login">Sign in</Link><Link className={styles.navCta} href="https://system-eta-azure.vercel.app/signup">Try it free <ArrowUpRight size={15} /></Link></div>
-      <details className={styles.mobileMenu}><summary aria-label="Open navigation"><Menu size={22} /></summary><nav aria-label="Mobile navigation"><a href="#how">How it works</a><a href="#features">Features</a><a href="#businesses">For businesses</a><a href="#faq">FAQ</a><Link href="/demo/docs">Docs</Link><Link href="https://system-eta-azure.vercel.app/login">Sign in</Link><Link href="https://system-eta-azure.vercel.app/signup">Try it free</Link></nav></details>
-    </div>
-  </header>
-}
 
 function ProductPreview() {
   return <div className={styles.visual} aria-label="ZozoQueue live queue dashboard preview">
@@ -82,7 +55,7 @@ function ProductPreview() {
 
 function LandingPage() {
   return <main id="top" className={styles.page}>
-    <Header />
+    <SiteNav current="home" />
     <section className={styles.hero}>
       <div className={styles.heroInner}>
         <div className={styles.heroCopy}>
@@ -99,6 +72,8 @@ function LandingPage() {
 
     <section className={styles.trustBand} aria-label="Product assurances"><div><MessageCircle /><span><strong>Official WhatsApp API</strong><small>Your business number. No workarounds.</small></span></div><div><ShieldCheck /><span><strong>Bookings that can&apos;t clash</strong><small>Availability enforced as it happens.</small></span></div><div><Users /><span><strong>One shared live queue</strong><small>Online bookings and walk-ins together.</small></span></div><div><Zap /><span><strong>Consent comes first</strong><small>Customer updates are always opt-in.</small></span></div></section>
 
+    <HeroShowcase />
+
     <section className={styles.storySection} id="how"><div className={styles.sectionWrap}><div className={styles.sectionIntro}><div><span className={styles.kicker}>A smoother day starts here</span><h2>Two ways in.<br /><em>One way forward.</em></h2></div><p>Customers book on WhatsApp after hours or check in at your door. Your team sees every appointment and walk-in on one live board—ready to keep the day moving.</p></div>
       <div className={styles.pathGrid}><article className={styles.pathCard}><div className={styles.pathTop}><span className={styles.pathIcon}><MessageCircle size={19} /></span><span>01 / MESSAGE</span></div><h3>Your WhatsApp receptionist never clocks out.</h3><p>Customers see real availability, book appointments, join the queue, and get answers—whenever they reach out.</p><div className={styles.chatSample}><div className={styles.chatTop}><span className={styles.chatAvatar}>M</span><span><strong>Mzido&apos;s Barbershop</strong><small>Business account</small></span><span className={styles.chatOnline} /></div><div className={styles.chatBubble}>Hi! Could I book a haircut for Saturday?<small>9:42 pm</small></div><div className={`${styles.chatBubble} ${styles.chatReply}`}>Of course. I have 10:30 or 11:15 available. Which works for you?<small>9:42 pm</small></div><div className={styles.chatCompose}><span>Message</span><span className={styles.sendIcon}><ArrowUpRight size={14} /></span></div></div></article>
       <article className={`${styles.pathCard} ${styles.pathCardDark}`}><div className={styles.pathTop}><span className={styles.pathIcon}><Smartphone size={19} /></span><span>02 / WALK IN</span></div><h3>A check-in that takes less time than a hello.</h3><p>A tablet or QR code lets walk-ins join the queue themselves. No clipboard, no bottleneck, no lost place.</p><div className={styles.ticket}><div className={styles.ticketHeading}><span>YOUR QUEUE TICKET</span><span className={styles.ticketLive}><i /> LIVE</span></div><div className={styles.ticketBody}><span className={styles.ticketNo}>Q<span>06</span></span><span className={styles.ticketNow}>YOU&apos;RE IN LINE<small>Estimated wait · 12 min</small></span></div><div className={styles.ticketRule} /><div className={styles.ticketFoot}><span>2 people ahead</span><span>We&apos;ll let you know when it&apos;s your turn</span></div></div></article></div>
@@ -114,7 +89,7 @@ function LandingPage() {
 
     <section className={styles.ctaSection}><div className={styles.ctaOrnament} aria-hidden="true">z</div><span className={styles.kicker}>YOUR NEXT CUSTOMER IS ALREADY OUT THERE</span><h2>Let&apos;s make their<br />next visit <em>effortless.</em></h2><p>See ZozoQueue running on your own services, hours, and customer journey.</p><div className={styles.ctaButtons}><a href="mailto:hello@ndithini.com?subject=Book%20a%20ZozoQueue%20demo" className={styles.ctaPrimary}>Book a personal demo <ArrowUpRight size={16} /></a><Link className={styles.ctaSecondary} href="https://system-eta-azure.vercel.app/signup">Try it free</Link></div></section>
 
-    <footer className={styles.footer}><div className={styles.footerTop}><div className={styles.footerBrand}><Brand /><p>WhatsApp and kiosk booking<br />for businesses that never stop.</p></div><div className={styles.footerLinks}><div><span>EXPLORE</span><a href="#how">How it works</a><a href="#features">Features</a><a href="#businesses">Who it&apos;s for</a><Link href="/demo/docs">Docs</Link><Link href="/demo/pricing">Pricing</Link></div><div><span>GET STARTED</span><a href="/demo/live">Live demo</a><a href="mailto:hello@ndithini.com">Book a demo</a><Link href="https://system-eta-azure.vercel.app/login">Sign in</Link><Link href="https://system-eta-azure.vercel.app/signup">Try it free</Link></div></div></div><div className={styles.footerBottom}><span>© {new Date().getFullYear()} Ndithini. All rights reserved.</span><span>A NDITHINI PRODUCT</span><a href="mailto:hello@ndithini.com" aria-label="Email ZozoQueue"><Mail size={16} /></a></div></footer>
+    <SiteFooter />
   </main>
 }
 

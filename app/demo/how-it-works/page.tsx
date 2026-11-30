@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import "../../auth/theme.css"; // same --qless-* tokens as the landing page
 import styles from "../demo.module.css";
-import { Logo } from "@/components/Logo";
-import { SiteNav } from "../SiteNav";
+import { SiteNav } from "../SiteNav"
+import { SiteFooter } from "../SiteFooter";
 import { HowItWorks } from "../HowItWorks";
 import { FeatureShowcase } from "../FeatureShowcase";
 
@@ -12,16 +12,12 @@ export const metadata = {
     "See how a customer goes from a WhatsApp message or a kiosk tap to a confirmed spot, what's included, and what a day in the shop looks like with ZozoQueue.",
 };
 
-const SIGN_IN_URL = "https://system-eta-azure.vercel.app/login";
 const SIGN_UP_URL = "https://system-eta-azure.vercel.app/signup";
 const HOME_URL = "/demo";
 const PRICING_URL = "/demo/pricing";
 const HOW_URL = "/demo/how-it-works";
-const DEMO_URL = "/demo/live";
 const CONTACT_EMAIL = "hello@ndithini.com";
 /** Legal pages. Leave empty until the pages exist: the footer only shows a link when it is set. */
-const PRIVACY_URL = "";
-const TERMS_URL = "";
 
 // ---------------------------------------------------------------------------
 // Copy lives in these lists so it can be edited without touching the layout.
@@ -148,7 +144,7 @@ const FEATURES: Array<{ title: string; text: string; icon: ReactNode; isNew?: bo
   },
   {
     title: "Staff, shifts and payroll",
-    text: "Staff clock in with a PIN. Clocked hours turn into gross pay, with PAYE and UIF estimated for you. No spreadsheet.",
+    text: "Every plan includes staff and a PIN-pad clock-in tablet. On Growth and Business, add rotas, shift swaps and payroll: clocked hours turn into gross pay, with PAYE and UIF estimated for you. No spreadsheet.",
     icon: (
       <>
         <circle cx="9" cy="8.2" r="3.1" />
@@ -246,6 +242,40 @@ const FEATURES: Array<{ title: string; text: string; icon: ReactNode; isNew?: bo
       </>
     ),
   },
+  {
+    title: "Your own landing page",
+    text: "Business plan. Give customers a mobile-friendly website with your headline, photos, services, prices, opening hours and optional WhatsApp contact. Preview before publishing on a free yourshop.zozoweb.co.za address; an own domain uses the Custom domain module. Services, prices and hours refresh from your settings about every five minutes. There is no live queue count, and visitors keep seeing your normal booking page until you publish.",
+    isNew: true,
+    icon: (
+      <>
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M3 9h18M7 14h6M7 17h4" />
+      </>
+    ),
+  },
+  {
+    title: "Multiple locations",
+    text: "Business plan. Run more than one branch from one business. Each location has its own queue, bookings, staff and opening hours, and its own kiosk and waiting-area screen links.",
+    isNew: true,
+    icon: (
+      <>
+        <path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21Z" />
+        <circle cx="12" cy="10.5" r="2.3" />
+      </>
+    ),
+  },
+  {
+    title: "Your staff on WhatsApp",
+    text: "Growth and Business. Add a staff member’s number and they can message your shop’s WhatsApp to see their shifts, ask a colleague to swap, and get shift and pay alerts. Managers approve swaps there too. Optional, and it needs a connected WhatsApp number.",
+    isNew: true,
+    icon: (
+      <>
+        <circle cx="9" cy="8.2" r="3.1" />
+        <path d="M3.3 20c0-3.4 2.6-6.1 5.7-6.1s5.7 2.7 5.7 6.1" />
+        <path d="M21 11.5a5 5 0 0 1-7.4 4.4L11 16.6l.8-2.5A5 5 0 1 1 21 11.5Z" />
+      </>
+    ),
+  },
 ];
 
 export default function HowItWorksPage() {
@@ -314,46 +344,7 @@ export default function HowItWorksPage() {
         </div>
       </section>
 
-      <footer className={styles.siteFooter}>
-        <div className={styles.wrapWide}>
-          <div className={styles.footerGrid}>
-            <div className={styles.footerBrandCol}>
-              <span className={styles.footerBrand}>
-                <Logo size={32} />
-                ZozoQueue
-              </span>
-              <p>WhatsApp &amp; kiosk booking and queueing for shops that never close their door.</p>
-            </div>
-            <nav aria-label="Product" className={styles.footerCol}>
-              <h4>Product</h4>
-              <a href={HOW_URL}>How it works</a>
-              <a href={DEMO_URL}>Live demo</a>
-              <a href={PRICING_URL}>Pricing</a>
-              <a href={`${HOME_URL}#security`}>Security &amp; privacy</a>
-              <a href={`${HOME_URL}#faq`}>FAQ</a>
-            </nav>
-            <nav aria-label="Account" className={styles.footerCol}>
-              <h4>Account</h4>
-              <a href={SIGN_IN_URL}>Sign in</a>
-              <a href={SIGN_UP_URL}>Try for free</a>
-            </nav>
-            <div className={styles.footerCol}>
-              <h4>Contact</h4>
-              <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-              <span>A Ndithini product</span>
-            </div>
-          </div>
-          <div className={styles.footerBase}>
-            <span>© {new Date().getFullYear()} Ndithini. All rights reserved.</span>
-            {(PRIVACY_URL || TERMS_URL) && (
-              <span className={styles.footerLegal}>
-                {PRIVACY_URL && <a href={PRIVACY_URL}>Privacy policy</a>}
-                {TERMS_URL && <a href={TERMS_URL}>Terms of service</a>}
-              </span>
-            )}
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

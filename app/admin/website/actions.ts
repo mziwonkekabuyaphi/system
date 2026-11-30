@@ -2,7 +2,7 @@
 "use server"
 
 /**
- * Server Actions for Settings > Website (ZozoWeb: Shisha, Events and Booking templates).
+ * Server Actions for Settings > Landing Page (ZozoWeb: Shisha, Events, Booking & Queue and Orders templates).
  * Same layers as the Custom domain actions:
  *   1. requireTenantPermission("settings.manage"): tenantId comes from the membership, never the browser.
  *   2. isModuleEnabled(tenantId, "web"): switched on by the platform admin.
@@ -13,10 +13,13 @@
 
 import { revalidatePath } from "next/cache"
 
+import { AiUnavailableError } from "@/lib/ai/gateway"
+import { COPY_LANGUAGES, COPY_TONES, writeWebsiteCopy, type CopyLanguage, type CopyTone, type WebsiteCopy } from "@/lib/site/copy"
+import { loadSiteFacts } from "@/lib/site/load-site"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
-import { TEMPLATES, isTemplate, sanitizeContent, type SiteContent, type SiteTemplate } from "@/lib/site/types"
+import { TEMPLATES, contentImages, isTemplate, sanitizeContent, type SiteContent, type SiteTemplate } from "@/lib/site/types"
 
 type Fail = { ok: false; error: string }
 type ServerClient = NonNullable<ReturnType<typeof getSupabaseServerClient>>
@@ -29,7 +32,7 @@ async function scoped(): Promise<Scope> {
   const check = await requireTenantPermission("settings.manage")
   if (!check.ok) return fail(check.error)
   const tenantId = check.member.tenantId
-  if (!(await isModuleEnabled(tenantId, "web"))) return fail("Website isn't switched on for your business.")
+  if (!(await isModuleEnabled(tenantId, "web"))) return fail("The landing page isn't switched on for your business.")
   const db = getSupabaseServerClient()
   if (!db) return fail("Supabase isn't configured.")
   const { data: tenant } = await db.from("tenants").select("name, slug").eq("id", tenantId).maybeSingle()
@@ -62,10 +65,12 @@ async function readState(s: Extract<Scope, { ok: true }>): Promise<WebsiteState>
     .eq("tenant_id", s.tenantId)
     .maybeSingle()
   const available = await availableTemplates(s.tenantId)
-  const template: SiteTemplate = isTemplate(data?.template) ? data.template : (available[0] ?? "shisha")
+  // A saved template whose module has since been switched off must not be kept: the editor would send it back on
+  // Publish and checkedTemplate would refuse it. Fall back to the first template that IS available.
+  const template: SiteTemplate = isTemplate(data?.template) && available.includes(data.template) ? data.template : (available[0] ?? "shisha")
   const draft = sanitizeContent(data?.draft, s.name, template)
   const isPublished = Boolean(data?.is_published && data?.published)
-  const liveTemplate: SiteTemplate = isTemplate(data?.published_template) ? data.published_template : template
+  const liveTemplate: SiteTemplate = isTemplate(data?.published_template) ? data.published_template : isTemplate(data?.template) ? data.template : template
   const published = isPublished ? sanitizeContent(data?.published, s.name, liveTemplate) : null
   return {
     slug: s.slug,
@@ -146,10 +151,10 @@ export async function unpublishWebsite(): Promise<{ ok: true; state: WebsiteStat
 // ---------------------------------------------------------------------------
 // Photos. The browser never gets storage access: the upload runs here on the service role, only after
 // the owner's permission + module are checked, and always under {tenant_id}/ so shops can't touch each
-// other's files. The bucket (site-images) has no write policies at all. Unused photos are cleaned up on Publish.
+// other's files. The bucket (site-assets) has no write policies at all. Unused photos are cleaned up on Publish.
 // ---------------------------------------------------------------------------
 
-const BUCKET = "site-images"
+const BUCKET = "site-assets"
 const MAX_BYTES = 3 * 1024 * 1024
 const MAX_FILES_PER_TENANT = 40
 const TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" }
@@ -183,7 +188,7 @@ export async function uploadSiteImage(formData: FormData): Promise<{ ok: true; u
  */
 async function cleanUnusedImages(s: Extract<Scope, { ok: true }>, used: SiteContent): Promise<void> {
   try {
-    const keep = new Set([used.heroImageUrl, ...used.gallery].filter(Boolean).map((u) => decodeURIComponent(u.split("?")[0]).split(`/${BUCKET}/`)[1]))
+    const keep = new Set(contentImages(used).map((u) => decodeURIComponent(u.split("?")[0]).split(`/${BUCKET}/`)[1]))
     const { data: files } = await s.db.storage.from(BUCKET).list(s.tenantId, { limit: 200 })
     const cutoff = Date.now() - 3_600_000
     const stale = (files ?? [])

@@ -7,9 +7,15 @@
 //
 // Each plan lists only what it ADDS on top of the cheaper plan, under an
 // "Everything in <previous plan>" line -- computed from plan_modules.
+//
+// Layout and colours live in planCards.module.css (the green website look).
+// Pass showCtas to add a sign-up button at the bottom of each card.
 
-import styles from "./demo.module.css"
+import { Check, ArrowUpRight } from "lucide-react"
+import styles from "./planCards.module.css"
 import { money, planMeterLine, type PublicPlan } from "@/lib/services/pricing"
+
+const SIGN_UP_URL = "https://system-eta-azure.vercel.app/signup"
 
 const TAGLINES: Record<string, string> = {
   free: "Try it on real customers, no card needed",
@@ -26,36 +32,49 @@ const PLAN_EXTRAS: Record<string, string[]> = {
   business: ["Card payments and deposits", "Your own domain", "Your own AI (Claude or OpenAI key)"],
 }
 
-/** The middle plan gets the highlighted card style the landing page already uses. */
+/** The middle plan gets the highlighted (dark green) card. */
 const FEATURED_PLAN_KEY = "growth"
 
-export function PlanCards({ plans }: { plans: PublicPlan[] }) {
+export function PlanCards({ plans, showCtas = false }: { plans: PublicPlan[]; showCtas?: boolean }) {
   return (
     <div className={styles.plans}>
       {plans.map((plan, index) => {
         const previous = index > 0 ? plans[index - 1] : null
         const tagline = TAGLINES[plan.key]
+        const extras = (PLAN_EXTRAS[plan.key] ?? []).filter(
+          (name) => !plan.features.some((f) => f.name.toLowerCase() === name.toLowerCase()),
+        )
+        const features = [
+          ...(previous ? [`Everything in ${previous.name}`] : []),
+          ...plan.newFeatures.map((f) => f.name),
+          ...extras,
+        ]
         return (
-          <div key={plan.key} className={plan.key === FEATURED_PLAN_KEY ? `${styles.plan} ${styles.planBusiness}` : styles.plan}>
-            <p className={styles.planName}>{plan.name}</p>
-            <p className={styles.planPrice}>
+          <article key={plan.key} className={plan.key === FEATURED_PLAN_KEY ? `${styles.plan} ${styles.featured}` : styles.plan}>
+            <p className={styles.name}>{plan.name}</p>
+            <p className={styles.price}>
               {money(plan.priceCents, plan.currency)}
-              {plan.priceCents > 0 && <span className={styles.planPriceUnit}>/month</span>}
+              {plan.priceCents > 0 && <span className={styles.unit}>/month</span>}
             </p>
-            <p className={styles.planMeter}>{planMeterLine(plan)}</p>
-            {tagline && <h3>{tagline}</h3>}
-            <ul>
-              {previous && <li>Everything in {previous.name}</li>}
-              {plan.newFeatures.map((feature) => (
-                <li key={feature.key}>{feature.name}</li>
+            <p className={styles.meter}>{planMeterLine(plan)}</p>
+            {tagline && <h3 className={styles.tagline}>{tagline}</h3>}
+            <ul className={styles.features}>
+              {features.map((name) => (
+                <li key={name}>
+                  <span className={styles.tick} aria-hidden="true">
+                    <Check size={12} strokeWidth={3} />
+                  </span>
+                  <span>{name}</span>
+                </li>
               ))}
-              {(PLAN_EXTRAS[plan.key] ?? [])
-                .filter((name) => !plan.features.some((f) => f.name.toLowerCase() === name.toLowerCase()))
-                .map((name) => (
-                  <li key={name}>{name}</li>
-                ))}
             </ul>
-          </div>
+            {showCtas && (
+              <a className={styles.cta} href={SIGN_UP_URL}>
+                {plan.priceCents === 0 ? "Get started free" : `Start with ${plan.name}`}
+                <ArrowUpRight size={15} />
+              </a>
+            )}
+          </article>
         )
       })}
     </div>
