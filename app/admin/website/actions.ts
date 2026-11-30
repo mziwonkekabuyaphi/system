@@ -65,10 +65,12 @@ async function readState(s: Extract<Scope, { ok: true }>): Promise<WebsiteState>
     .eq("tenant_id", s.tenantId)
     .maybeSingle()
   const available = await availableTemplates(s.tenantId)
-  const template: SiteTemplate = isTemplate(data?.template) ? data.template : (available[0] ?? "shisha")
+  // A saved template whose module has since been switched off must not be kept: the editor would send it back on
+  // Publish and checkedTemplate would refuse it. Fall back to the first template that IS available.
+  const template: SiteTemplate = isTemplate(data?.template) && available.includes(data.template) ? data.template : (available[0] ?? "shisha")
   const draft = sanitizeContent(data?.draft, s.name, template)
   const isPublished = Boolean(data?.is_published && data?.published)
-  const liveTemplate: SiteTemplate = isTemplate(data?.published_template) ? data.published_template : template
+  const liveTemplate: SiteTemplate = isTemplate(data?.published_template) ? data.published_template : isTemplate(data?.template) ? data.template : template
   const published = isPublished ? sanitizeContent(data?.published, s.name, liveTemplate) : null
   return {
     slug: s.slug,
