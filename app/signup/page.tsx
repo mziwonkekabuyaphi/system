@@ -2,13 +2,12 @@ import { Suspense } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignupForm } from "@/components/auth/SignupForm";
 
-export const metadata = { title: "Create account · ZozoQueue" };
+export const metadata = { title: "Create account · Ndithini" };
 
 export default function SignupPage() {
   return (
     <AuthShell
-      ticketNumber="001"
-      tagline="Take your first number. Set up sign-in for your team in minutes."
+      tagline="Set up your sign-in once and use it across every Ndithini product."
       heading="Create your account"
       subheading="Start with your own sign-in — you can create or join a business next."
     >
