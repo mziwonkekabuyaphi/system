@@ -146,7 +146,7 @@ export default function ShishaGuide() {
             <section id="site">
               <span className={styles.kicker}>6 · Your lounge page</span>
               <h2>A page for your own customers</h2>
-              <p>Separate from this site, your lounge can have its own branded web page showing your real menu and prices, your seating areas, opening hours, a photo gallery and an <b>Order on WhatsApp</b> button. Publish it on a free address or your own domain. You manage it under <b>Settings → Website</b>; see <Link href="/demo/docs/website" style={{ color: "var(--ember)", fontWeight: 700 }}>Your landing page</Link> and <Link href="/demo/docs/domain" style={{ color: "var(--ember)", fontWeight: 700 }}>Your own domain</Link>.</p>
+              <p>Separate from this site, your lounge can have its own branded web page showing your real menu and prices, your seating areas, opening hours, a photo gallery and an <b>Order on WhatsApp</b> button. Publish it on a free address or your own domain. You manage it under <b>Settings → Website</b>, where you can also change the wording on the buttons (for example, “Order on WhatsApp” to “Order your shisha”) under <b>Button wording</b>; see <Link href="/demo/docs/website" style={{ color: "var(--ember)", fontWeight: 700 }}>Your landing page</Link> and <Link href="/demo/docs/domain" style={{ color: "var(--ember)", fontWeight: 700 }}>Your own domain</Link>.</p>
             </section>
 
             <section id="billing">
