@@ -2,9 +2,10 @@
 // Everything stated here is how the product behaves today (statuses, defaults, limits, the 10-minute pay window).
 
 import Link from "next/link"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, Tv } from "lucide-react"
 import type { Metadata } from "next"
 
+import { Soon } from "../Soon"
 import styles from "../shisha.module.css"
 
 export const metadata: Metadata = {
@@ -16,7 +17,7 @@ const REQUESTS = [
   ["Start a session", "Picks a station (if you use them) and a flavour, sees the price, and confirms.", "Approves it and picks a free hookah. With online payment on, the customer pays first and staff start the session once it’s paid.", "Session starts, timer runs, customer gets a confirmation with their station and hookah."],
   ["Coal refill", "Asks for a refill from their session. The refill price is quoted if there is one.", "Accepts and tops up the hookah, or rejects with a reason.", "Timer resets to the full session length and the refill price is added to the total."],
   ["End my session", "Asks to close out.", "Accepts, takes the payment method (Card, Cash or EFT) and closes the session.", "Hookah is freed. The customer receives their total in chat."],
-  ["Report an issue", "Chooses from a list: weak or no smoke, hose problem, water needs changing, coal not hot enough, or other.", "Sees it straight away and goes over.", "Customer is told staff have seen it."],
+  ["Report an issue (WhatsApp)", "Chooses from a list: weak or no smoke, hose problem, water needs changing, coal not hot enough, or other.", "Sees it straight away and goes over.", "Customer is told staff have seen it."],
 ] as const
 
 export default function HowItWorks() {
@@ -25,37 +26,51 @@ export default function HowItWorks() {
       <section className={styles.pageHero}>
         <div className={styles.wrap}>
           <span className={styles.kicker}>How it works</span>
-          <h1>One floor, <em>two screens,</em> no surprises.</h1>
-          <p className={styles.lead}>Customers talk to your lounge in WhatsApp. Your team runs everything from one page. Here’s what each side sees, and the simple rules that keep the timers honest.</p>
+          <h1>One floor, <em>three ways to order,</em> no surprises.</h1>
+          <p className={styles.lead}>Customers order at the counter, from staff at their table, or on WhatsApp. Your team runs everything from one page, and the TV shows walk-ins what’s free. Here’s how each way works, and the simple rules that keep the timers honest.</p>
         </div>
       </section>
 
       <section className={styles.section}>
         <div className={styles.wrap}>
-          <div className={styles.cols2}>
-            <article className={styles.panel}>
-              <span className={styles.kicker}>For your customers</span>
-              <h3>Ask in WhatsApp. No app.</h3>
-              <p>A customer messages your number and gets a simple menu. Everything after that is a tap, and updates come back in the same chat.</p>
-              <div className={styles.chat} role="img" aria-label="Example WhatsApp conversation with the shisha menu">
+          <div className={styles.walkin} style={{ marginTop: 0, marginBottom: 16 }}>
+            <Tv size={26} />
+            <p><b>It starts with the TV.</b> Walk-ins look up at the lounge screen, see which hookahs are free and what’s on the flavour menu, then order the way that suits them.</p>
+          </div>
+          <div className={styles.cols3}>
+            <article className={styles.chan}>
+              <span className={styles.kicker}>Way 1</span>
+              <h3 style={{ marginTop: 8 }}>At the counter</h3>
+              <p>The customer walks up, picks a flavour and pays. Staff choose or scan a hookah (or let the POS assign a free one), record Card, Cash or EFT, and start the session. A receipt prints from the browser.</p>
+              <ul><li>Starts immediately, no approval step</li><li>Station and phone number optional</li></ul>
+            </article>
+            <article className={styles.chan}>
+              <span className={styles.kicker}>Way 2</span>
+              <h3 style={{ marginTop: 8 }}>From staff at the table<Soon /></h3>
+              <p>Floor staff carry a mobile POS and take the order and payment at the table. Each order is sent to the POS at the counter as a request, so the counter sees everything in one place.</p>
+              <ul><li>Counter approves with one tap</li><li>Session starts and the timer runs</li></ul>
+            </article>
+            <article className={styles.chan}>
+              <span className={styles.kicker}>Way 3 · optional</span>
+              <h3 style={{ marginTop: 8 }}>On WhatsApp</h3>
+              <p>A customer messages your number and gets a simple menu. They can start a session, ask for a refill, end it, report a problem or track their time, and updates come back in the same chat.</p>
+              <div className={styles.chat} role="img" aria-label="Example WhatsApp conversation with the shisha menu" style={{ maxWidth: "100%" }}>
                 <div className={styles.bubble}>💨 Shisha Lounge{"\n"}What would you like to do?{"\n\n"}1️⃣ Start a new session{"\n"}2️⃣ Request a coal refill{"\n"}3️⃣ End my session{"\n"}4️⃣ Report an issue{"\n"}5️⃣ Track my session</div>
                 <div className={`${styles.bubble} ${styles.me}`}>1</div>
-                <div className={styles.bubble}>📍 Which station would you like?</div>
-                <div className={styles.bubble}>🆕 Sent to staff! They’ll approve your request shortly and you’ll hear back right here.</div>
               </div>
             </article>
-            <article className={styles.panel}>
-              <span className={styles.kicker}>For your team</span>
-              <h3>One page runs the whole shift.</h3>
-              <p>Staff sign in and see the floor. Requests wait at the top; running sessions sit below with one-tap actions.</p>
-              <ul className={styles.ticks} style={{ marginTop: 20 }}>
-                <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>→</span><span><b>Counter.</b> Pick a flavour, pick or scan a hookah, take payment, start, print a receipt.</span></li>
-                <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>→</span><span><b>Requests.</b> Approve or reject what customers send, with a reason if you reject.</span></li>
-                <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>→</span><span><b>Live sessions.</b> Refill, pause, resume or end, each in a tap.</span></li>
-                <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>→</span><span><b>Today.</b> Sessions served and revenue so far, at a glance.</span></li>
-              </ul>
-            </article>
           </div>
+          <article className={styles.panel} style={{ marginTop: 16 }}>
+            <span className={styles.kicker}>For your team</span>
+            <h3>One page runs the whole shift.</h3>
+            <p>Staff sign in and see the floor. Requests wait at the top, whichever way they arrived; running sessions sit below with one-tap actions.</p>
+            <ul className={styles.ticks} style={{ marginTop: 20 }}>
+              <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>→</span><span><b>Counter.</b> Pick a flavour, pick or scan a hookah, take payment, start, print a receipt.</span></li>
+              <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>→</span><span><b>Requests.</b> Approve or reject what floor staff and customers send, with a reason if you reject.</span></li>
+              <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>→</span><span><b>Live sessions.</b> Refill, pause, resume or end, each in a tap.</span></li>
+              <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>→</span><span><b>Today.</b> Sessions served and revenue so far, at a glance.</span></li>
+            </ul>
+          </article>
         </div>
       </section>
 
@@ -92,18 +107,18 @@ export default function HowItWorks() {
         <div className={styles.wrap}>
           <div className={styles.sectionHead}>
             <div>
-              <span className={styles.kicker}>Customer requests</span>
-              <h2>Four things a customer <em>can ask for.</em></h2>
+              <span className={styles.kicker}>Requests</span>
+              <h2>What a customer <em>can ask for.</em></h2>
             </div>
-            <p>Each request waits for staff, and the customer is told what happened. A customer can only have one open request at a time, so staff never get duplicates.</p>
+            <p>Counter orders simply start. Orders from floor staff and from WhatsApp arrive as requests at the counter, and WhatsApp customers are told what happened. A WhatsApp customer can only have one open request at a time, so staff never get duplicates.</p>
           </div>
           <div className={styles.tableWrap}>
             <table className={styles.table} style={{ minWidth: 820 }}>
-              <thead><tr><th>Request</th><th>The customer</th><th>Your team</th><th>Result</th></tr></thead>
+              <thead><tr><th>Request</th><th>Who asks</th><th>Your team</th><th>Result</th></tr></thead>
               <tbody>{REQUESTS.map((r) => <tr key={r[0]}>{r.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
             </table>
           </div>
-          <p className={styles.fine}>Customers can also choose “Track my session” at any time to see their station, flavour, time remaining and refills so far.</p>
+          <p className={styles.fine}>WhatsApp customers can also choose “Track my session” at any time to see their station, flavour, time remaining and refills so far.</p>
         </div>
       </section>
 
@@ -113,7 +128,7 @@ export default function HowItWorks() {
             <article className={styles.panel}>
               <span className={styles.kicker}>Payment, option one</span>
               <h3>At the counter</h3>
-              <p>Staff record how the customer paid — Card, Cash or EFT — when they start or end a session. Card is the default so the common case is one tap. Receipts print on an 80mm thermal printer straight from the browser.</p>
+              <p>Staff record how the customer paid, Card, Cash or EFT, when they start or end a session. Card is the default so the common case is one tap. Receipts print on an 80mm thermal printer straight from the browser.</p>
             </article>
             <article className={styles.panel}>
               <span className={styles.kicker}>Payment, option two</span>
