@@ -2,8 +2,8 @@
 
 // app/admin/settings/AiSettingsPanel.tsx
 /**
- * Settings > AI. The owner brings their own AI provider key (they pay the provider directly), turns AI
- * on or off, sets a monthly spending limit, and sees what the AI has used this month.
+ * Settings > AI. The owner either uses QLess AI (no key; the cost is added to their monthly invoice) or brings
+ * their own AI provider key (they pay the provider directly), turns AI on or off, sets a monthly spending limit, and sees what the AI has used this month.
  *
  * Loads its own data through server actions, so the key never passes through page props: the browser
  * only ever receives the last 4 characters of a saved key.
@@ -15,6 +15,7 @@ import {
   getAiSettings,
   removeAiKey,
   saveAiKey,
+  switchToManagedAi,
   updateAiSettings,
   type AiSettingsDto,
 } from "../ai-settings-actions"
@@ -37,6 +38,7 @@ const PURPOSE_LABELS: Record<string, string> = {
   shisha_entry: "Reading shisha requests",
   ticket_entry: "Reading ticket requests",
   order_entry: "Reading order requests",
+  website_copy: "Writing your landing page",
 }
 
 const BLOCKED_MESSAGES: Record<string, string> = {
@@ -68,7 +70,7 @@ export function AiSettingsPanel({ embedded = false }: { embedded?: boolean } = {
   const [pickProvider, setPickProvider] = useState("")
   const [pickModel, setPickModel] = useState("")
 
-  const [busy, setBusy] = useState<null | "settings" | "key" | "remove">(null)
+  const [busy, setBusy] = useState<null | "settings" | "key" | "remove" | "managed">(null)
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null)
 
   const apply = useCallback((s: AiSettingsDto) => {
@@ -98,7 +100,7 @@ export function AiSettingsPanel({ embedded = false }: { embedded?: boolean } = {
   if (loadError) {
     return (
       <div className="space-y-6">
-        {!embedded && <SettingsPageHeader title="AI" description="Use your own AI account and keep an eye on what it costs." />}
+        {!embedded && <SettingsPageHeader title="AI" description="Use QLess AI or your own AI account, and keep an eye on what it costs." />}
         <p className="rounded-md border border-line bg-tint p-3 text-sm text-ink">{loadError}</p>
       </div>
     )
@@ -106,7 +108,7 @@ export function AiSettingsPanel({ embedded = false }: { embedded?: boolean } = {
   if (!settings) {
     return (
       <div className="space-y-6">
-        {!embedded && <SettingsPageHeader title="AI" description="Use your own AI account and keep an eye on what it costs." />}
+        {!embedded && <SettingsPageHeader title="AI" description="Use QLess AI or your own AI account, and keep an eye on what it costs." />}
         <p className="text-sm text-ink-muted">Loading…</p>
       </div>
     )
@@ -146,6 +148,10 @@ export function AiSettingsPanel({ embedded = false }: { embedded?: boolean } = {
       setNotice({ kind: "error", text: "Enter the monthly limit as a number of rand, or leave it empty for no limit." })
       return
     }
+    if (limit === null && settings.mode === "managed") {
+      setNotice({ kind: "error", text: "Set a monthly limit. While you're on QLess AI the limit is your safety net, so it can't be left empty." })
+      return
+    }
     setBusy("settings")
     const result = await updateAiSettings({ enabled, model, monthlyLimitZar: limit, warnAtPercent: Number(warnText) })
     setBusy(null)
@@ -163,6 +169,22 @@ export function AiSettingsPanel({ embedded = false }: { embedded?: boolean } = {
     setKeyText("")
     setReplacingKey(false)
     setNotice({ kind: "ok", text: "Key verified and stored securely. You now pay your AI provider directly." })
+    await load()
+  }
+
+  async function onUseQlessAi() {
+    const warning = hasKey
+      ? "Switch to QLess AI? Your saved key will be removed, and the cost of the AI you use will be added to your monthly invoice."
+      : "Switch to QLess AI? The cost of the AI you use will be added to your monthly invoice."
+    if (!window.confirm(warning)) return
+    setNotice(null)
+    setBusy("managed")
+    const result = await switchToManagedAi()
+    setBusy(null)
+    if (!result.success) return setNotice({ kind: "error", text: result.error })
+    setReplacingKey(false)
+    setKeyText("")
+    setNotice({ kind: "ok", text: "You're now using QLess AI." })
     await load()
   }
 
@@ -207,7 +229,7 @@ export function AiSettingsPanel({ embedded = false }: { embedded?: boolean } = {
 
       <SettingsCard
         title="AI usage this month"
-        description="Estimated from your provider's list prices. Your provider's invoice is the final word."
+        description={byok ? "Estimated from your provider's list prices. Your provider's invoice is the final word." : "Estimated from list prices. This is what is added to your monthly invoice."}
       >
         <div className="grid gap-3 sm:grid-cols-3">
           <SettingsStatTile label="Tokens used" value={count(totalTokens)} hint={`${count(settings.month.inputTokens)} in · ${count(settings.month.outputTokens)} out`} />
@@ -271,7 +293,7 @@ export function AiSettingsPanel({ embedded = false }: { embedded?: boolean } = {
         description={
           byok
             ? "You use your own AI account, so you pay your provider directly and QLess adds no AI charge."
-            : "Your shop currently uses AI provided by QLess. Add your own key below to control the cost yourself."
+            : `You use QLess AI. There is no key to look after. What it costs is added to your monthly invoice${settings.managedMarkupPercent > 0 ? `, plus ${settings.managedMarkupPercent}%` : " at cost, with nothing added on top"}. You can switch AI off at any time.`
         }
       >
         <ToggleRow
@@ -280,6 +302,21 @@ export function AiSettingsPanel({ embedded = false }: { embedded?: boolean } = {
           checked={enabled}
           onChange={setEnabled}
         />
+
+        <SubSection title="Who provides the AI">
+          {byok ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-canvas p-3">
+              <p className="text-sm text-ink">You're using your own AI account.</p>
+              <button type="button" className={secondaryButtonClass} onClick={onUseQlessAi} disabled={busy !== null}>
+                {busy === "managed" ? "Switching…" : "Use QLess AI instead"}
+              </button>
+            </div>
+          ) : (
+            <p className="rounded-lg border border-line bg-canvas p-3 text-sm text-ink">
+              You're using QLess AI. Your usage this month is shown above, and the total is billed on your monthly invoice. If you'd rather pay an AI provider yourself, add your own key below.
+            </p>
+          )}
+        </SubSection>
 
         <SubSection title="Provider">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -383,13 +420,13 @@ export function AiSettingsPanel({ embedded = false }: { embedded?: boolean } = {
           )}
         </SubSection>
 
-        <SubSection title="Spending limit" hint="AI pauses by itself once this month's estimated cost reaches the limit, so a busy month can't surprise you.">
+        <SubSection title="Spending limit" hint={byok ? "AI pauses by itself once this month's estimated cost reaches the limit, so a busy month can't surprise you." : "AI pauses by itself once this month's cost reaches the limit, so a busy month can't surprise you. You can't remove the limit while you're on QLess AI."}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <FieldRow label="Monthly limit (R)" hint="Leave empty for no limit.">
+            <FieldRow label="Monthly limit (R)" hint={byok ? "Leave empty for no limit." : "Required on QLess AI."}>
               <input
                 className={inputClass}
                 inputMode="decimal"
-                placeholder="No limit"
+                placeholder={byok ? "No limit" : "e.g. 100"}
                 value={limitText}
                 onChange={(e) => setLimitText(e.target.value)}
               />

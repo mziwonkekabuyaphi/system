@@ -5,11 +5,13 @@ import { useEffect, useState, useTransition } from "react"
 
 import { generateWebsiteCopy, getWebsite, getWebsiteStats, publishWebsite, saveWebsiteDraft, unpublishWebsite, uploadSiteImage, type WebsiteState, type WebsiteStats } from "../website/actions"
 import { freeSiteHost } from "@/lib/domains/sites-domain"
+import { BUTTON_FIELDS, BUTTON_MAX } from "@/lib/site/buttons"
 import { TEMPLATES, type SiteContent, type SiteTemplate } from "@/lib/site/types"
+import { BookingSectionsEditor } from "./BookingSectionsEditor"
 import { SettingsCard, inputClass, primaryButtonClass, secondaryButtonClass } from "./ui"
 
 // ---------------------------------------------------------------------------
-// Settings > Website (Shisha template). Edit the words, choose the sections, Publish.
+// Settings > Landing Page. Edit the words, choose the look and sections, Publish.
 // The menu and seating areas are NOT typed here: they come live from Shisha > Flavours and
 // Stations, so the site can't go stale. Every action re-checks permission + module on the server.
 // ---------------------------------------------------------------------------
@@ -27,6 +29,9 @@ const SECTIONS: { key: keyof SiteContent["show"]; label: string; live?: boolean;
   { key: "contact", label: "Address and map link" },
 ]
 
+/** What "saved" is compared against: the template plus every field, so any change at all makes the page dirty. */
+const keyOf = (content: SiteContent, t: SiteTemplate) => JSON.stringify([t, content])
+
 export function WebsitePanel() {
   const [state, setState] = useState<WebsiteState | null>(null)
   const [c, setC] = useState<SiteContent | null>(null)
@@ -41,6 +46,9 @@ export function WebsitePanel() {
   const [language, setLanguage] = useState("English")
   const [notes, setNotes] = useState("")
   const [previous, setPrevious] = useState<Pick<SiteContent, "headline" | "subheadline" | "about"> | null>(null)
+  /** keyOf() of the last thing the server has as the draft. null until the page has loaded. */
+  const [savedKey, setSavedKey] = useState<string | null>(null)
+  const [auto, setAuto] = useState<"idle" | "saving" | "saved">("idle")
 
   useEffect(() => {
     void (async () => {
@@ -49,15 +57,49 @@ export function WebsitePanel() {
       setState(r.state)
       setC(r.state.draft)
       setTemplate(r.state.template)
+      setSavedKey(keyOf(r.state.draft, r.state.template))
       const st = await getWebsiteStats()
       if (st.ok) setStats(st.stats)
     })()
   }, [])
 
+  const dirty = c !== null && savedKey !== null && keyOf(c, template) !== savedKey
+
+  // Autosave: every change (toggles included) is kept as a DRAFT about a second after the owner stops
+  // editing, so nothing is lost by switching tabs or refreshing. Going live is still the Publish button.
+  useEffect(() => {
+    if (!c || !dirty || pending || uploading || writing) return
+    const key = keyOf(c, template)
+    const timer = setTimeout(async () => {
+      setAuto("saving")
+      const r = await saveWebsiteDraft(c, template)
+      if (!r.ok) {
+        setAuto("idle")
+        return setError(r.error)
+      }
+      setError(null)
+      setState(r.state)
+      setSavedKey(key)
+      setAuto("saved")
+    }, 1200)
+    return () => clearTimeout(timer)
+  }, [c, template, dirty, pending, uploading, writing])
+
+  // Last line of defence: closing or refreshing the tab with something not yet saved asks first.
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ""
+    }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [dirty])
+
   if (error && !state) return <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
   if (!state || !c) return <p className="text-sm text-stone-500">Loading…</p>
   if (state.availableTemplates.length === 0)
-    return <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Turn on Shisha, Events, Booking, Queue or Orders for your business first. Your website is built from that data.</p>
+    return <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Turn on Shisha, Events, Booking, Queue or Orders for your business first. Your landing page is built from that data.</p>
 
   async function addPhotos(files: FileList | null, target: "hero" | "gallery") {
     if (!files || files.length === 0 || !c) return
@@ -83,7 +125,24 @@ export function WebsitePanel() {
     } else {
       set("gallery", [...c.gallery, ...urls])
     }
-    setNote("Photo added. Save the draft or Publish to keep it.")
+    setNote("Photo added. It is saved to your draft automatically. Publish to put it live.")
+  }
+
+  /** One photo for the team editor. Returns its URL, or null after showing the error. */
+  async function uploadOne(file: File): Promise<string | null> {
+    setError(null)
+    setNote(null)
+    setUploading(true)
+    const body = new FormData()
+    body.set("file", file)
+    const r = await uploadSiteImage(body)
+    setUploading(false)
+    if (!r.ok) {
+      setError(r.error)
+      return null
+    }
+    setNote("Photo added. It is saved to your draft automatically. Publish to put it live.")
+    return r.url
   }
 
   function removePhoto(target: "hero" | "gallery", url: string) {
@@ -128,6 +187,7 @@ export function WebsitePanel() {
       setState(r.state)
       setC(r.state.draft)
       setTemplate(r.state.template)
+      setSavedKey(keyOf(r.state.draft, r.state.template))
       if (tab) tab.location.href = "/site-preview"
       else setNote("Draft saved. Your browser blocked the new tab, so open /site-preview yourself.")
     })
@@ -146,6 +206,7 @@ export function WebsitePanel() {
       setState(r.state)
       setC(r.state.draft)
       setTemplate(r.state.template)
+      setSavedKey(keyOf(r.state.draft, r.state.template))
       setNote(done)
     })
   }
@@ -159,7 +220,7 @@ export function WebsitePanel() {
   return (
     <div className="space-y-6">
       <SettingsCard
-        title="Your website"
+        title="Your landing page"
         description="Visitors see this once you publish. Until then your normal booking page is shown."
         footer={
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -171,13 +232,13 @@ export function WebsitePanel() {
               <button type="button" className={secondaryButtonClass} disabled={pending} onClick={() => run(() => saveWebsiteDraft(c, template), "Draft saved.")}>
                 Save draft
               </button>
-              <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => run(() => publishWebsite(c, template), "Published. Your site is live.")}>
+              <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => run(() => publishWebsite(c, template), "Published. Your landing page is live.")}>
                 {pending ? "Working…" : "Publish"}
               </button>
               {state.isPublished && (
                 <>
-                  <a className={secondaryButtonClass} href={freeHost ? `https://${freeHost}` : `/site/${state.slug}`} target="_blank" rel="noreferrer">View site</a>
-                  <button type="button" className={secondaryButtonClass} disabled={pending} onClick={() => run(unpublishWebsite, "Site switched off.")}>
+                  <a className={secondaryButtonClass} href={freeHost ? `https://${freeHost}` : `/site/${state.slug}`} target="_blank" rel="noreferrer">View page</a>
+                  <button type="button" className={secondaryButtonClass} disabled={pending} onClick={() => run(unpublishWebsite, "Landing page switched off.")}>
                     Unpublish
                   </button>
                 </>
@@ -249,7 +310,7 @@ export function WebsitePanel() {
         <Field label="Anything we should mention? (optional)"><textarea className={inputClass} rows={2} maxLength={300} placeholder="e.g. family run since we opened, live DJ on Fridays" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={primaryButtonClass} disabled={writing || pending || uploading} onClick={() => void writeForMe()}>
-            {writing ? "Writing…" : "Write my website for me"}
+            {writing ? "Writing…" : "Write my page for me"}
           </button>
           {previous && <button type="button" className={secondaryButtonClass} onClick={undoWrite}>Undo</button>}
         </div>
@@ -293,6 +354,24 @@ export function WebsitePanel() {
         <Field label="Message the customer starts with"><input className={inputClass} maxLength={200} value={c.whatsappMessage} onChange={(e) => set("whatsappMessage", e.target.value)} /></Field>
       </SettingsCard>
 
+      <SettingsCard title="Button wording" description="Change what the buttons on your page say, for example “Order on WhatsApp” to “Order your shisha”. Leave a box empty to keep the original wording. This changes the words only: each button still does the same thing.">
+        {BUTTON_FIELDS[template].map((f) => (
+          <Field key={f.key} label={f.label}>
+            <input
+              className={inputClass}
+              maxLength={BUTTON_MAX}
+              placeholder={f.fallback}
+              value={c.buttons?.[f.key] ?? ""}
+              onChange={(e) => set("buttons", { ...c.buttons, [f.key]: e.target.value })}
+            />
+            <span className="mt-1 block text-xs text-ink-muted">{f.where}.</span>
+          </Field>
+        ))}
+        {BUTTON_FIELDS[template].some((f) => c.buttons?.[f.key]) && (
+          <button type="button" className={secondaryButtonClass} onClick={() => set("buttons", Object.fromEntries(Object.entries(c.buttons ?? {}).filter(([k]) => !BUTTON_FIELDS[template].some((f) => f.key === k))))}>Use the original wording</button>
+        )}
+      </SettingsCard>
+
       <SettingsCard title={liveHours ? "Address" : "Opening hours and address"} description={liveHours ? "Opening hours come from Settings > Business hours, so they are always right." : undefined}>
         {!liveHours && c.hours.map((h, i) => (
           <div key={i} className="flex gap-2">
@@ -313,6 +392,23 @@ export function WebsitePanel() {
           </label>
         ))}
       </SettingsCard>
+
+      {template === "booking" && <BookingSectionsEditor c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />}
+
+      {/* Always in view, because the section switches are far below the buttons in the first card. */}
+      <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur">
+        <p role="status" className="text-sm text-ink">
+          {pending ? "Working…" : auto === "saving" ? "Saving draft…" : dirty ? "Unsaved changes…" : state.hasUnpublishedChanges ? "Draft saved. Press Publish to put it live." : "Everything is saved and live."}
+        </p>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <button type="button" className={secondaryButtonClass} disabled={pending || uploading} onClick={() => run(() => saveWebsiteDraft(c, template), "Draft saved.")}>
+            Save draft
+          </button>
+          <button type="button" className={primaryButtonClass} disabled={pending || uploading} onClick={() => run(() => publishWebsite(c, template), "Published. Your landing page is live.")}>
+            {pending ? "Working…" : "Publish"}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
