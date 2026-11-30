@@ -8,6 +8,7 @@
 import { Space_Grotesk, Unbounded } from "next/font/google"
 
 import type { PublishedSite } from "@/lib/site/load-site"
+import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 
@@ -17,6 +18,7 @@ const body = Space_Grotesk({ subsets: ["latin"], display: "swap" })
 export function EventsTemplate({ site, preview = false }: { site: PublishedSite; preview?: boolean }) {
   const { content: c, accent, timezone } = site
   const on = onColor(accent)
+  const label = buttonLabels(c.buttons, "events")
   const wa = (msg: string) => waLink(c.whatsappNumber, msg)
   const generalWa = wa(c.whatsappMessage || "Hi, I'd like to book.")
   const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-ZA", { ...o, timeZone: timezone }).format(new Date(iso))
@@ -50,7 +52,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
             {showEvents && <a href="#events" className="hover:text-white">Events</a>}
             {showPackages && <a href="#tables" className="hover:text-white">Tables</a>}
             {(showHours || showContact) && <a href="#visit" className="hover:text-white">Find us</a>}
-            {generalWa && <a href={generalWa} className="rounded-full px-4 py-2 font-semibold" style={{ background: accent, color: on }}>Book on WhatsApp</a>}
+            {generalWa && <a href={generalWa} className="rounded-full px-4 py-2 font-semibold" style={{ background: accent, color: on }}>{label.nav}</a>}
           </span>
         </nav>
 
@@ -65,7 +67,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
             {c.subheadline && <p className="mt-4 max-w-xl text-lg text-[#C9C2E6]">{c.subheadline}</p>}
             {generalWa && (
               <a href={generalWa} className={`${btn} mt-7 !px-6 !py-3.5 !text-base`} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
-                Book on WhatsApp
+                {label.main}
               </a>
             )}
           </div>
@@ -110,7 +112,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
                         )}
                       </div>
                       {link && onSale.length > 0 ? (
-                        <a href={link} className={btn} style={{ background: accent, color: on }}>Buy tickets</a>
+                        <a href={link} className={btn} style={{ background: accent, color: on }}>{label.tickets}</a>
                       ) : (
                         e.tickets.length > 0 && onSale.length === 0 && <span className="text-sm font-semibold text-[#C9C2E6]">Sold out</span>
                       )}
@@ -150,7 +152,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
                           {p.benefits.map((b, i) => <li key={i}>{b}</li>)}
                         </ul>
                       )}
-                      {link && <a href={link} className={`${btn} mt-5 self-start`} style={{ background: accent, color: on }}>Reserve</a>}
+                      {link && <a href={link} className={`${btn} mt-5 self-start`} style={{ background: accent, color: on }}>{label.reserve}</a>}
                     </div>
                   </article>
                 )
@@ -195,7 +197,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
                   </>
                 )}
                 {generalWa && (
-                  <a href={generalWa} className={`${btn} mt-5 !block text-center`} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>Chat on WhatsApp</a>
+                  <a href={generalWa} className={`${btn} mt-5 !block text-center`} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>{label.contact}</a>
                 )}
               </div>
             )}
@@ -207,7 +209,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
 
       {generalWa && (
         <a href={generalWa} className="fixed inset-x-5 bottom-5 z-40 mx-auto block max-w-md rounded-2xl py-4 text-center text-base font-extrabold shadow-xl sm:hidden" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
-          Book on WhatsApp
+          {label.main}
         </a>
       )}
       {!preview && <JsonLd site={site} hours={showHours ? c.hours : undefined} />}

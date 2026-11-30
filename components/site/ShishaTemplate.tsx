@@ -7,6 +7,7 @@
 import { Fraunces, Inter } from "next/font/google"
 
 import type { PublishedSite } from "@/lib/site/load-site"
+import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 
@@ -16,6 +17,7 @@ const body = Inter({ subsets: ["latin"], display: "swap" })
 export function ShishaTemplate({ site, preview = false }: { site: PublishedSite; preview?: boolean }) {
   const { content: c, accent } = site
   const on = onColor(accent)
+  const label = buttonLabels(c.buttons, "shisha")
   const wa = waLink(c.whatsappNumber, c.whatsappMessage || "Hi, I'd like to order a shisha.")
   const showMenu = c.show.menu && site.menu.length > 0
   const showAreas = c.show.areas && site.areas.length > 0
@@ -44,7 +46,7 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
             {(showHours || showContact) && <a href="#visit" className="hover:text-white">Visit</a>}
             {wa && (
               <a href={wa} className="rounded-full px-4 py-2 font-semibold" style={{ background: accent, color: on }}>
-                Order now
+                {label.nav}
               </a>
             )}
           </span>
@@ -59,7 +61,7 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
             {c.subheadline && <p className="mt-4 max-w-xl text-base text-[#E8DCCB] sm:text-lg">{c.subheadline}</p>}
             {wa && (
               <a href={wa} className="mt-6 inline-block rounded-xl px-6 py-3.5 text-base font-bold" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
-                Order on WhatsApp
+                {label.main}
               </a>
             )}
           </div>
@@ -129,7 +131,7 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
                 )}
                 {wa && (
                   <a href={wa} className="mt-5 block rounded-xl py-3 text-center text-[15px] font-bold" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
-                    Order on WhatsApp
+                    {label.main}
                   </a>
                 )}
               </div>
@@ -146,7 +148,7 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
           className="fixed inset-x-5 bottom-5 z-40 mx-auto block max-w-md rounded-2xl py-4 text-center text-base font-extrabold shadow-xl sm:hidden"
           style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}
         >
-          Order on WhatsApp
+          {label.main}
         </a>
       )}
       {!preview && <JsonLd site={site} hours={showHours ? c.hours : undefined} />}
