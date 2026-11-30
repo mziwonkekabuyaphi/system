@@ -8,6 +8,7 @@
 import { Bricolage_Grotesque, Inter } from "next/font/google"
 
 import type { PublishedSite } from "@/lib/site/load-site"
+import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 
@@ -18,6 +19,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
   const { content: c, accent, orderInfo: info } = site
   const on = onColor(accent, "#16181D")
   const m = (n: number) => money(n, site.currency)
+  const label = buttonLabels(c.buttons, "orders")
   const general = waLink(c.whatsappNumber, c.whatsappMessage || "Hi, I'd like to place an order.")
 
   const showMenu = c.show.menu && site.catalogue.length > 0
@@ -48,7 +50,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
             {showMenu && <a href="#menu" className="hover:text-black">Menu</a>}
             {showAreas && <a href="#delivery" className="hover:text-black">Delivery</a>}
             {showFind && <a href="#find" className="hover:text-black">Find us</a>}
-            {general && <a href={general} className="rounded-full px-4 py-2 font-semibold" style={{ background: accent, color: on }}>Order now</a>}
+            {general && <a href={general} className="rounded-full px-4 py-2 font-semibold" style={{ background: accent, color: on }}>{label.nav}</a>}
           </span>
         </nav>
 
@@ -65,7 +67,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
             {c.subheadline && <p className="mt-3 max-w-xl text-base text-[#E4E6EB] sm:text-lg">{c.subheadline}</p>}
             {general && (
               <a href={general} className="mt-6 inline-block rounded-xl px-6 py-3.5 text-base font-bold" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
-                Order on WhatsApp
+                {label.main}
               </a>
             )}
             {ways.length > 0 && (
@@ -115,7 +117,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
                           <b>{m(it.price)}</b>
                           {link && (
                             <a href={link} aria-label={`Order ${it.name} on WhatsApp`} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={{ background: accent, color: on }}>
-                              Order
+                              {label.item}
                             </a>
                           )}
                         </div>
@@ -192,7 +194,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
 
       {general && (
         <a href={general} className="fixed inset-x-5 bottom-5 z-40 mx-auto block max-w-md rounded-2xl py-4 text-center text-base font-extrabold shadow-xl sm:hidden" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
-          Order on WhatsApp
+          {label.main}
         </a>
       )}
       {!preview && <JsonLd site={site} hours={showHours ? site.businessHours : undefined} />}

@@ -62,14 +62,14 @@ async function getTenantScopedClient() {
   return { supabase, tenantId, error: undefined as string | undefined }
 }
 
-export type InvoiceProduct = "booking_queue" | "shisha" | "staff" | "orders" | "events"
+export type InvoiceProduct = "booking_queue" | "shisha" | "staff" | "orders" | "events" | "ai"
 
 export interface TenantInvoice {
   id: string
   /** Which module this invoice bills. Older rows are all Booking & Queue. */
   product: InvoiceProduct
   /** Shisha invoices: { sessions, session_fee_cents, refills, refill_fee_cents }. null otherwise. */
-  detail: { addons?: AddonCharge[]; addons_cents?: number; orders?: number; included_orders?: number; overage_orders?: number; usage_fee_cents?: number; tickets?: number; fee_per_ticket_cents?: number; staff?: number; fee_per_staff_cents?: number; sessions?: number; session_fee_cents?: number; refills?: number; refill_fee_cents?: number } | null
+  detail: { addons?: AddonCharge[]; addons_cents?: number; orders?: number; included_orders?: number; overage_orders?: number; usage_fee_cents?: number; tickets?: number; fee_per_ticket_cents?: number; staff?: number; fee_per_staff_cents?: number; sessions?: number; session_fee_cents?: number; refills?: number; refill_fee_cents?: number; requests?: number; cost_zar?: number; markup_percent?: number; input_tokens?: number; output_tokens?: number } | null
   periodStart: string
   periodEnd: string
   visitCount: number
@@ -395,7 +395,7 @@ export async function getBillingSummary(): Promise<{ ok: true; data: BillingSumm
 
     const invoices: TenantInvoice[] = (invoiceRows ?? []).map((row: any) => ({
       id: row.id,
-      product: (["shisha", "staff", "orders", "events"].includes(row.product) ? row.product : "booking_queue") as InvoiceProduct,
+      product: (["shisha", "staff", "orders", "events", "ai"].includes(row.product) ? row.product : "booking_queue") as InvoiceProduct,
       detail: row.detail ?? null,
       periodStart: row.period_start,
       periodEnd: row.period_end,

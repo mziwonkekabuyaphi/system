@@ -67,6 +67,8 @@ export interface AiSettingsDto {
   lastErrorAt: string | null
   /** Why AI is off right now, or null when it can run. */
   blockedReason: string | null
+  /** Extra charged on top of cost when on QLess AI (0 = at cost). Only meaningful in managed mode. */
+  managedMarkupPercent: number
   month: {
     periodStart: string
     requests: number
@@ -117,7 +119,7 @@ export async function getAiSettings(): Promise<Result<{ settings: AiSettingsDto 
     const { data: periodData } = await supabase.rpc("ai_period_start", { p_tenant_id: tenantId })
     const periodStart = typeof periodData === "string" ? periodData : new Date().toISOString().slice(0, 7) + "-01"
 
-    const [pricing, monthly, breakdown, status] = await Promise.all([
+    const [pricing, monthly, breakdown, status, platform] = await Promise.all([
       supabase
         .from("ai_model_pricing")
         .select("provider, model, display_name, input_usd_per_1m, output_usd_per_1m")
@@ -131,6 +133,7 @@ export async function getAiSettings(): Promise<Result<{ settings: AiSettingsDto 
         .maybeSingle(),
       supabase.rpc("ai_usage_breakdown", { p_tenant_id: tenantId, p_days: 30 }),
       getTenantAiStatus(tenantId),
+      supabase.from("ai_platform_settings").select("managed_markup_percent").limit(1).maybeSingle(),
     ])
 
     const costZar = num(monthly.data?.cost_zar)
@@ -169,6 +172,7 @@ export async function getAiSettings(): Promise<Result<{ settings: AiSettingsDto 
       lastError: row.last_error ?? null,
       lastErrorAt: row.last_error_at ?? null,
       blockedReason: status.blockedReason,
+      managedMarkupPercent: num((platform.data as { managed_markup_percent?: unknown } | null)?.managed_markup_percent),
       month: {
         periodStart,
         requests: num(monthly.data?.requests),
@@ -216,6 +220,10 @@ export async function updateAiSettings(input: {
         return { success: false, error: `The monthly limit must be between R0 and R${MAX_MONTHLY_LIMIT_ZAR.toLocaleString("en-ZA")}, or left empty for no limit.` }
       }
       limit = Math.round(input.monthlyLimitZar * 100) / 100
+    }
+
+    if (current.mode === "managed" && limit === null) {
+      return { success: false, error: "Set a monthly limit. While you're on QLess AI the limit is your safety net, so it can't be left empty." }
     }
 
     const warn = Math.round(input.warnAtPercent)
@@ -301,6 +309,54 @@ export async function saveAiKey(apiKey: string, providerId?: string, modelId?: s
     return { success: true }
   } catch (error) {
     return failure(error, "Could not save the key.")
+  }
+}
+
+/**
+ * Moves the shop onto QLess AI: no key to manage, and the cost of what it uses is added to the monthly invoice
+ * (at cost, see /platform/pricing). A saved key of their own is removed, and the shop keeps (or is given) a
+ * monthly limit, which QLess AI always has.
+ */
+export async function switchToManagedAi(): Promise<Result> {
+  try {
+    const { tenantId, supabase } = await ownerContext()
+
+    const openai = getProvider("openai")
+    if (!openai || !openai.platformApiKey()) return { success: false, error: "QLess AI isn't available right now. Please contact support." }
+
+    const { data: current } = await supabase
+      .from("tenant_ai_settings")
+      .select("mode, monthly_limit_zar, api_key_secret_id")
+      .eq("tenant_id", tenantId)
+      .maybeSingle()
+    if (!current) return { success: false, error: "AI settings are not set up for this shop yet." }
+    if (current.mode === "managed") return { success: true }
+
+    const { data: listed } = await supabase.from("ai_model_pricing").select("model").eq("provider", "openai").eq("is_active", true).order("input_usd_per_1m", { ascending: true })
+    const available = (listed ?? []).map((m) => String(m.model))
+    const preferred = process.env.OPENAI_MODEL?.trim()
+    const model = preferred && available.includes(preferred) ? preferred : available.includes("gpt-4o-mini") ? "gpt-4o-mini" : available[0]
+    if (!model) return { success: false, error: "QLess AI isn't available right now. Please contact support." }
+
+    const { data: platform } = await supabase.from("ai_platform_settings").select("default_monthly_limit_zar").limit(1).maybeSingle()
+    const defaultLimit = num((platform as { default_monthly_limit_zar?: unknown } | null)?.default_monthly_limit_zar) || 100
+    const limit = current.monthly_limit_zar == null ? defaultLimit : num(current.monthly_limit_zar)
+
+    if (current.api_key_secret_id) {
+      const { error: removeError } = await supabase.rpc("ai_remove_tenant_key", { p_tenant_id: tenantId })
+      if (removeError) return { success: false, error: "Could not switch to QLess AI. Please try again." }
+    }
+
+    const { error } = await supabase
+      .from("tenant_ai_settings")
+      .update({ mode: "managed", provider: "openai", model, monthly_limit_zar: limit, key_status: "none", last_error: null, last_error_at: null })
+      .eq("tenant_id", tenantId)
+    if (error) return { success: false, error: "Could not switch to QLess AI. Please try again." }
+
+    invalidateTenantAiCache(tenantId)
+    return { success: true }
+  } catch (error) {
+    return failure(error, "Could not switch to QLess AI.")
   }
 }
 

@@ -12,6 +12,7 @@
 import { DM_Sans, Playfair_Display } from "next/font/google"
 
 import type { PublishedSite } from "@/lib/site/load-site"
+import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
 import { Faqs, Highlights, HowItWorks, MapEmbed, OfferBar, PALETTES, SocialLinks, Team, Testimonials } from "./booking-sections"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
@@ -39,7 +40,8 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
   const showFaqs = c.show.faqs && answeredFaqs.length > 0
   const showVisit = showHours || showContact || showMap
   const canAct = site.canBook || site.canQueue
-  const primaryLabel = site.canBook ? "Book now" : "Join the queue"
+  const label = buttonLabels(c.buttons, "booking")
+  const primaryLabel = site.canBook ? label.book : label.queue
 
   const btn = "inline-block rounded-xl px-6 py-3.5 text-[15px] font-bold"
   const card = "rounded-2xl border p-6"
@@ -78,13 +80,13 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
             {c.subheadline && <p className="mb-7 mt-4 text-lg" style={{ color: p.muted }}>{c.subheadline}</p>}
             <div className="flex flex-wrap gap-3">
               {site.canBook && (
-                <WebLink slug={site.slug} className={btn} style={{ background: accent, color: on }}>Book now</WebLink>
+                <WebLink slug={site.slug} className={btn} style={{ background: accent, color: on }}>{label.book}</WebLink>
               )}
               {site.canQueue && (
-                <WebLink slug={site.slug} className={`${btn} border-2`} style={{ borderColor: accent, color: p.ink }}>Join the queue</WebLink>
+                <WebLink slug={site.slug} className={`${btn} border-2`} style={{ borderColor: accent, color: p.ink }}>{label.queue}</WebLink>
               )}
               {!canAct && wa && (
-                <a href={wa} className={btn} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>Chat on WhatsApp</a>
+                <a href={wa} className={btn} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>{label.contact}</a>
               )}
             </div>
           </div>
@@ -120,12 +122,12 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
                     <span className="flex w-full gap-2 sm:w-auto">
                       {site.canBook && (
                         <WebLink slug={site.slug} query={`service=${encodeURIComponent(s.id)}&mode=booking`} className="flex-1 rounded-full px-4 py-2 text-center text-sm font-bold sm:flex-none" style={{ background: accent, color: on }}>
-                          Book<span className="sr-only"> {s.name}</span>
+                          {label.serviceBook}<span className="sr-only"> {s.name}</span>
                         </WebLink>
                       )}
                       {site.canQueue && (
                         <WebLink slug={site.slug} query={`service=${encodeURIComponent(s.id)}&mode=queue`} className="flex-1 rounded-full border-2 px-4 py-1.5 text-center text-sm font-bold sm:flex-none" style={{ borderColor: accent, color: p.ink }}>
-                          Join queue<span className="sr-only"> for {s.name}</span>
+                          {label.serviceQueue}<span className="sr-only"> for {s.name}</span>
                         </WebLink>
                       )}
                     </span>
@@ -176,7 +178,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
                     <a className="mt-2 inline-block text-sm underline underline-offset-4" href={mapsHref(site.name, c.address)}>Open in Maps</a>
                   </>
                 )}
-                {wa && <a href={wa} className={`${btn} mt-5 !block text-center`} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>Chat on WhatsApp</a>}
+                {wa && <a href={wa} className={`${btn} mt-5 !block text-center`} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>{label.contact}</a>}
               </div>
             )}
             <MapEmbed c={c} name={site.name} p={p} />
