@@ -110,7 +110,7 @@ export function LoginForm() {
       </button>
 
       <p className={styles.footerLine}>
-        New to ZozoQueue? <a href="/signup">Create an account</a>
+        New here? <a href="/signup">Create an account</a>
       </p>
     </form>
   );

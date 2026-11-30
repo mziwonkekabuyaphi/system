@@ -20,7 +20,7 @@ export function AuthShell({
   subheading,
   children,
 }: {
-  ticketNumber: string;
+  ticketNumber?: string;
   tagline: string;
   heading: string;
   subheading: string;
@@ -29,16 +29,16 @@ export function AuthShell({
   return (
     <div className="qless-auth-page">
       <aside className={styles.stub}>
-        <a className={styles.brand} href="/" aria-label="ZozoQueue home">
+        <a className={styles.brand} href="/" aria-label="Ndithini home">
           <BrandMark />
           <span>
-            zozo<span className={styles.brandLight}>queue</span>
+            ndi<span className={styles.brandLight}>thini</span>
           </span>
         </a>
         <div className={styles.ticketBlock}>
-          <span className={styles.ticketLabel}>Now serving</span>
-          <span className={styles.ticketNumber}>{ticketNumber}</span>
-          <p className={styles.tagline}>{tagline}</p>
+          {ticketNumber && <span className={styles.ticketLabel}>Now serving</span>}
+          {ticketNumber && <span className={styles.ticketNumber}>{ticketNumber}</span>}
+          <p className={ticketNumber ? styles.tagline : `${styles.tagline} ${styles.taglineLead}`}>{tagline}</p>
         </div>
         <span className={styles.ticketLabel}>A Ndithini product</span>
       </aside>
