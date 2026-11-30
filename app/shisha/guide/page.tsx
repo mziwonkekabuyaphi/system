@@ -6,6 +6,7 @@ import Link from "next/link"
 import { ArrowRight, Info } from "lucide-react"
 import type { Metadata } from "next"
 
+import { Soon } from "../Soon"
 import styles from "../shisha.module.css"
 
 export const metadata: Metadata = {
@@ -52,7 +53,7 @@ export default function ShishaGuide() {
               <p>Shisha is its own product and is switched on per business by Ndithini. If you can’t see <b>Shisha</b> in your sidebar yet, <a href="mailto:hello@ndithini.com?subject=Switch%20on%20Shisha" style={{ color: "var(--ember)", fontWeight: 700 }}>email us</a> and we’ll switch it on.</p>
               <ul>
                 <li><b>A device to sign in on</b> — a phone, tablet or PC at the counter.</li>
-                <li><b>A WhatsApp number for your lounge</b> if you want customers to order in chat. You connect your own number through Meta’s official API. See the <Link href="/demo/docs/whatsapp" style={{ color: "var(--ember)", fontWeight: 700 }}>WhatsApp connection guide</Link>.</li>
+                <li><b>Optional: a WhatsApp number for your lounge</b> if you want customers to also request, refill, end and track their session in chat. The counter and floor POS work fine without it. You connect your own number through Meta’s official API. See the <Link href="/demo/docs/whatsapp" style={{ color: "var(--ember)", fontWeight: 700 }}>WhatsApp connection guide</Link>.</li>
                 <li><b>Optional:</b> a receipt printer on one PC for receipts and request slips, a Yoco account for online payment, and a screen with a browser for the TV.</li>
               </ul>
             </section>
@@ -80,11 +81,11 @@ export default function ShishaGuide() {
               </ul>
               <p>New lengths apply to new sessions and refills. Sessions already running keep the time they have.</p>
 
-              <h3>Step 5 · Connect WhatsApp (optional, recommended)</h3>
-              <p>With your number connected, a customer who replies “shisha” gets the menu and can start a session, request a refill, end their session, report an issue or track their time. Requests then appear in your <b>Sessions</b> view for staff to handle.</p>
+              <h3>Step 5 · Connect WhatsApp (optional)</h3>
+              <p>With your number connected, a customer who replies “shisha” gets the menu and can start a session, request a refill, end their session, report an issue or track their time. Requests then appear alongside everything else for staff to handle. Skip this step and your lounge runs perfectly well on the counter and floor POS.</p>
 
-              <h3>Step 6 · Put the TV on the wall (optional)</h3>
-              <p>See <a href="#tv" style={{ color: "var(--ember)", fontWeight: 700 }}>The lounge TV</a> below.</p>
+              <h3>Step 6 · Put the TV on the wall</h3>
+              <p>This is how walk-ins see which hookahs are free and what flavours you have. See <a href="#tv" style={{ color: "var(--ember)", fontWeight: 700 }}>The lounge TV</a> below.</p>
             </section>
 
             <section id="shift">
@@ -94,8 +95,11 @@ export default function ShishaGuide() {
               <h3>Counter</h3>
               <p>For walk-ins. Pick a flavour, pick or scan a hookah (or let the counter assign one), choose a station if you use them, optionally add the customer’s phone number, choose how they’re paying — Card, Cash or EFT — and start. A receipt can print straight from the browser on an 80mm thermal printer.</p>
 
+              <h3>Floor POS<Soon /></h3>
+              <p>Staff take orders at the table on a phone or tablet. Each order is sent to the counter as a request, ready for approval. It’s an add-on; <a href="mailto:hello@ndithini.com?subject=Shisha%20floor%20POS" style={{ color: "var(--ember)", fontWeight: 700 }}>ask us</a> when you’d like it.</p>
+
               <h3>Requests</h3>
-              <p>WhatsApp requests wait at the top. <b>Approve</b> to act on one or <b>Reject</b> to decline it with a reason the customer will see. If a flavour has run out or been removed since the customer asked, you’ll see a flag on the request before you accept.</p>
+              <p>Requests from floor staff and WhatsApp wait at the top. <b>Approve</b> to act on one or <b>Reject</b> to decline it with a reason the customer will see. If a flavour has run out or been removed since the customer asked, you’ll see a flag on the request before you accept.</p>
               <p>If you’ve connected Yoco and turned on online payment, approving a session request sends the customer a payment link. They have 10 minutes to pay. Once paid, the request shows as paid and you pick a hookah and start the session. If it isn’t paid in time the request is closed and the customer is told not to pay the link.</p>
 
               <h3>Sessions</h3>
@@ -113,10 +117,10 @@ export default function ShishaGuide() {
             <section id="tv">
               <span className={styles.kicker}>4 · The lounge TV</span>
               <h2>A live screen for the wall</h2>
-              <p>Open <b>Shisha → TV display</b>. It shows your screen’s address, which opens on any browser with no login. Switch the screen on, set it up, and open the address on your TV.</p>
+              <p>Walk-ins can see which hookahs are free and what’s on your flavour menu without asking anyone. Open <b>Shisha → TV display</b>. It shows your screen’s address, which opens on any browser with no login. Switch the screen on, set it up, and open the address on your TV.</p>
               <ul>
                 <li><b>Look.</b> Choose Board (hookah cards), Lounge (a big ring for the session finishing soonest and a live list of the rest) or Rotate (alternates, with your own timing). Pick dark, light or a custom background. Custom colours need branding enabled on your account.</li>
-                <li><b>What to show.</b> Statistics, flavour, station, free hookahs, a clock, and a ticker with your flavours and prices. Customer first names are off by default; switch them on only if you’re comfortable with that on a public screen.</li>
+                <li><b>What to show.</b> Free hookahs, statistics, flavour, station, a clock, and a ticker with your flavours and prices, so walk-ins know what’s available. Customer first names are off by default; switch them on only if you’re comfortable with that on a public screen.</li>
                 <li><b>Wording.</b> Rename every status and message to suit your lounge.</li>
                 <li><b>Alerts.</b> An optional full-screen time’s-up alert for the number of seconds you choose.</li>
               </ul>
