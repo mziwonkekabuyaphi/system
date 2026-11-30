@@ -534,7 +534,7 @@ function KioskUnavailable({ branding }: { branding: KioskBranding }) {
         {branding.displayName}
       </h1>
       <p style={{ fontSize: 26, fontWeight: 700, color: branding.primaryColor, margin: 0 }}>
-        This kiosk isn&apos;t available right now.
+        This service isn&apos;t available right now.
       </p>
       <p style={{ fontSize: 19, fontWeight: 500, color: UNAVAILABLE_MUTED, margin: 0 }}>
         Please check in at the counter instead.
