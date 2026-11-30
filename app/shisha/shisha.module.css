@@ -110,7 +110,7 @@
 .chip { margin-top: 9px; width: 100%; font: inherit; font-size: 11px; font-weight: 800; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--gold); background: rgba(242, 196, 107, 0.12); color: var(--gold); cursor: pointer; }
 .chip:hover { background: var(--gold); color: var(--on-ember); }
 .req { margin-top: 12px; display: flex; align-items: center; gap: 12px; background: rgba(111, 207, 151, 0.07); border: 1px solid rgba(111, 207, 151, 0.28); border-radius: 12px; padding: 11px 12px; }
-.reqIcon { flex: none; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: #25d366; color: #06361a; }
+.reqIcon { flex: none; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--ember); color: var(--on-ember); }
 .req > div { flex: 1; min-width: 0; font-size: 12px; } .req strong { display: block; font-size: 12px; } .req small { color: var(--muted); font-size: 11px; }
 .reqBtn { font: inherit; font-size: 11px; font-weight: 800; padding: 8px 13px; border-radius: 8px; border: 0; background: var(--ok); color: #082a17; cursor: pointer; }
 .reqBtn:hover { filter: brightness(1.1); }
@@ -242,3 +242,13 @@
   .cta { padding: 10px 13px; } .calc { padding: 22px; } .tv { padding: 12px; gap: 10px; } .req { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .page * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* ---------- channels (counter / floor / WhatsApp) ---------- */
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.soon { display: inline-block; margin-left: 8px; font-size: 9px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; border: 1px solid var(--gold); color: var(--gold); vertical-align: middle; font-family: var(--font-dm, "DM Sans"), sans-serif; }
+.chan { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 26px 24px; display: flex; flex-direction: column; }
+.chan h3 { font-size: 22px; margin: 18px 0 8px; } .chan > p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--muted); }
+.chan ul { list-style: none; margin: 18px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); display: grid; gap: 9px; font-size: 13px; color: var(--muted); } .chan li::before { content: "→ "; color: var(--ember); font-weight: 800; }
+.walkin { display: flex; gap: 16px; align-items: center; margin-top: 16px; padding: 20px 24px; border-radius: 16px; background: linear-gradient(120deg, rgba(240, 138, 60, 0.14), rgba(242, 196, 107, 0.05)); border: 1px solid rgba(240, 138, 60, 0.35); }
+.walkin svg { flex: none; color: var(--ember); } .walkin p { margin: 0; font-size: 14.5px; line-height: 1.65; color: var(--muted); } .walkin b { color: var(--ink); }
+@media (max-width: 980px) { .cols3 { grid-template-columns: 1fr; } }

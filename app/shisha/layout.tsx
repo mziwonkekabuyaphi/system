@@ -17,8 +17,8 @@ const fraunces = Fraunces({ subsets: ["latin"], display: "swap", variable: "--fo
 export const metadata: Metadata = {
   title: { default: "ZozoShisha — run your shisha lounge on live timers", template: "%s · ZozoShisha" },
   description:
-    "Live session timers, WhatsApp requests, refill alerts and a TV for the wall. Pay per session and per refill — no monthly plan fee.",
-  openGraph: { title: "ZozoShisha by Ndithini", description: "Shisha lounge management with live timers, WhatsApp requests and a lounge TV.", type: "website" },
+    "A counter POS, mobile POS for the floor and optional WhatsApp requests, with live session timers, refill alerts and a TV for walk-ins. Pay per session and per refill — no monthly plan fee.",
+  openGraph: { title: "ZozoShisha by Ndithini", description: "Shisha lounge management: counter POS, floor POS, optional WhatsApp, live timers and a lounge TV.", type: "website" },
 }
 
 export default function ShishaLayout({ children }: { children: ReactNode }) {

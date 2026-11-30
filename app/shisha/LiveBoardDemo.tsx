@@ -5,10 +5,10 @@
 // The little working "floor board" in the hero. It is a demo, not live data, but it follows the same
 // rules as the real Shisha tab: a session counts down from a start time; when what's left drops to the
 // refill warning (15 minutes here, the default) the hookah turns "Refill due"; at zero it is "Overdue";
-// a paused session keeps its time. Visitors can approve the WhatsApp request and tap Refill.
+// a paused session keeps its time. Visitors can approve the floor request and tap Refill.
 
 import { useEffect, useState } from "react"
-import { MessageCircle } from "lucide-react"
+import { Smartphone } from "lucide-react"
 import styles from "./shisha.module.css"
 
 type State = "active" | "refill" | "expired" | "paused" | "free"
@@ -99,15 +99,15 @@ export function LiveBoardDemo() {
       </div>
 
       <div className={styles.req}>
-        <span className={styles.reqIcon}><MessageCircle size={17} /></span>
+        <span className={styles.reqIcon}><Smartphone size={17} /></span>
         {approved ? (
           <>
-            <div><strong>Zinhle · Watermelon</strong><small>Terrace · approved, confirmation sent</small></div>
+            <div><strong>Table 4 · Watermelon</strong><small>Terrace · approved at the counter</small></div>
             <span className={styles.reqDone}>✓ Started on H-04</span>
           </>
         ) : (
           <>
-            <div><strong>Zinhle · Watermelon</strong><small>Terrace · new WhatsApp request</small></div>
+            <div><strong>Table 4 · Watermelon</strong><small>Terrace · sent from a floor POS</small></div>
             <button type="button" className={styles.reqBtn} onClick={approve}>Approve</button>
           </>
         )}
