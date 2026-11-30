@@ -5,6 +5,8 @@
 // so the public page never renders anything this file wouldn't let in. Text is rendered by React
 // (escaped); URLs must be https; the WhatsApp number is reduced to digits.
 
+import { cleanButtons, type ButtonLabels } from "./buttons"
+
 export type SiteTemplate = "shisha" | "events" | "booking" | "orders"
 /** A template is offered when ANY of its modules is switched on. */
 export const TEMPLATES: { id: SiteTemplate; label: string; modules: string[] }[] = [
@@ -59,6 +61,8 @@ export interface SiteContent {
   whatsappNumber: string
   /** Pre-filled message when a visitor taps Order on WhatsApp. */
   whatsappMessage: string
+  /** Owner-chosen button wording (see ./buttons). A missing key means "use the default". */
+  buttons: ButtonLabels
   hours: SiteHour[]
   gallery: string[]
   /** Booking & Queue page only. */
@@ -92,6 +96,7 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
     address: "",
     whatsappNumber: "",
     whatsappMessage: orders ? "Hi, I'd like to place an order." : events || booking ? "Hi, I'd like to book." : "Hi, I'd like to order a shisha.",
+    buttons: {},
     hours: [
       { label: "Mon – Thu", value: "16:00 – 23:00" },
       { label: "Fri – Sat", value: "16:00 – 01:00" },
@@ -194,6 +199,7 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
     address: text(r.address, 200),
     whatsappNumber: cleanWhatsApp(r.whatsappNumber),
     whatsappMessage: text(r.whatsappMessage, 200),
+    buttons: cleanButtons(r.buttons),
     hours,
     gallery,
     theme: isTheme(r.theme) ? r.theme : base.theme,
