@@ -12,7 +12,7 @@ import { safeTimezone } from "@/app/admin/tz"
 import { freeSiteHost } from "@/lib/domains/sites-domain"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
-import { DEFAULT_ACCENT, isTemplate, sanitizeContent, type SiteContent, type SiteTemplate } from "./types"
+import { DEFAULT_ACCENT, TEMPLATES, isTemplate, sanitizeContent, type SiteContent, type SiteTemplate } from "./types"
 
 export interface SiteTicketType { id: string; name: string; price: number; soldOut: boolean }
 export interface SiteEvent {
@@ -304,6 +304,13 @@ async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawC
   }
 }
 
+/** True when at least one module the template reads is switched on for this tenant. */
+async function templateIsOn(tenantId: string, template: SiteTemplate): Promise<boolean> {
+  const def = TEMPLATES.find((t) => t.id === template)
+  if (!def) return false
+  return (await Promise.all(def.modules.map((m) => isModuleEnabled(tenantId, m)))).some(Boolean)
+}
+
 /** Own active primary domain (when the Custom domain module is on), else the free address, else null. */
 async function canonicalHostFor(db: Db, tenantId: string, slug: string): Promise<string | null> {
   if (await isModuleEnabled(tenantId, "custom_domain")) {
@@ -331,6 +338,9 @@ export async function loadPublishedSite(slug: string): Promise<PublishedSite | n
   if (!site?.is_published || !site.published) return null
   const template: SiteTemplate = isTemplate(site.published_template) ? site.published_template : isTemplate(site.template) ? site.template : "shisha"
 
+  // The module behind the published template was switched off: the site goes offline until they publish a template that is on.
+  if (!(await templateIsOn(tenantId, template))) return null
+
   const built = await buildSite(db, { id: tenantId, name: tenant.name as string, slug: tenant.slug as string }, template, site.published)
   return { ...built, canonicalHost: await canonicalHostFor(db, tenantId, built.slug) }
 }
@@ -350,6 +360,7 @@ export async function loadDraftSite(tenantId: string): Promise<PublishedSite | n
 
   const { data: site } = await db.from("tenant_sites").select("draft, template").eq("tenant_id", tenantId).maybeSingle()
   if (!site || !isTemplate(site.template)) return null
+  if (!(await templateIsOn(tenantId, site.template))) return null
 
   return buildSite(db, { id: tenantId, name: tenant.name as string, slug: tenant.slug as string }, site.template, site.draft)
 }
