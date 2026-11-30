@@ -623,7 +623,7 @@ export async function getTenantStaffLimit(supabase: SupabaseClient, tenantId: st
 // webhook flip status to 'paid' -- this function's output doesn't change.
 // ============================================================================
 
-export type InvoiceProduct = "booking_queue" | "shisha" | "staff" | "orders" | "events"
+export type InvoiceProduct = "booking_queue" | "shisha" | "staff" | "orders" | "events" | "ai"
 
 export interface GeneratedInvoice {
   tenantId: string
@@ -1318,15 +1318,93 @@ async function generateEventInvoices(supabase: SupabaseClient): Promise<Generate
   return generated
 }
 
+// ============================================================================
+// AI invoices: what QLess-managed AI cost the shop last month
+// ----------------------------------------------------------------------------
+// Only shops on managed AI (QLess's key) are billed: the ledger rows marked key_source = 'managed'. A shop on its
+// own key pays its provider directly and never appears here. Billed at cost, plus ai_platform_settings
+// .managed_markup_percent (0 = at cost), both set at /platform/pricing. The month follows South African time, the
+// same as Shisha, so it matches the "this month" figure the shop sees in Settings > AI.
+// ============================================================================
+
+async function generateAiInvoices(supabase: SupabaseClient): Promise<GeneratedInvoice[]> {
+  const { start: utcStart, end: utcEnd, periodStart, periodEnd } = previousMonthRangeUtc()
+  const start = new Date(utcStart.getTime() - SAST_OFFSET_MS)
+  const end = new Date(utcEnd.getTime() - SAST_OFFSET_MS)
+
+  const { data: platform, error: platformError } = await supabase.from("ai_platform_settings").select("managed_markup_percent").limit(1).maybeSingle()
+  if (platformError) throw new Error(`Failed to load AI pricing: ${platformError.message}`)
+  const markupPercent = Math.max(Number((platform as { managed_markup_percent?: number | string } | null)?.managed_markup_percent ?? 0) || 0, 0)
+
+  const { data, error } = await supabase.rpc("billing_ai_managed_usage", { p_from: start.toISOString(), p_to: end.toISOString() })
+  if (error) throw new Error(`Failed to load AI usage: ${error.message}`)
+  const rows = (data ?? []) as Array<{
+    tenant_id: string
+    requests: number | string
+    input_tokens: number | string
+    output_tokens: number | string
+    audio_seconds: number | string
+    cost_zar: number | string
+    by_purpose: Record<string, { requests: number; cost_zar: number }> | null
+  }>
+
+  const generated: GeneratedInvoice[] = []
+  for (const row of rows) {
+    const tenantId = row.tenant_id
+    if (await invoiceExists(supabase, tenantId, "ai", periodStart, periodEnd)) continue
+
+    const costZar = Number(row.cost_zar) || 0
+    const amountCents = Math.round(costZar * (1 + markupPercent / 100) * 100)
+    if (amountCents <= 0) continue
+    const requests = Number(row.requests) || 0
+
+    const { error: insertError } = await supabase.from("tenant_invoices").insert([
+      {
+        tenant_id: tenantId,
+        product: "ai",
+        plan_key: "ai",
+        period_start: periodStart,
+        period_end: periodEnd,
+        visit_count: requests,
+        rate_cents: 0,
+        amount_cents: amountCents,
+        currency: "ZAR",
+        base_fee_cents: 0,
+        included_visits: null,
+        overage_visits: 0,
+        staff_count: 0,
+        included_staff: 0,
+        extra_staff: 0,
+        extra_staff_fee_cents: 0,
+        detail: {
+          requests,
+          input_tokens: Number(row.input_tokens) || 0,
+          output_tokens: Number(row.output_tokens) || 0,
+          audio_seconds: Number(row.audio_seconds) || 0,
+          cost_zar: Math.round(costZar * 10000) / 10000,
+          markup_percent: markupPercent,
+          by_purpose: row.by_purpose ?? {},
+        },
+      },
+    ])
+    if (insertError) {
+      console.error("[plans] Failed to create AI invoice", { tenantId, periodStart, error: insertError })
+      continue
+    }
+    generated.push({ tenantId, product: "ai", visitCount: requests, amountCents, baseFeeCents: 0, extraStaffFeeCents: 0, overageVisits: 0 })
+  }
+  return generated
+}
+
 /**
  * Monthly cron entry point (unchanged name and signature, so
- * app/api/cron/generate-invoices/route.ts needs no edit): Booking & Queue, Shisha, Orders, Events and
- * Staff invoices. One product failing never stops the others.
+ * app/api/cron/generate-invoices/route.ts needs no edit): Booking & Queue, Shisha, Orders, Events, Staff
+ * and AI invoices. One product failing never stops the others.
  */
 export async function generateMonthlyInvoices(supabase: SupabaseClient): Promise<GeneratedInvoice[]> {
   const all: GeneratedInvoice[] = []
   const failures: unknown[] = []
-  for (const run of [generateBookingQueueInvoices, generateShishaInvoices, generateOrderInvoices, generateEventInvoices, generateStaffInvoices]) {
+  for (const run of [generateBookingQueueInvoices, generateShishaInvoices, generateOrderInvoices, generateEventInvoices, generateStaffInvoices, generateAiInvoices]) {
     try {
       all.push(...(await run(supabase)))
     } catch (error) {
