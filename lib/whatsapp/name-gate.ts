@@ -25,14 +25,16 @@
 
 import type { ActionResult } from "@/lib/types/action"
 import type { IncomingMessage } from "@/lib/whatsapp/parse-webhook"
+import type { ConversationState } from "@/lib/services/state"
 import type { RoutedIntent } from "@/lib/whatsapp/intent-router"
 import type { IntentService, StatefulService } from "@/lib/whatsapp/action-router"
 import { bookingService } from "@/lib/services/booking"
 import { queueService } from "@/lib/services/queue"
 import { checkRegistrationGate, continueRegistration } from "@/lib/services/tenant-customer"
 import { readRequireCustomerName } from "@/lib/services/customer-name-setting"
+import { ASK_NAME, NAME_STATE } from "@/lib/whatsapp/name-gate-copy"
 
-export const NAME_STATE = "registration_awaiting_full_name"
+export { NAME_STATE }
 
 type GatedEntry = "book" | "queue"
 type Handler = IntentService["handle"]
@@ -41,9 +43,10 @@ interface NameStateData {
   entry?: GatedEntry
   /** The customer's own typed request, replayed once the name is saved. */
   originalText?: string
+  /** Set when createBooking() refused for a missing name at the confirm step: the booking state to resume. */
+  resumeConfirm?: ConversationState
 }
 
-const ASK_NAME = "Before we continue, what's your name? ✍️\n\nPlease type your full name, e.g. *Thabo Mokoena*."
 const NEEDS_TYPING = "Please *type* your name as a message. Tapping a button won't work here.\n\n"
 const SAVE_FAILED = "Sorry, I couldn't save that. Please type your name again."
 
@@ -110,9 +113,18 @@ export const nameStateService: StatefulService = {
     const data = (state.data ?? {}) as NameStateData
     const entry: GatedEntry = data.entry ?? "book"
 
-    let started: ActionResult
-    if (data.originalText && entry === "book") {
-      // Replay the original sentence so the smart-booking shortcut still runs.
+    // 1) createBooking() refused at the confirm step: the customer already said "yes", so book it now.
+    let started: ActionResult | null = data.resumeConfirm
+      ? await bookingService.handleState(tenantId, data.resumeConfirm, {
+          ...message,
+          text: "yes",
+          contentSummary: "yes",
+          interactiveId: undefined,
+        })
+      : null
+
+    // 2) A typed request: replay the sentence so the smart-booking shortcut still runs.
+    if (!started && data.originalText && entry === "book") {
       const intent: RoutedIntent = { intent: "booking", confidence: 1, reasoning: "Replayed after name capture" }
       started = await bookingService.handleBooking(tenantId, intent, {
         ...message,
@@ -120,9 +132,10 @@ export const nameStateService: StatefulService = {
         contentSummary: data.originalText,
         interactiveId: undefined,
       })
-    } else {
-      started = await ENTRY_RUNNERS[entry](tenantId, message.from)
     }
+
+    // 3) A menu tap (or anything else): start the flow from the top.
+    if (!started) started = await ENTRY_RUNNERS[entry](tenantId, message.from)
 
     return { ...started, reply: `Thanks, ${name}! 🙏\n\n${started.reply}` }
   },
