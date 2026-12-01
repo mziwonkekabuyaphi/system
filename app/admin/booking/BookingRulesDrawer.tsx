@@ -77,6 +77,7 @@ function withDefaults(s: BookingForm): BookingForm {
     bookingNumberPrefix: s.bookingNumberPrefix ?? "B",
     kioskPrintTicket: s.kioskPrintTicket ?? true,
     requirePayment: s.requirePayment ?? false,
+    requireCustomerName: s.requireCustomerName ?? true,
     cardPaymentsConnected: s.cardPaymentsConnected ?? false,
     allowCustomerCancel: s.allowCustomerCancel ?? true,
     allowCustomerReschedule: s.allowCustomerReschedule ?? true,
@@ -442,6 +443,21 @@ export function BookingRulesDrawer({
               <p className="text-xs text-ink-muted">
                 Switching this changes new bookings only. Requests already waiting stay in the list until you approve or decline them. Declining a booking the customer has already paid for does not refund the card: refund it from your payment provider.
               </p>
+            </DrawerGroup>
+
+            <DrawerGroup
+              title="Customer name"
+              hint="Applies to bookings customers make themselves on WhatsApp. The kiosk has its own name field in Settings > Kiosk."
+            >
+              <div className="rounded-lg border border-line bg-card px-4">
+                <DrawerSwitch
+                  title="Ask customers for their name"
+                  description="On = a new customer is asked for their name before they can book. Off = they can book straight away without giving one, and you'll see their phone number instead. Customers who already have a name saved keep it. Joining the queue on WhatsApp still asks for a name."
+                  checked={draft.requireCustomerName ?? true}
+                  disabled={saving}
+                  onChange={(v) => set("requireCustomerName", v)}
+                />
+              </div>
             </DrawerGroup>
 
             <DrawerGroup title="Limits per customer" hint="Apply to bookings customers make themselves. Bookings you add in the admin are not limited.">
