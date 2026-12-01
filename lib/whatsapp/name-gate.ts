@@ -10,7 +10,8 @@
  * Flow:
  *   1. withNameGate() wraps the booking/queue entry handlers in
  *      action-router.ts. Name on file -> the real handler runs untouched.
- *      Booking only: if the shop switched off booking_settings.require_customer_name, the handler runs untouched too.
+ *      If the shop switched off require_customer_name for that entry (booking_settings for book,
+ *      queue_settings for queue), the handler runs untouched too.
  *   2. No name -> we ask for it and park the customer in NAME_STATE,
  *      remembering what they wanted: the typed text ("book me a haircut
  *      tomorrow 5pm") or just "book" / "queue" for a menu tap.
@@ -62,8 +63,8 @@ function typedText(message: IncomingMessage): string {
 /** Wraps a booking/queue entry handler: no name on file -> ask for it first. */
 export function withNameGate(entry: GatedEntry, handler: Handler): Handler {
   return async (tenantId, intent, message) => {
-    // Booking Rules > Customers > "Ask for the customer's name": off = no name needed to book. (Queue keeps asking.)
-    if (entry === "book" && !(await readRequireCustomerName(tenantId))) return handler(tenantId, intent, message)
+    // Booking Rules / Queue rules > "Ask customers for their name": off = no name needed for that entry.
+    if (!(await readRequireCustomerName(tenantId, entry))) return handler(tenantId, intent, message)
 
     const gate = await checkRegistrationGate(tenantId, message.from)
     if (gate.allowed) return handler(tenantId, intent, message)
@@ -80,6 +81,7 @@ export async function nameGateOrNull(
   entry: GatedEntry,
   message: IncomingMessage,
 ): Promise<ActionResult | null> {
+  if (!(await readRequireCustomerName(tenantId, entry))) return null
   const gate = await checkRegistrationGate(tenantId, message.from)
   if (gate.allowed) return null
   const originalText = typedText(message)
