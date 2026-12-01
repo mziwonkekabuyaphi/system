@@ -78,6 +78,7 @@ import { eventTicketsService } from "@/lib/services/event-tickets"
 import { ordersService, loadTenantContext } from "@/lib/services/orders/orders"
 import { getStaffForPhone, staffBotService, STAFF_ID_PREFIX, STAFF_MAIN_MENU_TAP } from "@/lib/services/staff-bot"
 import { driverBotService } from "@/lib/services/driver-bot"
+import { NAME_STATE, nameGateOrNull, nameStateService, withNameGate } from "@/lib/whatsapp/name-gate"
 import { conciergeService } from "@/lib/ai/concierge"
 import { detectShopFaq } from "@/lib/ai/shop-faq"
 
@@ -146,10 +147,10 @@ const ordersStateService: StatefulService = {
   },
 }
 
-const stateHandlers: StatefulService[] = [bookingService, queueService, cancelService, rescheduleService, shishaService, passportService, eventTicketsService, ordersStateService]
+const stateHandlers: StatefulService[] = [nameStateService, bookingService, queueService, cancelService, rescheduleService, shishaService, passportService, eventTicketsService, ordersStateService]
 
 const intentHandlers: Record<string, Handler> = {
-  booking: bookingService.handleBooking.bind(bookingService),
+  booking: withNameGate("book", bookingService.handleBooking.bind(bookingService)),
   status: statusService.handleStatus,
   cancel: cancelService.handleCancel,
   // Stateless: one live read in, one message out (no state to own).
@@ -175,10 +176,11 @@ const intentHandlers: Record<string, Handler> = {
 const MENU_ROW_HANDLERS: Record<string, Handler> = {
   // Passing the phone lets a returning customer see the one-tap "Same again?" offer
   // before the services list (booking.ts's offerSameAgain; null = normal flow).
-  [MENU_ROW_IDS.book]: (tenantId, _intent, message) =>
-    bookingService.startBookingFlow(tenantId, undefined, message.from),
+  [MENU_ROW_IDS.book]: withNameGate("book", (tenantId, _intent, message) =>
+    bookingService.startBookingFlow(tenantId, undefined, message.from)),
   // Phone passed so a shop with "No services" on joins the line in one step.
-  [MENU_ROW_IDS.queue]: (tenantId, _intent, message) => queueService.startQueueFlow(tenantId, message.from),
+  [MENU_ROW_IDS.queue]: withNameGate("queue", (tenantId, _intent, message) =>
+    queueService.startQueueFlow(tenantId, message.from)),
   [MENU_ROW_IDS.status]: statusService.handleStatus,
   [MENU_ROW_IDS.reschedule]: rescheduleService.handleReschedule,
   [MENU_ROW_IDS.cancel]: cancelService.handleCancel,
@@ -629,7 +631,7 @@ export async function routeAction(
       // A typed queue request ("join the queue") arrives as the "booking" intent, so a
       // queue-only shop must send it to the queue instead of refusing it as a booking.
       if (!products.booking && products.queue && !state && !tapId && intent?.intent === "booking" && QUEUE_WORDS.test(typed)) {
-        return queueService.startQueueFlow(tenantId, message.from)
+        return (await nameGateOrNull(tenantId, "queue", message)) ?? queueService.startQueueFlow(tenantId, message.from)
       }
       const queueBlocked = !products.queue && (tapId === MENU_ROW_IDS.queue || stateName.startsWith("queue_"))
 
@@ -699,7 +701,10 @@ export async function routeAction(
     // 2b. Reset words. Inside the cancel flow, "cancel" is NOT one of them.
     const resetWords = inCancelFlow ? RESET_KEYWORDS : GLOBAL_INTERRUPT_KEYWORDS
     const isListTap = LIST_TAP_PATTERN.test(message.interactiveId ?? "")
-    if (!isListTap && resetWords.some((keyword) => text.includes(keyword))) {
+    // While asking for a name, only an exact reset word resets: a name like "Christopher" must not match "stop".
+    const isResetText =
+      state.state === NAME_STATE ? resetWords.some((keyword) => text === keyword) : resetWords.some((keyword) => text.includes(keyword))
+    if (!isListTap && isResetText) {
       await stateService.clearState(tenantId, message.from)
       return buildEntryReply(tenantId, message, false)
     }

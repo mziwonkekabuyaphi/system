@@ -147,6 +147,7 @@ export async function processIncomingMessage(
     // worth paying for (and in an order_* step the answer to "which product?" must never be read as a shop question).
     const inNameStep =
       (state?.state === "booking_awaiting_name" ||
+        state?.state === "registration_awaiting_full_name" ||
         state?.state === "passport_topup_amount" ||
         state?.state.startsWith("events_") ||
         state?.state.startsWith("order_")) &&
