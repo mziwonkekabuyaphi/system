@@ -8,6 +8,7 @@ import { freeSiteHost } from "@/lib/domains/sites-domain"
 import { BUTTON_FIELDS, BUTTON_MAX } from "@/lib/site/buttons"
 import { TEMPLATES, type SiteContent, type SiteTemplate } from "@/lib/site/types"
 import { BookingSectionsEditor } from "./BookingSectionsEditor"
+import { ShishaSectionsEditor } from "./ShishaSectionsEditor"
 import { SettingsCard, inputClass, primaryButtonClass, secondaryButtonClass } from "./ui"
 
 // ---------------------------------------------------------------------------
@@ -394,6 +395,7 @@ export function WebsitePanel() {
       </SettingsCard>
 
       {template === "booking" && <BookingSectionsEditor c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />}
+      {template === "shisha" && <ShishaSectionsEditor c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />}
 
       {/* Always in view, because the section switches are far below the buttons in the first card. */}
       <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur">
