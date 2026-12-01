@@ -80,6 +80,11 @@
  * loadSimEntries). The limit is enforced here, server-side, not just hidden
  * in the kiosk UI. WhatsApp still offers one service per walk-in until its
  * flow is updated.
+ *
+ * LOCATIONS (new): a shop with TWO OR MORE usable locations has one line per location, so the WhatsApp flow now
+ * asks "Which location?" first (lib/services/shared/location-pick.ts) and joins THAT location's queue: the
+ * open-hours check, the services offered, the ticket number, the position and the wait estimate are all that
+ * location's. A shop with ONE location never sees the question and nothing changes for it.
  */
 
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
@@ -92,7 +97,25 @@ import type { ConversationState } from "@/lib/services/state"
 
 import { ensureCustomer, type Customer } from "@/lib/services/tenant-customer"
 import { getBookableServices, type CatalogService } from "@/lib/services/shared/services-catalog"
-import { assertLocationUsable, getStaffIdsForLocation } from "@/lib/services/shared/locations"
+import {
+  LOCATION_NOT_AVAILABLE,
+  assertLocationUsable,
+  filterByLocationRows,
+  getServiceLocationRows,
+  getStaffIdsForLocation,
+} from "@/lib/services/shared/locations"
+import {
+  loadPickableLocations,
+  locationListReply,
+  readLocationPick,
+  type PickableLocation,
+} from "@/lib/services/shared/location-pick"
+import {
+  locationChooseBody,
+  locationLine,
+  locationPickAgainMessage,
+  locationUnavailableMessage,
+} from "@/lib/services/messages/location"
 import { getBookingSettings, getTenantTimezone, todayInTimezone, type QueuePriorityMode } from "@/lib/services/shared/tenant-scheduling"
 import { startOfTenantDay } from "@/lib/services/shared/queue-day"
 import { assertProductEnabled, assertWithinVisitLimit, isProductEnabled, PLAN_VISIT_LIMIT_REACHED } from "@/lib/services/plans"
@@ -123,6 +146,7 @@ import { joinedQueueNoServiceMessage } from "@/lib/services/messages/no-service"
 // ============================================================================
 
 const QUEUE_STATE_SERVICE_SELECTION = "queue_service_selection"
+const QUEUE_STATE_LOCATION_SELECTION = "queue_location_selection"
 
 /** Thrown by joinQueue() when more services were sent than the tenant's
  *  queue_settings.max_services_per_queue_entry allows. A stale or tampered
@@ -195,6 +219,11 @@ interface QueueStateData {
   services?: CatalogService[]
   /** queue_settings.max_services_per_queue_entry when the list was shown. */
   maxServices?: number
+  /** The location whose queue is being joined. Set only for a shop with 2+ usable locations. */
+  locationId?: string
+  locationName?: string
+  /** The locations offered while the "Which location?" list is on screen. */
+  locationOptions?: PickableLocation[]
 }
 
 function getQueueData(state: ConversationState): QueueStateData {
@@ -236,7 +265,12 @@ async function isShopClosedNow(tenantId: string, locationId?: string): Promise<b
  * wait for, so the customer joins the line right here, in this one reply. Callers
  * that don't pass it (or any shop that does ask for a service) get the list.
  */
-async function startQueueFlow(tenantId: string, phone?: string): Promise<ActionResult> {
+async function startQueueFlow(
+  tenantId: string,
+  phone?: string,
+  /** Set once the customer has chosen a location (shops with several). Omit it to be asked, or for a single-location shop. */
+  location?: { id: string; name: string },
+): Promise<ActionResult> {
   // Queue is a per-shop switch. Checked first so every way in (menu tap, typed words,
   // booking.ts hand-off) gets one friendly reply instead of failing at the join step.
   const gateClient = getSupabaseServerClient()
@@ -244,17 +278,29 @@ async function startQueueFlow(tenantId: string, phone?: string): Promise<ActionR
     return { reply: "Sorry, this shop doesn't use a walk-in queue here.", buttons: [], nextState: null }
   }
 
-  if (await isShopClosedNow(tenantId)) {
+  // Several locations: each has its own line, so ask which one first. One location (or a failed lookup)
+  // skips this and everything below works tenant-wide, exactly as before locations existed.
+  if (!location) {
+    const locations = await loadPickableLocations(gateClient, tenantId)
+    if (locations.length >= 2) return queueLocationReply(locations, 0)
+  }
+
+  // With a location, "closed" means closed at THAT location (its own hours when it has them).
+  if (await isShopClosedNow(tenantId, location?.id)) {
     return { reply: queueShopClosedMessage(), buttons: [], nextState: null }
   }
 
   if (phone && !(await getQueueRequireServiceSelection(tenantId))) {
-    return joinAndReply(tenantId, phone, null, [], 1)
+    return joinAndReply(tenantId, phone, null, [], 1, location)
   }
 
   let services: CatalogService[]
   try {
     services = await getBookableServices(tenantId)
+    // A service restricted to other locations (service_locations) isn't offered here.
+    if (location) {
+      services = filterByLocationRows(services, await getServiceLocationRows(gateClient, tenantId), location.id)
+    }
   } catch (error) {
     console.error("[queue] Error loading services", { tenantId, error })
     return { reply: queueErrorMessage(), buttons: [], nextState: null }
@@ -273,10 +319,40 @@ async function startQueueFlow(tenantId: string, phone?: string): Promise<ActionR
   }
 
   return {
-    reply: servicesListMessage(services, maxServices),
+    reply: locationPrefix(location) + servicesListMessage(services, maxServices),
     buttons: [],
-    nextState: { state: QUEUE_STATE_SERVICE_SELECTION, data: { services, maxServices } },
+    nextState: {
+      state: QUEUE_STATE_SERVICE_SELECTION,
+      data: { services, maxServices, ...(location ? { locationId: location.id, locationName: location.name } : {}) },
+    },
   }
+}
+
+/** "📍 *Branch*" + a blank line, or "" when there is no location to show. */
+function locationPrefix(location?: { name: string }): string {
+  return location?.name ? `${locationLine(location.name)}\n\n` : ""
+}
+
+/** "Which location would you like to join the queue at?" */
+function queueLocationReply(locations: PickableLocation[], page: number): ActionResult {
+  return locationListReply({
+    body: locationChooseBody("queue"),
+    locations,
+    page,
+    state: QUEUE_STATE_LOCATION_SELECTION,
+  })
+}
+
+async function handleLocationSelection(tenantId: string, state: ConversationState, message: IncomingMessage): Promise<ActionResult> {
+  const options = getQueueData(state).locationOptions ?? []
+
+  const pick = readLocationPick(message, options)
+  if (pick.kind === "more") return queueLocationReply(options, pick.page)
+  if (pick.kind === "invalid") return { reply: locationPickAgainMessage(), buttons: [], nextState: state }
+
+  // Carries on exactly as the menu's "Join Queue" would, now for the chosen location. joinQueue() re-checks
+  // that it is still a live location of this shop.
+  return startQueueFlow(tenantId, message.from, { id: pick.location.id, name: pick.location.name })
 }
 
 // ============================================================================
@@ -1050,6 +1126,7 @@ async function handleServiceSelection(tenantId: string, state: ConversationState
   const data = getQueueData(state)
   const services = data.services ?? []
   const maxServices = data.maxServices ?? 1
+  const location = data.locationId ? { id: data.locationId, name: data.locationName ?? "" } : undefined
 
   const picks = parseServicePicks(rawReplyText(message), services.length, maxServices)
   if (!picks.ok) {
@@ -1061,7 +1138,7 @@ async function handleServiceSelection(tenantId: string, state: ConversationState
   }
 
   const [selectedService, ...extraServices] = picks.indexes.map((i) => services[i])
-  return joinAndReply(tenantId, message.from, selectedService, extraServices, maxServices)
+  return joinAndReply(tenantId, message.from, selectedService, extraServices, maxServices, location)
 }
 
 /**
@@ -1075,16 +1152,20 @@ async function joinAndReply(
   selectedService: CatalogService | null,
   extraServices: CatalogService[],
   maxServices: number,
+  /** The location chosen by the customer (shops with several). Omit for a single-location shop. */
+  location?: { id: string; name: string },
 ): Promise<ActionResult> {
   try {
     const { position, etaMinutes } = await joinQueue(tenantId, {
       service: selectedService,
       extraServices,
       phone,
+      ...(location ? { locationId: location.id } : {}),
     })
 
     return {
       reply:
+        locationPrefix(location) +
         (selectedService
           ? joinedQueueMessage(combineServices([selectedService, ...extraServices]), position, etaMinutes)
           : joinedQueueNoServiceMessage(position, etaMinutes)) + (await getTenantWebLinkNote(tenantId)),
@@ -1095,6 +1176,9 @@ async function joinAndReply(
   } catch (error) {
     if (error instanceof Error && error.message === QUEUE_TOO_MANY_SERVICES) {
       return { reply: tooManyServicesMessage(maxServices), buttons: [], nextState: null }
+    }
+    if (error instanceof Error && error.message === LOCATION_NOT_AVAILABLE) {
+      return { reply: locationUnavailableMessage(), buttons: [], nextState: null }
     }
     if (error instanceof Error && (error.message === QUEUE_FULL || error.message.includes("queue is full"))) {
       // TODO: move into lib/services/messages/queue.ts as queueFullMessage(), like the other replies.
@@ -1140,6 +1224,8 @@ async function joinAndReply(
 
 async function handleState(tenantId: string, state: ConversationState, message: IncomingMessage): Promise<ActionResult | null> {
   switch (state.state) {
+    case QUEUE_STATE_LOCATION_SELECTION:
+      return handleLocationSelection(tenantId, state, message)
     case QUEUE_STATE_SERVICE_SELECTION:
       return handleServiceSelection(tenantId, state, message)
     default:

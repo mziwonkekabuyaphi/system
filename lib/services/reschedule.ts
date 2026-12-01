@@ -232,6 +232,23 @@ async function loadMovableBookings(tenantId: string, customerId: string): Promis
   if (bookingsResult.error) throw new Error(`Failed to load bookings: ${bookingsResult.error.message}`)
   const rows = bookingsResult.data ?? []
 
+  // A booking at a location with its own time zone is shown in that zone (the free times offered later are too).
+  // A failed lookup just means the shop's zone is used, as before locations existed.
+  const zoneByLocation = new Map<string, string>()
+  const locationIds: string[] = []
+  for (const r of rows as Array<{ location_id: string | null }>) {
+    if (r.location_id && !locationIds.includes(r.location_id)) locationIds.push(r.location_id)
+  }
+  await Promise.all(
+    locationIds.map(async (id) => {
+      try {
+        zoneByLocation.set(id, await getTenantTimezone(supabase, tenantId, id))
+      } catch (error) {
+        console.error("[reschedule] Could not read a location's time zone, using the shop's", { tenantId, locationId: id, error })
+      }
+    }),
+  )
+
   const liveIds = new Set<string>()
   if (rows.length > 0) {
     const { data: entries, error } = await supabase
@@ -277,7 +294,7 @@ async function loadMovableBookings(tenantId: string, customerId: string): Promis
       id: row.id,
       serviceName: names.join(" + ") || "Appointment",
       durationMinutes: Math.max(1, Math.round((new Date(row.end_time).getTime() - startMillis) / 60_000)),
-      currentLabel: formatLocal(row.start_time, timezone),
+      currentLabel: formatLocal(row.start_time, (row.location_id && zoneByLocation.get(row.location_id as string)) || timezone),
       reference: row.booking_reference,
       startTime: row.start_time,
       ...(row.location_id ? { locationId: row.location_id as string } : {}),
@@ -348,7 +365,10 @@ async function startFlow(tenantId: string, phone: string, onlyBookingId?: string
 async function startDateStep(tenantId: string, booking: MovableBooking): Promise<ActionResult> {
   let days: DayAvailability[]
   try {
-    days = await loadDayAvailability(await buildDateOptions(tenantId), (date) => freeSlots(tenantId, booking, date))
+    // The booking's own location decides what "today" is (its time zone), the same as the free times below.
+    days = await loadDayAvailability(await buildDateOptions(tenantId, { locationId: booking.locationId }), (date) =>
+      freeSlots(tenantId, booking, date),
+    )
   } catch (error) {
     console.error("[reschedule] Error loading availability", { tenantId, error })
     return { reply: availabilityErrorMessage(), buttons: [], nextState: null }

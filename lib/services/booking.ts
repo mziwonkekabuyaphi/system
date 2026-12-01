@@ -130,6 +130,15 @@
  * from handleBooking() (typed "book", "same again", "I need a haircut"...) and,
  * if the caller passes the phone, from presentServices() (the "Book Now" row).
  * The lookup lives in lib/services/rebook.ts and is read-only.
+ *
+ * LOCATIONS (new): a shop with TWO OR MORE usable locations asks "Which location?" before the services list
+ * (lib/services/shared/location-pick.ts). The choice is kept in the conversation (locationId / locationName) and
+ * threaded through every step: the date list, the free times, the team-member picker and createBooking(), so the
+ * booking is checked against, and saved under, the location the customer chose. Reschedule already followed the
+ * booking's own location; now booking does too. A shop with ONE location never sees the question and nothing
+ * changes for it (locationId stays unset, so everything is tenant-wide as before). "Same again?" repeats the
+ * location of the last visit. The one-message AI shortcut is skipped for multi-location shops, because it would
+ * jump past the location question.
  */
 
 
@@ -143,7 +152,25 @@ import type { ConversationState } from "@/lib/services/state"
 
 import { ensureCustomer, updateCustomer, type Customer } from "@/lib/services/tenant-customer"
 import { getBookableServices, type CatalogService } from "@/lib/services/shared/services-catalog"
-import { assertLocationUsable, getStaffIdsForLocation } from "@/lib/services/shared/locations"
+import {
+  LOCATION_NOT_AVAILABLE,
+  assertLocationUsable,
+  filterByLocationRows,
+  getServiceLocationRows,
+  getStaffIdsForLocation,
+} from "@/lib/services/shared/locations"
+import {
+  loadPickableLocations,
+  locationListReply,
+  readLocationPick,
+  type PickableLocation,
+} from "@/lib/services/shared/location-pick"
+import {
+  locationChooseBody,
+  locationLine,
+  locationPickAgainMessage,
+  locationUnavailableMessage,
+} from "@/lib/services/messages/location"
 import { queueService } from "@/lib/services/queue"
 import {
   DEFAULT_BOOKING_NUMBER_PREFIX,
@@ -236,7 +263,6 @@ import {
 } from "@/lib/services/messages/booking"
 
 import { NO_SERVICE_ID, NO_SERVICE_LABEL, noServiceConfirmationMessage } from "@/lib/services/messages/no-service"
-import { readRequireCustomerName } from "@/lib/services/customer-name-setting"
 
 import {
   REBOOK_BUTTONS,
@@ -251,6 +277,7 @@ import {
 
 const BOOKING_STATE_REBOOK_OFFER = "booking_rebook_offer"
 const BOOKING_STATE_ENTRY_CHOICE = "booking_entry_choice"
+const BOOKING_STATE_LOCATION_SELECTION = "booking_location_selection"
 const BOOKING_STATE_SERVICE_SELECTION = "booking_service_selection"
 const BOOKING_STATE_SOONEST_SELECTION = "booking_soonest_selection"
 const BOOKING_STATE_STAFF_SELECTION = "booking_staff_selection"
@@ -408,6 +435,12 @@ interface BookingStateData {
    *  services list, `selectedService` is only a placeholder carrying the default appointment
    *  length, and createBooking() is called with no service. */
   noService?: boolean
+  /** The branch the customer is booking at. Set only for a shop with 2+ usable locations (the customer is asked
+   *  first); absent for a single-location shop, which behaves exactly as before locations existed. */
+  locationId?: string
+  locationName?: string
+  /** The locations offered while the "Which location?" list is on screen. */
+  locationOptions?: PickableLocation[]
 }
 
 function getBookingData(state: ConversationState): BookingStateData {
@@ -416,6 +449,32 @@ function getBookingData(state: ConversationState): BookingStateData {
 
 function mergeBookingData(current: BookingStateData, patch: Partial<BookingStateData>): ConversationState["data"] {
   return { ...current, ...patch } as ConversationState["data"]
+}
+
+/** The state fields that carry the chosen location (none for a single-location shop). */
+function locationData(location?: { id: string; name: string }): Pick<BookingStateData, "locationId" | "locationName"> {
+  return location ? { locationId: location.id, locationName: location.name } : {}
+}
+
+/** The location a conversation is booking at, or undefined (single-location shop / not asked). */
+function locationOf(data: BookingStateData): { id: string; name: string } | undefined {
+  return data.locationId ? { id: data.locationId, name: data.locationName ?? "" } : undefined
+}
+
+/** "📍 *Branch*" + a blank line, or "" when the shop has one location. */
+function locationPrefix(data: { locationName?: string }): string {
+  return data.locationName ? `${locationLine(data.locationName)}\n\n` : ""
+}
+
+/** Services offered at a location: one restricted to other locations (service_locations) is left out. */
+async function servicesAtLocation(
+  supabase: SupabaseClient,
+  tenantId: string,
+  services: BookingServiceOffer[],
+  locationId?: string,
+): Promise<BookingServiceOffer[]> {
+  if (!locationId) return services
+  return filterByLocationRows(services, await getServiceLocationRows(supabase, tenantId), locationId)
 }
 
 // ============================================================================
@@ -1530,6 +1589,9 @@ async function trySmartBooking(
     // No-service shop: the parse result would be thrown away (see below), so check before paying for it.
     if (!(await getBookingServiceMode(tenantId)).requireService) return null
     if (!(await isAiEnabledForTenant(tenantId))) return null
+    // A shop with several locations needs the customer to choose one first. This shortcut would jump past that
+    // question and book at the default location, so let the normal flow (which asks) run instead.
+    if ((await loadPickableLocations(getClientOrThrow(), tenantId)).length >= 2) return null
 
     const [services, dateOptions] = await Promise.all([getBookableServices(tenantId), buildDateOptions(tenantId)])
     if (services.length === 0 || dateOptions.length === 0) return null
@@ -1693,6 +1755,7 @@ async function offerSameAgain(tenantId: string, phone: string): Promise<ActionRe
       selectedDate: offer.dateISO,
       selectedSlot: offer.slot,
       ...(offer.staff ? { requestedStaff: offer.staff } : {}),
+      ...locationData(offer.location),
     }
 
     return {
@@ -1702,6 +1765,7 @@ async function offerSameAgain(tenantId: string, phone: string): Promise<ActionRe
         dateLabel: offer.dateLabel,
         slotLabel: offer.slot.label,
         staffName: offer.staff?.name,
+        locationName: offer.location?.name,
       }),
       buttons: REBOOK_BUTTONS,
       nextState: { state: BOOKING_STATE_REBOOK_OFFER, data: mergeBookingData({}, data) },
@@ -1784,14 +1848,31 @@ export async function presentServices(
     if (sameAgain) return sameAgain
   }
 
+  // A shop with several locations: ask which one first. One location (or a failed lookup) skips this entirely.
+  const locations = await loadPickableLocations(getClientOrThrow(), tenantId)
+  if (locations.length >= 2) return bookingLocationReply(requestedStaff, locations, 0)
+
+  return presentServicesAt(tenantId, requestedStaff)
+}
+
+/**
+ * Everything after "which location?": the services list (or straight to the times). `location` is set once the
+ * customer has chosen one; undefined for a single-location shop. Services restricted to other locations are
+ * left out of the list.
+ */
+async function presentServicesAt(
+  tenantId: string,
+  requestedStaff?: { id: string; name: string },
+  location?: { id: string; name: string },
+): Promise<ActionResult> {
   // "Require a service to book" is off: no list, straight to the date. Checked before
   // loading services so a shop with none set up can still take appointments.
   const mode = await getBookingServiceMode(tenantId)
-  if (!mode.requireService) return startNoServiceBooking(tenantId, mode.defaultDurationMinutes, requestedStaff)
+  if (!mode.requireService) return startNoServiceBooking(tenantId, mode.defaultDurationMinutes, requestedStaff, location)
 
   let services: BookingServiceOffer[]
   try {
-    services = await getBookableServices(tenantId)
+    services = await servicesAtLocation(getClientOrThrow(), tenantId, await getBookableServices(tenantId), location?.id)
   } catch (error) {
     console.error("[booking] Error loading services", { tenantId, error })
     return { reply: servicesLoadErrorMessage(), buttons: [], nextState: null }
@@ -1820,19 +1901,47 @@ export async function presentServices(
         selectedService: services[0],
         extraServices: [],
         ...(requestedStaff ? { requestedStaff } : {}),
+        ...locationData(location),
       })
     }
-    return serviceListReply(services, maxServices, requestedStaff, 0)
+    return serviceListReply(services, maxServices, requestedStaff, 0, location)
   }
 
   return {
-    reply: staffPrefix(requestedStaff) + servicesListMessage(services, maxServices),
+    reply: locationPrefix({ locationName: location?.name }) + staffPrefix(requestedStaff) + servicesListMessage(services, maxServices),
     buttons: [],
     nextState: {
       state: BOOKING_STATE_SERVICE_SELECTION,
-      data: { services, maxServices, ...(requestedStaff ? { requestedStaff } : {}) },
+      data: { services, maxServices, ...(requestedStaff ? { requestedStaff } : {}), ...locationData(location) },
     },
   }
+}
+
+/** "Which location would you like to book at?" The staff member the customer asked for (if any) is kept. */
+function bookingLocationReply(
+  requestedStaff: { id: string; name: string } | undefined,
+  locations: PickableLocation[],
+  page: number,
+): ActionResult {
+  return locationListReply({
+    body: `${staffPrefix(requestedStaff)}${locationChooseBody("booking")}`,
+    locations,
+    page,
+    state: BOOKING_STATE_LOCATION_SELECTION,
+    data: requestedStaff ? { requestedStaff } : {},
+  })
+}
+
+async function handleLocationSelection(tenantId: string, state: ConversationState, message: IncomingMessage): Promise<ActionResult> {
+  const data = getBookingData(state)
+  const options = data.locationOptions ?? []
+
+  const pick = readLocationPick(message, options)
+  if (pick.kind === "more") return bookingLocationReply(data.requestedStaff, options, pick.page)
+  if (pick.kind === "invalid") return { reply: locationPickAgainMessage(), buttons: [], nextState: state }
+
+  // createBooking() re-checks that this is still a live location of the shop when the customer confirms.
+  return presentServicesAt(tenantId, data.requestedStaff, { id: pick.location.id, name: pick.location.name })
 }
 
 /**
@@ -1846,6 +1955,7 @@ async function startNoServiceBooking(
   tenantId: string,
   durationMinutes: number,
   requestedStaff?: { id: string; name: string },
+  location?: { id: string; name: string },
 ): Promise<ActionResult> {
   const placeholder: BookingServiceOffer = { id: NO_SERVICE_ID, name: NO_SERVICE_LABEL, price: 0, durationMinutes }
 
@@ -1855,6 +1965,7 @@ async function startNoServiceBooking(
     extraServices: [],
     noService: true,
     ...(requestedStaff ? { requestedStaff } : {}),
+    ...locationData(location),
   })
 }
 
@@ -1947,7 +2058,7 @@ async function handleServiceSelection(tenantId: string, state: ConversationState
 
   // "More ▸" row on a long service list.
   const page = tappedNumber(message, TAP_MORE)
-  if (page !== null) return serviceListReply(services, maxServices, data.requestedStaff, page)
+  if (page !== null) return serviceListReply(services, maxServices, data.requestedStaff, page, locationOf(data))
 
   let chosen: BookingServiceOffer[]
   const tapped = tappedNumber(message, TAP_SERVICE)
@@ -1986,7 +2097,7 @@ async function handleSoonestSelection(tenantId: string, state: ConversationState
 
   // "👤 Choose team member": only offered when the shop allows it; re-checked here (it may have been switched off).
   if (message.interactiveId === TAP_PICK_STAFF) {
-    const staff = await loadStaffOptions(tenantId)
+    const staff = await loadStaffOptions(tenantId, data.locationId)
     if (staff.length < 2) return presentSoonest(tenantId, data)
     return staffListReply(data, staff, 0)
   }
@@ -2057,7 +2168,16 @@ async function handleDateSelection(tenantId: string, state: ConversationState, m
 
   let slots: BookingSlot[]
   try {
-    slots = await getAvailableSlots(tenantId, chosen.date, visit.durationMinutes, undefined, data.requestedStaff?.id)
+    slots = await getAvailableSlots(
+      tenantId,
+      chosen.date,
+      visit.durationMinutes,
+      undefined,
+      data.requestedStaff?.id,
+      false,
+      false,
+      data.locationId,
+    )
   } catch (error) {
     console.error("[booking] Error loading slots", { tenantId, date: chosen.date, error })
     return { reply: availabilityErrorMessage(), buttons: [], nextState: null }
@@ -2153,6 +2273,8 @@ async function handleConfirm(tenantId: string, state: ConversationState, message
       // A shop that requires payment gets a held slot + a card link instead of an instant confirmation.
       payment: "auto",
       channel: "whatsapp",
+      // Only set for a shop with several locations; createBooking() re-checks it is a live location of this shop.
+      locationId: data.locationId,
     })
 
     // Waiting for payment: no ticket, no calendar link yet. The signed webhook confirms the booking and
@@ -2189,11 +2311,7 @@ async function handleConfirm(tenantId: string, state: ConversationState, message
     // The web link goes on the confirmation only when we are NOT about to ask
     // for the customer's name (that prompt must stay the last thing they see;
     // the link is added to the "thanks" message instead, see handleNameCollection).
-    // When the shop doesn't need a name (Booking Rules > Customers), a nameless customer is treated like a named one:
-    // no "what name?" prompt, so the links and buttons go on the confirmation straight away.
-    const nameOptional = !result.customer.name && !(await readRequireCustomerName(tenantId))
-    const nameSettled = Boolean(result.customer.name) || nameOptional
-    const webNote = nameSettled ? await getTenantWebLinkNote(tenantId) : ""
+    const webNote = result.customer.name ? await getTenantWebLinkNote(tenantId) : ""
 
     // The shop-branded ticket image, sent right AFTER the confirmation text
     // (and its Cancel/Reschedule buttons) as a follow-up. Never throws: null
@@ -2231,16 +2349,16 @@ async function handleConfirm(tenantId: string, state: ConversationState, message
           slotLabel: selectedSlot.label,
           bookingReference: result.bookingReference,
           ticketLabel: result.ticketLabel,
-          askForName: !nameOptional,
         }) +
         (data.requestedStaff ? `\n${staffRequestedLine(result.staffName ?? data.requestedStaff.name)}` : "") +
+        (data.locationName ? `\n${locationLine(data.locationName)}` : "") +
         // With the name prompt coming, the link waits for the "thanks" message (the prompt must stay last).
-        (nameSettled && calendarUrl ? addToCalendarNote(calendarUrl) : "") +
+        (result.customer.name && calendarUrl ? addToCalendarNote(calendarUrl) : "") +
         webNote,
       // "Book again" would be a dead end right after booking (one upcoming
       // booking per customer), so offer the one useful next step instead.
-      buttons: nameSettled ? CANCEL_OR_RESCHEDULE_BUTTONS : [],
-      nextState: nameSettled
+      buttons: result.customer.name ? CANCEL_OR_RESCHEDULE_BUTTONS : [],
+      nextState: result.customer.name
         ? null
         : { state: BOOKING_STATE_AWAITING_NAME, data: calendarUrl ? { calendarUrl } : {} },
       ...(ticketUrl ? { followUp: [{ reply: "", image: { url: ticketUrl } }] } : {}),
@@ -2292,6 +2410,9 @@ async function handleConfirm(tenantId: string, state: ConversationState, message
     }
     if (error instanceof Error && error.message === BOOKING_ALREADY_IN_QUEUE) {
       return { reply: bookingAlreadyInQueueMessage(), buttons: [], nextState: null }
+    }
+    if (error instanceof Error && error.message === LOCATION_NOT_AVAILABLE) {
+      return { reply: locationUnavailableMessage(), buttons: [], nextState: null }
     }
     console.error("[booking] Error creating booking", { tenantId, error })
     return { reply: bookingErrorMessage(), buttons: [], nextState: null }
@@ -2369,6 +2490,8 @@ async function handleState(tenantId: string, state: ConversationState, message: 
       return handleRebookOffer(tenantId, state, message)
     case BOOKING_STATE_ENTRY_CHOICE:
       return handleEntryChoice(tenantId, state, message)
+    case BOOKING_STATE_LOCATION_SELECTION:
+      return handleLocationSelection(tenantId, state, message)
     case BOOKING_STATE_SERVICE_SELECTION:
       return handleServiceSelection(tenantId, state, message)
     case BOOKING_STATE_SOONEST_SELECTION:
@@ -2413,6 +2536,7 @@ function serviceListReply(
   maxServices: number,
   requestedStaff: { id: string; name: string } | undefined,
   page: number,
+  location?: { id: string; name: string },
 ): ActionResult {
   const rows = pageRows(
     services,
@@ -2421,10 +2545,15 @@ function serviceListReply(
     (s, i) => ({ id: `${TAP_SERVICE}${i}`, title: s.name, description: `R${s.price} · ${s.durationMinutes} min` }),
     TAP_MORE,
   )
-  return listReply(`${staffPrefix(requestedStaff)}Here's what we offer 💈`, "Choose service", [{ title: "Services", rows }], {
-    state: BOOKING_STATE_SERVICE_SELECTION,
-    data: { services, maxServices, ...(requestedStaff ? { requestedStaff } : {}) },
-  })
+  return listReply(
+    `${locationPrefix({ locationName: location?.name })}${staffPrefix(requestedStaff)}Here's what we offer 💈`,
+    "Choose service",
+    [{ title: "Services", rows }],
+    {
+      state: BOOKING_STATE_SERVICE_SELECTION,
+      data: { services, maxServices, ...(requestedStaff ? { requestedStaff } : {}), ...locationData(location) },
+    },
+  )
 }
 
 /**
@@ -2473,12 +2602,13 @@ async function presentSoonest(
 
   let loaded: [DayAvailability[], ActiveStaff[]]
   try {
-    const dateOptions = await buildDateOptions(tenantId)
+    // With a location: "today" and the opening hours are that location's, and only its staff are considered.
+    const dateOptions = await buildDateOptions(tenantId, { locationId: data.locationId })
     loaded = await Promise.all([
       loadDayAvailability(dateOptions, (date) =>
-        getAvailableSlots(tenantId, date, visit.durationMinutes, undefined, data.requestedStaff?.id),
+        getAvailableSlots(tenantId, date, visit.durationMinutes, undefined, data.requestedStaff?.id, false, false, data.locationId),
       ),
-      loadStaffOptions(tenantId),
+      loadStaffOptions(tenantId, data.locationId),
     ])
   } catch (error) {
     console.error("[booking] Error loading availability", { tenantId, error })
@@ -2488,7 +2618,7 @@ async function presentSoonest(
 
   if (days.length === 0) {
     if (onNoTimes) return onNoTimes()
-    return { reply: staffPrefix(data.requestedStaff) + noTimesAvailableMessage(), buttons: [], nextState: null }
+    return { reply: locationPrefix(data) + staffPrefix(data.requestedStaff) + noTimesAvailableMessage(), buttons: [], nextState: null }
   }
 
   const canPickStaff = staffOptions.length >= 2
@@ -2506,7 +2636,7 @@ async function presentSoonest(
   if (moreRows.length > 0) sections.push({ title: "More", rows: moreRows })
 
   const serviceLine = data.noService ? "" : `✂️ *${visit.name}* · R${visit.price}\n\n`
-  const body = `${staffPrefix(data.requestedStaff)}${intro ? `${intro}\n\n` : ""}${serviceLine}Earliest free times 👇`
+  const body = `${locationPrefix(data)}${staffPrefix(data.requestedStaff)}${intro ? `${intro}\n\n` : ""}${serviceLine}Earliest free times 👇`
 
   return listReply(body, "Choose time", sections, {
     state: BOOKING_STATE_SOONEST_SELECTION,
@@ -2562,6 +2692,7 @@ function confirmStep(data: BookingStateData, dateISO: string, dateLabel: string,
   if (!selectedService) return { reply: startOverMessage(), buttons: [], nextState: null }
   return {
     reply:
+      locationPrefix(data) +
       staffPrefix(data.requestedStaff) +
       (data.noService
         ? noServiceConfirmationMessage(dateLabel, slot.label)

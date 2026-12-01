@@ -25,12 +25,19 @@
  *     services than booking_settings.max_services_per_booking allows today
  *   - nothing is free in the dates offered
  * Never throws: a failed lookup only means the customer doesn't see the shortcut.
+ *
+ * LOCATIONS (new): in a shop with two or more locations "same again" means the same LOCATION as the last visit
+ * (bookings.location_id / queue_entries.location_id). The services, staff, dates and free slots are then all
+ * that location's. If the last visit has no location, or it is no longer open, there is no offer and the normal
+ * flow runs, which asks which location. A single-location shop is unaffected.
  */
 
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import { getBookableServices, type CatalogService } from "@/lib/services/shared/services-catalog"
+import { filterByLocationRows, getServiceLocationRows } from "@/lib/services/shared/locations"
+import { loadPickableLocations } from "@/lib/services/shared/location-pick"
 import { getTenantTimezone } from "@/lib/services/shared/tenant-scheduling"
 import { pickSuggestedSlot } from "@/lib/services/shared/rebook-pick"
 import {
@@ -50,6 +57,8 @@ export interface SameAgainOffer {
   dateISO: string
   dateLabel: string
   slot: BookingSlot
+  /** Set only in a shop with several locations: the location of the last visit, which the offer is for. */
+  location?: { id: string; name: string }
   /** The dates the normal flow would list, kept so "Other time" can jump straight to them. */
   dateOptions: Array<{ date: string; label: string }>
   maxServices: number
@@ -62,6 +71,8 @@ interface LastVisit {
   serviceId: string | null
   /** The booking this visit belongs to, when there is one (always for source = booking). */
   bookingId: string | null
+  /** Where the visit happened. null for a visit saved before locations existed. */
+  locationId: string | null
 }
 
 function getClientOrThrow(): SupabaseClient {
@@ -81,7 +92,7 @@ async function loadLastVisit(supabase: SupabaseClient, tenantId: string, custome
   const [queueResult, bookingResult] = await Promise.all([
     supabase
       .from("queue_entries")
-      .select("id, service_id, booking_id, completed_at")
+      .select("id, service_id, booking_id, completed_at, location_id")
       .eq("tenant_id", tenantId)
       .in("customer_id", customerIds)
       .eq("status", "done")
@@ -90,7 +101,7 @@ async function loadLastVisit(supabase: SupabaseClient, tenantId: string, custome
       .limit(1),
     supabase
       .from("bookings")
-      .select("id, service_id, start_time")
+      .select("id, service_id, start_time, location_id")
       .eq("tenant_id", tenantId)
       .in("customer_id", customerIds)
       .eq("status", "completed")
@@ -114,10 +125,18 @@ async function loadLastVisit(supabase: SupabaseClient, tenantId: string, custome
         at: new Date(q.completed_at),
         serviceId: q.service_id ?? null,
         bookingId: q.booking_id ?? null,
+        locationId: q.location_id ?? null,
       }
     : null
   const fromBooking: LastVisit | null = b
-    ? { source: "booking", id: b.id, at: new Date(b.start_time), serviceId: b.service_id ?? null, bookingId: b.id }
+    ? {
+        source: "booking",
+        id: b.id,
+        at: new Date(b.start_time),
+        serviceId: b.service_id ?? null,
+        bookingId: b.id,
+        locationId: b.location_id ?? null,
+      }
     : null
 
   if (fromQueue && fromBooking) return fromQueue.at >= fromBooking.at ? fromQueue : fromBooking
@@ -227,21 +246,35 @@ export async function findSameAgainOffer(tenantId: string, phone: string): Promi
     const visit = await loadLastVisit(supabase, tenantId, customerIds)
     if (!visit) return null
 
+    // A shop with several locations: "same again" is at the location of the last visit. No location on that
+    // visit, or one that is no longer open, means no shortcut: the normal flow asks. One location: nothing changes.
+    const pickable = await loadPickableLocations(supabase, tenantId)
+    let location: { id: string; name: string } | undefined
+    if (pickable.length >= 2) {
+      const last = pickable.find((l) => l.id === visit.locationId)
+      if (!last) return null
+      location = { id: last.id, name: last.name }
+    }
+
     const serviceIds = await loadVisitServiceIds(supabase, tenantId, visit)
     if (serviceIds.length === 0) return null
 
     // Resolve against what is bookable TODAY, so price/duration are current and a
     // retired service never gets offered. A partly-missing visit isn't "the same".
     const [catalog, maxServices] = await Promise.all([getBookableServices(tenantId), getMaxServicesPerBooking(tenantId)])
-    const byId = new Map(catalog.map((s) => [s.id, s]))
+    // At a location, a service restricted to other locations (service_locations) isn't offered, so it can't be repeated.
+    const offeredHere = location
+      ? filterByLocationRows(catalog, await getServiceLocationRows(supabase, tenantId), location.id)
+      : catalog
+    const byId = new Map(offeredHere.map((s) => [s.id, s]))
     const services = serviceIds.map((id) => byId.get(id))
     if (services.some((s) => !s)) return null
     const resolved = services as CatalogService[]
     if (resolved.length > maxServices) return null
 
     const [dateOptions, timezone, preferredStaff] = await Promise.all([
-      buildDateOptions(tenantId),
-      getTenantTimezone(supabase, tenantId),
+      buildDateOptions(tenantId, { locationId: location?.id }),
+      getTenantTimezone(supabase, tenantId, location?.id),
       loadPreferredStaff(supabase, tenantId, visit.bookingId),
     ])
     if (dateOptions.length === 0) return null
@@ -251,7 +284,7 @@ export async function findSameAgainOffer(tenantId: string, phone: string): Promi
     const slotsFor = (staffId?: string) =>
       Promise.all(
         dateOptions.map((d) =>
-          getAvailableSlots(tenantId, d.date, durationMinutes, undefined, staffId).catch((error) => {
+          getAvailableSlots(tenantId, d.date, durationMinutes, undefined, staffId, false, false, location?.id).catch((error) => {
             console.error("[rebook] Could not load slots", { tenantId, date: d.date, error })
             return [] as BookingSlot[]
           }),
@@ -285,6 +318,7 @@ export async function findSameAgainOffer(tenantId: string, phone: string): Promi
       dateISO: pick.date.date,
       dateLabel: pick.date.label,
       slot: pick.slot,
+      ...(location ? { location } : {}),
       dateOptions,
       maxServices,
     }

@@ -20,6 +20,11 @@
  * is inserted, the database trigger trg_booking_resolves_waitlist marks this waitlist entry
  * 'booked' by itself, so nothing here (or in booking.ts) has to.
  *
+ * LOCATIONS (new): in a shop with two or more locations the waitlist entry belongs to one of them
+ * (booking_waitlist.location_id). The times offered, the date list, the services and the booking that follows are
+ * all for THAT location, and the customer sees which one. If that location is no longer open the offer reads as
+ * expired. A single-location shop is unaffected.
+ *
  * SAFETY: the waitlist id comes from the button, which a customer could in theory forge, so
  * the lookup is scoped by tenant_id AND the customer found from the sender's own phone number.
  * Someone else's id just reads as an expired offer.
@@ -31,6 +36,9 @@ import type { ActionResult } from "@/lib/types/action"
 import { getCustomer } from "@/lib/services/tenant-customer"
 import { buildDateOptions, getAvailableSlots, presentServices } from "@/lib/services/booking"
 import { getBookableServices } from "@/lib/services/shared/services-catalog"
+import { filterByLocationRows, getServiceLocationRows } from "@/lib/services/shared/locations"
+import { loadPickableLocations } from "@/lib/services/shared/location-pick"
+import { locationLine } from "@/lib/services/messages/location"
 import { combineServices } from "@/lib/services/shared/multi-select"
 import { getTenantTimezone, todayInTimezone } from "@/lib/services/shared/tenant-scheduling"
 import { bookingErrorMessage, noSlotsMessage, slotsListMessage } from "@/lib/services/messages/booking"
@@ -81,7 +89,7 @@ export async function handleWaitlistTap(tenantId: string, message: IncomingMessa
     // Must be THIS customer's entry.
     const { data: entry, error } = await supabase
       .from("booking_waitlist")
-      .select("id, service_id, extra_service_ids, wait_date, status")
+      .select("id, service_id, extra_service_ids, wait_date, status, location_id")
       .eq("id", waitlistId)
       .eq("tenant_id", tenantId)
       .eq("customer_id", customer.id)
@@ -93,12 +101,23 @@ export async function handleWaitlistTap(tenantId: string, message: IncomingMessa
     // The offer is only live while the entry is 'notified' (see header).
     if (entry.status !== "notified") return reply(offerExpiredMessage(entry.status === "waiting"))
 
-    const timezone = await getTenantTimezone(supabase, tenantId)
+    // A shop with several locations: the offer is for the entry's own location. If that location is gone, so is the offer.
+    // A single-location shop leaves this undefined and everything stays tenant-wide, as before.
+    let location: { id: string; name: string } | undefined
+    const pickable = await loadPickableLocations(supabase, tenantId)
+    if (pickable.length >= 2) {
+      const own = pickable.find((l) => l.id === entry.location_id)
+      if (!own) return reply(offerExpiredMessage(false))
+      location = { id: own.id, name: own.name }
+    }
+
+    const timezone = await getTenantTimezone(supabase, tenantId, location?.id)
     const today = todayInTimezone(timezone)
     if (entry.wait_date < today) return reply(offerExpiredMessage(false))
 
-    // The service(s) they were waiting for, from the shop's current bookable list.
-    const services = await getBookableServices(tenantId)
+    // The service(s) they were waiting for, from the shop's current bookable list (at this location, if any).
+    let services = await getBookableServices(tenantId)
+    if (location) services = filterByLocationRows(services, await getServiceLocationRows(supabase, tenantId), location.id)
     const selectedService = services.find((s) => s.id === entry.service_id)
     if (!selectedService) {
       // That service is no longer bookable: let them start a normal booking instead.
@@ -110,14 +129,14 @@ export async function handleWaitlistTap(tenantId: string, message: IncomingMessa
     // One entry standing for the whole visit: names joined, minutes summed.
     const visit = combineServices([selectedService, ...extraServices])
 
-    const slots = await getAvailableSlots(tenantId, entry.wait_date, visit.durationMinutes)
+    const slots = await getAvailableSlots(tenantId, entry.wait_date, visit.durationMinutes, undefined, undefined, false, false, location?.id)
     if (slots.length === 0) return reply(noSlotsMessage())
 
-    const dateOptions = await buildDateOptions(tenantId)
+    const dateOptions = await buildDateOptions(tenantId, { locationId: location?.id })
     const dateLabel = dateOptions.find((d) => d.date === entry.wait_date)?.label ?? dateLabelFor(entry.wait_date, today)
 
     return {
-      reply: slotsListMessage(visit.name, dateLabel, slots),
+      reply: (location ? `${locationLine(location.name)}\n\n` : "") + slotsListMessage(visit.name, dateLabel, slots),
       buttons: [],
       nextState: {
         state: BOOKING_STATE_TIME_SELECTION,
@@ -131,6 +150,8 @@ export async function handleWaitlistTap(tenantId: string, message: IncomingMessa
             : [...dateOptions, { date: entry.wait_date, label: dateLabel }],
           selectedDate: entry.wait_date,
           pendingSlots: slots,
+          // booking.ts carries these through the confirm step, so the booking is made at this location.
+          ...(location ? { locationId: location.id, locationName: location.name } : {}),
         },
       },
     }
