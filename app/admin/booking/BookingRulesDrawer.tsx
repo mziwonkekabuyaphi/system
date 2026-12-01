@@ -452,7 +452,7 @@ export function BookingRulesDrawer({
               <div className="rounded-lg border border-line bg-card px-4">
                 <DrawerSwitch
                   title="Ask customers for their name"
-                  description="On = a new customer is asked for their name before they can book. Off = they can book straight away without giving one, and you'll see their phone number instead. Customers who already have a name saved keep it. Joining the queue on WhatsApp still asks for a name."
+                  description="On = a new customer is asked for their name before they can book. Off = they can book straight away without giving one, and you'll see their phone number instead. Customers who already have a name saved keep it. Queue joining has its own switch in Queue rules."
                   checked={draft.requireCustomerName ?? true}
                   disabled={saving}
                   onChange={(v) => set("requireCustomerName", v)}
