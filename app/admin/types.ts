@@ -533,6 +533,8 @@ export interface AdminBookingSettings {
   kioskPrintTicket?: boolean
   /** true = WhatsApp and kiosk bookings are held until the customer pays by card. booking_settings.require_payment (default false). */
   requirePayment?: boolean
+  /** false = WhatsApp customers can book without giving a name. booking_settings.require_customer_name (default true). */
+  requireCustomerName?: boolean
   /** Read-only: the shop has a card provider connected (Settings > Payments), so payment can be switched on. Never saved. */
   cardPaymentsConnected?: boolean
   /** false = customers can't cancel their own booking on WhatsApp. booking_settings.allow_customer_cancel (default true). */

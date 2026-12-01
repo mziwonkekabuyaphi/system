@@ -950,6 +950,8 @@ export async function updateBookingSettings(input: {
   kioskPrintTicket?: boolean
   /** true = WhatsApp and kiosk bookings are held until the customer pays by card; omitted = unchanged. */
   requirePayment?: boolean
+  /** false = customers can book on WhatsApp without giving a name; omitted = unchanged. */
+  requireCustomerName?: boolean
   /** false = customers can't cancel their own booking on WhatsApp; omitted = unchanged. */
   allowCustomerCancel?: boolean
   /** false = customers can't move their own booking; omitted = unchanged. */
@@ -1115,6 +1117,7 @@ export async function updateBookingSettings(input: {
         ...(bookingNumberPrefix !== undefined ? { booking_number_prefix: bookingNumberPrefix } : {}),
         ...(input.kioskPrintTicket !== undefined ? { kiosk_print_ticket: input.kioskPrintTicket === true } : {}),
         ...(input.requirePayment !== undefined ? { require_payment: input.requirePayment === true } : {}),
+        ...(input.requireCustomerName !== undefined ? { require_customer_name: input.requireCustomerName === true } : {}),
         ...(input.allowCustomerStaffChoice !== undefined
           ? { allow_customer_staff_choice: input.allowCustomerStaffChoice === true }
           : {}),

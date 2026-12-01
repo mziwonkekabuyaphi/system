@@ -546,6 +546,7 @@ async function getSettingsData(
       maxBookingsPerCustomerPerDay: bookingSettingsResult.data.max_bookings_per_customer_per_day ?? null,
       maxActiveBookingsPerCustomer: bookingSettingsResult.data.max_active_bookings_per_customer ?? 1,
       requirePayment: await readRequirePayment(supabase, tenantId),
+      requireCustomerName: await readRequireCustomerName(supabase, tenantId),
       cardPaymentsConnected: await hasCardPayments(supabase, tenantId),
       queuePriorityMode: (["fifo", "priority", "hybrid"] as const).includes(bookingSettingsResult.data.queue_priority_mode)
         ? (bookingSettingsResult.data.queue_priority_mode as AdminBookingSettings["queuePriorityMode"])
@@ -764,6 +765,12 @@ const EMPTY_INBOX: { conversations: AdminConversationSummary[]; stats: AdminInbo
  * booking_settings.require_payment, read on its own so the admin page still loads if the paid-bookings migration
  * (supabase/proposed/booking_payments.sql) has not been applied yet: a missing column simply means "off".
  */
+async function readRequireCustomerName(supabase: ServerClient, tenantId: string): Promise<boolean> {
+  const { data, error } = await supabase.from("booking_settings").select("require_customer_name").eq("tenant_id", tenantId).maybeSingle()
+  if (error) return true // column missing (migration not applied yet) or read failed: keep asking for the name
+  return data?.require_customer_name !== false
+}
+
 async function readRequirePayment(supabase: ServerClient, tenantId: string): Promise<boolean> {
   const { data, error } = await supabase.from("booking_settings").select("require_payment").eq("tenant_id", tenantId).maybeSingle()
   if (error) return false
