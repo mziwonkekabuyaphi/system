@@ -16,6 +16,8 @@ export function sameAgainOfferMessage(args: {
   dateLabel: string
   slotLabel: string
   staffName?: string
+  /** Only in a shop with several locations: where the booking would be. */
+  locationName?: string
 }): string {
   const greeting = args.customerName ? `Welcome back, ${args.customerName}! 👋` : "Welcome back! 👋"
   const lines = [
@@ -25,6 +27,7 @@ export function sameAgainOfferMessage(args: {
     `✂️ *${args.serviceName}*`,
     `📅 ${args.dateLabel} at ${args.slotLabel}`,
   ]
+  if (args.locationName) lines.push(`📍 ${args.locationName}`)
   if (args.staffName) lines.push(`👤 With ${args.staffName}`)
   lines.push("", "Tap *Yes, book it* and you're done.")
   return lines.join("\n")
