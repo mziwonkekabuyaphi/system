@@ -210,6 +210,13 @@ export function QueueRulesDrawer({
             <DrawerGroup title="What customers can do" hint="Applies to the walk-in queue only. Bookings are not affected.">
               <div className="divide-y divide-line rounded-lg border border-line bg-card px-4">
                 <DrawerSwitch
+                  title="Ask customers for their name"
+                  description="On = a new customer is asked for their name before they can join the queue on WhatsApp. Off = they join straight away and you'll see their phone number instead. Customers who already have a name saved keep it. The kiosk has its own name field in Settings > Kiosk."
+                  checked={draft.requireCustomerName ?? true}
+                  disabled={saving}
+                  onChange={(v) => set("requireCustomerName", v)}
+                />
+                <DrawerSwitch
                   title="Allow customers to leave the queue"
                   description="Customers can cancel their own queue spot from WhatsApp. Turn off and only staff can remove them."
                   checked={draft.allowCustomersLeave ?? true}
