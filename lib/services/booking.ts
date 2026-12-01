@@ -150,7 +150,9 @@ import type { IncomingMessage } from "@/lib/whatsapp/parse-webhook"
 import type { ActionResult } from "@/lib/types/action"
 import type { ConversationState } from "@/lib/services/state"
 
-import { ensureCustomer, updateCustomer, type Customer } from "@/lib/services/tenant-customer"
+import { ensureCustomer, getCustomer, updateCustomer, type Customer } from "@/lib/services/tenant-customer"
+import { readRequireCustomerName } from "@/lib/services/customer-name-setting"
+import { ASK_NAME, NAME_STATE } from "@/lib/whatsapp/name-gate-copy"
 import { getBookableServices, type CatalogService } from "@/lib/services/shared/services-catalog"
 import {
   LOCATION_NOT_AVAILABLE,
@@ -356,6 +358,11 @@ export const BOOKING_STAFF_CHOICE_DISABLED = "BOOKING_STAFF_CHOICE_DISABLED"
 /** Thrown by createBooking() when the shop requires payment for bookings but cannot take a card
  *  payment right now (no provider connected, the provider can't charge in the shop's currency, or the
  *  total is below the provider's minimum). Never answered by quietly booking for free. */
+/** Thrown by createBooking() for a WhatsApp customer with no name on file while the shop requires one
+ *  (booking_settings.require_customer_name). The router's name gate asks BEFORE this point; this is the backstop for
+ *  entry points that skip it (waitlist tap, same-again...). Never thrown for staff-created bookings or the kiosk. */
+export const BOOKING_NAME_REQUIRED = "BOOKING_NAME_REQUIRED"
+
 export const BOOKING_PAYMENT_UNAVAILABLE = "BOOKING_PAYMENT_UNAVAILABLE"
 
 /** Thrown by createBooking() when the payment link could not be created. The held slot has already
@@ -1026,6 +1033,11 @@ export async function createBooking(tenantId: string, params: CreateBookingParam
   const supabase = getClientOrThrow()
   // Booking is a per-shop switch (tenant_modules); a shop without it takes no bookings from any channel.
   await assertProductEnabled(supabase, tenantId, "booking")
+  // WhatsApp customers must be named before anything is claimed, held or written (unless the shop turned that off).
+  if (params.channel === "whatsapp" && params.staffCreated !== true && (await readRequireCustomerName(tenantId))) {
+    const known = await getCustomer(tenantId, phone)
+    if (!known?.name) throw new Error(BOOKING_NAME_REQUIRED)
+  }
   // A caller-supplied location must be a live location of THIS tenant before anything is claimed or written.
   if (params.locationId) await assertLocationUsable(supabase, tenantId, params.locationId)
 
@@ -2410,6 +2422,17 @@ async function handleConfirm(tenantId: string, state: ConversationState, message
     }
     if (error instanceof Error && error.message === BOOKING_ALREADY_IN_QUEUE) {
       return { reply: bookingAlreadyInQueueMessage(), buttons: [], nextState: null }
+    }
+    if (error instanceof Error && error.message === BOOKING_NAME_REQUIRED) {
+      // Ask for the name, then name-gate.ts resumes this same confirm step (the customer already said yes).
+      return {
+        reply: ASK_NAME,
+        buttons: [],
+        nextState: {
+          state: NAME_STATE,
+          data: { entry: "book", resumeConfirm: { ...state, state: BOOKING_STATE_CONFIRM } },
+        },
+      }
     }
     if (error instanceof Error && error.message === LOCATION_NOT_AVAILABLE) {
       return { reply: locationUnavailableMessage(), buttons: [], nextState: null }
