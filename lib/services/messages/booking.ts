@@ -278,15 +278,17 @@ export function bookingConfirmedMessage(params: {
   bookingReference: string
   /** Running per-shop ticket number, e.g. "B0012". Omitted lines up with older callers. */
   ticketLabel?: string | null
+  /** false = the shop doesn't need a name: end with "See you then!" instead of asking for one. Default true. */
+  askForName?: boolean
 }): string {
-  const { customerName, serviceName, slotLabel, bookingReference, ticketLabel } = params
+  const { customerName, serviceName, slotLabel, bookingReference, ticketLabel, askForName = true } = params
   const greetingName = customerName ? `, ${customerName}` : ""
   return (
     `You're booked${greetingName}! 🎉\n\n` +
     `*${serviceName}* on ${slotLabel}\n` +
     (ticketLabel ? `Ticket: *${ticketLabel}*\n` : "") +
     `Reference: *${bookingReference}*\n\n` +
-    (customerName
+    (customerName || !askForName
       ? "See you then!"
       : "One more thing — what name should we book this under? (Reply with your name and we'll save it for next time.)")
   )
