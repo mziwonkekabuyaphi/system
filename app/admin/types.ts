@@ -593,6 +593,8 @@ export interface AdminQueueSettings {
   maxServicesPerQueueEntry: number
   /** false = the kiosk doesn't print a slip for walk-ins. queue_settings.kiosk_print_ticket (default true). */
   kioskPrintTicket?: boolean
+  /** false = WhatsApp customers can join the queue without giving a name. queue_settings.require_customer_name (default true). */
+  requireCustomerName?: boolean
 }
 
 /** One business_hours row: a weekday's opening hours. dayOfWeek is
