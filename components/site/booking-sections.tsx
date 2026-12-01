@@ -27,6 +27,7 @@ export interface Palette {
 export const PALETTES: Record<SiteTheme, Palette> = {
   warm: { bg: "#FBF7F2", ink: "#2A1F1A", muted: "#5A4A40", line: "#E8D5C4", card: "#FFFFFF", soft: "#EFE2D5", kicker: "#8A6A55", band: "#2A1F1A", onBand: "#FFFFFF", shadow: "0 1px 2px rgba(42,31,26,.05), 0 8px 24px rgba(42,31,26,.06)" },
   light: { bg: "#FFFFFF", ink: "#111827", muted: "#4B5563", line: "#E5E7EB", card: "#F9FAFB", soft: "#F3F4F6", kicker: "#6B7280", band: "#111827", onBand: "#FFFFFF", shadow: "0 1px 2px rgba(17,24,39,.05), 0 8px 24px rgba(17,24,39,.07)" },
+  smoke: { bg: "#120F0D", ink: "#F5EDE3", muted: "#CDBFAE", line: "#2F2620", card: "#1A1511", soft: "#241D18", kicker: "#CDBFAE", band: "#1D1713", onBand: "#F5EDE3", shadow: "0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3)" },
   dark: { bg: "#0E0E11", ink: "#F4F4F5", muted: "#A1A1AA", line: "#2A2A30", card: "#17171B", soft: "#222228", kicker: "#A1A1AA", band: "#1D1D23", onBand: "#FFFFFF", shadow: "0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35)" },
 }
 
@@ -59,11 +60,11 @@ export function OfferBar({ c, accent }: { c: SiteContent; accent: string }) {
   )
 }
 
-export function Highlights({ c, p, display }: Omit<Common, "accent">) {
+export function Highlights({ c, p, display, kicker = "Why choose us", heading = "Done properly, every time" }: Omit<Common, "accent"> & { kicker?: string; heading?: string }) {
   if (!c.show.highlights || c.highlights.length === 0) return null
   return (
     <section className="mt-14" aria-labelledby="why-h">
-      <SectionHeading id="why-h" kicker="Why choose us" p={p} display={display}>Done properly, every time</SectionHeading>
+      <SectionHeading id="why-h" kicker={kicker} p={p} display={display}>{heading}</SectionHeading>
       <ul className={`grid gap-4 ${c.highlights.length === 1 ? "" : "sm:grid-cols-2"}`}>
         {c.highlights.map((h, i) => (
           <li key={i} className="flex gap-4 rounded-2xl border p-5" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
@@ -107,11 +108,11 @@ export function HowItWorks({ c, p, accent, display, canBook, canQueue }: Common 
   )
 }
 
-export function Team({ c, p, accent, display }: Common) {
+export function Team({ c, p, accent, display, kicker = "The people", heading = "Meet the team" }: Common & { kicker?: string; heading?: string }) {
   if (!c.show.team || c.team.length === 0) return null
   return (
     <section className="mt-14 scroll-mt-6" id="team" aria-labelledby="team-h">
-      <SectionHeading id="team-h" kicker="The people" p={p} display={display}>Meet the team</SectionHeading>
+      <SectionHeading id="team-h" kicker={kicker} p={p} display={display}>{heading}</SectionHeading>
       <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         {c.team.map((m, i) => (
           <li key={i} className="overflow-hidden rounded-2xl border text-center" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
@@ -136,11 +137,11 @@ export function Team({ c, p, accent, display }: Common) {
   )
 }
 
-export function Testimonials({ c, p, accent, display }: Common) {
+export function Testimonials({ c, p, accent, display, kicker = "Kind words", heading = "What customers say" }: Common & { kicker?: string; heading?: string }) {
   if (!c.show.testimonials || c.testimonials.length === 0) return null
   return (
     <section className="mt-14 scroll-mt-6" id="reviews" aria-labelledby="reviews-h">
-      <SectionHeading id="reviews-h" kicker="Kind words" p={p} display={display}>What customers say</SectionHeading>
+      <SectionHeading id="reviews-h" kicker={kicker} p={p} display={display}>{heading}</SectionHeading>
       <ul className={`grid gap-4 ${c.testimonials.length === 1 ? "" : "sm:grid-cols-2"}`}>
         {c.testimonials.map((t, i) => (
           <li key={i} className="rounded-2xl border p-6" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
