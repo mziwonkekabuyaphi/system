@@ -20,19 +20,30 @@ export const isTemplate = (v: unknown): v is SiteTemplate => v === "shisha" || v
 export interface SiteHour { label: string; value: string }
 
 /** Look of the Booking & Queue page. Colours for the accent still come from Branding. */
-export type SiteTheme = "warm" | "light" | "dark"
+export type SiteTheme = "warm" | "light" | "dark" | "smoke"
 export const THEMES: { id: SiteTheme; label: string; hint: string }[] = [
   { id: "warm", label: "Warm cream", hint: "Soft, friendly, salon-style" },
   { id: "light", label: "Clean white", hint: "Crisp and modern" },
   { id: "dark", label: "Midnight", hint: "Dark and premium" },
 ]
-export const isTheme = (v: unknown): v is SiteTheme => v === "warm" || v === "light" || v === "dark"
+export const isTheme = (v: unknown): v is SiteTheme => v === "warm" || v === "light" || v === "dark" || v === "smoke"
+
+/** Looks offered on the Shisha Lounge page ("smoke" is the original dark-brown lounge look). */
+export const SHISHA_THEMES: { id: SiteTheme; label: string; hint: string }[] = [
+  { id: "smoke", label: "Smoky lounge", hint: "Warm dark browns, the classic look" },
+  { id: "dark", label: "Midnight", hint: "Cool black, club feel" },
+  { id: "light", label: "Clean white", hint: "Bright and modern" },
+]
 
 export interface SiteOffer { title: string; text: string; code: string }
 export interface SiteHighlight { title: string; text: string }
 export interface SiteTeamMember { name: string; role: string; photoUrl: string }
 export interface SiteTestimonial { name: string; quote: string; rating: number }
 export interface SiteFaq { q: string; a: string }
+/** A signature mix: a named blend of flavours the lounge is known for. Shisha page only. */
+export interface SiteMix { name: string; blend: string; price: string; badge: string }
+/** Happy hour: days of the week (0 = Sunday), a start and an end time (HH:MM, shop's own time zone). Shisha page only. */
+export interface SiteHappyHour { text: string; days: number[]; start: string; end: string }
 export interface SiteSocial { instagram: string; facebook: string; tiktok: string; x: string; website: string }
 export type SocialKind = keyof SiteSocial
 export const SOCIAL_KINDS: { key: SocialKind; label: string; placeholder: string }[] = [
@@ -48,6 +59,7 @@ export const SHOW_KEYS = [
   "menu", "areas", "hours", "gallery", "contact", "events", "packages", "services",
   "offer", "highlights", "howItWorks", "team", "testimonials", "faqs", "social", "map",
   "openNow", "queueStatus", "serviceButtons",
+  "mixes", "happyHour", "reserve", "builder", "flavourFilter", "ageNotice", "firstTimer",
 ] as const
 export type ShowKey = (typeof SHOW_KEYS)[number]
 
@@ -72,6 +84,9 @@ export interface SiteContent {
   team: SiteTeamMember[]
   testimonials: SiteTestimonial[]
   faqs: SiteFaq[]
+  /** Shisha page only. */
+  mixes: SiteMix[]
+  happyHour: SiteHappyHour
   social: SiteSocial
   show: Record<ShowKey, boolean>
 }
@@ -83,6 +98,7 @@ export const MAX_HIGHLIGHTS = 4
 export const MAX_TEAM = 6
 export const MAX_TESTIMONIALS = 6
 export const MAX_FAQS = 8
+export const MAX_MIXES = 6
 
 export function defaultContent(shopName: string, template: SiteTemplate = "shisha"): SiteContent {
   const events = template === "events"
@@ -103,17 +119,20 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
       { label: "Sunday", value: "Closed" },
     ],
     gallery: [],
-    theme: "warm",
+    theme: template === "shisha" ? "smoke" : "warm",
     offer: { title: "", text: "", code: "" },
     highlights: [],
     team: [],
     testimonials: [],
     faqs: [],
+    mixes: [],
+    happyHour: { text: "", days: [1, 2, 3, 4], start: "16:00", end: "18:00" },
     social: { instagram: "", facebook: "", tiktok: "", x: "", website: "" },
     show: {
       menu: true, areas: true, hours: true, gallery: false, contact: true, events: true, packages: true, services: true,
       offer: false, highlights: false, howItWorks: false, team: false, testimonials: false, faqs: false, social: false, map: false,
       openNow: false, queueStatus: false, serviceButtons: false,
+      mixes: false, happyHour: false, reserve: false, builder: false, flavourFilter: false, ageNotice: false, firstTimer: false,
     },
   }
 }
@@ -127,6 +146,8 @@ export function contentImages(c: SiteContent): string[] {
 export function waLink(number: string, message: string): string | null {
   return number ? `https://wa.me/${number}?text=${encodeURIComponent(message.slice(0, 300))}` : null
 }
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
 const text = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "")
 
@@ -189,6 +210,18 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
         .filter((h) => h.label || h.value)
     : base.hours
 
+  const hh = (r.happyHour && typeof r.happyHour === "object" ? r.happyHour : {}) as Record<string, unknown>
+  const hhDays = Array.isArray(hh.days)
+    ? [...new Set(hh.days.map((d) => Number(d)).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b)
+    : base.happyHour.days
+  const hhStart = typeof hh.start === "string" && TIME.test(hh.start) ? hh.start : base.happyHour.start
+  const hhEnd = typeof hh.end === "string" && TIME.test(hh.end) ? hh.end : base.happyHour.end
+
+  // The Shisha page has its own set of looks: the old default "warm" means the original smoky look there, and "smoke" only exists on Shisha.
+  let theme: SiteTheme = isTheme(r.theme) ? r.theme : base.theme
+  if (template === "shisha" && theme === "warm") theme = "smoke"
+  if (template !== "shisha" && theme === "smoke") theme = "warm"
+
   const gallery = Array.isArray(r.gallery) ? r.gallery.map(cleanUrl).filter(Boolean).slice(0, MAX_GALLERY) : base.gallery
 
   return {
@@ -202,7 +235,7 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
     buttons: cleanButtons(r.buttons),
     hours,
     gallery,
-    theme: isTheme(r.theme) ? r.theme : base.theme,
+    theme,
     offer: { title: text(offer.title, 60), text: text(offer.text, 160), code: text(offer.code, 20) },
     highlights: rows(r.highlights, MAX_HIGHLIGHTS, base.highlights, (h) => {
       const title = text(h.title, 40)
@@ -222,6 +255,11 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
       const a = text(f.a, 400)
       return q ? { q, a } : null  // an unanswered question is kept for editing; the public page only shows answered ones
     }),
+    mixes: rows(r.mixes, MAX_MIXES, base.mixes, (m) => {
+      const name = text(m.name, 40)
+      return name ? { name, blend: text(m.blend, 100), price: text(m.price, 20), badge: text(m.badge, 20) } : null
+    }),
+    happyHour: { text: text(hh.text, 160), days: hhDays, start: hhStart, end: hhEnd },
     social: { instagram: cleanSocial("instagram", social.instagram), facebook: cleanSocial("facebook", social.facebook), tiktok: cleanSocial("tiktok", social.tiktok), x: cleanSocial("x", social.x), website: cleanSocial("website", social.website) },
     show: Object.fromEntries(SHOW_KEYS.map((k) => [k, flag(k)])) as Record<ShowKey, boolean>,
   }

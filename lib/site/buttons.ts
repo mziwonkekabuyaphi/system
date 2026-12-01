@@ -12,6 +12,7 @@ import type { SiteTemplate } from "./types"
 
 export const BUTTON_KEYS = [
   "main", "nav", "contact", "item", "tickets", "reserve", "book", "queue", "serviceBook", "serviceQueue",
+  "mix", "send", "reserveSend",
 ] as const
 export type ButtonKey = (typeof BUTTON_KEYS)[number]
 export type ButtonLabels = Partial<Record<ButtonKey, string>>
@@ -32,6 +33,10 @@ export const BUTTON_FIELDS: Record<SiteTemplate, ButtonField[]> = {
   shisha: [
     { key: "main", label: "Main order button", where: "Top of the page, the Visit card and the bar at the bottom of phones", fallback: "Order on WhatsApp" },
     { key: "nav", label: "Menu bar button", where: "The small button in the top menu", fallback: "Order now" },
+    { key: "reserve", label: "Reserve button", where: "Top of the page. Needs “Reserve a table” switched on", fallback: "Reserve a table" },
+    { key: "reserveSend", label: "Reserve form button", where: "The button under the Reserve a table form. Opens WhatsApp", fallback: "Reserve on WhatsApp" },
+    { key: "mix", label: "Signature mix button", where: "On each signature mix. The mix name is added after it for screen readers", fallback: "Order this mix" },
+    { key: "send", label: "Build your hookah button", where: "The bar that appears when a customer taps flavours. Needs “Build your hookah” switched on", fallback: "Send on WhatsApp" },
   ],
   orders: [
     { key: "main", label: "Main order button", where: "Top of the page and the bar at the bottom of phones", fallback: "Order on WhatsApp" },
