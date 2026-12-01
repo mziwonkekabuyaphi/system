@@ -2323,7 +2323,11 @@ async function handleConfirm(tenantId: string, state: ConversationState, message
     // The web link goes on the confirmation only when we are NOT about to ask
     // for the customer's name (that prompt must stay the last thing they see;
     // the link is added to the "thanks" message instead, see handleNameCollection).
-    const webNote = result.customer.name ? await getTenantWebLinkNote(tenantId) : ""
+    // When the shop doesn't need a name (Booking Rules > Customers), a nameless customer is treated like a named one:
+    // no "what name?" prompt, so the links and buttons go on the confirmation straight away.
+    const nameOptional = !result.customer.name && !(await readRequireCustomerName(tenantId))
+    const nameSettled = Boolean(result.customer.name) || nameOptional
+    const webNote = nameSettled ? await getTenantWebLinkNote(tenantId) : ""
 
     // The shop-branded ticket image, sent right AFTER the confirmation text
     // (and its Cancel/Reschedule buttons) as a follow-up. Never throws: null
@@ -2361,16 +2365,17 @@ async function handleConfirm(tenantId: string, state: ConversationState, message
           slotLabel: selectedSlot.label,
           bookingReference: result.bookingReference,
           ticketLabel: result.ticketLabel,
+          askForName: !nameOptional,
         }) +
         (data.requestedStaff ? `\n${staffRequestedLine(result.staffName ?? data.requestedStaff.name)}` : "") +
         (data.locationName ? `\n${locationLine(data.locationName)}` : "") +
         // With the name prompt coming, the link waits for the "thanks" message (the prompt must stay last).
-        (result.customer.name && calendarUrl ? addToCalendarNote(calendarUrl) : "") +
+        (nameSettled && calendarUrl ? addToCalendarNote(calendarUrl) : "") +
         webNote,
       // "Book again" would be a dead end right after booking (one upcoming
       // booking per customer), so offer the one useful next step instead.
-      buttons: result.customer.name ? CANCEL_OR_RESCHEDULE_BUTTONS : [],
-      nextState: result.customer.name
+      buttons: nameSettled ? CANCEL_OR_RESCHEDULE_BUTTONS : [],
+      nextState: nameSettled
         ? null
         : { state: BOOKING_STATE_AWAITING_NAME, data: calendarUrl ? { calendarUrl } : {} },
       ...(ticketUrl ? { followUp: [{ reply: "", image: { url: ticketUrl } }] } : {}),
