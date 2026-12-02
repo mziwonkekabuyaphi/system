@@ -42,6 +42,8 @@ async function scoped(): Promise<Scope> {
 
 export interface WebsiteState {
   slug: string
+  /** The business name, for the Google preview in the editor. */
+  name: string
   /** Template being edited. */
   template: SiteTemplate
   /** Templates this shop can use: the module each one reads must be switched on. */
@@ -74,6 +76,7 @@ async function readState(s: Extract<Scope, { ok: true }>): Promise<WebsiteState>
   const published = isPublished ? sanitizeContent(data?.published, s.name, liveTemplate) : null
   return {
     slug: s.slug,
+    name: s.name,
     template,
     availableTemplates: available,
     draft,
