@@ -19,6 +19,7 @@ import { ShishaTemplate } from "@/components/site/ShishaTemplate"
 import { SiteBeacon } from "@/components/site/SiteBeacon"
 import { SiteJsonLd } from "@/components/site/SiteJsonLd"
 import { loadPublishedSite } from "@/lib/site/load-site"
+import { resolveSeo } from "@/lib/site/seo"
 import WebPage, { generateMetadata as webMetadata } from "@/app/web/[slug]/page"
 
 // 5 minutes: ticket availability and new events should show up soon even without a Publish.
@@ -31,15 +32,14 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const site = await loadPublishedSite(slug)
   if (!site) return webMetadata(props as never)
   const c = site.content
-  const title = c.headline.toLowerCase().includes(site.name.toLowerCase()) ? c.headline : `${site.name}: ${c.headline}`
-  const description = (c.subheadline || c.about || c.headline).slice(0, 160)
+  const { title, description } = resolveSeo(c, site.name)
   const base = site.canonicalHost ? `https://${site.canonicalHost}` : null
-  const image = c.heroImageUrl || site.logoUrl || null
+  const image = c.seo.imageUrl || c.heroImageUrl || site.logoUrl || null
   return {
     ...(base ? { metadataBase: new URL(base), alternates: { canonical: "/" } } : {}),
     title,
     description,
-    robots: { index: true, follow: true },
+    robots: { index: !c.seo.hideFromSearch, follow: true },
     openGraph: { type: "website", siteName: site.name, title, description, ...(base ? { url: "/" } : {}), ...(image ? { images: [image] } : {}) },
     twitter: { card: image ? "summary_large_image" : "summary", title, description, ...(image ? { images: [image] } : {}) },
   }
