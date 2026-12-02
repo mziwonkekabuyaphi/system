@@ -14,7 +14,18 @@ import { calculatePayroll, getPayrollForPeriod, getPayrollPeriodWarnings, markAl
 import { ConfirmDialog, NoticeModal, type Notice } from "../AdminModals"
 import { addDaysKey, dateKeyInTz, formatTime, startOfWeekKey } from "../tz"
 import type { AdminPayPeriodPreset, AdminPayrollRecord, AdminStaffPermissions } from "../types"
-import type { AdminPayrollOpenShift } from "../payroll-types"
+import type { AdminPayrollOpenShift, AdminPayrollReviewShift } from "../payroll-types"
+import {
+  approvePayrollPeriod,
+  getBankPaymentFile,
+  getPayrollControls,
+  reopenPayrollPeriod,
+} from "../payroll-controls-actions"
+import { DEFAULT_PAYROLL_CONTROLS, type AdminPayrollControls } from "../payroll-types"
+import { BankChangeRequestsPanel } from "./BankChangeRequestsPanel"
+import { PayrollAdjustmentsPanel } from "./PayrollAdjustmentsPanel"
+import { PayrollControlsPanel } from "./PayrollControlsPanel"
+import { PayrollRulesPanel } from "./PayrollRulesPanel"
 
 const PRESETS: Array<{ id: AdminPayPeriodPreset; label: string }> = [
   { id: "weekly", label: "Weekly" },
@@ -65,6 +76,17 @@ function payBasisLine(r: AdminPayrollRecord): string | null {
   return `Hourly + ${pct} commission · ${services}`
 }
 
+/** One line under the staff name for overtime, premium hours and adjustments. null = none. */
+function extrasLine(r: AdminPayrollRecord): string | null {
+  const hrs = (n: number) => `${num.format(n)} h`
+  const parts: string[] = []
+  if ((r.overtimeHours ?? 0) > 0) parts.push(`Overtime ${hrs(r.overtimeHours ?? 0)} (${rand.format(r.overtimePay ?? 0)})`)
+  if ((r.premiumHours ?? 0) > 0) parts.push(`Sunday / holiday ${hrs(r.premiumHours ?? 0)} (${rand.format(r.premiumPay ?? 0)})`)
+  if ((r.otherEarnings ?? 0) > 0) parts.push(`+${rand.format(r.otherEarnings ?? 0)} bonuses / additions`)
+  if ((r.otherDeductions ?? 0) > 0) parts.push(`−${rand.format(r.otherDeductions ?? 0)} other deductions`)
+  return parts.length ? parts.join(" · ") : null
+}
+
 type Banner = { tone: "info" | "error"; text: string }
 type Confirm = { kind: "one"; record: AdminPayrollRecord } | { kind: "all" } | null
 
@@ -87,6 +109,7 @@ export function PayrollManager({
 
   const [records, setRecords] = useState<AdminPayrollRecord[] | null>(null)
   const [openShifts, setOpenShifts] = useState<AdminPayrollOpenShift[]>([])
+  const [reviewShifts, setReviewShifts] = useState<AdminPayrollReviewShift[]>([])
   const [unattributed, setUnattributed] = useState(0)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -97,6 +120,9 @@ export function PayrollManager({
   const [confirm, setConfirm] = useState<Confirm>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [includeBank, setIncludeBank] = useState(false)
+  const [controls, setControls] = useState<AdminPayrollControls>(DEFAULT_PAYROLL_CONTROLS)
+  const [reopening, setReopening] = useState(false)
+  const [reopenReason, setReopenReason] = useState("")
 
   // Ignore a response if the period changed (or a newer load started) meanwhile.
   const requestId = useRef(0)
@@ -107,6 +133,7 @@ export function PayrollManager({
     if (!rangeValid) {
       setRecords(null)
       setOpenShifts([])
+      setReviewShifts([])
       setUnattributed(0)
       setLoading(false)
       setLoadError(end < start ? "The end date must be on or after the start date." : null)
@@ -126,6 +153,7 @@ export function PayrollManager({
     setRecords(payroll.records as AdminPayrollRecord[])
     // A failed warnings lookup must not hide the table; just skip the warning.
     setOpenShifts(warnings.ok ? warnings.openShifts : [])
+    setReviewShifts(warnings.ok ? warnings.reviewShifts : [])
     setUnattributed(warnings.ok ? warnings.unattributedServices : 0)
   }, [start, end, rangeValid])
 
@@ -133,6 +161,52 @@ export function PayrollManager({
     setBanner(null)
     void load()
   }, [load])
+
+  useEffect(() => {
+    void getPayrollControls().then((res) => {
+      if (res.ok) setControls(res.controls)
+    })
+  }, [])
+
+  async function handleApprove() {
+    setBusy("pay")
+    const res = await approvePayrollPeriod(start, end)
+    setBusy(null)
+    if (!res.ok) setNotice({ title: "Couldn't approve", message: res.error })
+    else setBanner({ tone: "info", text: `Approved ${res.count} payslip${res.count === 1 ? "" : "s"}. The figures are now locked.` })
+    await load()
+  }
+
+  async function handleReopen() {
+    setBusy("pay")
+    const res = await reopenPayrollPeriod(start, end, reopenReason)
+    setBusy(null)
+    if (!res.ok) return setNotice({ title: "Couldn't reopen", message: res.error })
+    setReopening(false)
+    setReopenReason("")
+    setBanner({ tone: "info", text: "Reopened. You can recalculate this period now." })
+    await load()
+  }
+
+  async function handleBankFile() {
+    setDownloading("bank")
+    const res = await getBankPaymentFile(start, end)
+    setDownloading(null)
+    if (!res.ok) return setNotice({ title: "Bank file", message: res.error })
+    const url = URL.createObjectURL(new Blob([res.file.csv], { type: "text/csv;charset=utf-8" }))
+    const a = document.createElement("a")
+    a.href = url
+    a.download = res.file.filename
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    const left = res.file.skipped.map((k) => `${k.name} (${k.reason})`).join(", ")
+    setBanner({
+      tone: left ? "error" : "info",
+      text: `Bank file downloaded: ${res.file.count} payment${res.file.count === 1 ? "" : "s"}, ${rand.format(res.file.total)} in total.${left ? ` Left out: ${left}.` : ""}`,
+    })
+  }
 
   function choosePreset(next: AdminPayPeriodPreset) {
     setPreset(next)
@@ -202,6 +276,10 @@ export function PayrollManager({
   const bankQuery = includeBank ? "bank=1" : ""
   const rows = records ?? []
   const pending = rows.filter((r) => r.paymentStatus === "pending")
+  const awaitingApproval = pending.filter((r) => !r.approvedAt)
+  const approvedPending = pending.filter((r) => !!r.approvedAt)
+  // With "require approval" on, only approved payslips can be paid.
+  const payable = controls.requireApproval ? approvedPending : pending
   const totals = rows.reduce(
     (t, r) => ({
       hours: t.hours + r.hoursWorked,
@@ -279,6 +357,8 @@ export function PayrollManager({
         </p>
       </section>
 
+      <PayrollAdjustmentsPanel start={start} end={end} canManage={permissions.payrollManage} />
+
       {/* ---- Warnings / messages ---- */}
       {openShifts.length > 0 && (
         <div role="alert" className="rounded-lg border border-warn-line bg-warn-soft p-4 text-sm text-warn-strong">
@@ -290,7 +370,26 @@ export function PayrollManager({
             {openShifts
               .map((s) => `${s.staffName} (in since ${fmtDay(dateKeyInTz(s.loginTime, timezone))} ${formatTime(s.loginTime, timezone)})`)
               .join(", ")}
-            . Clock them out on the Staff tab, then recalculate.
+            . Set the real clock-out time on Staff &gt; Timesheets, then recalculate.
+          </p>
+        </div>
+      )}
+
+      {reviewShifts.length > 0 && (
+        <div role="alert" className="rounded-lg border border-warn-line bg-warn-soft p-4 text-sm text-warn-strong">
+          <p className="font-semibold">
+            {reviewShifts.length === 1 ? "1 shift needs checking" : `${reviewShifts.length} shifts need checking`} before you pay
+          </p>
+          <p className="mt-1">
+            These are counted in pay but look wrong: either closed automatically after a forgotten clock-out (the time is an
+            estimate), or much longer than a normal shift.{" "}
+            {reviewShifts
+              .map(
+                (s) =>
+                  `${s.staffName}, ${fmtDay(dateKeyInTz(s.loginTime, timezone))}, ${num.format(s.hoursWorked)} h${s.autoClosed ? " (estimated)" : ""}`,
+              )
+              .join("; ")}
+            . Confirm or correct them on Staff &gt; Timesheets, then recalculate.
           </p>
         </div>
       )}
@@ -360,18 +459,53 @@ export function PayrollManager({
               >
                 {downloading === "all" ? "Preparing…" : "Download all payslips"}
               </button>
+              {permissions.payrollManage && awaitingApproval.length > 0 && (
+                <button type="button" onClick={handleApprove} disabled={busy !== null} className={controls.requireApproval ? btnPrimary : btnSecondary}>
+                  Approve payroll ({awaitingApproval.length})
+                </button>
+              )}
+              {permissions.payrollManage && approvedPending.length > 0 && (
+                <button type="button" onClick={() => setReopening(true)} disabled={busy !== null} className={btnSecondary}>
+                  Reopen
+                </button>
+              )}
+              {permissions.payrollManage && pending.length > 0 && (
+                <button type="button" onClick={handleBankFile} disabled={downloading !== null} className={btnSecondary}>
+                  {downloading === "bank" ? "Preparing…" : "Bank file (CSV)"}
+                </button>
+              )}
               {permissions.payrollManage && (
                 <button
                   type="button"
                   onClick={() => setConfirm({ kind: "all" })}
-                  disabled={pending.length === 0 || busy !== null}
+                  disabled={payable.length === 0 || busy !== null}
                   className={btnPrimary}
                 >
-                  Mark all paid{pending.length > 0 ? ` (${pending.length})` : ""}
+                  Mark all paid{payable.length > 0 ? ` (${payable.length})` : ""}
                 </button>
               )}
             </div>
           </div>
+
+          {reopening && (
+            <div className="mb-3 flex flex-wrap items-end gap-3 rounded-lg border border-warn-line bg-warn-soft p-3 text-sm">
+              <label className="min-w-[14rem] flex-1 text-ink-muted">
+                Why are you reopening this payroll? (kept on record)
+                <input
+                  value={reopenReason}
+                  onChange={(e) => setReopenReason(e.target.value)}
+                  maxLength={300}
+                  className="mt-1 block w-full border-b border-line-strong bg-transparent pb-1 text-ink outline-none focus:border-accent"
+                />
+              </label>
+              <button type="button" onClick={handleReopen} disabled={busy !== null} className={btnPrimary}>
+                Reopen payroll
+              </button>
+              <button type="button" onClick={() => setReopening(false)} className={btnSecondary}>
+                Cancel
+              </button>
+            </div>
+          )}
 
           <div className="overflow-x-auto rounded-xl border border-line">
             <table className="w-full min-w-[940px] text-sm">
@@ -397,6 +531,12 @@ export function PayrollManager({
                       <p className="text-ink">{r.staffName}</p>
                       {r.jobTitle && <p className="text-xs text-ink-muted">{r.jobTitle}</p>}
                       {payBasisLine(r) && <p className="max-w-[260px] text-xs text-ink-muted">{payBasisLine(r)}</p>}
+                      {extrasLine(r) && <p className="max-w-[260px] text-xs text-ink-muted">{extrasLine(r)}</p>}
+                      {r.grossPay - r.deductions < -0.005 && (
+                        <p className="max-w-[260px] text-xs text-accent">
+                          Deductions are {rand.format(r.deductions - r.grossPay)} more than pay, so net pay shows R0.00.
+                        </p>
+                      )}
                       {(r.payType ?? "hourly") !== "commission" && r.hourlyRate === 0 && (
                         <p className="text-xs text-accent">No hourly rate set</p>
                       )}
@@ -421,13 +561,21 @@ export function PayrollManager({
                           Paid{r.paidAt ? ` ${fmtDay(dateKeyInTz(r.paidAt, timezone))}` : ""}
                         </span>
                       ) : (
-                        <span className="inline-block rounded-full bg-warn-soft px-2 py-0.5 text-xs text-warn-strong">Pending</span>
+                        <span className="inline-block rounded-full bg-warn-soft px-2 py-0.5 text-xs text-warn-strong">
+                          {r.approvedAt ? "Approved, unpaid" : "Pending"}
+                        </span>
                       )}
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex justify-end gap-2">
                         {permissions.payrollManage && r.paymentStatus === "pending" && (
-                          <button type="button" onClick={() => setConfirm({ kind: "one", record: r })} disabled={busy !== null} className={btnSecondary}>
+                          <button
+                            type="button"
+                            onClick={() => setConfirm({ kind: "one", record: r })}
+                            disabled={busy !== null || (controls.requireApproval && !r.approvedAt)}
+                            title={controls.requireApproval && !r.approvedAt ? "Approve the payroll first" : undefined}
+                            className={btnSecondary}
+                          >
                             Mark paid
                           </button>
                         )}
@@ -469,13 +617,19 @@ export function PayrollManager({
         </section>
       )}
 
+      <BankChangeRequestsPanel canManage={permissions.payrollManage} timezone={timezone} />
+
+      <PayrollRulesPanel timezone={timezone} canManage={permissions.payrollManage} />
+
+      <PayrollControlsPanel canManage={permissions.payrollManage} controls={controls} onChange={setControls} timezone={timezone} />
+
       <ConfirmDialog
         open={confirm !== null}
         tone="neutral"
         title={confirm?.kind === "all" ? "Mark all as paid?" : "Mark as paid?"}
         message={
           confirm?.kind === "all"
-            ? `This marks ${pending.length} pending payslip${pending.length === 1 ? "" : "s"} for ${fmtDay(start)} to ${fmtDay(end)} as paid today. It doesn't send any money.`
+            ? `This marks ${payable.length} ${controls.requireApproval ? "approved" : "pending"} payslip${payable.length === 1 ? "" : "s"} for ${fmtDay(start)} to ${fmtDay(end)} as paid today. It doesn't send any money.`
             : confirm?.kind === "one"
               ? `This marks ${confirm.record.staffName}'s payslip (${rand.format(confirm.record.finalPay)}) as paid today. It doesn't send any money.`
               : ""

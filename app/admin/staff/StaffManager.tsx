@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState, useTransition, type FormEven
 import { addStaff, deleteStaff, forceClockOutShift, getStaffPayProfiles, requestStaffWhatsAppVerification, resetStaffClockInPin, toggleStaffActive, updateStaff } from "../actions"
 import { ConfirmDialog, NoticeModal, type Notice } from "../AdminModals"
 import { StaffPayrollDrawer } from "./StaffPayrollDrawer"
+import { LeaveManager } from "./LeaveManager"
+import { TimesheetManager } from "./TimesheetManager"
 import { StaffShiftsDrawer } from "../shifts/StaffShiftsDrawer"
 import type { AdminStaff, AdminStaffInput, AdminStaffPermissions, AdminStaffShift } from "../types"
 import type {
@@ -197,7 +199,7 @@ const FILTER =
 const ROW_BTN =
   "rounded-md border border-line px-2 py-1 text-xs text-ink-muted transition-colors hover:bg-tint hover:text-ink disabled:opacity-50"
 
-type StaffTab = "accounts" | "attendance"
+type StaffTab = "accounts" | "attendance" | "timesheets" | "leave"
 
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -675,7 +677,18 @@ export function StaffManager({
       <div role="tablist" aria-label="Staff sections" className="flex flex-wrap border-b border-line">
         {tabBtn("accounts", "Staff Accounts")}
         {tabBtn("attendance", "Live Attendance", permissions.staffManage ? activeShifts.length : undefined)}
+        {permissions.staffManage && tabBtn("timesheets", "Timesheets")}
+        {permissions.staffManage && tabBtn("leave", "Leave")}
+        <a
+          href="/admin/me"
+          className="-mb-px ml-auto border-b-2 border-transparent px-4 py-2 text-sm font-medium text-ink-muted transition-colors hover:text-ink"
+        >
+          My work &rarr;
+        </a>
       </div>
+
+      {staffTab === "timesheets" && permissions.staffManage && <TimesheetManager timezone={timezone} />}
+      {staffTab === "leave" && permissions.staffManage && <LeaveManager />}
 
       {/* ================= Staff accounts ================= */}
       {staffTab === "accounts" && (
