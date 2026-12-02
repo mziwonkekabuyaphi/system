@@ -65,9 +65,11 @@ import {
   type NormalizeResult,
 } from "@/lib/payroll/staff-details"
 import { loadDisplayContext, loadQueueEntries } from "./admin-data"
-import { addDaysKey, safeTimezone, startOfDayUtc } from "./tz"
+import { splitHours, type WorkedShift } from "@/lib/payroll/overtime"
+import { loadHolidaySet, loadPayRules, multiplierLabel } from "@/lib/payroll/rules"
+import { addDaysKey, dateKeyInTz, safeTimezone, startOfDayUtc, startOfWeekKey } from "./tz"
 import type { AdminActivityCategory, AdminQueueEntry, AdminStaffInput } from "./types"
-import type { AdminHybridMode, AdminPayType, AdminPayrollOpenShift, AdminStaffPayProfile } from "./payroll-types"
+import type { AdminHybridMode, AdminPayType, AdminPayrollOpenShift, AdminPayrollReviewShift, AdminStaffPayProfile } from "./payroll-types"
 
 type ActionResult = { ok: true } | { ok: false; error: string }
 type ServerClient = NonNullable<ReturnType<typeof getSupabaseServerClient>>
@@ -1876,18 +1878,35 @@ export async function forceClockOutShift(shiftId: string): Promise<ActionResult>
   const now = new Date()
   const hoursWorked = (now.getTime() - new Date(shift.login_time).getTime()) / (1000 * 60 * 60)
 
-  const { error: updateError } = await supabase
-    .from("staff_shifts")
-    .update({
-      logout_time: now.toISOString(),
-      status: "completed",
-      hours_worked: Number(hoursWorked.toFixed(2)),
-      force_logout: true,
-    })
-    .eq("id", shiftId)
+  // A shift open longer than the shop's limit was almost certainly forgotten. Clocking it out
+  // "now" would record (and pay) a day or more, so a manager sets the real time on the
+  // Timesheets tab instead.
+  const { data: tsSettings } = await supabase
+    .from("timesheet_settings")
+    .select("max_shift_hours")
     .eq("tenant_id", tenantId)
+    .maybeSingle()
+  const maxHours = Number(tsSettings?.max_shift_hours ?? 16)
+  if (hoursWorked > maxHours) {
+    return {
+      ok: false,
+      error: `This shift has been open for ${hoursWorked.toFixed(0)} hours, so it was probably forgotten. Set the real clock-out time on the Timesheets tab.`,
+    }
+  }
 
-  if (updateError) return { ok: false, error: updateError.message }
+  // Through the same database function as every other timesheet change: the audit row is written
+  // with it, and a shift in an already-paid pay period is refused.
+  const { error: closeError } = await supabase.rpc("staff_shift_correct", {
+    p_tenant_id: tenantId,
+    p_actor: (await requireTenantMember()).userId,
+    p_action: "close",
+    p_shift_id: shiftId,
+    p_staff_id: null,
+    p_login: null,
+    p_logout: now.toISOString(),
+    p_reason: "Force clocked out by a manager",
+  })
+  if (closeError) return { ok: false, error: closeError.code === "P0001" ? closeError.message : "Couldn't clock out. Please try again." }
 
   await logActivity(supabase, tenantId!, {
     category: "clock",
@@ -1919,7 +1938,7 @@ async function periodBoundsUtc(
   tenantId: string,
   periodStart: string,
   periodEnd: string,
-): Promise<{ ok: true; startIso: string; endExclusiveIso: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; startIso: string; endExclusiveIso: string; tz: string } | { ok: false; error: string }> {
   if (!ISO_DATE.test(periodStart) || !ISO_DATE.test(periodEnd)) {
     return { ok: false, error: "Select both a start and end date." }
   }
@@ -1934,6 +1953,7 @@ async function periodBoundsUtc(
     ok: true,
     startIso: startOfDayUtc(periodStart, tz).toISOString(),
     endExclusiveIso: startOfDayUtc(addDaysKey(periodEnd, 1), tz).toISOString(),
+    tz,
   }
 }
 
@@ -1952,8 +1972,9 @@ export async function getPayrollForPeriod(periodStart: string, periodEnd: string
     .from("staff_payroll")
     .select(
       `id, staff_id, period_start, period_end, hours_worked, hourly_rate, gross_pay, paye, uif, deductions,
-       final_pay, payment_status, paid_at, paid_by,
+       final_pay, payment_status, paid_at, paid_by, approved_at,
        pay_type, hybrid_mode, base_pay, commission_earned, commission_pay, commission_sales, commission_rate_bps, services_count,
+       overtime_hours, overtime_pay, premium_hours, premium_pay, other_earnings, other_deductions,
        staff ( name, job_title ),
        paid_by_profile:profiles!staff_payroll_paid_by_fkey ( full_name )`,
     )
@@ -1981,6 +2002,7 @@ export async function getPayrollForPeriod(periodStart: string, periodEnd: string
       deductions: Number(r.deductions),
       finalPay: Number(r.final_pay),
       paymentStatus: r.payment_status,
+      approvedAt: r.approved_at ?? null,
       paidAt: r.paid_at,
       paidByName: r.paid_by_profile?.full_name ?? null,
       payType: (r.pay_type ?? "hourly") as AdminPayType,
@@ -1991,6 +2013,12 @@ export async function getPayrollForPeriod(periodStart: string, periodEnd: string
       commissionSales: Number(r.commission_sales ?? 0),
       commissionRatePercent: r.commission_rate_bps == null ? null : Number(r.commission_rate_bps) / 100,
       servicesCount: Number(r.services_count ?? 0),
+      overtimeHours: Number(r.overtime_hours ?? 0),
+      overtimePay: Number(r.overtime_pay ?? 0),
+      premiumHours: Number(r.premium_hours ?? 0),
+      premiumPay: Number(r.premium_pay ?? 0),
+      otherEarnings: Number(r.other_earnings ?? 0),
+      otherDeductions: Number(r.other_deductions ?? 0),
     })),
   }
 }
@@ -2031,11 +2059,41 @@ export async function getPayrollPeriodWarnings(periodStart: string, periodEnd: s
   })
   const unattributedServices = unattributedError ? 0 : Number(unattributed ?? 0)
 
-  return { ok: true as const, openShifts, unattributedServices }
+  // Finished shifts whose hours are an estimate (closed automatically) or unusually long and not yet
+  // confirmed by a manager. They ARE counted in pay, so these need checking before anyone is paid.
+  // Best-effort like the walk-in count: a failure here must not hide the rest.
+  const { data: tsSettings } = await supabase
+    .from("timesheet_settings")
+    .select("max_shift_hours")
+    .eq("tenant_id", tenantId)
+    .maybeSingle()
+  const maxHours = Number(tsSettings?.max_shift_hours ?? 16)
+  const { data: reviewData, error: reviewError } = await supabase
+    .from("staff_shifts")
+    .select("login_time, hours_worked, needs_review, staff ( name )")
+    .eq("tenant_id", tenantId)
+    .eq("status", "completed")
+    .gte("login_time", bounds.startIso)
+    .lt("login_time", bounds.endExclusiveIso)
+    .or(`needs_review.eq.true,and(hours_worked.gt.${maxHours},reviewed_at.is.null)`)
+    .order("login_time", { ascending: true })
+  const reviewShifts: AdminPayrollReviewShift[] = reviewError
+    ? []
+    : (reviewData ?? []).map((r: any) => ({
+        staffName: r.staff?.name ?? "Unknown staff",
+        loginTime: r.login_time,
+        hoursWorked: Number(r.hours_worked ?? 0),
+        autoClosed: r.needs_review === true,
+      }))
+
+  return { ok: true as const, openShifts, reviewShifts, unattributedServices }
 }
 
 /** Recalculates payroll for every staff member who has pay due in
- *  [periodStart, periodEnd] (both inclusive). What "pay due" means depends on
+ *  [periodStart, periodEnd] (both inclusive). Hourly pay can include overtime,
+ *  Sunday and public-holiday premiums (payroll_settings; all off by default), and
+ *  every payslip picks up the bonuses / deductions in payroll_adjustments dated in
+ *  the period. What "pay due" means depends on
  *  how each person is paid (staff_pay_profiles; no row = hourly):
  *    hourly      completed shift hours x their current hourly_rate (as before)
  *    commission  commission on the services they delivered in the period
@@ -2068,15 +2126,65 @@ export async function calculatePayroll(periodStart: string, periodEnd: string): 
   if (staffError) return { ok: false, error: staffError.message }
   if (!staffRows?.length) return { ok: false, error: "No staff on file." }
 
-  const { data: shiftRows, error: shiftError } = await supabase
-    .from("staff_shifts")
-    .select("staff_id, hours_worked")
-    .eq("tenant_id", tenantId)
-    .eq("status", "completed")
-    .gte("login_time", bounds.startIso)
-    .lt("login_time", bounds.endExclusiveIso)
+  // Pay rules (overtime / Sunday / public-holiday). No row, or a switch left off, = plain hourly pay.
+  const rulesRes = await loadPayRules(supabase, tenantId!)
+  if (!rulesRes.ok) return { ok: false, error: rulesRes.error }
+  const rules = rulesRes.rules
 
-  if (shiftError) return { ok: false, error: shiftError.message }
+  let holidays = new Set<string>()
+  if (rules.holidayPayEnabled) {
+    const holidayRes = await loadHolidaySet(supabase, tenantId!, periodStart, periodEnd)
+    if (!holidayRes.ok) return { ok: false, error: holidayRes.error }
+    holidays = holidayRes.dates
+  }
+
+  // A weekly overtime rule needs the part of the first week that falls before the period
+  // (those hours are paid in their own period, but they count towards the week's total).
+  const lookbackKey =
+    rules.overtimeEnabled && rules.weeklyOvertimeAfterHours != null ? startOfWeekKey(periodStart) : periodStart
+  const fetchFromIso = lookbackKey < periodStart ? startOfDayUtc(lookbackKey, bounds.tz).toISOString() : bounds.startIso
+
+  // Paged: a busy month can hold more shifts than one API response returns, and a silently
+  // truncated list would underpay people.
+  const shiftRows: Array<{ staff_id: string; hours_worked: number | string | null; login_time: string }> = []
+  for (let from = 0; ; from += 1000) {
+    const { data: page, error: shiftError } = await supabase
+      .from("staff_shifts")
+      .select("staff_id, hours_worked, login_time")
+      .eq("tenant_id", tenantId)
+      .eq("status", "completed")
+      .gte("login_time", fetchFromIso)
+      .lt("login_time", bounds.endExclusiveIso)
+      .order("login_time", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + 999)
+    if (shiftError) return { ok: false, error: shiftError.message }
+    shiftRows.push(...(page ?? []))
+    if (!page || page.length < 1000) break
+  }
+
+  // One-off additions and deductions dated inside the period.
+  const { data: adjustmentRows, error: adjustmentError } = await supabase
+    .from("payroll_adjustments")
+    .select("staff_id, kind, category, description, amount, taxable")
+    .eq("tenant_id", tenantId)
+    .gte("adjustment_date", periodStart)
+    .lte("adjustment_date", periodEnd)
+    .order("adjustment_date", { ascending: true })
+    .order("created_at", { ascending: true })
+  if (adjustmentError) return { ok: false, error: adjustmentError.message }
+  type PayAdjustment = { kind: "earning" | "deduction"; description: string; amount: number; taxable: boolean }
+  const adjustmentsByStaff = new Map<string, PayAdjustment[]>()
+  for (const a of adjustmentRows ?? []) {
+    const list = adjustmentsByStaff.get(a.staff_id as string) ?? []
+    list.push({
+      kind: a.kind as "earning" | "deduction",
+      description: String(a.description),
+      amount: Number(a.amount),
+      taxable: a.kind === "earning" && a.taxable === true,
+    })
+    adjustmentsByStaff.set(a.staff_id as string, list)
+  }
 
   const { data: profileRows, error: profileError } = await supabase
     .from("staff_pay_profiles")
@@ -2116,13 +2224,32 @@ export async function calculatePayroll(periodStart: string, periodEnd: string): 
     .eq("tenant_id", tenantId)
     .eq("period_start", periodStart)
     .eq("period_end", periodEnd)
-    .eq("payment_status", "paid")
+    .or("payment_status.eq.paid,approved_at.not.is.null") // paid, or approved (locked) and waiting to be paid
   if (paidError) return { ok: false, error: paidError.message }
   const alreadyPaid = new Set((paidRows ?? []).map((r) => r.staff_id as string))
 
+  // Hours in the period, plus every shift (including the earlier part of the first week) for the overtime split.
+  // Unpaid break rule (timesheet_settings): taken off each shift longer than the threshold.
+  const { data: tsRow } = await supabase
+    .from("timesheet_settings")
+    .select("unpaid_break_minutes, break_after_hours")
+    .eq("tenant_id", tenantId)
+    .maybeSingle()
+  const breakHours = Math.max(0, Number(tsRow?.unpaid_break_minutes ?? 0)) / 60
+  const breakAfter = Number(tsRow?.break_after_hours ?? 5)
+
   const hoursByStaff = new Map<string, number>()
-  for (const shift of shiftRows ?? []) {
-    hoursByStaff.set(shift.staff_id, (hoursByStaff.get(shift.staff_id) ?? 0) + (Number(shift.hours_worked) || 0))
+  const workedByStaff = new Map<string, WorkedShift[]>()
+  for (const shift of shiftRows) {
+    const rawHours = Number(shift.hours_worked) || 0
+    const hours = breakHours > 0 && rawHours > breakAfter ? Math.max(0, rawHours - breakHours) : rawHours
+    const dateKey = dateKeyInTz(shift.login_time, bounds.tz)
+    const worked = workedByStaff.get(shift.staff_id) ?? []
+    worked.push({ dateKey, hours })
+    workedByStaff.set(shift.staff_id, worked)
+    if (dateKey >= periodStart && dateKey <= periodEnd) {
+      hoursByStaff.set(shift.staff_id, (hoursByStaff.get(shift.staff_id) ?? 0) + hours)
+    }
   }
 
   const round2 = (n: number) => Number(n.toFixed(2))
@@ -2132,10 +2259,24 @@ export async function calculatePayroll(periodStart: string, periodEnd: string): 
     const payType = (profiles.get(staff.id)?.pay_type ?? "hourly") as AdminPayType
     const hasHours = (hoursByStaff.get(staff.id) ?? 0) > 0
     const hasServices = (commissionByStaff.get(staff.id)?.services ?? 0) > 0
+    // A bonus, tip or allowance is pay due even with no hours or services; a deduction alone is not.
+    if ((adjustmentsByStaff.get(staff.id) ?? []).some((a) => a.kind === "earning")) return true
     if (payType === "hourly") return hasHours
     if (payType === "commission") return hasServices
     return hasHours || hasServices
   })
+
+  type PayLine = {
+    line_type: "overtime" | "sunday" | "public_holiday" | "earning" | "deduction"
+    label: string
+    hours: number | null
+    rate: number | null
+    multiplier: number | null
+    amount: number
+    taxable: boolean
+    sort_order: number
+  }
+  const linesByStaff = new Map<string, PayLine[]>()
 
   const rowsToInsert = due
     .filter((staff) => !alreadyPaid.has(staff.id))
@@ -2149,21 +2290,108 @@ export async function calculatePayroll(periodStart: string, periodEnd: string): 
 
       // Commission-only staff have no hourly component, whatever hourly_rate says.
       const rate = payType === "commission" ? 0 : (member.hourlyRate ?? 0)
-      const basePay = round2(payType === "commission" ? 0 : hours * rate)
+
+      // Overtime / Sunday / public-holiday split. With every rule off this is all "ordinary",
+      // so the maths below is identical to plain hourly pay.
+      const split =
+        payType === "commission"
+          ? { ordinary: hours, overtime: 0, sunday: 0, holiday: 0 }
+          : splitHours(workedByStaff.get(staff.id) ?? [], periodStart, periodEnd, rules, holidays)
+
+      const basePay = round2(payType === "commission" ? 0 : split.ordinary * rate)
+      const overtimePay = round2(split.overtime * rate * rules.overtimeMultiplier)
+      const sundayPay = round2(split.sunday * rate * rules.sundayMultiplier)
+      const holidayPay = round2(split.holiday * rate * rules.holidayMultiplier)
+      const hourlyTotal = round2(basePay + overtimePay + sundayPay + holidayPay)
       const commissionEarned = round2((commission?.commissionCents ?? 0) / 100)
 
-      let gross: number
+      // "higher of" compares the commission with everything the hours earn, premiums included.
+      let workPay: number
       let commissionPay: number
       if (payType === "hybrid" && hybridMode === "higher_of") {
-        gross = Math.max(basePay, commissionEarned)
-        commissionPay = round2(gross - basePay) // only the part above the hourly amount
+        workPay = Math.max(hourlyTotal, commissionEarned)
+        commissionPay = round2(workPay - hourlyTotal) // only the part above the hourly amount
       } else {
         commissionPay = commissionEarned
-        gross = round2(basePay + commissionPay)
+        workPay = round2(hourlyTotal + commissionPay)
       }
 
-      const deductions = calculatePeriodDeductions(gross, periodDays)
-      const net = Math.max(gross - deductions.total, 0)
+      const adjustments = adjustmentsByStaff.get(staff.id) ?? []
+      const earnings = adjustments.filter((a) => a.kind === "earning")
+      const dedAdjustments = adjustments.filter((a) => a.kind === "deduction")
+      const otherEarnings = round2(earnings.reduce((t, a) => t + a.amount, 0))
+      const taxableEarnings = round2(earnings.filter((a) => a.taxable).reduce((t, a) => t + a.amount, 0))
+      const otherDeductions = round2(dedAdjustments.reduce((t, a) => t + a.amount, 0))
+
+      const gross = round2(workPay + otherEarnings)
+      // PAYE / UIF are estimated on taxable pay only; deductions like advances come off after tax.
+      const statutory = calculatePeriodDeductions(round2(workPay + taxableEarnings), periodDays)
+      const totalDeductions = round2(statutory.paye + statutory.uif + otherDeductions)
+      const net = Math.max(gross - totalDeductions, 0)
+
+      const lines: PayLine[] = []
+      if (split.overtime > 0) {
+        lines.push({
+          line_type: "overtime",
+          label: `Overtime hours (${multiplierLabel(rules.overtimeMultiplier)})`,
+          hours: split.overtime,
+          rate: round2(rate * rules.overtimeMultiplier),
+          multiplier: rules.overtimeMultiplier,
+          amount: overtimePay,
+          taxable: true,
+          sort_order: 10,
+        })
+      }
+      if (split.sunday > 0) {
+        lines.push({
+          line_type: "sunday",
+          label: `Sunday hours (${multiplierLabel(rules.sundayMultiplier)})`,
+          hours: split.sunday,
+          rate: round2(rate * rules.sundayMultiplier),
+          multiplier: rules.sundayMultiplier,
+          amount: sundayPay,
+          taxable: true,
+          sort_order: 20,
+        })
+      }
+      if (split.holiday > 0) {
+        lines.push({
+          line_type: "public_holiday",
+          label: `Public holiday hours (${multiplierLabel(rules.holidayMultiplier)})`,
+          hours: split.holiday,
+          rate: round2(rate * rules.holidayMultiplier),
+          multiplier: rules.holidayMultiplier,
+          amount: holidayPay,
+          taxable: true,
+          sort_order: 30,
+        })
+      }
+      earnings.forEach((a, i) =>
+        lines.push({
+          line_type: "earning",
+          label: a.description,
+          hours: null,
+          rate: null,
+          multiplier: null,
+          amount: a.amount,
+          taxable: a.taxable,
+          sort_order: 100 + i,
+        }),
+      )
+      dedAdjustments.forEach((a, i) =>
+        lines.push({
+          line_type: "deduction",
+          label: a.description,
+          hours: null,
+          rate: null,
+          multiplier: null,
+          amount: a.amount,
+          taxable: false,
+          sort_order: 200 + i,
+        }),
+      )
+      if (lines.length) linesByStaff.set(staff.id, lines)
+
       return {
         tenant_id: tenantId,
         staff_id: staff.id,
@@ -2171,10 +2399,10 @@ export async function calculatePayroll(periodStart: string, periodEnd: string): 
         period_end: periodEnd,
         hours_worked: round2(hours),
         hourly_rate: rate,
-        gross_pay: round2(gross),
-        paye: round2(deductions.paye),
-        uif: round2(deductions.uif),
-        deductions: round2(deductions.total),
+        gross_pay: gross,
+        paye: round2(statutory.paye),
+        uif: round2(statutory.uif),
+        deductions: totalDeductions,
         final_pay: round2(net),
         payment_status: "pending" as const,
         pay_type: payType,
@@ -2185,6 +2413,12 @@ export async function calculatePayroll(periodStart: string, periodEnd: string): 
         commission_sales: round2((commission?.salesCents ?? 0) / 100),
         commission_rate_bps: payType === "hourly" ? null : (profile?.commission_rate_bps ?? null),
         services_count: commission?.services ?? 0,
+        overtime_hours: split.overtime,
+        overtime_pay: overtimePay,
+        premium_hours: round2(split.sunday + split.holiday),
+        premium_pay: round2(sundayPay + holidayPay),
+        other_earnings: otherEarnings,
+        other_deductions: otherDeductions,
       }
     })
 
@@ -2193,7 +2427,7 @@ export async function calculatePayroll(periodStart: string, periodEnd: string): 
       ok: false,
       error:
         due.length > 0
-          ? "Everyone with pay due in that period has already been paid."
+          ? "Everyone with pay due in that period has already been paid or approved. Reopen the payroll to recalculate it."
           : // Keep the "No completed shifts" prefix: PayrollManager shows it as an info message, not an error.
             "No completed shifts or commission services found in that period.",
     }
@@ -2206,10 +2440,39 @@ export async function calculatePayroll(periodStart: string, periodEnd: string): 
     .eq("period_start", periodStart)
     .eq("period_end", periodEnd)
     .eq("payment_status", "pending")
+    .is("approved_at", null)
   if (deleteError) return { ok: false, error: deleteError.message }
 
-  const { error: insertError } = await supabase.from("staff_payroll").insert(rowsToInsert)
+  const { data: inserted, error: insertError } = await supabase
+    .from("staff_payroll")
+    .insert(rowsToInsert)
+    .select("id, staff_id")
   if (insertError) return { ok: false, error: insertError.message }
+
+  // Snapshot each payslip's extra rows (overtime, Sunday / holiday hours, adjustments). A payslip
+  // whose gross includes them but whose rows are missing would be wrong, so if this fails the
+  // just-calculated pending rows are removed and the admin can simply try again.
+  const lineRows = (inserted ?? []).flatMap((row) =>
+    (linesByStaff.get(row.staff_id as string) ?? []).map((line) => ({
+      ...line,
+      tenant_id: tenantId,
+      payroll_id: row.id as string,
+    })),
+  )
+  if (lineRows.length) {
+    const { error: lineError } = await supabase.from("staff_payroll_lines").insert(lineRows)
+    if (lineError) {
+      await supabase
+        .from("staff_payroll")
+        .delete()
+        .eq("tenant_id", tenantId)
+        .eq("period_start", periodStart)
+        .eq("period_end", periodEnd)
+        .eq("payment_status", "pending")
+        .is("approved_at", null)
+      return { ok: false, error: `Couldn't save the payslip details: ${lineError.message}` }
+    }
+  }
 
   await logActivity(supabase, tenantId!, {
     category: "payroll",
@@ -2256,13 +2519,17 @@ export async function markAllPayrollPaid(periodStart: string, periodEnd: string)
   const { supabase, tenantId, userId, error } = await getPayrollWriteContext()
   if (!supabase) return { ok: false, error: error! }
 
-  const { error: updateError } = await supabase
+  // When the shop requires approval, only approved payslips are marked paid (the database enforces the same rule).
+  const { data: controls } = await supabase.from("payroll_controls").select("require_approval").eq("tenant_id", tenantId).maybeSingle()
+  let markQuery = supabase
     .from("staff_payroll")
     .update({ payment_status: "paid", paid_at: new Date().toISOString(), paid_by: userId })
     .eq("tenant_id", tenantId)
     .eq("period_start", periodStart)
     .eq("period_end", periodEnd)
     .eq("payment_status", "pending")
+  if (controls?.require_approval === true) markQuery = markQuery.not("approved_at", "is", null)
+  const { error: updateError } = await markQuery
 
   if (updateError) return { ok: false, error: updateError.message }
 

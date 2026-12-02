@@ -63,6 +63,17 @@ export function startOfDayUtc(dateKey: string, tz: string): Date {
   return new Date(t)
 }
 
+/** The UTC instant of a wall-clock time ("HH:mm") on calendar day `dateKey` in `tz`. */
+export function zonedTimeToUtc(dateKey: string, hhmm: string, tz: string): Date {
+  const [y, m, d] = dateKey.split("-").map(Number)
+  const [hh, mm] = hhmm.split(":").map(Number)
+  const guess = Date.UTC(y, m - 1, d, hh, mm)
+  // Two passes so the offset is taken at the right instant around DST changes.
+  let t = guess - offsetMs(guess, tz)
+  t = guess - offsetMs(t, tz)
+  return new Date(t)
+}
+
 export function addDaysKey(dateKey: string, days: number): string {
   const [y, m, d] = dateKey.split("-").map(Number)
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)

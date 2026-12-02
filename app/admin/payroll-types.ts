@@ -37,6 +37,17 @@ export interface AdminStaffPayrollDetailsInput {
 /** A shift still open (status 'active') whose clock-in falls inside the
  *  selected pay period. calculatePayroll() only counts 'completed' shifts, so
  *  these hours are NOT in the pay until the shift is clocked out. */
+/** A finished shift in the period whose hours still need a manager's check (closed automatically,
+ *  or unusually long). Unlike an open shift, these ARE counted in pay. */
+export interface AdminPayrollReviewShift {
+  staffName: string
+  /** ISO timestamp */
+  loginTime: string
+  hoursWorked: number
+  /** true = the system closed it and the clock-out time is an estimate; false = just unusually long. */
+  autoClosed: boolean
+}
+
 export interface AdminPayrollOpenShift {
   staffName: string
   /** ISO timestamp */
@@ -96,6 +107,61 @@ export interface AdminPayrollUnattributed {
   count: number
 }
 
+// ---------------------------------------------------------------------------
+// Overtime / Sunday / public-holiday rules and payslip adjustments.
+// ---------------------------------------------------------------------------
+
+export type { PayRules as AdminPayRules } from "@/lib/payroll/overtime"
+
+/** A public holiday the shop's payroll uses. custom = added by the shop (the rest are the
+ *  platform's South African list and can't be edited here). */
+export interface AdminPublicHoliday {
+  id: string
+  /** YYYY-MM-DD */
+  date: string
+  name: string
+  custom: boolean
+}
+
+export type AdminAdjustmentKind = "earning" | "deduction"
+export type AdminAdjustmentCategory =
+  | "bonus"
+  | "tip"
+  | "allowance"
+  | "reimbursement"
+  | "advance"
+  | "loan_repayment"
+  | "uniform"
+  | "garnishee"
+  | "other"
+
+export interface AdminPayrollAdjustment {
+  id: string
+  staffId: string
+  staffName: string
+  /** YYYY-MM-DD */
+  date: string
+  kind: AdminAdjustmentKind
+  category: AdminAdjustmentCategory
+  description: string
+  amount: number
+  /** Earnings only: counted in the PAYE / UIF estimate. */
+  taxable: boolean
+  /** The person's payslip covering this date is already paid, so it can't be changed. */
+  locked: boolean
+}
+
+export interface AdminPayrollAdjustmentInput {
+  staffId: string
+  date: string
+  kind: AdminAdjustmentKind
+  category: AdminAdjustmentCategory
+  description: string
+  amount: number
+  /** Ignored for deductions. */
+  taxable?: boolean
+}
+
 declare module "./types" {
   interface AdminStaff {
     /** Non-sensitive HR fields (staff.view may read them). */
@@ -142,5 +208,60 @@ declare module "./types" {
     /** Rate in force when this was calculated, as a percentage. */
     commissionRatePercent?: number | null
     servicesCount?: number
+    /** Total hours worked; ordinary = hoursWorked - overtimeHours - premiumHours. */
+    overtimeHours?: number
+    overtimePay?: number
+    /** Hours on a Sunday or public holiday paid at a premium rate. */
+    premiumHours?: number
+    premiumPay?: number
+    /** Bonuses, tips, allowances etc. included in grossPay. */
+    otherEarnings?: number
+    /** Advances, loan repayments etc. included in deductions (alongside PAYE and UIF). */
+    otherDeductions?: number
   }
+}
+
+// ---------------------------------------------------------------------------
+// Payroll approval, bank payment file, EMP201
+// ---------------------------------------------------------------------------
+export interface AdminPayrollControls {
+  /** A payslip can only be marked paid after its period is approved. */
+  requireApproval: boolean
+  /** The approver must not be the person who calculated the payroll. */
+  requireSecondApprover: boolean
+  /** Skills Development Levy applies (annual payroll above R500,000). */
+  sdlApplicable: boolean
+}
+
+export const DEFAULT_PAYROLL_CONTROLS: AdminPayrollControls = {
+  requireApproval: false,
+  requireSecondApprover: false,
+  sdlApplicable: false,
+}
+
+export interface AdminBankFile {
+  csv: string
+  filename: string
+  count: number
+  total: number
+  /** People left out (no bank details, or nothing to pay). */
+  skipped: Array<{ name: string; reason: string }>
+}
+
+export interface AdminEmp201 {
+  /** YYYY-MM */
+  month: string
+  payslips: number
+  grossRemuneration: number
+  paye: number
+  uifEmployee: number
+  uifEmployer: number
+  sdl: number
+  sdlApplicable: boolean
+  totalDue: number
+  /** YYYY-MM-DD: the 7th of the following month. */
+  dueDate: string
+  payeReference: string | null
+  uifReference: string | null
+  sdlReference: string | null
 }

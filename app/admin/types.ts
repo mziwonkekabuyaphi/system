@@ -593,8 +593,6 @@ export interface AdminQueueSettings {
   maxServicesPerQueueEntry: number
   /** false = the kiosk doesn't print a slip for walk-ins. queue_settings.kiosk_print_ticket (default true). */
   kioskPrintTicket?: boolean
-  /** false = WhatsApp customers can join the queue without giving a name. queue_settings.require_customer_name (default true). */
-  requireCustomerName?: boolean
 }
 
 /** One business_hours row: a weekday's opening hours. dayOfWeek is
@@ -677,6 +675,8 @@ export interface AdminPayrollRecord {
   deductions: number
   finalPay: number
   paymentStatus: AdminPayrollStatus
+  /** Set when the period was approved (figures locked); null = not approved. */
+  approvedAt?: string | null
   /** ISO timestamp, set when payment_status flips to 'paid'. */
   paidAt: string | null
   /** Display name of whoever marked it paid, resolved server-side —
