@@ -15,6 +15,10 @@
     {
       "path": "/api/cron/generate-invoices",
       "schedule": "0 3 1 * *"
+    },
+    {
+      "path": "/api/cron/close-stale-shifts",
+      "schedule": "15 2 * * *"
     }
   ]
 }
