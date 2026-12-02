@@ -30,8 +30,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!db) return []
   const { data: tenant } = await db.from("tenants").select("id").eq("slug", slug).eq("status", "active").maybeSingle()
   if (!tenant) return []
-  const { data: site } = await db.from("tenant_sites").select("is_published, published_at").eq("tenant_id", tenant.id).maybeSingle()
+  const { data: site } = await db.from("tenant_sites").select("is_published, published_at, published").eq("tenant_id", tenant.id).maybeSingle()
   if (!site?.is_published) return []
+  // The owner asked search engines to skip the page (Settings > Website > Search and sharing): leave it out of the sitemap too.
+  if ((site.published as { seo?: { hideFromSearch?: unknown } } | null)?.seo?.hideFromSearch === true) return []
 
   return [{ url: `https://${host}/`, lastModified: site.published_at ? new Date(site.published_at as string) : undefined, changeFrequency: "weekly", priority: 1 }]
 }
