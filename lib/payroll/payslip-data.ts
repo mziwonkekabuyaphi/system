@@ -16,6 +16,17 @@ import { last4, maskKeepLast4 } from "./staff-details"
 
 type ServerClient = NonNullable<ReturnType<typeof getSupabaseServerClient>>
 
+/** One extra row on a payslip: overtime / Sunday / holiday hours, or an adjustment. */
+export interface PayslipLine {
+  label: string
+  hours: number | null
+  /** Effective hourly rate (base rate x multiplier) for hours rows. */
+  rate: number | null
+  amount: number
+  /** Earnings only: false = left out of the PAYE / UIF estimate. */
+  taxable: boolean
+}
+
 export interface PayslipData {
   payrollId: string
   staffId: string
@@ -65,6 +76,14 @@ export interface PayslipData {
   /** Percentage, e.g. 40 or 12.5. null for hourly. */
   commissionRatePercent: number | null
   servicesCount: number
+  /** hoursWorked minus overtime and premium hours: the hours paid at the normal rate. */
+  ordinaryHours: number
+  /** Overtime, Sunday and public-holiday rows (each with hours and an effective rate). */
+  hourLines: PayslipLine[]
+  /** Bonuses, tips, allowances etc. */
+  earningAdjustments: PayslipLine[]
+  /** Advances, loan repayments etc. (PAYE and UIF are separate). */
+  deductionAdjustments: PayslipLine[]
   paye: number
   uif: number
   totalDeductions: number
@@ -94,7 +113,7 @@ export async function loadPayslips(
   let query = supabase
     .from("staff_payroll")
     .select(
-      "id, staff_id, period_start, period_end, hours_worked, hourly_rate, gross_pay, paye, uif, deductions, final_pay, payment_status, paid_at, pay_type, hybrid_mode, base_pay, commission_earned, commission_pay, commission_sales, commission_rate_bps, services_count",
+      "id, staff_id, period_start, period_end, hours_worked, hourly_rate, gross_pay, paye, uif, deductions, final_pay, payment_status, paid_at, pay_type, hybrid_mode, base_pay, commission_earned, commission_pay, commission_sales, commission_rate_bps, services_count, overtime_hours, premium_hours",
     )
     .eq("tenant_id", tenantId)
 
@@ -108,8 +127,9 @@ export async function loadPayslips(
   if (!rows || rows.length === 0) return { ok: false, status: 404, error: "Payslip not found." }
 
   const staffIds = [...new Set(rows.map((r: any) => r.staff_id as string))]
+  const payrollIds = rows.map((r: any) => r.id as string)
 
-  const [staffRes, detailsRes, employerRes, settingsRes, brandingRes, tenantRes] = await Promise.all([
+  const [staffRes, detailsRes, employerRes, settingsRes, brandingRes, tenantRes, linesRes] = await Promise.all([
     supabase
       .from("staff")
       .select("id, name, job_title, employee_number, start_date")
@@ -132,14 +152,34 @@ export async function loadPayslips(
       .maybeSingle(),
     supabase.from("tenant_branding").select("display_name, primary_color").eq("tenant_id", tenantId).maybeSingle(),
     supabase.from("tenants").select("name").eq("id", tenantId).maybeSingle(),
+    supabase
+      .from("staff_payroll_lines")
+      .select("payroll_id, line_type, label, hours, rate, amount, taxable, sort_order")
+      .eq("tenant_id", tenantId)
+      .in("payroll_id", payrollIds)
+      .order("sort_order", { ascending: true }),
   ])
 
-  for (const r of [staffRes, detailsRes, employerRes, settingsRes, brandingRes, tenantRes]) {
+  for (const r of [staffRes, detailsRes, employerRes, settingsRes, brandingRes, tenantRes, linesRes]) {
     if (r.error) return { ok: false, status: 500, error: r.error.message }
   }
 
   const staffById = new Map<string, any>((staffRes.data ?? []).map((s: any) => [s.id, s]))
   const detailsById = new Map<string, any>((detailsRes.data ?? []).map((d: any) => [d.staff_id, d]))
+
+  const linesByPayroll = new Map<string, any[]>()
+  for (const l of linesRes.data ?? []) {
+    const list = linesByPayroll.get(l.payroll_id as string) ?? []
+    list.push(l)
+    linesByPayroll.set(l.payroll_id as string, list)
+  }
+  const toLine = (l: any): PayslipLine => ({
+    label: String(l.label),
+    hours: l.hours == null ? null : Number(l.hours),
+    rate: l.rate == null ? null : Number(l.rate),
+    amount: Number(l.amount),
+    taxable: l.taxable === true,
+  })
 
   const employer = employerRes.data
   const tz = safeTimezone(settingsRes.data?.timezone)
@@ -161,6 +201,9 @@ export async function loadPayslips(
     const paid = r.payment_status === "paid"
     const showBank = paid || opts.includeBank
     const hasBank = d && (d.bank_name || d.bank_account_number)
+    const lines = linesByPayroll.get(r.id) ?? []
+    const hoursWorked = Number(r.hours_worked)
+    const extraHours = Number(r.overtime_hours ?? 0) + Number(r.premium_hours ?? 0)
 
     return {
       payrollId: r.id,
@@ -189,7 +232,7 @@ export async function loadPayslips(
       periodStart: r.period_start,
       periodEnd: r.period_end,
       payslipDate: paid && r.paid_at ? dateKeyInTz(r.paid_at, tz) : today,
-      hoursWorked: Number(r.hours_worked),
+      hoursWorked,
       hourlyRate: Number(r.hourly_rate),
       grossPay: Number(r.gross_pay),
       payType: (r.pay_type ?? "hourly") as PayslipData["payType"],
@@ -200,6 +243,10 @@ export async function loadPayslips(
       commissionSales: Number(r.commission_sales ?? 0),
       commissionRatePercent: r.commission_rate_bps == null ? null : Number(r.commission_rate_bps) / 100,
       servicesCount: Number(r.services_count ?? 0),
+      ordinaryHours: Math.max(Math.round((hoursWorked - extraHours) * 100) / 100, 0),
+      hourLines: lines.filter((l) => ["overtime", "sunday", "public_holiday"].includes(l.line_type)).map(toLine),
+      earningAdjustments: lines.filter((l) => l.line_type === "earning").map(toLine),
+      deductionAdjustments: lines.filter((l) => l.line_type === "deduction").map(toLine),
       paye: Number(r.paye),
       uif: Number(r.uif),
       totalDeductions: Number(r.deductions),

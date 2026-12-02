@@ -97,53 +97,79 @@ function wrap(text: string, font: PDFFont, size: number, maxWidth: number, maxLi
  *  amount === null makes it an explanatory note with no figure. */
 type EarningsLine = { label: string; sub?: string; hours?: number; rate?: number; amount: number | null }
 
-/** The earnings rows for a payslip, by pay type. Hourly payslips are exactly one
- *  "ordinary hours" row, as before. Commission is described as a percentage of the
- *  list price of the services done in the period. */
+/** The earnings rows for a payslip, by pay type. A plain hourly payslip with no extras is exactly one
+ *  "ordinary hours" row, as before. Overtime, Sunday and public-holiday hours follow the ordinary hours,
+ *  bonuses and other additions come last. Commission is described as a percentage of the list price of
+ *  the services done in the period. */
 export function earningsLines(p: PayslipData): EarningsLine[] {
   const pct = p.commissionRatePercent != null ? `${p.commissionRatePercent}%` : "commission rate"
   const services = `${p.servicesCount} ${p.servicesCount === 1 ? "service" : "services"}`
   const commissionBasis = `${pct} of ${formatRand(p.commissionSales)} service sales (${services})`
-  const hourlyRow = (label: string): EarningsLine => ({
-    label,
-    hours: p.hoursWorked,
-    rate: p.hourlyRate,
-    amount: p.basePay,
-  })
 
-  if (p.payType === "commission") {
-    return [{ label: "Commission", sub: commissionBasis, amount: p.commissionPay }]
+  const hasExtras = p.hourLines.length > 0 || p.earningAdjustments.length > 0 || p.deductionAdjustments.length > 0
+  const hourTotal = p.hourLines.reduce((t, l) => t + l.amount, 0)
+  const hourlyTotal = p.basePay + hourTotal
+
+  // Ordinary hours, then each premium row. The ordinary row is left out when someone has only premium
+  // hours or only an adjustment.
+  const hourlyRows = (label: string): EarningsLine[] => {
+    const rows: EarningsLine[] = []
+    if (p.ordinaryHours > 0 || p.basePay > 0 || p.hourLines.length === 0) {
+      rows.push({ label, hours: p.ordinaryHours, rate: p.hourlyRate, amount: p.basePay })
+    }
+    for (const l of p.hourLines) {
+      rows.push({ label: l.label, hours: l.hours ?? undefined, rate: l.rate ?? undefined, amount: l.amount })
+    }
+    return rows
   }
 
-  if (p.payType === "hybrid") {
-    const hasHourly = p.hoursWorked > 0 || p.basePay > 0
-    if (p.hybridMode === "higher_of") {
-      if (p.commissionPay > 0) {
+  const adjustmentRows: EarningsLine[] = p.earningAdjustments.map((a) => ({
+    label: a.label,
+    sub: a.taxable ? undefined : "Not included in the PAYE / UIF estimate",
+    amount: a.amount,
+  }))
+
+  const work = (): EarningsLine[] => {
+    if (p.payType === "commission") {
+      return [{ label: "Commission", sub: commissionBasis, amount: p.commissionPay }]
+    }
+
+    if (p.payType === "hybrid") {
+      const hasHourly = p.hoursWorked > 0 || p.basePay > 0
+      if (p.hybridMode === "higher_of") {
+        if (p.commissionPay > 0) {
+          return [
+            ...(hasHourly ? hourlyRows("Ordinary hours worked (guaranteed minimum)") : []),
+            {
+              label: hasHourly ? "Commission above the guaranteed minimum" : "Commission",
+              sub: `${commissionBasis} = ${formatRand(p.commissionEarned)}${hasHourly ? `, less ${formatRand(hourlyTotal)} hourly pay` : ""}`,
+              amount: p.commissionPay,
+            },
+          ]
+        }
         return [
-          ...(hasHourly ? [hourlyRow("Ordinary hours worked (guaranteed minimum)")] : []),
+          ...hourlyRows("Ordinary hours worked (guaranteed minimum)"),
           {
-            label: hasHourly ? "Commission above the guaranteed minimum" : "Commission",
-            sub: `${commissionBasis} = ${formatRand(p.commissionEarned)}${hasHourly ? `, less ${formatRand(p.basePay)} hourly pay` : ""}`,
-            amount: p.commissionPay,
+            label: "Commission",
+            sub: `${commissionBasis} = ${formatRand(p.commissionEarned)}, which is not more than the hourly amount, so hourly pay applies`,
+            amount: null,
           },
         ]
       }
       return [
-        hourlyRow("Ordinary hours worked (guaranteed minimum)"),
-        {
-          label: "Commission",
-          sub: `${commissionBasis} = ${formatRand(p.commissionEarned)}, which is not more than the hourly amount, so hourly pay applies`,
-          amount: null,
-        },
+        ...(hasHourly ? hourlyRows("Ordinary hours worked") : []),
+        { label: "Commission", sub: commissionBasis, amount: p.commissionPay },
       ]
     }
-    return [
-      ...(hasHourly ? [hourlyRow("Ordinary hours worked")] : []),
-      { label: "Commission", sub: commissionBasis, amount: p.commissionPay },
-    ]
+
+    // Hourly. Without extras this is the whole gross, as before (older rows may have no base_pay).
+    if (!hasExtras) {
+      return [{ label: "Ordinary hours worked", hours: p.hoursWorked, rate: p.hourlyRate, amount: p.basePay > 0 ? p.basePay : p.grossPay }]
+    }
+    return hourlyRows("Ordinary hours worked")
   }
 
-  return [{ label: "Ordinary hours worked", hours: p.hoursWorked, rate: p.hourlyRate, amount: p.grossPay }]
+  return [...work(), ...adjustmentRows]
 }
 
 type Fonts = { regular: PDFFont; bold: PDFFont; safeR: (s: string) => string; safeB: (s: string) => string }
@@ -283,7 +309,16 @@ function drawPayslip(page: PDFPage, p: PayslipData, f: Fonts, pageNo: number, pa
   y -= 18
   text("UIF (employee contribution, estimated)", M + 8, y)
   text(formatRand(p.uif), RIGHT - 8, y, { align: "right" })
-  y -= 12
+  y -= 18
+  for (const d of p.deductionAdjustments) {
+    for (const [i, part] of wrap(d.label, f.regular, 10, RIGHT - M - 120, 2).entries()) {
+      text(part, M + 8, y)
+      if (i === 0) text(formatRand(d.amount), RIGHT - 8, y, { align: "right" })
+      y -= i === 0 ? 14 : 12
+    }
+    y -= 4
+  }
+  y += 6
   rule(y, RULE)
   y -= 16
   text("Total deductions", M + 8, y, { bold: true })
