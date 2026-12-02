@@ -14,7 +14,14 @@ import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import { DEFAULT_ACCENT, TEMPLATES, isTemplate, sanitizeContent, type SiteContent, type SiteTemplate } from "./types"
 
-export interface SiteTicketType { id: string; name: string; price: number; soldOut: boolean }
+export interface SiteTicketType {
+  id: string
+  name: string
+  price: number
+  soldOut: boolean
+  /** Tickets still available, or null when the tier has no capacity limit. */
+  left: number | null
+}
 export interface SiteEvent {
   id: string
   name: string
@@ -140,6 +147,7 @@ async function loadEvents(db: Db, tenantId: string, withPackages: boolean) {
         name: String(t.name),
         price: Number(t.price) || 0,
         soldOut: Number(t.capacity) > 0 && Number(t.sold) >= Number(t.capacity),
+        left: Number(t.capacity) > 0 ? Math.max(0, Number(t.capacity) - (Number(t.sold) || 0)) : null,
       })),
   }))
 

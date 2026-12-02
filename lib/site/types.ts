@@ -6,6 +6,7 @@
 // (escaped); URLs must be https; the WhatsApp number is reduced to digits.
 
 import { cleanButtons, type ButtonLabels } from "./buttons"
+import { BLOCK_IDS, CUSTOM_SLOTS, TITLE_MAX, isBlockId, isCustomBlock, type CustomSlot, type SiteLayout } from "./layout"
 
 export type SiteTemplate = "shisha" | "events" | "booking" | "orders"
 /** A template is offered when ANY of its modules is switched on. */
@@ -44,6 +45,60 @@ export interface SiteFaq { q: string; a: string }
 export interface SiteMix { name: string; blend: string; price: string; badge: string }
 /** Happy hour: days of the week (0 = Sunday), a start and an end time (HH:MM, shop's own time zone). Shisha page only. */
 export interface SiteHappyHour { text: string; days: number[]; start: string; end: string }
+/** A notice strip across the top of every page: closures, load-shedding, public holidays. Unlike the offer banner it can be scheduled and dismissed. */
+export type AnnouncementTone = "info" | "warning" | "success"
+export const ANNOUNCEMENT_TONES: { id: AnnouncementTone; label: string; hint: string }[] = [
+  { id: "info", label: "Notice", hint: "Dark strip, for general news" },
+  { id: "warning", label: "Important", hint: "Amber strip, for closures and changes" },
+  { id: "success", label: "Good news", hint: "Green strip, for openings and launches" },
+]
+export const isTone = (v: unknown): v is AnnouncementTone => v === "info" || v === "warning" || v === "success"
+export interface SiteAnnouncement {
+  text: string
+  tone: AnnouncementTone
+  /** YYYY-MM-DD in the shop's own time zone, inclusive. "" = no limit. */
+  startsOn: string
+  endsOn: string
+  linkLabel: string
+  /** https only. */
+  linkUrl: string
+  /** Visitors can close it (remembered for that visit only). */
+  dismissible: boolean
+}
+
+/** A section the owner writes themselves (title, text, optional picture and button). Up to MAX_CUSTOM per page. */
+export type ImagePosition = "right" | "left" | "top"
+export const IMAGE_POSITIONS: { id: ImagePosition; label: string }[] = [
+  { id: "right", label: "Picture on the right" },
+  { id: "left", label: "Picture on the left" },
+  { id: "top", label: "Picture on top, full width" },
+]
+export const isImagePosition = (v: unknown): v is ImagePosition => v === "right" || v === "left" || v === "top"
+export const MAX_CUSTOM = 3
+export const CUSTOM_TEXT_MAX = 800
+export interface SiteCustomSection {
+  /** Which place it holds (1 to 3). Stays the same when another section is removed, so its position in the layout is kept. */
+  slot: CustomSlot
+  title: string
+  /** Plain text. A blank line starts a new paragraph. */
+  text: string
+  /** https only. */
+  imageUrl: string
+  /** What the picture shows, for people who can't see it. */
+  imageAlt: string
+  imagePosition: ImagePosition
+  buttonLabel: string
+  /** https only. */
+  buttonUrl: string
+  /** The owner can hide it without deleting it. */
+  visible: boolean
+}
+
+/** What Google and social apps show for the page. A blank field falls back to text taken from the page itself (see ./seo). */
+export interface SiteSeo { title: string; description: string; imageUrl: string; hideFromSearch: boolean }
+export const SEO_TITLE_MAX = 60
+export const SEO_DESCRIPTION_MAX = 160
+
 export interface SiteSocial { instagram: string; facebook: string; tiktok: string; x: string; website: string }
 export type SocialKind = keyof SiteSocial
 export const SOCIAL_KINDS: { key: SocialKind; label: string; placeholder: string }[] = [
@@ -60,6 +115,7 @@ export const SHOW_KEYS = [
   "offer", "highlights", "howItWorks", "team", "testimonials", "faqs", "social", "map",
   "openNow", "queueStatus", "serviceButtons",
   "mixes", "happyHour", "reserve", "builder", "flavourFilter", "ageNotice", "firstTimer",
+  "ticketsLeft", "announcement",
 ] as const
 export type ShowKey = (typeof SHOW_KEYS)[number]
 
@@ -88,6 +144,11 @@ export interface SiteContent {
   mixes: SiteMix[]
   happyHour: SiteHappyHour
   social: SiteSocial
+  announcement: SiteAnnouncement
+  seo: SiteSeo
+  /** Section order and the owner's own section headings (see ./layout). */
+  layout: SiteLayout
+  customSections: SiteCustomSection[]
   show: Record<ShowKey, boolean>
 }
 
@@ -128,18 +189,23 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
     mixes: [],
     happyHour: { text: "", days: [1, 2, 3, 4], start: "16:00", end: "18:00" },
     social: { instagram: "", facebook: "", tiktok: "", x: "", website: "" },
+    announcement: { text: "", tone: "info", startsOn: "", endsOn: "", linkLabel: "", linkUrl: "", dismissible: true },
+    seo: { title: "", description: "", imageUrl: "", hideFromSearch: false },
+    layout: { order: [], titles: {} },
+    customSections: [],
     show: {
       menu: true, areas: true, hours: true, gallery: false, contact: true, events: true, packages: true, services: true,
       offer: false, highlights: false, howItWorks: false, team: false, testimonials: false, faqs: false, social: false, map: false,
       openNow: false, queueStatus: false, serviceButtons: false,
       mixes: false, happyHour: false, reserve: false, builder: false, flavourFilter: false, ageNotice: false, firstTimer: false,
+      ticketsLeft: false, announcement: false,
     },
   }
 }
 
 /** Every uploaded photo this content uses (so cleanup never deletes one that's still in use). */
 export function contentImages(c: SiteContent): string[] {
-  return [c.heroImageUrl, ...c.gallery, ...c.team.map((m) => m.photoUrl)].filter(Boolean)
+  return [c.heroImageUrl, c.seo.imageUrl, ...c.gallery, ...c.team.map((m) => m.photoUrl), ...c.customSections.map((s) => s.imageUrl)].filter(Boolean)
 }
 
 /** wa.me link with a pre-filled message, or null when the shop has no WhatsApp number. */
@@ -168,6 +234,15 @@ export function cleanWhatsApp(v: unknown): string {
   let d = text(v, 30).replace(/\D/g, "")
   if (d.startsWith("0")) d = `27${d.slice(1)}`
   return d.length >= 8 && d.length <= 15 ? d : ""
+}
+
+/** A real calendar date as YYYY-MM-DD, or "". */
+export function cleanDate(v: unknown): string {
+  const s = text(v, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return ""
+  const [y, m, d] = s.split("-").map(Number)
+  const t = new Date(Date.UTC(y, m - 1, d))
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? s : ""
 }
 
 const HANDLE = /^@?[A-Za-z0-9._]{1,30}$/
@@ -222,6 +297,45 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
   if (template === "shisha" && theme === "warm") theme = "smoke"
   if (template !== "shisha" && theme === "smoke") theme = "warm"
 
+  const an = (r.announcement && typeof r.announcement === "object" ? r.announcement : {}) as Record<string, unknown>
+  const seo = (r.seo && typeof r.seo === "object" ? r.seo : {}) as Record<string, unknown>
+
+  const lay = (r.layout && typeof r.layout === "object" ? r.layout : {}) as Record<string, unknown>
+  const layTitles = (lay.titles && typeof lay.titles === "object" ? lay.titles : {}) as Record<string, unknown>
+  const layOrder: SiteLayout["order"] = []
+  if (Array.isArray(lay.order)) for (const id of lay.order.slice(0, 40)) if (isBlockId(id) && !layOrder.includes(id)) layOrder.push(id)
+  const layout: SiteLayout = { order: layOrder, titles: {} }
+  for (const id of BLOCK_IDS) {
+    if (isCustomBlock(id)) continue // a custom section's heading is its own title field
+    const t = text(layTitles[id], TITLE_MAX)
+    if (t) layout.titles[id] = t
+  }
+
+  // Custom sections: at most MAX_CUSTOM, each in its own slot (1 to 3). Empty ones are kept (the owner may be mid-edit);
+  // the page just doesn't draw a section with nothing in it.
+  const customSections: SiteCustomSection[] = []
+  if (Array.isArray(r.customSections)) {
+    for (const item of r.customSections.slice(0, MAX_CUSTOM * 2)) {
+      if (customSections.length >= MAX_CUSTOM) break
+      const it = (item && typeof item === "object" ? item : {}) as Record<string, unknown>
+      const wanted = CUSTOM_SLOTS.find((n) => n === it.slot)
+      const slot = wanted && !customSections.some((x) => x.slot === wanted) ? wanted : CUSTOM_SLOTS.find((n) => !customSections.some((x) => x.slot === n))
+      if (!slot) break
+      customSections.push({
+        slot,
+        title: text(it.title, TITLE_MAX),
+        text: text(it.text, CUSTOM_TEXT_MAX),
+        imageUrl: cleanUrl(it.imageUrl),
+        imageAlt: text(it.imageAlt, 120),
+        imagePosition: isImagePosition(it.imagePosition) ? it.imagePosition : "right",
+        buttonLabel: cleanButtons({ main: it.buttonLabel }).main ?? "",
+        buttonUrl: cleanUrl(it.buttonUrl),
+        visible: typeof it.visible === "boolean" ? it.visible : true,
+      })
+    }
+    customSections.sort((a, b) => a.slot - b.slot)
+  }
+
   const gallery = Array.isArray(r.gallery) ? r.gallery.map(cleanUrl).filter(Boolean).slice(0, MAX_GALLERY) : base.gallery
 
   return {
@@ -260,6 +374,23 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
       return name ? { name, blend: text(m.blend, 100), price: text(m.price, 20), badge: text(m.badge, 20) } : null
     }),
     happyHour: { text: text(hh.text, 160), days: hhDays, start: hhStart, end: hhEnd },
+    layout,
+    customSections,
+    announcement: {
+      text: text(an.text, 160),
+      tone: isTone(an.tone) ? an.tone : base.announcement.tone,
+      startsOn: cleanDate(an.startsOn),
+      endsOn: cleanDate(an.endsOn),
+      linkLabel: cleanButtons({ main: an.linkLabel }).main ?? "",
+      linkUrl: cleanUrl(an.linkUrl),
+      dismissible: typeof an.dismissible === "boolean" ? an.dismissible : base.announcement.dismissible,
+    },
+    seo: {
+      title: text(seo.title, SEO_TITLE_MAX),
+      description: text(seo.description, SEO_DESCRIPTION_MAX),
+      imageUrl: cleanUrl(seo.imageUrl),
+      hideFromSearch: seo.hideFromSearch === true,
+    },
     social: { instagram: cleanSocial("instagram", social.instagram), facebook: cleanSocial("facebook", social.facebook), tiktok: cleanSocial("tiktok", social.tiktok), x: cleanSocial("x", social.x), website: cleanSocial("website", social.website) },
     show: Object.fromEntries(SHOW_KEYS.map((k) => [k, flag(k)])) as Record<ShowKey, boolean>,
   }
