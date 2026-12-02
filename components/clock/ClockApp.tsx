@@ -18,7 +18,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import type { CSSProperties } from "react"
-import { submitClockPin, type ClockAction } from "@/app/clock/[slug]/actions"
+import { pairClockDevice, submitClockPin, type ClockAction } from "@/app/clock/[slug]/actions"
 import type { ClockCopy } from "@/app/clock/[slug]/clockSettings"
 
 const PIN_LENGTH = 6
@@ -38,6 +38,7 @@ interface Confirmation {
   action: ClockAction
   time: string
   hoursWorked?: number
+  notice?: string
 }
 
 function formatTime(iso: string): string {
@@ -58,6 +59,10 @@ export function ClockApp({ slug, displayName, logoUrl, themeVars, bgSolid, copy 
   const [error, setError] = useState<string | null>(null)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [pairOpen, setPairOpen] = useState(false)
+  const [pairCode, setPairCode] = useState("")
+  const [pairBusy, setPairBusy] = useState(false)
+  const [pairMessage, setPairMessage] = useState<string | null>(null)
 
   // Don't leave the auto-return timer running if the tab unmounts.
   useEffect(() => () => { if (resetTimer.current) clearTimeout(resetTimer.current) }, [])
@@ -93,11 +98,27 @@ export function ClockApp({ slug, displayName, logoUrl, themeVars, bgSolid, copy 
       // Wrong PIN uses the tenant's own wording; other errors keep the
       // server's message (those are about setup/outages, not branding).
       setError(result.code === "invalid_pin" ? copy.invalidPin : result.error)
+      // The shop only accepts its own paired tablet: offer the pairing form right here.
+      if (result.code === "device_not_registered") setPairOpen(true)
       return
     }
 
     setConfirmation(result.data)
-    resetTimer.current = setTimeout(() => setConfirmation(null), CONFIRMATION_DISPLAY_MS)
+    // A notice (e.g. "your last shift wasn't clocked out") needs longer to read.
+    resetTimer.current = setTimeout(() => setConfirmation(null), result.data.notice ? CONFIRMATION_DISPLAY_MS * 2 : CONFIRMATION_DISPLAY_MS)
+  }
+
+  async function pair() {
+    if (pairBusy || !pairCode.trim()) return
+    setPairBusy(true)
+    setPairMessage(null)
+    const result = await pairClockDevice(slug, pairCode)
+    setPairBusy(false)
+    if (!result.ok) return setPairMessage(result.error)
+    setPairCode("")
+    setPairOpen(false)
+    setError(null)
+    setPairMessage("This tablet is set up. You can clock in now.")
   }
 
   return (
@@ -110,6 +131,7 @@ export function ClockApp({ slug, displayName, logoUrl, themeVars, bgSolid, copy 
           {confirmation.action === "out" && confirmation.hoursWorked != null && (
             <p className="confirmHours">Worked {formatHours(confirmation.hoursWorked)}</p>
           )}
+          {confirmation.notice && <p className="confirmHours">{confirmation.notice}</p>}
         </div>
       ) : (
         <div className="pad">
@@ -151,6 +173,35 @@ export function ClockApp({ slug, displayName, logoUrl, themeVars, bgSolid, copy 
           <button type="button" className="enter" onClick={submit} disabled={pin.length !== PIN_LENGTH || busy}>
             Enter
           </button>
+
+          {pairMessage && !pairOpen && <p className="status">{pairMessage}</p>}
+          {pairOpen ? (
+            <div className="pair">
+              <p className="status">A manager can give you a pairing code (Staff &gt; Timesheets).</p>
+              <input
+                className="pairInput"
+                value={pairCode}
+                onChange={(e) => setPairCode(e.target.value)}
+                placeholder="Pairing code"
+                autoCapitalize="characters"
+                autoComplete="off"
+                aria-label="Pairing code"
+              />
+              {pairMessage && <p className="error" role="alert">{pairMessage}</p>}
+              <div className="pairRow">
+                <button type="button" className="pairBtn" onClick={pair} disabled={pairBusy || !pairCode.trim()}>
+                  {pairBusy ? "Pairing…" : "Pair this tablet"}
+                </button>
+                <button type="button" className="pairBtn" onClick={() => { setPairOpen(false); setPairMessage(null) }} disabled={pairBusy}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="pairLink" onClick={() => { setPairOpen(true); setPairMessage(null) }}>
+              Set up this tablet
+            </button>
+          )}
         </div>
       )}
 
@@ -305,6 +356,58 @@ export function ClockApp({ slug, displayName, logoUrl, themeVars, bgSolid, copy 
         .enter:disabled {
           opacity: 0.4;
           cursor: default;
+        }
+
+        .pair {
+          margin-top: 20px;
+          width: 100%;
+          text-align: center;
+        }
+
+        .pairInput {
+          width: 100%;
+          box-sizing: border-box;
+          min-height: 52px;
+          border-radius: 12px;
+          border: 1px solid var(--clock-line);
+          background: var(--clock-surface);
+          color: var(--clock-fg);
+          font-size: 20px;
+          letter-spacing: 0.15em;
+          text-align: center;
+          text-transform: uppercase;
+        }
+
+        .pairRow {
+          display: flex;
+          gap: 10px;
+          margin-top: 10px;
+        }
+
+        .pairBtn {
+          flex: 1;
+          min-height: 48px;
+          border-radius: 12px;
+          border: 1px solid var(--clock-line);
+          background: var(--clock-surface);
+          color: var(--clock-fg);
+          font-size: 15px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        .pairBtn:disabled {
+          opacity: 0.5;
+        }
+
+        .pairLink {
+          margin-top: 18px;
+          background: none;
+          border: none;
+          color: var(--clock-fg-70);
+          font-size: 13px;
+          text-decoration: underline;
+          cursor: pointer;
         }
 
         .confirm {
