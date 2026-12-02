@@ -1,0 +1,175 @@
+// tools/check-site-sections.ts
+//
+// Run:  npx tsx --tsconfig tsconfig.json tools/check-site-sections.ts
+// Fails (exit 1) if the landing-page section registry drifted from SHOW_KEYS, or if the announcement bar, the
+// SEO fields or the sanitiser misbehave. No database, no network.
+
+import assert from "node:assert/strict"
+import fs from "node:fs"
+
+import { announcementKey, announcementState, todayIn } from "../lib/site/announcement"
+import { BLOCKS, BLOCK_IDS, isDefaultLayout, navOrderOf, resolveOrder, titleOf } from "../lib/site/layout"
+import { SECTION_REGISTRY, registryProblems, sectionsFor, supports } from "../lib/site/sections"
+import { resolveSeo } from "../lib/site/seo"
+import { SHOW_KEYS, TEMPLATES, contentImages, defaultContent, sanitizeContent } from "../lib/site/types"
+
+let failed = 0
+function check(name: string, fn: () => void) {
+  try {
+    fn()
+    console.log(`ok   ${name}`)
+  } catch (e) {
+    failed++
+    console.log(`FAIL ${name}\n     ${(e as Error).message}`)
+  }
+}
+
+const ids = TEMPLATES.map((t) => t.id)
+
+check("registry matches SHOW_KEYS", () => assert.deepEqual(registryProblems(), []))
+check("every template offers the shared sections", () => {
+  for (const t of ids) for (const k of ["announcement", "offer", "highlights", "team", "testimonials", "faqs", "map", "social", "openNow"] as const) assert.ok(supports(t, k), `${t} / ${k}`)
+})
+check("template-specific sections stay specific", () => {
+  assert.ok(supports("events", "ticketsLeft") && !supports("orders", "ticketsLeft"))
+  assert.ok(supports("shisha", "builder") && !supports("booking", "builder"))
+  assert.ok(supports("booking", "queueStatus") && !supports("events", "queueStatus"))
+})
+check("basic switches per template match what the panel showed before", () => {
+  const keys = (t: (typeof ids)[number]) => sectionsFor(t, "basic").map((d) => d.key).join(",")
+  assert.equal(keys("shisha"), "menu,areas,hours,gallery,contact")
+  assert.equal(keys("orders"), "menu,areas,hours,gallery,contact")
+  assert.equal(keys("booking"), "services,hours,gallery,contact")
+  assert.equal(keys("events"), "events,packages,hours,gallery,contact")
+  assert.equal(sectionsFor("orders", "basic")[1].text, "Delivery areas and fees")
+  assert.equal(sectionsFor("shisha", "basic")[1].text, "Where to sit (your areas)")
+})
+check("registry has one row per key", () => assert.equal(SECTION_REGISTRY.length, SHOW_KEYS.length))
+
+check("old pages stay as they were (new switches OFF)", () => {
+  for (const t of ids) {
+    const c = sanitizeContent({ headline: "Hi", show: { menu: true } }, "Shop", t)
+    assert.equal(c.show.announcement, false)
+    assert.equal(c.announcement.text, "")
+    assert.equal(c.seo.hideFromSearch, false)
+  }
+})
+check("announcement is cleaned", () => {
+  const c = sanitizeContent({ announcement: { text: "  Closed Monday  ", tone: "evil", startsOn: "2026-02-30", endsOn: "2026-12-31", linkLabel: "<b>More</b>", linkUrl: "javascript:alert(1)", dismissible: "yes" } }, "S", "booking")
+  assert.equal(c.announcement.text, "Closed Monday")
+  assert.equal(c.announcement.tone, "info")
+  assert.equal(c.announcement.startsOn, "")      // 30 Feb is not a date
+  assert.equal(c.announcement.endsOn, "2026-12-31")
+  assert.equal(c.announcement.linkUrl, "")
+  assert.ok(!c.announcement.linkLabel.includes("<"))
+  assert.equal(c.announcement.dismissible, true)  // junk falls back to the default
+})
+check("announcement dates: inclusive, shop's own time zone", () => {
+  const a = { ...defaultContent("S").announcement, text: "x", startsOn: "2026-12-05", endsOn: "2026-12-07" }
+  const tz = "Africa/Johannesburg"
+  assert.equal(announcementState(a, tz, new Date("2026-12-04T21:59:00Z")), "scheduled") // 23:59 on the 4th SAST
+  assert.equal(announcementState(a, tz, new Date("2026-12-04T22:00:00Z")), "live")      // 00:00 on the 5th SAST
+  assert.equal(announcementState(a, tz, new Date("2026-12-07T21:59:00Z")), "live")      // last day, 23:59
+  assert.equal(announcementState(a, tz, new Date("2026-12-07T22:00:00Z")), "ended")
+  assert.equal(announcementState({ ...a, text: "" }, tz), "empty")
+  assert.equal(announcementState({ ...a, startsOn: "", endsOn: "" }, tz), "live")
+  assert.equal(todayIn("Not/AZone", new Date("2026-12-02T10:00:00Z")), "2026-12-02") // bad zone name does not throw
+})
+check("a new message shows again for people who closed the old one", () => {
+  const a = { ...defaultContent("S").announcement, text: "one" }
+  assert.notEqual(announcementKey(a), announcementKey({ ...a, text: "two" }))
+  assert.equal(announcementKey(a), announcementKey({ ...a }))
+})
+check("SEO is cleaned and falls back to the page's own words", () => {
+  const c = sanitizeContent({ headline: "Welcome to Glow", subheadline: "Hair and nails", seo: { title: "x".repeat(200), description: "d".repeat(500), imageUrl: "http://nope", hideFromSearch: "true" } }, "Glow", "booking")
+  assert.equal(c.seo.title.length, 60)
+  assert.equal(c.seo.description.length, 160)
+  assert.equal(c.seo.imageUrl, "")
+  assert.equal(c.seo.hideFromSearch, false)       // only a real boolean true counts
+  const blank = sanitizeContent({ headline: "Welcome to Glow", subheadline: "Hair and nails" }, "Glow", "booking")
+  assert.deepEqual(resolveSeo(blank, "Glow"), { title: "Welcome to Glow", description: "Hair and nails" })
+  assert.equal(resolveSeo(sanitizeContent({ headline: "Fresh bread", subheadline: "Daily" }, "Mama's", "orders"), "Mama's").title, "Mama's: Fresh bread")
+  assert.equal(resolveSeo(sanitizeContent({ seo: { title: "Best hair in Cape Town" } }, "Glow", "booking"), "Glow").title, "Best hair in Cape Town")
+})
+check("share picture counts as an in-use image (so cleanup keeps it)", () => {
+  const c = sanitizeContent({ seo: { imageUrl: "https://x.supabase.co/storage/v1/object/public/site/a.jpg" } }, "S", "orders")
+  assert.ok(contentImages(c).includes("https://x.supabase.co/storage/v1/object/public/site/a.jpg"))
+})
+
+check("layout: every section of every template is wired into that template's file", () => {
+  const files = { booking: "BookingTemplate", shisha: "ShishaTemplate", events: "EventsTemplate", orders: "OrdersTemplate" } as const
+  for (const t of ids) {
+    const src = fs.readFileSync(`${process.cwd()}/components/site/${files[t]}.tsx`, "utf8")
+    for (const b of BLOCKS[t]) {
+      if (b.id.startsWith("custom")) assert.ok(src.includes(`slot={${b.id.slice(-1)}}`), `${t}: no <CustomSection slot={${b.id.slice(-1)}}> for "${b.id}"`)
+      else assert.ok(src.includes(`title("${b.id}")`), `${t}: no heading wired for "${b.id}" (use title("${b.id}"))`)
+      assert.ok(new RegExp(`\\n    ${b.id}: \\(`).test(src), `${t}: block "${b.id}" is missing from the blocks list`)
+    }
+  }
+})
+check("layout: section switches named in the layout exist and belong to that template", () => {
+  for (const t of ids) for (const b of BLOCKS[t]) for (const k of b.showKeys ?? []) {
+    assert.ok((SHOW_KEYS as readonly string[]).includes(k), `${t}/${b.id}: unknown switch "${k}"`)
+    assert.ok(supports(t, k), `${t}/${b.id}: switch "${k}" is not offered on ${t}`)
+  }
+})
+check("layout: default order has no repeats and only known ids", () => {
+  for (const t of ids) {
+    const own = BLOCKS[t].map((b) => b.id)
+    assert.equal(new Set(own).size, own.length)
+    for (const id of own) assert.ok((BLOCK_IDS as readonly string[]).includes(id))
+  }
+})
+check("layout: blank layout = template default; junk is cleaned; titles capped", () => {
+  for (const t of ids) {
+    const c = sanitizeContent({}, "S", t)
+    assert.deepEqual(c.layout, { order: [], titles: {} })
+    assert.ok(isDefaultLayout(t, c.layout))
+    assert.deepEqual(resolveOrder(t, c.layout.order), BLOCKS[t].map((b) => b.id))
+  }
+  const j = sanitizeContent({ layout: { order: ["team", "team", "nope", 3, "faq"], titles: { team: "  Our crew  ", faq: "", visit: "v".repeat(300), bogus: "x" } } }, "S", "events")
+  assert.deepEqual(j.layout.order, ["team", "faq"])
+  assert.deepEqual(Object.keys(j.layout.titles).sort(), ["team", "visit"])
+  assert.equal(j.layout.titles.team, "Our crew")
+  assert.equal(j.layout.titles.visit?.length, 60)
+  assert.equal(titleOf("events", j.layout, "team"), "Our crew")
+  assert.equal(titleOf("events", j.layout, "faq"), "Questions, answered")
+  assert.ok(!isDefaultLayout("events", j.layout))
+})
+check("layout: nav keeps its original order until the owner moves a section", () => {
+  assert.deepEqual(navOrderOf("shisha", { order: [], titles: {} }).slice(0, 3), ["menu", "mixes", "areas"])
+  const moved = sanitizeContent({ layout: { order: ["faq"] } }, "S", "shisha").layout
+  assert.equal(navOrderOf("shisha", moved)[0], "faq")
+})
+
+check("custom sections: cleaned, capped at 3, slots kept", () => {
+  const raw = (extra: object) => ({ title: "T", text: "x", ...extra })
+  const c = sanitizeContent({ customSections: [
+    raw({ slot: 2, title: "Two", imageUrl: "http://nope", buttonLabel: "<b>Go</b>", buttonUrl: "javascript:alert(1)", imagePosition: "sideways" }),
+    raw({ slot: 2, title: "Also two" }),            // taken: moves to the first free slot
+    raw({ slot: 9, title: "Out of range" }),        // invalid: first free slot
+    raw({ title: "Fourth" }),                       // more than 3: dropped
+    "junk", null,
+  ] }, "S", "orders")
+  assert.deepEqual(c.customSections.map((x) => x.slot), [1, 2, 3])
+  assert.equal(c.customSections.find((x) => x.title === "Two")?.slot, 2)
+  const two = c.customSections.find((x) => x.slot === 2)!
+  assert.equal(two.imageUrl, "")
+  assert.equal(two.buttonUrl, "")
+  assert.ok(!two.buttonLabel.includes("<"))
+  assert.equal(two.imagePosition, "right")
+  assert.equal(two.visible, true)
+  assert.equal(c.customSections.length, 3)
+  // blank sections are kept (the owner may be mid-edit), and old pages have none
+  assert.equal(sanitizeContent({ customSections: [{ slot: 1 }] }, "S", "booking").customSections.length, 1)
+  assert.deepEqual(sanitizeContent({}, "S", "booking").customSections, [])
+  assert.equal(sanitizeContent({ customSections: "nope" }, "S", "booking").customSections.length, 0)
+  // the picture counts as in use, so photo cleanup keeps it
+  const img = "https://x.supabase.co/storage/v1/object/public/site/c.jpg"
+  assert.ok(contentImages(sanitizeContent({ customSections: [{ slot: 1, imageUrl: img }] }, "S", "events")).includes(img))
+  // a stray custom title in the layout is ignored (a custom section's title is its own field)
+  assert.deepEqual(sanitizeContent({ layout: { titles: { custom1: "x", team: "y" } } }, "S", "events").layout.titles, { team: "y" })
+})
+
+console.log(failed ? `\n${failed} check(s) failed` : "\nall checks passed")
+process.exit(failed ? 1 : 0)
