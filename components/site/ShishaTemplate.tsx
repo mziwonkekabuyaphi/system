@@ -6,21 +6,27 @@
 //
 // Like the Booking & Queue page, the owner picks a look (theme) and switches optional sections on. Every
 // optional section is OFF until switched on, so pages published before these existed look exactly as before,
-// and a section left empty doesn't render. Reused from booking-sections.tsx: offer bar, why-us, team,
+// and a section left empty doesn't render. Reused from shared-sections.tsx: offer bar, why-us, team,
 // reviews, FAQ, map, social. Shisha-only: signature mixes, happy hour, first-timer guide, 18+ notice,
 // flavour search/filters, tap-to-build hookah and the reserve-a-table form (ShishaInteractive.tsx).
 
 import { Fraunces, Inter } from "next/font/google"
+import { Fragment, type ReactNode } from "react"
 
 import type { PublishedSite } from "@/lib/site/load-site"
 import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
-import { Faqs, Highlights, MapEmbed, OfferBar, PALETTES, SocialLinks, Team, Testimonials } from "./booking-sections"
+import { CustomSection, Faqs, Highlights, MapEmbed, OfferBar, SiteAnnouncement, PALETTES, SocialLinks, Team, Testimonials } from "./shared-sections"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
+import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
+import { LiveStatus } from "./LiveStatus"
 import { FlavourMenu, HappyHour, ReserveForm } from "./ShishaInteractive"
 
 const display = Fraunces({ subsets: ["latin"], display: "swap" })
 const body = Inter({ subsets: ["latin"], display: "swap" })
+
+/** The hero is always a dark photo card, whatever look the owner picked, so its "Open now" pill uses the dark colours. */
+const HERO_PILLS = PALETTES.smoke
 
 export function ShishaTemplate({ site, preview = false }: { site: PublishedSite; preview?: boolean }) {
   const { content: c, accent } = site
@@ -57,71 +63,32 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
     { t: "Sit back and relax", d: "We keep an eye on your coals and refresh them when needed." },
   ]
 
-  return (
-    <div className={`${body.className} relative min-h-screen overflow-x-hidden scroll-smooth`} style={{ background: p.bg, color: p.ink }}>
-      <OfferBar c={c} accent={accent} />
-      {c.show.ageNotice && (
-        <div className="px-4 py-2 text-center text-xs font-semibold tracking-wide" style={{ background: p.soft, color: p.muted }} role="note">
-          18+ only · Please bring valid ID. We can&apos;t serve anyone under 18.
-        </div>
-      )}
+  // Section order and headings come from the owner's layout (lib/site/layout.ts); a blank layout = the order below.
+  const blockOrder = resolveOrder("shisha", c.layout.order)
+  const navOrder = navOrderOf("shisha", c.layout)
+  const title = (id: BlockId) => titleOf("shisha", c.layout, id)
 
-      {/* soft glow behind the hero, tinted with the shop's colour (dark looks only) */}
-      {dark && <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] opacity-30" style={{ background: `radial-gradient(60% 60% at 50% 0%, ${accent}, transparent)` }} aria-hidden />}
+  const navLinks: Partial<Record<BlockId, ReactNode>> = {
+    menu: showMenu && <a href="#menu">Menu</a>,
+    mixes: showMixes && <a href="#mixes">Mixes</a>,
+    areas: showAreas && <a href="#areas">Seating</a>,
+    reserve: showReserve && <a href="#reserve">Reserve</a>,
+    reviews: showReviews && <a href="#reviews">Reviews</a>,
+    visit: showVisit && <a href="#visit">Visit</a>,
+  }
 
-      <div className="relative mx-auto max-w-4xl px-5 pb-28 sm:pb-16">
-        <nav className="flex items-center justify-between py-5">
-          <span className={`${display.className} flex items-center gap-3 text-xl font-semibold`}>
-            <SiteLogo site={site} />
-            {site.name}
-          </span>
-          <span className="hidden items-center gap-6 text-sm sm:flex" style={{ color: p.muted }}>
-            {showMenu && <a href="#menu">Menu</a>}
-            {showMixes && <a href="#mixes">Mixes</a>}
-            {showAreas && <a href="#areas">Seating</a>}
-            {showReserve && <a href="#reserve">Reserve</a>}
-            {showReviews && <a href="#reviews">Reviews</a>}
-            {showVisit && <a href="#visit">Visit</a>}
-            {wa && (
-              <a href={wa} className="rounded-full px-4 py-2 font-semibold" style={{ background: accent, color: on }}>
-                {label.nav}
-              </a>
-            )}
-          </span>
-        </nav>
-
-        <header className="relative mt-2 flex min-h-[340px] items-end overflow-hidden rounded-3xl border bg-[#1D1713] p-6 text-[#F5EDE3] sm:min-h-[460px] sm:p-10" style={{ borderColor: p.line }}>
-          <HeroPhoto url={c.heroImageUrl} alt={site.name} />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/5" aria-hidden />
-          <div className="relative max-w-2xl">
-            <p className={kicker} style={{ color: accent }}>Shisha lounge</p>
-            <h1 className={`${display.className} text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl`}>{c.headline}</h1>
-            {c.subheadline && <p className="mt-4 max-w-xl text-base text-[#E8DCCB] sm:text-lg">{c.subheadline}</p>}
-            <div className="mt-6 flex flex-wrap gap-3">
-              {wa && (
-                <a href={wa} className="inline-block rounded-xl px-6 py-3.5 text-base font-bold" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
-                  {label.main}
-                </a>
-              )}
-              {showReserve && (
-                <a href="#reserve" className="inline-block rounded-xl border-2 border-white/70 px-6 py-3.5 text-base font-bold text-white">
-                  {label.reserve}
-                </a>
-              )}
-            </div>
-          </div>
-        </header>
-
-        {showHappy && <HappyHour hh={c.happyHour} timezone={site.timezone} p={p} accent={accent} on={on} display={display.className} />}
-
-        {c.about && <p className="mt-10 max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
-
-        <Highlights c={c} p={p} display={display.className} kicker="Why people love us" heading="The lounge, done right" />
-
+  const blocks: Partial<Record<BlockId, ReactNode>> = {
+    why: (
+      <>
+        <Highlights c={c} p={p} display={display.className} kicker="Why people love us" heading={title("why")} />
+      </>
+    ),
+    mixes: (
+      <>
         {showMixes && (
           <section className="mt-14 scroll-mt-6" id="mixes" aria-labelledby="mixes-h">
             <p className={kicker} style={{ color: accent }}>Our signatures</p>
-            <h2 id="mixes-h" className={h2}>Signature mixes</h2>
+            <h2 id="mixes-h" className={h2}>{title("mixes")}</h2>
             <ul className={`grid gap-4 ${c.mixes.length === 1 ? "" : "sm:grid-cols-2"}`}>
               {c.mixes.map((m, i) => {
                 const order = waLink(c.whatsappNumber, `Hi, I'd like the ${m.name} mix${m.blend ? ` (${m.blend})` : ""}.`)
@@ -146,11 +113,14 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
             </ul>
           </section>
         )}
-
+      </>
+    ),
+    first: (
+      <>
         {c.show.firstTimer && (
           <section className="mt-14" aria-labelledby="first-h">
             <p className={kicker} style={{ color: accent }}>New to shisha?</p>
-            <h2 id="first-h" className={h2}>Your first visit</h2>
+            <h2 id="first-h" className={h2}>{title("first")}</h2>
             <ol className="grid gap-4 sm:grid-cols-2">
               {steps.map((s, i) => (
                 <li key={i} className={`${card} flex gap-4`} style={cardStyle}>
@@ -164,10 +134,13 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
             </ol>
           </section>
         )}
-
+      </>
+    ),
+    menu: (
+      <>
         {showMenu && (
           <section className="mt-14 scroll-mt-6" id="menu" aria-labelledby="menu-h">
-            <h2 id="menu-h" className={h2}>The menu</h2>
+            <h2 id="menu-h" className={h2}>{title("menu")}</h2>
             {c.show.flavourFilter || c.show.builder ? (
               <FlavourMenu items={menuItems} p={p} accent={accent} on={on} waNumber={c.whatsappNumber} shopName={site.name} filter={c.show.flavourFilter} builder={c.show.builder} sendLabel={label.send} />
             ) : (
@@ -182,10 +155,13 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
             )}
           </section>
         )}
-
+      </>
+    ),
+    areas: (
+      <>
         {showAreas && (
           <section className="mt-14 scroll-mt-6" id="areas" aria-labelledby="areas-h">
-            <h2 id="areas-h" className={h2}>Where to sit</h2>
+            <h2 id="areas-h" className={h2}>{title("areas")}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {site.areas.map((a) => (
                 <div key={a.id} className={`${card} text-center font-medium`} style={cardStyle}>{a.name}</div>
@@ -193,12 +169,18 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
             </div>
           </section>
         )}
-
-        <Team c={c} p={p} accent={accent} display={display.className} kicker="Behind the coals" heading="Meet the hookah crew" />
-
+      </>
+    ),
+    team: (
+      <>
+        <Team c={c} p={p} accent={accent} display={display.className} kicker="Behind the coals" heading={title("team")} />
+      </>
+    ),
+    gallery: (
+      <>
         {showGallery && (
           <section className="mt-14" aria-labelledby="vibe">
-            <h2 id="vibe" className={h2}>The vibe</h2>
+            <h2 id="vibe" className={h2}>{title("gallery")}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {c.gallery.map((u) => (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -207,21 +189,49 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
             </div>
           </section>
         )}
-
+      </>
+    ),
+    reserve: (
+      <>
         {showReserve && (
           <section className="mt-14 scroll-mt-6" id="reserve" aria-labelledby="reserve-h">
             <p className={kicker} style={{ color: accent }}>Bring the crew</p>
-            <h2 id="reserve-h" className={h2}>Reserve a table</h2>
+            <h2 id="reserve-h" className={h2}>{title("reserve")}</h2>
             <ReserveForm waNumber={c.whatsappNumber} shopName={site.name} areas={site.areas.map((a) => a.name)} p={p} accent={accent} on={on} dark={dark} submitLabel={label.reserveSend} />
           </section>
         )}
-
-        <Testimonials c={c} p={p} accent={accent} display={display.className} kicker="Kind words" heading="What our regulars say" />
-        <Faqs c={c} p={p} display={display.className} />
-
+      </>
+    ),
+    reviews: (
+      <>
+        <Testimonials c={c} p={p} accent={accent} display={display.className} kicker="Kind words" heading={title("reviews")} />
+      </>
+    ),
+    faq: (
+      <>
+        <Faqs c={c} p={p} display={display.className} heading={title("faq")} />
+      </>
+    ),
+    custom1: (
+      <>
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={1} />
+      </>
+    ),
+    custom2: (
+      <>
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={2} />
+      </>
+    ),
+    custom3: (
+      <>
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={3} />
+      </>
+    ),
+    visit: (
+      <>
         {showVisit && (
           <section className="mt-14 grid scroll-mt-6 gap-4 sm:grid-cols-2" id="visit" aria-labelledby="visit-h">
-            <h2 id="visit-h" className={`${h2} mb-1 sm:col-span-2`}>Visit us</h2>
+            <h2 id="visit-h" className={`${h2} mb-1 sm:col-span-2`}>{title("visit")}</h2>
             {showHours && (
               <div className={card} style={cardStyle}>
                 <p className={kicker} style={{ color: accent }}>Opening hours</p>
@@ -252,6 +262,69 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
             <MapEmbed c={c} name={site.name} p={p} />
           </section>
         )}
+      </>
+    ),
+  }
+
+  return (
+    <div className={`${body.className} relative min-h-screen overflow-x-hidden scroll-smooth`} style={{ background: p.bg, color: p.ink }}>
+      <SiteAnnouncement site={site} preview={preview} />
+      <OfferBar c={c} accent={accent} />
+      {c.show.ageNotice && (
+        <div className="px-4 py-2 text-center text-xs font-semibold tracking-wide" style={{ background: p.soft, color: p.muted }} role="note">
+          18+ only · Please bring valid ID. We can&apos;t serve anyone under 18.
+        </div>
+      )}
+
+      {/* soft glow behind the hero, tinted with the shop's colour (dark looks only) */}
+      {dark && <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] opacity-30" style={{ background: `radial-gradient(60% 60% at 50% 0%, ${accent}, transparent)` }} aria-hidden />}
+
+      <div className="relative mx-auto max-w-4xl px-5 pb-28 sm:pb-16">
+        <nav className="flex items-center justify-between py-5">
+          <span className={`${display.className} flex items-center gap-3 text-xl font-semibold`}>
+            <SiteLogo site={site} />
+            {site.name}
+          </span>
+          <span className="hidden items-center gap-6 text-sm sm:flex" style={{ color: p.muted }}>
+            {navOrder.map((id) => <Fragment key={id}>{navLinks[id]}</Fragment>)}
+            {wa && (
+              <a href={wa} className="rounded-full px-4 py-2 font-semibold" style={{ background: accent, color: on }}>
+                {label.nav}
+              </a>
+            )}
+          </span>
+        </nav>
+
+        <header className="relative mt-2 flex min-h-[340px] items-end overflow-hidden rounded-3xl border bg-[#1D1713] p-6 text-[#F5EDE3] sm:min-h-[460px] sm:p-10" style={{ borderColor: p.line }}>
+          <HeroPhoto url={c.heroImageUrl} alt={site.name} />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/5" aria-hidden />
+          <div className="relative max-w-2xl">
+            <LiveStatus slug={site.slug} p={HERO_PILLS} showOpen={c.show.openNow && !preview} showQueue={false} />
+            <p className={kicker} style={{ color: accent }}>Shisha lounge</p>
+            <h1 className={`${display.className} text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl`}>{c.headline}</h1>
+            {c.subheadline && <p className="mt-4 max-w-xl text-base text-[#E8DCCB] sm:text-lg">{c.subheadline}</p>}
+            <div className="mt-6 flex flex-wrap gap-3">
+              {wa && (
+                <a href={wa} className="inline-block rounded-xl px-6 py-3.5 text-base font-bold" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
+                  {label.main}
+                </a>
+              )}
+              {showReserve && (
+                <a href="#reserve" className="inline-block rounded-xl border-2 border-white/70 px-6 py-3.5 text-base font-bold text-white">
+                  {label.reserve}
+                </a>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {showHappy && <HappyHour hh={c.happyHour} timezone={site.timezone} p={p} accent={accent} on={on} display={display.className} />}
+
+        {c.about && <p className="mt-10 max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
+
+        {blockOrder.map((id) => (
+          <Fragment key={id}>{blocks[id]}</Fragment>
+        ))}
 
         <SocialLinks c={c} p={p} />
         <div style={{ color: p.muted }}><SiteFooter site={site} /></div>

@@ -9,14 +9,14 @@ import type { PublishedSite } from "@/lib/site/load-site"
 export function SiteJsonLd({ site }: { site: PublishedSite }) {
   const { content: c } = site
   const url = site.canonicalHost ? `https://${site.canonicalHost}/` : undefined
-  const image = c.heroImageUrl || site.logoUrl || undefined
+  const image = c.seo.imageUrl || c.heroImageUrl || site.logoUrl || undefined
   const address = c.address ? { "@type": "PostalAddress", streetAddress: c.address } : undefined
 
   const business = {
     "@context": "https://schema.org",
     "@type": site.template === "events" ? "EventVenue" : "LocalBusiness",
     name: site.name,
-    description: c.subheadline || c.headline,
+    description: c.seo.description || c.subheadline || c.headline,
     url,
     image,
     address,

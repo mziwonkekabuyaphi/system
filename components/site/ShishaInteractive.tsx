@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from "react"
 import type { SiteHappyHour } from "@/lib/site/types"
 import { MOODS, moodsFor } from "@/lib/site/flavours"
 import { localClock } from "@/lib/site/open-now"
-import type { Palette } from "./booking-sections"
+import type { Palette } from "./shared-sections"
 import { WHATSAPP_GREEN, WHATSAPP_INK } from "./parts"
 
 const MAX_PICKS = 4

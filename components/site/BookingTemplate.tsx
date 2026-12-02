@@ -6,16 +6,18 @@
 // There is deliberately no "people waiting" badge: the page is cached for minutes, and a stale count
 // would mislead walk-ins.
 //
-// The owner chooses a look (theme) and which optional sections to show (booking-sections.tsx). Every
+// The owner chooses a look (theme) and which optional sections to show (shared-sections.tsx). Every
 // optional section is off until switched on, and hides itself when it has nothing to show.
 
 import { DM_Sans, Playfair_Display } from "next/font/google"
+import { Fragment, type ReactNode } from "react"
 
 import type { PublishedSite } from "@/lib/site/load-site"
 import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
-import { Faqs, Highlights, HowItWorks, MapEmbed, OfferBar, PALETTES, SocialLinks, Team, Testimonials } from "./booking-sections"
+import { CustomSection, Faqs, Highlights, HowItWorks, MapEmbed, OfferBar, SiteAnnouncement, PALETTES, SocialLinks, Team, Testimonials } from "./shared-sections"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
+import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { LiveStatus } from "./LiveStatus"
 import { WebLink } from "./WebLink"
 
@@ -49,8 +51,159 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
   const h2 = `${display} mb-5 text-3xl font-semibold tracking-tight sm:text-4xl`
   const kicker = "mb-2 text-xs font-semibold uppercase tracking-[0.2em]"
 
+  // Section order and headings come from the owner's layout (lib/site/layout.ts); a blank layout = the order below.
+  const blockOrder = resolveOrder("booking", c.layout.order)
+  const navOrder = navOrderOf("booking", c.layout)
+  const title = (id: BlockId) => titleOf("booking", c.layout, id)
+
+  const navLinks: Partial<Record<BlockId, ReactNode>> = {
+    services: showServices && <a href="#services">Services</a>,
+    team: showTeam && <a href="#team">Team</a>,
+    reviews: showReviews && <a href="#reviews">Reviews</a>,
+    faq: showFaqs && <a href="#faq">FAQ</a>,
+    visit: showVisit && <a href="#visit">Visit</a>,
+  }
+
+  const blocks: Partial<Record<BlockId, ReactNode>> = {
+    why: (
+      <>
+        <Highlights c={c} p={p} display={display} heading={title("why")} />
+      </>
+    ),
+    how: (
+      <>
+        <HowItWorks c={c} p={p} accent={accent} display={display} canBook={site.canBook} canQueue={site.canQueue} heading={title("how")} />
+      </>
+    ),
+    services: (
+      <>
+        {showServices && (
+          <section className="mt-14 scroll-mt-6" id="services" aria-labelledby="services-h">
+            <h2 id="services-h" className={h2}>{title("services")}</h2>
+            <ul className="overflow-hidden rounded-2xl border" style={cardStyle}>
+              {site.services.map((s) => (
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t px-6 py-4 text-lg first:border-0" style={{ borderColor: p.soft }}>
+                  <span className="min-w-0 flex-1">
+                    {s.name}
+                    {s.durationMinutes > 0 && <span className="ml-2 text-sm" style={{ color: p.muted }}>{s.durationMinutes} min</span>}
+                  </span>
+                  <b className="shrink-0">{money(s.price, site.currency)}</b>
+                  {showServiceButtons && (
+                    <span className="flex w-full gap-2 sm:w-auto">
+                      {site.canBook && (
+                        <WebLink slug={site.slug} query={`service=${encodeURIComponent(s.id)}&mode=booking`} className="flex-1 rounded-full px-4 py-2 text-center text-sm font-bold sm:flex-none" style={{ background: accent, color: on }}>
+                          {label.serviceBook}<span className="sr-only"> {s.name}</span>
+                        </WebLink>
+                      )}
+                      {site.canQueue && (
+                        <WebLink slug={site.slug} query={`service=${encodeURIComponent(s.id)}&mode=queue`} className="flex-1 rounded-full border-2 px-4 py-1.5 text-center text-sm font-bold sm:flex-none" style={{ borderColor: accent, color: p.ink }}>
+                          {label.serviceQueue}<span className="sr-only"> for {s.name}</span>
+                        </WebLink>
+                      )}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </>
+    ),
+    team: (
+      <>
+        <Team c={c} p={p} accent={accent} display={display} heading={title("team")} />
+      </>
+    ),
+    gallery: (
+      <>
+        {showGallery && (
+          <section className="mt-14" aria-labelledby="gallery">
+            <h2 id="gallery" className={h2}>{title("gallery")}</h2>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {c.gallery.map((u) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={u} src={u} alt="" loading="lazy" className="h-36 w-full rounded-xl object-cover sm:h-44" />
+              ))}
+            </div>
+          </section>
+        )}
+      </>
+    ),
+    reviews: (
+      <>
+        <Testimonials c={c} p={p} accent={accent} display={display} heading={title("reviews")} />
+      </>
+    ),
+    faq: (
+      <>
+        <Faqs c={c} p={p} display={display} heading={title("faq")} />
+      </>
+    ),
+    custom1: (
+      <>
+        <CustomSection c={c} p={p} accent={accent} display={display} slot={1} />
+      </>
+    ),
+    custom2: (
+      <>
+        <CustomSection c={c} p={p} accent={accent} display={display} slot={2} />
+      </>
+    ),
+    custom3: (
+      <>
+        <CustomSection c={c} p={p} accent={accent} display={display} slot={3} />
+      </>
+    ),
+    visit: (
+      <>
+        {showVisit && (
+          <section className="mt-14 grid scroll-mt-6 gap-5 sm:grid-cols-2" id="visit" aria-labelledby="visit-h">
+            <h2 id="visit-h" className={`${h2} mb-0 sm:col-span-2`}>{title("visit")}</h2>
+            {showHours && (
+              <div className={card} style={cardStyle}>
+                <p className={kicker} style={{ color: p.kicker }}>Opening hours</p>
+                {site.businessHours.map((h, i) => (
+                  <div key={i} className="flex justify-between gap-4 py-2 text-[15px]" style={{ color: p.muted }}>
+                    <span>{h.label}</span>
+                    <b style={{ color: p.ink }}>{h.value}</b>
+                  </div>
+                ))}
+              </div>
+            )}
+            {showContact && (
+              <div className={card} style={cardStyle}>
+                {c.address && (
+                  <>
+                    <p className={kicker} style={{ color: p.kicker }}>Address</p>
+                    <p className="text-[15px] leading-relaxed">{c.address}</p>
+                    <a className="mt-2 inline-block text-sm underline underline-offset-4" href={mapsHref(site.name, c.address)}>Open in Maps</a>
+                  </>
+                )}
+                {wa && <a href={wa} className={`${btn} mt-5 !block text-center`} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>{label.contact}</a>}
+              </div>
+            )}
+            <MapEmbed c={c} name={site.name} p={p} />
+          </section>
+        )}
+      </>
+    ),
+    cta: (
+      <>
+        {canAct && (
+          <section className="mt-14 rounded-3xl p-10 text-center" style={{ background: p.band, color: p.onBand, border: c.theme === "dark" ? `1px solid ${p.line}` : undefined }}>
+            <h2 className={`${display} mb-5 text-3xl font-semibold`}>{title("cta")}</h2>
+            <WebLink slug={site.slug} className={btn} style={{ background: accent, color: on }}>
+              {primaryLabel}
+            </WebLink>
+          </section>
+        )}
+      </>
+    ),
+  }
+
   return (
     <div className={`${body.className} relative min-h-screen overflow-x-hidden scroll-smooth`} style={{ background: p.bg, color: p.ink }}>
+      <SiteAnnouncement site={site} preview={preview} />
       <OfferBar c={c} accent={accent} />
       <div className="mx-auto max-w-4xl px-5 pb-28 sm:pb-16">
         <nav className="flex items-center justify-between py-5">
@@ -59,11 +212,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
             {site.name}
           </span>
           <span className="hidden items-center gap-6 text-sm sm:flex" style={{ color: p.muted }}>
-            {showServices && <a href="#services">Services</a>}
-            {showTeam && <a href="#team">Team</a>}
-            {showReviews && <a href="#reviews">Reviews</a>}
-            {showFaqs && <a href="#faq">FAQ</a>}
-            {showVisit && <a href="#visit">Visit</a>}
+            {navOrder.map((id) => <Fragment key={id}>{navLinks[id]}</Fragment>)}
             {canAct && (
               <WebLink slug={site.slug} className="rounded-full px-4 py-2 font-semibold" style={{ background: accent, color: on }}>
                 {primaryLabel}
@@ -104,95 +253,9 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
 
         {c.about && <p className="max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
 
-        <Highlights c={c} p={p} display={display} />
-        <HowItWorks c={c} p={p} accent={accent} display={display} canBook={site.canBook} canQueue={site.canQueue} />
-
-        {showServices && (
-          <section className="mt-14 scroll-mt-6" id="services" aria-labelledby="services-h">
-            <h2 id="services-h" className={h2}>Services &amp; prices</h2>
-            <ul className="overflow-hidden rounded-2xl border" style={cardStyle}>
-              {site.services.map((s) => (
-                <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t px-6 py-4 text-lg first:border-0" style={{ borderColor: p.soft }}>
-                  <span className="min-w-0 flex-1">
-                    {s.name}
-                    {s.durationMinutes > 0 && <span className="ml-2 text-sm" style={{ color: p.muted }}>{s.durationMinutes} min</span>}
-                  </span>
-                  <b className="shrink-0">{money(s.price, site.currency)}</b>
-                  {showServiceButtons && (
-                    <span className="flex w-full gap-2 sm:w-auto">
-                      {site.canBook && (
-                        <WebLink slug={site.slug} query={`service=${encodeURIComponent(s.id)}&mode=booking`} className="flex-1 rounded-full px-4 py-2 text-center text-sm font-bold sm:flex-none" style={{ background: accent, color: on }}>
-                          {label.serviceBook}<span className="sr-only"> {s.name}</span>
-                        </WebLink>
-                      )}
-                      {site.canQueue && (
-                        <WebLink slug={site.slug} query={`service=${encodeURIComponent(s.id)}&mode=queue`} className="flex-1 rounded-full border-2 px-4 py-1.5 text-center text-sm font-bold sm:flex-none" style={{ borderColor: accent, color: p.ink }}>
-                          {label.serviceQueue}<span className="sr-only"> for {s.name}</span>
-                        </WebLink>
-                      )}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <Team c={c} p={p} accent={accent} display={display} />
-
-        {showGallery && (
-          <section className="mt-14" aria-labelledby="gallery">
-            <h2 id="gallery" className={h2}>Gallery</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {c.gallery.map((u) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={u} src={u} alt="" loading="lazy" className="h-36 w-full rounded-xl object-cover sm:h-44" />
-              ))}
-            </div>
-          </section>
-        )}
-
-        <Testimonials c={c} p={p} accent={accent} display={display} />
-        <Faqs c={c} p={p} display={display} />
-
-        {showVisit && (
-          <section className="mt-14 grid scroll-mt-6 gap-5 sm:grid-cols-2" id="visit" aria-labelledby="visit-h">
-            <h2 id="visit-h" className={`${h2} mb-0 sm:col-span-2`}>Visit us</h2>
-            {showHours && (
-              <div className={card} style={cardStyle}>
-                <p className={kicker} style={{ color: p.kicker }}>Opening hours</p>
-                {site.businessHours.map((h, i) => (
-                  <div key={i} className="flex justify-between gap-4 py-2 text-[15px]" style={{ color: p.muted }}>
-                    <span>{h.label}</span>
-                    <b style={{ color: p.ink }}>{h.value}</b>
-                  </div>
-                ))}
-              </div>
-            )}
-            {showContact && (
-              <div className={card} style={cardStyle}>
-                {c.address && (
-                  <>
-                    <p className={kicker} style={{ color: p.kicker }}>Address</p>
-                    <p className="text-[15px] leading-relaxed">{c.address}</p>
-                    <a className="mt-2 inline-block text-sm underline underline-offset-4" href={mapsHref(site.name, c.address)}>Open in Maps</a>
-                  </>
-                )}
-                {wa && <a href={wa} className={`${btn} mt-5 !block text-center`} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>{label.contact}</a>}
-              </div>
-            )}
-            <MapEmbed c={c} name={site.name} p={p} />
-          </section>
-        )}
-
-        {canAct && (
-          <section className="mt-14 rounded-3xl p-10 text-center" style={{ background: p.band, color: p.onBand, border: c.theme === "dark" ? `1px solid ${p.line}` : undefined }}>
-            <h2 className={`${display} mb-5 text-3xl font-semibold`}>Ready when you are</h2>
-            <WebLink slug={site.slug} className={btn} style={{ background: accent, color: on }}>
-              {primaryLabel}
-            </WebLink>
-          </section>
-        )}
+        {blockOrder.map((id) => (
+          <Fragment key={id}>{blocks[id]}</Fragment>
+        ))}
 
         <SocialLinks c={c} p={p} />
         <div style={{ color: p.muted }}><SiteFooter site={site} /></div>

@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react"
 
 import type { SiteStatusResponse } from "@/app/api/site/status/route"
-import type { Palette } from "./booking-sections"
+import type { Palette } from "./shared-sections"
 
 /**
  * "Open now" and "N waiting" pills for the Booking & Queue page. The page is cached, so this asks

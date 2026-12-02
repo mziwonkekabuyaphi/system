@@ -6,11 +6,15 @@
 // every "Order" button is a wa.me link with the item pre-filled. No cart, no checkout, nothing to keep in sync.
 
 import { Bricolage_Grotesque, Inter } from "next/font/google"
+import { Fragment, type ReactNode } from "react"
 
 import type { PublishedSite } from "@/lib/site/load-site"
 import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
+import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
+import { LiveStatus } from "./LiveStatus"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
+import { CustomSection, Faqs, Highlights, MapEmbed, ORDERS_PALETTE, OfferBar, SiteAnnouncement, SocialLinks, Team, Testimonials } from "./shared-sections"
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], display: "swap" })
 const body = Inter({ subsets: ["latin"], display: "swap" })
@@ -27,7 +31,13 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
   const showHours = c.show.hours && site.businessHours.length > 0
   const showContact = c.show.contact && Boolean(c.address)
   const showGallery = c.show.gallery && c.gallery.length > 0
-  const showFind = showHours || showContact || Boolean(info?.collectionInstructions)
+  const showMap = c.show.map && Boolean(c.address)
+  const showFind = showHours || showContact || showMap || Boolean(info?.collectionInstructions)
+  const showTeam = c.show.team && c.team.length > 0
+  const showReviews = c.show.testimonials && c.testimonials.length > 0
+  const answeredFaqs = c.faqs.filter((f) => f.q && f.a)
+  const showFaqs = c.show.faqs && answeredFaqs.length > 0
+  const p = ORDERS_PALETTE
 
   const ways: string[] = []
   if (info?.collection) ways.push(info.prepMinutes > 0 ? `Collection · ready in about ${info.prepMinutes} min` : "Collection")
@@ -38,53 +48,25 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
   const h2 = `${display.className} mb-5 text-3xl font-bold tracking-tight sm:text-4xl`
   const kicker = "mb-2 text-xs font-semibold uppercase tracking-[0.2em]"
 
-  return (
-    <div className={`${body.className} relative min-h-screen overflow-x-hidden bg-[#F7F8FA] text-[#16181D] scroll-smooth`}>
-      <div className="mx-auto max-w-3xl px-5 pb-28 sm:pb-16">
-        <nav className="flex items-center justify-between py-5">
-          <span className={`${display.className} flex items-center gap-3 text-xl font-bold`}>
-            <SiteLogo site={site} />
-            {site.name}
-          </span>
-          <span className="hidden items-center gap-6 text-sm text-[#444A55] sm:flex">
-            {showMenu && <a href="#menu" className="hover:text-black">Menu</a>}
-            {showAreas && <a href="#delivery" className="hover:text-black">Delivery</a>}
-            {showFind && <a href="#find" className="hover:text-black">Find us</a>}
-            {general && <a href={general} className="rounded-full px-4 py-2 font-semibold" style={{ background: accent, color: on }}>{label.nav}</a>}
-          </span>
-        </nav>
+  // Section order and headings come from the owner's layout (lib/site/layout.ts); a blank layout = the order below.
+  const blockOrder = resolveOrder("orders", c.layout.order)
+  const navOrder = navOrderOf("orders", c.layout)
+  const title = (id: BlockId) => titleOf("orders", c.layout, id)
 
-        <header className="relative overflow-hidden rounded-3xl bg-[#16181D] p-7 text-white sm:p-12">
-          <HeroPhoto url={c.heroImageUrl} alt={site.name} />
-          {c.heroImageUrl ? (
-            <div className="absolute inset-0 bg-black/60" aria-hidden />
-          ) : (
-            <div className="absolute inset-0 opacity-50" style={{ background: `radial-gradient(70% 90% at 100% 0%, ${accent}, transparent)` }} aria-hidden />
-          )}
-          <div className="relative">
-            <p className={kicker} style={{ color: c.heroImageUrl ? "#fff" : accent }}>Order online</p>
-            <h1 className={`${display.className} max-w-xl text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl`}>{c.headline}</h1>
-            {c.subheadline && <p className="mt-3 max-w-xl text-base text-[#E4E6EB] sm:text-lg">{c.subheadline}</p>}
-            {general && (
-              <a href={general} className="mt-6 inline-block rounded-xl px-6 py-3.5 text-base font-bold" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
-                {label.main}
-              </a>
-            )}
-            {ways.length > 0 && (
-              <ul className="mt-5 flex flex-wrap gap-2 text-sm">
-                {ways.map((w) => (
-                  <li key={w} className="rounded-full bg-white/15 px-3 py-1">{w}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </header>
+  const navLinks: Partial<Record<BlockId, ReactNode>> = {
+    menu: showMenu && <a href="#menu" className="hover:text-black">Menu</a>,
+    delivery: showAreas && <a href="#delivery" className="hover:text-black">Delivery</a>,
+    reviews: showReviews && <a href="#reviews" className="hover:text-black">Reviews</a>,
+    faq: showFaqs && <a href="#faq" className="hover:text-black">FAQ</a>,
+    visit: showFind && <a href="#find" className="hover:text-black">Find us</a>,
+  }
 
-        {c.about && <p className="mt-8 text-lg leading-relaxed text-[#444A55]">{c.about}</p>}
-
+  const blocks: Partial<Record<BlockId, ReactNode>> = {
+    menu: (
+      <>
         {showMenu && (
           <section className="mt-14 scroll-mt-6" id="menu" aria-labelledby="menu-h">
-            <h2 id="menu-h" className={h2}>Menu</h2>
+            <h2 id="menu-h" className={h2}>{title("menu")}</h2>
             {site.catalogue.length > 1 && (
               <nav aria-label="Categories" className="mb-6 flex flex-wrap gap-2">
                 {site.catalogue.map((g) => (
@@ -130,10 +112,13 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
             {info?.minOrder ? <p className="text-sm text-[#5C6370]">Minimum order {m(info.minOrder)}.</p> : null}
           </section>
         )}
-
+      </>
+    ),
+    delivery: (
+      <>
         {showAreas && (
           <section className="mt-14 scroll-mt-6" id="delivery" aria-labelledby="delivery-h">
-            <h2 id="delivery-h" className={h2}>Delivery areas</h2>
+            <h2 id="delivery-h" className={h2}>{title("delivery")}</h2>
             <div className={`${card} divide-y divide-[#EEF0F3]`}>
               {site.deliveryAreas.map((a) => (
                 <div key={a.id} className="flex justify-between gap-4 py-2.5 text-[15px] first:pt-0 last:pb-0">
@@ -147,10 +132,23 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
             </div>
           </section>
         )}
-
+      </>
+    ),
+    why: (
+      <>
+        <Highlights c={c} p={p} display={display.className} kicker="Why us" heading={title("why")} />
+      </>
+    ),
+    team: (
+      <>
+        <Team c={c} p={p} accent={accent} display={display.className} heading={title("team")} />
+      </>
+    ),
+    gallery: (
+      <>
         {showGallery && (
           <section className="mt-14" aria-labelledby="gallery">
-            <h2 id="gallery" className={h2}>Gallery</h2>
+            <h2 id="gallery" className={h2}>{title("gallery")}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {c.gallery.map((u) => (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -159,10 +157,38 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
             </div>
           </section>
         )}
-
+      </>
+    ),
+    reviews: (
+      <>
+        <Testimonials c={c} p={p} accent={accent} display={display.className} heading={title("reviews")} />
+      </>
+    ),
+    faq: (
+      <>
+        <Faqs c={c} p={p} display={display.className} heading={title("faq")} />
+      </>
+    ),
+    custom1: (
+      <>
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={1} />
+      </>
+    ),
+    custom2: (
+      <>
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={2} />
+      </>
+    ),
+    custom3: (
+      <>
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={3} />
+      </>
+    ),
+    visit: (
+      <>
         {showFind && (
           <section className="mt-14 grid scroll-mt-6 gap-4 sm:grid-cols-2" id="find" aria-labelledby="find-h">
-            <h2 id="find-h" className={`${h2} mb-1 sm:col-span-2`}>Find us</h2>
+            <h2 id="find-h" className={`${h2} mb-1 sm:col-span-2`}>{title("visit")}</h2>
             {showHours && (
               <div className={card}>
                 <p className={kicker} style={{ color: "#5C6370" }}>Opening hours</p>
@@ -186,9 +212,63 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
                 {info?.collectionInstructions && <p className="mt-3 text-sm text-[#444A55]">{info.collectionInstructions}</p>}
               </div>
             )}
+            <MapEmbed c={c} name={site.name} p={p} />
           </section>
         )}
+      </>
+    ),
+  }
 
+  return (
+    <div className={`${body.className} relative min-h-screen overflow-x-hidden bg-[#F7F8FA] text-[#16181D] scroll-smooth`}>
+      <SiteAnnouncement site={site} preview={preview} />
+      <OfferBar c={c} accent={accent} />
+      <div className="mx-auto max-w-3xl px-5 pb-28 sm:pb-16">
+        <nav className="flex items-center justify-between py-5">
+          <span className={`${display.className} flex items-center gap-3 text-xl font-bold`}>
+            <SiteLogo site={site} />
+            {site.name}
+          </span>
+          <span className="hidden items-center gap-6 text-sm text-[#444A55] sm:flex">
+            {navOrder.map((id) => <Fragment key={id}>{navLinks[id]}</Fragment>)}
+            {general && <a href={general} className="rounded-full px-4 py-2 font-semibold" style={{ background: accent, color: on }}>{label.nav}</a>}
+          </span>
+        </nav>
+
+        <header className="relative overflow-hidden rounded-3xl bg-[#16181D] p-7 text-white sm:p-12">
+          <HeroPhoto url={c.heroImageUrl} alt={site.name} />
+          {c.heroImageUrl ? (
+            <div className="absolute inset-0 bg-black/60" aria-hidden />
+          ) : (
+            <div className="absolute inset-0 opacity-50" style={{ background: `radial-gradient(70% 90% at 100% 0%, ${accent}, transparent)` }} aria-hidden />
+          )}
+          <div className="relative">
+            <LiveStatus slug={site.slug} p={p} showOpen={c.show.openNow && !preview} showQueue={false} />
+            <p className={kicker} style={{ color: c.heroImageUrl ? "#fff" : accent }}>Order online</p>
+            <h1 className={`${display.className} max-w-xl text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl`}>{c.headline}</h1>
+            {c.subheadline && <p className="mt-3 max-w-xl text-base text-[#E4E6EB] sm:text-lg">{c.subheadline}</p>}
+            {general && (
+              <a href={general} className="mt-6 inline-block rounded-xl px-6 py-3.5 text-base font-bold" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
+                {label.main}
+              </a>
+            )}
+            {ways.length > 0 && (
+              <ul className="mt-5 flex flex-wrap gap-2 text-sm">
+                {ways.map((w) => (
+                  <li key={w} className="rounded-full bg-white/15 px-3 py-1">{w}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </header>
+
+        {c.about && <p className="mt-8 text-lg leading-relaxed text-[#444A55]">{c.about}</p>}
+
+        {blockOrder.map((id) => (
+          <Fragment key={id}>{blocks[id]}</Fragment>
+        ))}
+
+        <SocialLinks c={c} p={p} />
         <SiteFooter site={site} className="text-[#5C6370]" />
       </div>
 
@@ -198,6 +278,19 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
         </a>
       )}
       {!preview && <JsonLd site={site} hours={showHours ? site.businessHours : undefined} />}
+      {!preview && showFaqs && (
+        <script
+          type="application/ld+json"
+          // "<" is escaped so shop text can never close the script tag.
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "FAQPage",
+              mainEntity: answeredFaqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+            }).replace(/</g, "\\u003c"),
+          }}
+        />
+      )}
     </div>
   )
 }
