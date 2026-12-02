@@ -6,9 +6,13 @@ import { useEffect, useState, useTransition } from "react"
 import { generateWebsiteCopy, getWebsite, getWebsiteStats, publishWebsite, saveWebsiteDraft, unpublishWebsite, uploadSiteImage, type WebsiteState, type WebsiteStats } from "../website/actions"
 import { freeSiteHost } from "@/lib/domains/sites-domain"
 import { BUTTON_FIELDS, BUTTON_MAX } from "@/lib/site/buttons"
+import { sectionsFor } from "@/lib/site/sections"
 import { TEMPLATES, type SiteContent, type SiteTemplate } from "@/lib/site/types"
 import { BookingSectionsEditor } from "./BookingSectionsEditor"
 import { ShishaSectionsEditor } from "./ShishaSectionsEditor"
+import { SharedSectionsEditor } from "./SharedSectionsEditor"
+import { CustomSectionsCard } from "./CustomSectionsEditor"
+import { AnnouncementCard, LayoutCard, SeoCard } from "./SiteBasicsPanels"
 import { SettingsCard, inputClass, primaryButtonClass, secondaryButtonClass } from "./ui"
 
 // ---------------------------------------------------------------------------
@@ -16,19 +20,6 @@ import { SettingsCard, inputClass, primaryButtonClass, secondaryButtonClass } fr
 // The menu and seating areas are NOT typed here: they come live from Shisha > Flavours and
 // Stations, so the site can't go stale. Every action re-checks permission + module on the server.
 // ---------------------------------------------------------------------------
-
-const SECTIONS: { key: keyof SiteContent["show"]; label: string; live?: boolean; only?: SiteTemplate[] }[] = [
-  { key: "menu", label: "Menu (flavours and prices)", live: true, only: ["shisha"] },
-  { key: "areas", label: "Where to sit (your areas)", live: true, only: ["shisha"] },
-  { key: "menu", label: "Menu and prices", live: true, only: ["orders"] },
-  { key: "areas", label: "Delivery areas and fees", live: true, only: ["orders"] },
-  { key: "services", label: "Services and prices", live: true, only: ["booking"] },
-  { key: "events", label: "Upcoming events and tickets", live: true, only: ["events"] },
-  { key: "packages", label: "Tables and packages", live: true, only: ["events"] },
-  { key: "hours", label: "Opening hours" },
-  { key: "gallery", label: "Photo gallery" },
-  { key: "contact", label: "Address and map link" },
-]
 
 /** What "saved" is compared against: the template plus every field, so any change at all makes the page dirty. */
 const keyOf = (content: SiteContent, t: SiteTemplate) => JSON.stringify([t, content])
@@ -386,16 +377,22 @@ export function WebsitePanel() {
       </SettingsCard>
 
       <SettingsCard title="Sections" description="Turn parts of the page on or off. “Live” ones update by themselves from your Shisha setup.">
-        {SECTIONS.filter((s) => !s.only || s.only.includes(template)).map((s) => (
-          <label key={s.key} className="flex items-center justify-between gap-3 border-t border-line pt-3 text-sm text-ink first:border-0 first:pt-0">
-            <span>{s.label}{s.live && <span className="ml-2 text-xs font-semibold text-emerald-700">LIVE</span>}</span>
-            <input type="checkbox" className="h-5 w-5" checked={c.show[s.key]} onChange={(e) => set("show", { ...c.show, [s.key]: e.target.checked })} />
+        {sectionsFor(template, "basic").map((d) => (
+          <label key={d.key} className="flex items-center justify-between gap-3 border-t border-line pt-3 text-sm text-ink first:border-0 first:pt-0">
+            <span>{d.text}{d.live && <span className="ml-2 text-xs font-semibold text-emerald-700">LIVE</span>}</span>
+            <input type="checkbox" className="h-5 w-5" checked={c.show[d.key]} onChange={(e) => set("show", { ...c.show, [d.key]: e.target.checked })} />
           </label>
         ))}
       </SettingsCard>
 
+      <CustomSectionsCard c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />
+      <LayoutCard c={c} set={set} template={template} />
+      <AnnouncementCard c={c} set={set} />
+
       {template === "booking" && <BookingSectionsEditor c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />}
       {template === "shisha" && <ShishaSectionsEditor c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />}
+      {(template === "events" || template === "orders") && <SharedSectionsEditor c={c} set={set} template={template} uploadPhoto={uploadOne} busy={uploading || pending} />}
+      <SeoCard c={c} set={set} shopName={state.name} host={freeHost ?? ""} uploadPhoto={uploadOne} busy={uploading || pending} />
 
       {/* Always in view, because the section switches are far below the buttons in the first card. */}
       <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur">

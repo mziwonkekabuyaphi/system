@@ -7,7 +7,7 @@ import {
   MAX_FAQS, MAX_HIGHLIGHTS, MAX_TEAM, MAX_TESTIMONIALS, SOCIAL_KINDS, THEMES,
   type SiteContent, type SiteTheme,
 } from "@/lib/site/types"
-import { PALETTES } from "@/components/site/booking-sections"
+import { PALETTES } from "@/components/site/shared-sections"
 import { SettingsCard, Toggle, inputClass, secondaryButtonClass } from "./ui"
 
 // ---------------------------------------------------------------------------

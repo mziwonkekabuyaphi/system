@@ -5,7 +5,7 @@ import {
   MAX_FAQS, MAX_HIGHLIGHTS, MAX_MIXES, MAX_TEAM, MAX_TESTIMONIALS, SHISHA_THEMES, SOCIAL_KINDS,
   type SiteContent, type SiteTheme,
 } from "@/lib/site/types"
-import { PALETTES } from "@/components/site/booking-sections"
+import { PALETTES } from "@/components/site/shared-sections"
 import { Block, Field, Rows } from "./editor-bits"
 import { SettingsCard, inputClass, secondaryButtonClass } from "./ui"
 
@@ -48,6 +48,7 @@ export function ShishaSectionsEditor({ c, set, uploadPhoto, busy }: Props) {
 
       <SettingsCard title="Made for lounges" description="Features that turn visitors into orders and reservations. Most send a ready-made WhatsApp message, so you need a WhatsApp number above.">
         {noWa && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Add your WhatsApp number in the WhatsApp card above. Build-your-hookah and Reserve stay hidden until you do.</p>}
+        <Block title="“Open now” badge" hint="Shows Open now / Closed and when you next open on your page, worked out from Settings > Business hours in your own time zone. Stays hidden until you have saved business hours." on={c.show.openNow} onChange={(v) => flip("openNow", v)} />
         <Block title="Build your hookah" hint="Customers tap up to 4 flavours on your menu, then send their pick to you on WhatsApp in one tap." on={c.show.builder} onChange={(v) => flip("builder", v)}>
           <p className="text-xs text-ink-muted">Needs “Menu” switched on in Sections above and a WhatsApp number.</p>
         </Block>
