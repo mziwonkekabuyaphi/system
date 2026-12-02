@@ -1,16 +1,17 @@
 // app/api/site/status/route.ts
 //
-// The two live pills on a shop's Booking & Queue landing page: "Open now · closes 21:00" and
-// "3 people waiting · about 15 min". The page itself is cached, so components/site/LiveStatus.tsx asks
+// The two live pills on a shop's landing page: "Open now · closes 21:00" (every template) and
+// "3 people waiting · about 15 min" (Booking & Queue only). The page itself is cached, so components/site/LiveStatus.tsx asks
 // this route after it loads (and again every minute while the tab is visible).
 //
 // What this route will and will not say:
-//   - Only for a shop whose site is PUBLISHED on the Booking & Queue template, with the Website module
-//     and the template's modules on. Anything else (unknown shop, unpublished, other template) gets
+//   - Only for a shop whose site is PUBLISHED, with the Website module and at least one of the published
+//     template's modules on. Anything else (unknown shop, unpublished, module off) gets
 //     { open: null, queue: null }, the same answer for every case, so the route can't be used to find out
 //     which shops exist or what they run.
 //   - "Open now" only when the owner switched it on in Settings > Website (show.openNow), "waiting" only
-//     when they switched on show.queueStatus AND the Queue module is on. The switches come from the
+//     on the Booking & Queue template when they switched on show.queueStatus AND the Queue module is on.
+//     Open now always reads Settings > Business hours; a shop with none saved shows nothing. The switches come from the
 //     PUBLISHED content, never from the request.
 //   - Counts and times only. No names, phone numbers or ticket numbers ever leave this route.
 //   - Hours are judged in the SHOP's timezone, not the visitor's.
@@ -23,7 +24,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { safeTimezone } from "@/app/admin/tz"
 import { getPublicQueueSnapshot, type PublicQueueSnapshot } from "@/lib/services/queue"
 import { openStatus, type HourRow, type OpenStatus } from "@/lib/site/open-now"
-import { isTemplate, sanitizeContent } from "@/lib/site/types"
+import { TEMPLATES, isTemplate, sanitizeContent } from "@/lib/site/types"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 
@@ -83,13 +84,14 @@ export async function GET(request: NextRequest) {
     if (!site?.is_published || !site.published) return json(NOTHING)
 
     const template = isTemplate(site.published_template) ? site.published_template : isTemplate(site.template) ? site.template : "shisha"
-    if (template !== "booking") return json(NOTHING)
 
     // Same rule as the page itself: the template stays online only while one of its modules is on.
-    const [bookingOn, queueOn] = await Promise.all([isModuleEnabled(tenantId, "booking"), isModuleEnabled(tenantId, "queue")])
-    if (!bookingOn && !queueOn) return json(NOTHING)
+    const modules = TEMPLATES.find((t) => t.id === template)?.modules ?? []
+    const enabled = await Promise.all(modules.map((m) => isModuleEnabled(tenantId, m)))
+    if (!enabled.some(Boolean)) return json(NOTHING)
+    const queueOn = template === "booking" && (await isModuleEnabled(tenantId, "queue"))
 
-    const content = sanitizeContent(site.published, tenant.name as string, "booking")
+    const content = sanitizeContent(site.published, tenant.name as string, template)
     const wantOpen = content.show.openNow
     const wantQueue = content.show.queueStatus && queueOn
     if (!wantOpen && !wantQueue) return json(NOTHING)
