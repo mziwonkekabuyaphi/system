@@ -95,7 +95,9 @@ import type { IncomingMessage } from "@/lib/whatsapp/parse-webhook"
 import type { ActionResult } from "@/lib/types/action"
 import type { ConversationState } from "@/lib/services/state"
 
-import { ensureCustomer, type Customer } from "@/lib/services/tenant-customer"
+import { ensureCustomer, getCustomer, type Customer } from "@/lib/services/tenant-customer"
+import { readRequireCustomerName } from "@/lib/services/customer-name-setting"
+import { ASK_NAME, NAME_STATE } from "@/lib/whatsapp/name-gate-copy"
 import { getBookableServices, type CatalogService } from "@/lib/services/shared/services-catalog"
 import {
   LOCATION_NOT_AVAILABLE,
@@ -1155,6 +1157,16 @@ async function joinAndReply(
   /** The location chosen by the customer (shops with several). Omit for a single-location shop. */
   location?: { id: string; name: string },
 ): Promise<ActionResult> {
+  // Backstop for the router's name gate (name-gate.ts): every WhatsApp join passes through here, so a customer with
+  // no name on file is asked before any ticket is created, unless the shop turned "Ask customers for their name" off
+  // in Queue rules. (The kiosk and the admin "Add walk-in" call joinQueue() directly and are deliberately not gated.)
+  if (await readRequireCustomerName(tenantId, "queue")) {
+    const known = await getCustomer(tenantId, phone)
+    if (!known?.name) {
+      return { reply: ASK_NAME, buttons: [], nextState: { state: NAME_STATE, data: { entry: "queue" } } }
+    }
+  }
+
   try {
     const { position, etaMinutes } = await joinQueue(tenantId, {
       service: selectedService,
