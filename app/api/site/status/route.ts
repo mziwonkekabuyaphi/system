@@ -93,7 +93,7 @@ export async function GET(request: NextRequest) {
 
     const content = sanitizeContent(site.published, tenant.name as string, template)
     const wantOpen = content.show.openNow
-    const wantQueue = content.show.queueStatus && queueOn
+    const wantQueue = (content.show.queueStatus || content.show.serviceEstimates) && queueOn
     if (!wantOpen && !wantQueue) return json(NOTHING)
 
     let open: OpenStatus | null = null
