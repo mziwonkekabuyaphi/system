@@ -8,6 +8,6 @@ cat > "$TMP/tsconfig.json" <<JSON
 { "compilerOptions": { "jsx": "react-jsx", "module": "commonjs", "target": "es2020", "moduleResolution": "node", "esModuleInterop": true,
   "baseUrl": "$ROOT", "paths": { "@/*": ["./*"] }, "skipLibCheck": true }, "include": ["$ROOT/**/*"] }
 JSON
-for t in test-layout test-custom test-extras; do
+for t in test-layout test-custom test-extras test-booking; do
   NODE_OPTIONS="--require $ROOT/tools/site-render-check/stub.cjs" npx tsx --tsconfig "$TMP/tsconfig.json" tools/site-render-check/$t.tsx
 done
