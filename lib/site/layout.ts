@@ -15,6 +15,7 @@ export const BLOCK_IDS = [
   "why", "how", "services", "events", "tables", "menu", "delivery", "mixes", "first", "areas",
   "team", "gallery", "reserve", "reviews", "faq", "custom1", "custom2", "custom3", "visit", "cta",
   "trust", "video", "rate", "perk", "download",
+  "results", "policy", "bundles",
 ] as const
 export type BlockId = (typeof BLOCK_IDS)[number]
 export const isBlockId = (v: unknown): v is BlockId => typeof v === "string" && (BLOCK_IDS as readonly string[]).includes(v)
@@ -56,6 +57,10 @@ const TRUST: BlockDef = { id: "trust", label: "Trust badges", title: "", showKey
 const VIDEO: BlockDef = { id: "video", label: "Video", title: "See it for yourself", showKeys: ["video"] }
 const RATE: BlockDef = { id: "rate", label: "Google reviews", title: "Our Google reviews", showKeys: ["googleReviews"] }
 const PERK: BlockDef = { id: "perk", label: "Gift voucher / loyalty card", title: "", showKeys: ["perk"], note: "Write its title in “Gift voucher or loyalty card” above." }
+/** Booking & Queue only. */
+const RESULTS: BlockDef = { id: "results", label: "Before and after", title: "Before & after", showKeys: ["beforeAfter"] }
+const POLICY: BlockDef = { id: "policy", label: "Booking policy", title: "Booking policy", showKeys: ["bookingPolicy"] }
+const BUNDLES: BlockDef = { id: "bundles", label: "Service combos", title: "Combos & packages", showKeys: ["bundles"] }
 const DOWNLOAD: BlockDef = { id: "download", label: "Price list download", title: "", showKeys: ["download"], note: "No heading, just the download button." }
 
 /** Custom sections have no fixed heading and no switch: the owner writes the title and shows or hides each one itself. */
@@ -69,11 +74,14 @@ export const BLOCKS: Record<SiteTemplate, BlockDef[]> = {
     { ...WHY, title: "Done properly, every time" },
     { id: "how", label: "How it works", title: "How it works", showKeys: ["howItWorks"] },
     { id: "services", label: "Services and prices", title: "Services & prices", showKeys: ["services"] },
+    BUNDLES,
     { ...TEAM, title: "Meet the team" },
     { ...GALLERY, title: "Gallery" },
+    RESULTS,
     { ...REVIEWS, title: "What customers say" },
     RATE,
     { ...FAQ, title: "Questions, answered" },
+    POLICY,
     ...CUSTOM,
     PERK,
     DOWNLOAD,

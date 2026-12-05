@@ -58,6 +58,11 @@ export const SECTION_REGISTRY: SectionDef[] = [
   // --- specific to one template ---
   { key: "howItWorks", label: "How it works", group: "extra", templates: ["booking"] },
   { key: "queueStatus", label: "Live queue status", group: "extra", templates: ["booking"] },
+  { key: "serviceEstimates", label: "Wait estimate on each service", group: "extra", templates: ["booking"] },
+  { key: "staffPicker", label: "Book with a team member", group: "extra", templates: ["booking"] },
+  { key: "bundles", label: "Service combos", group: "extra", templates: ["booking"] },
+  { key: "beforeAfter", label: "Before and after pictures", group: "extra", templates: ["booking"] },
+  { key: "bookingPolicy", label: "Booking policy (from your payment rules)", group: "extra", templates: ["booking"] },
   { key: "serviceButtons", label: "Book / Join queue on each service", group: "extra", templates: ["booking"] },
   { key: "ticketsLeft", label: "“Only N left” on tickets", group: "extra", templates: ["events"] },
   { key: "mixes", label: "Signature mixes", group: "extra", templates: ["shisha"] },

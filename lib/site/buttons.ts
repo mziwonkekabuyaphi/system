@@ -12,7 +12,7 @@ import type { SiteTemplate } from "./types"
 
 export const BUTTON_KEYS = [
   "main", "nav", "contact", "item", "tickets", "reserve", "book", "queue", "serviceBook", "serviceQueue",
-  "mix", "send", "reserveSend",
+  "mix", "send", "reserveSend", "staffBook", "bundleBook", "bundleQueue",
 ] as const
 export type ButtonKey = (typeof BUTTON_KEYS)[number]
 export type ButtonLabels = Partial<Record<ButtonKey, string>>
@@ -55,6 +55,9 @@ export const BUTTON_FIELDS: Record<SiteTemplate, ButtonField[]> = {
     { key: "queue", label: "Queue button", where: "Shown instead of Book when you only offer the queue, and as the second button at the top", fallback: "Join the queue" },
     { key: "serviceBook", label: "Book button on each service", where: "Needs “Buttons on each service” switched on. The service name is added after it", fallback: "Book" },
     { key: "serviceQueue", label: "Queue button on each service", where: "Needs “Buttons on each service” switched on. The service name is added after it", fallback: "Join queue" },
+    { key: "staffBook", label: "Book with a team member", where: "On a team member's card. Needs “Let customers book with a team member” switched on. Their name is added after it", fallback: "Book with" },
+    { key: "bundleBook", label: "Book button on each combo", where: "On each service combo. Needs “Service combos” switched on", fallback: "Book this combo" },
+    { key: "bundleQueue", label: "Queue button on each combo", where: "On each service combo, when you offer the queue", fallback: "Join the queue" },
     { key: "contact", label: "WhatsApp button", where: "At the top and in the Visit card", fallback: "Chat on WhatsApp" },
   ],
 }

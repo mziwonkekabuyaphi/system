@@ -7,6 +7,7 @@
 
 import { cleanButtons, type ButtonLabels } from "./buttons"
 import { cleanVideoUrl } from "./video"
+import { BUNDLE_MAX_SERVICES, MAX_BUNDLES, type SiteBundle } from "./bundles"
 import { emptySchedule, type SiteSchedule } from "./schedule"
 import { BLOCK_IDS, CUSTOM_SLOTS, TITLE_MAX, isBlockId, isCustomBlock, type CustomSlot, type SiteLayout } from "./layout"
 
@@ -72,7 +73,17 @@ export interface SitePerk { title: string; text: string; buttonLabel: string; me
 export interface SitePopup { title: string; text: string; code: string; buttonLabel: string; message: string; delaySeconds: number; schedule: SiteSchedule }
 export const POPUP_DELAY = { min: 3, max: 60, fallback: 8 } as const
 export interface SiteHighlight { title: string; text: string }
-export interface SiteTeamMember { name: string; role: string; photoUrl: string }
+export interface SiteTeamMember {
+  name: string
+  role: string
+  photoUrl: string
+  /** Booking & Queue: the real staff member customers can book with (their id), or "". See ./load-site (staff). */
+  staffId: string
+}
+
+/** Booking & Queue: a result picture pair. */
+export interface SiteBeforeAfter { before: string; after: string; caption: string }
+export const MAX_BEFORE_AFTER = 6
 export interface SiteTestimonial { name: string; quote: string; rating: number }
 export interface SiteFaq { q: string; a: string }
 /** A signature mix: a named blend of flavours the lounge is known for. Shisha page only. */
@@ -153,6 +164,7 @@ export const SHOW_KEYS = [
   "mixes", "happyHour", "reserve", "builder", "flavourFilter", "ageNotice", "firstTimer",
   "ticketsLeft", "announcement",
   "trust", "video", "googleReviews", "whatsappBubble", "perk", "download", "popup",
+  "staffPicker", "beforeAfter", "bookingPolicy", "serviceEstimates", "bundles",
 ] as const
 export type ShowKey = (typeof SHOW_KEYS)[number]
 
@@ -175,6 +187,10 @@ export interface SiteContent {
   offer: SiteOffer
   highlights: SiteHighlight[]
   team: SiteTeamMember[]
+  beforeAfter: SiteBeforeAfter[]
+  bundles: SiteBundle[]
+  /** Booking & Queue: the owner's own words under the booking policy (for example a no-show rule). */
+  policyNote: string
   testimonials: SiteTestimonial[]
   faqs: SiteFaq[]
   /** Shisha page only. */
@@ -228,6 +244,9 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
     offer: { title: "", text: "", code: "", schedule: emptySchedule() },
     highlights: [],
     team: [],
+    beforeAfter: [],
+    bundles: [],
+    policyNote: "",
     testimonials: [],
     faqs: [],
     mixes: [],
@@ -251,13 +270,14 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
       mixes: false, happyHour: false, reserve: false, builder: false, flavourFilter: false, ageNotice: false, firstTimer: false,
       ticketsLeft: false, announcement: false,
       trust: false, video: false, googleReviews: false, whatsappBubble: false, perk: false, download: false, popup: false,
+      staffPicker: false, beforeAfter: false, bookingPolicy: false, serviceEstimates: false, bundles: false,
     },
   }
 }
 
 /** Every uploaded photo this content uses (so cleanup never deletes one that's still in use). */
 export function contentImages(c: SiteContent): string[] {
-  return [c.heroImageUrl, c.seo.imageUrl, ...c.gallery, ...c.team.map((m) => m.photoUrl), ...c.customSections.map((s) => s.imageUrl)].filter(Boolean)
+  return [c.heroImageUrl, c.seo.imageUrl, ...c.beforeAfter.flatMap((b) => [b.before, b.after]), ...c.gallery, ...c.team.map((m) => m.photoUrl), ...c.customSections.map((s) => s.imageUrl)].filter(Boolean)
 }
 
 /** wa.me link with a pre-filled message, or null when the shop has no WhatsApp number. */
@@ -288,6 +308,11 @@ export function cleanWhatsApp(v: unknown): string {
   return d.length >= 8 && d.length <= 15 ? d : ""
 }
 
+/** A database id as it travels through a URL or a saved page: letters, digits, "-" and "_" only, or "". */
+export function cleanId(v: unknown): string {
+  return typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v.trim()) ? v.trim() : ""
+}
+
 /** Optional dates and weekdays. Junk becomes "no limit"; picking all seven days is the same as picking none. */
 export function cleanSchedule(v: unknown): SiteSchedule {
   const r = (v && typeof v === "object" ? v : {}) as Record<string, unknown>
@@ -305,6 +330,24 @@ export function cleanGoogleUrl(v: unknown): string {
   } catch {
     return ""
   }
+}
+
+/** Bundles: 2 to 4 services each, up to MAX_BUNDLES, each in its own slot. Half-written ones are kept (the owner may be mid-edit). */
+function cleanBundles(v: unknown): SiteBundle[] {
+  const out: SiteBundle[] = []
+  if (!Array.isArray(v)) return out
+  for (const item of v.slice(0, MAX_BUNDLES * 2)) {
+    if (out.length >= MAX_BUNDLES) break
+    const it = (item && typeof item === "object" ? item : {}) as Record<string, unknown>
+    const want = Number(it.slot)
+    const free = Array.from({ length: MAX_BUNDLES }, (_, i) => i + 1)
+    const slot = Number.isInteger(want) && want >= 1 && want <= MAX_BUNDLES && !out.some((b) => b.slot === want) ? want : free.find((n) => !out.some((b) => b.slot === n))
+    if (!slot) break
+    const ids: string[] = []
+    if (Array.isArray(it.serviceIds)) for (const id of it.serviceIds.slice(0, 20)) { const c = cleanId(id); if (c && !ids.includes(c)) ids.push(c) }
+    out.push({ slot, name: text(it.name, 60), description: text(it.description, 160), serviceIds: ids.slice(0, BUNDLE_MAX_SERVICES) })
+  }
+  return out.sort((a, b) => a.slot - b.slot)
 }
 
 /** A real calendar date as YYYY-MM-DD, or "". */
@@ -437,7 +480,7 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
     }),
     team: rows(r.team, MAX_TEAM, base.team, (m) => {
       const name = text(m.name, 40)
-      return name ? { name, role: text(m.role, 40), photoUrl: cleanUrl(m.photoUrl) } : null
+      return name ? { name, role: text(m.role, 40), photoUrl: cleanUrl(m.photoUrl), staffId: cleanId(m.staffId) } : null
     }),
     testimonials: rows(r.testimonials, MAX_TESTIMONIALS, base.testimonials, (t) => {
       const quote = text(t.quote, 240)
@@ -456,6 +499,12 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
     happyHour: { text: text(hh.text, 160), days: hhDays, start: hhStart, end: hhEnd },
     layout,
     customSections,
+    beforeAfter: rows(r.beforeAfter, MAX_BEFORE_AFTER, base.beforeAfter, (b) => {
+      const before = cleanUrl(b.before), after = cleanUrl(b.after)
+      return before || after ? { before, after, caption: text(b.caption, 80) } : null
+    }),
+    bundles: cleanBundles(r.bundles),
+    policyNote: text(r.policyNote, 300),
     trust,
     googleReviews: {
       url: cleanGoogleUrl(gr.url),

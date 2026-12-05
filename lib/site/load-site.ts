@@ -9,6 +9,7 @@
 // Only the PUBLISHED template's data is loaded (shisha: menu + areas; events: events + packages).
 
 import { safeTimezone } from "@/app/admin/tz"
+import type { SiteBookingPolicy } from "./policy"
 import { freeSiteHost } from "@/lib/domains/sites-domain"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
@@ -61,6 +62,23 @@ export interface SiteOrderInfo {
 }
 
 export interface SiteService { id: string; name: string; price: number; durationMinutes: number }
+export interface SiteStaff { id: string; name: string }
+
+/**
+ * What the Booking & Queue extras need from the shop's own settings. Read with the service role like the rest of this file,
+ * and NEVER allowed to break the page: any failed read degrades to "nothing to show" (no staff, no policy, one service per visit).
+ */
+export interface BookingFacts {
+  /** Active staff, by name. */
+  staff: SiteStaff[]
+  /** booking_settings.allow_customer_staff_choice: the WhatsApp bot only honours "book with Sipho" while this is on. */
+  staffChoiceOn: boolean
+  /** The shop's real payment rules for bookings (Payments > Payment rules + Booking rules' cancellation window). */
+  policy: SiteBookingPolicy | null
+  /** 1 to 5 (anything else = 1), same rule as the booking page itself. */
+  maxServicesBooking: number
+  maxServicesQueue: number
+}
 
 export interface PublishedSite {
   template: SiteTemplate
@@ -82,6 +100,12 @@ export interface PublishedSite {
   packages: SitePackage[]
   /** booking: live from services (active). */
   services: SiteService[]
+  /** booking: active staff the customer may book with. Empty unless the shop allows customers to choose a team member. */
+  staff: SiteStaff[]
+  /** booking: the shop's real deposit / refund rules, or null when they couldn't be read. */
+  bookingPolicy: SiteBookingPolicy | null
+  /** booking: how many services one visit may include (1 to 5), for service combos. */
+  maxServices: { booking: number; queue: number }
   /** booking: live from business_hours, consecutive days with the same hours merged. */
   businessHours: { label: string; value: string }[]
   /** booking: which buttons to show (a product must be on for its button). */
@@ -246,14 +270,90 @@ async function loadOrders(db: Db, tenantId: string) {
   }
 }
 
+const resolveMaxServices = (v: unknown): number => {
+  const n = Number(v)
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : 1
+}
+
+export async function loadBookingFacts(db: Db, tenantId: string): Promise<BookingFacts> {
+  const none: BookingFacts = { staff: [], staffChoiceOn: false, policy: null, maxServicesBooking: 1, maxServicesQueue: 1 }
+  try {
+    const [staff, bs, qs, pol] = await Promise.all([
+      db.from("staff").select("id, name").eq("tenant_id", tenantId).eq("active", true).order("name", { ascending: true }),
+      db.from("booking_settings").select("allow_customer_staff_choice, cancellation_window_minutes, max_services_per_booking").eq("tenant_id", tenantId).maybeSingle(),
+      db.from("queue_settings").select("max_services_per_queue_entry").eq("tenant_id", tenantId).maybeSingle(),
+      db
+        .from("payment_policies")
+        .select("payment_timing, deposit_type, deposit_value, payment_deadline_minutes, refund_mode, refund_percent, refund_note")
+        .eq("tenant_id", tenantId)
+        .eq("scope", "booking")
+        .maybeSingle(),
+    ])
+    const p = pol.error ? null : (pol.data as Row | null)
+    const timing = p?.payment_timing
+    const policy: SiteBookingPolicy | null =
+      timing === "full" || timing === "deposit" || timing === "after_service"
+        ? {
+            timing,
+            depositType: p?.deposit_type === "fixed" || p?.deposit_type === "percentage" ? p.deposit_type : null,
+            depositValue: p?.deposit_value === null || p?.deposit_value === undefined ? null : Number(p.deposit_value),
+            deadlineMinutes: p?.payment_deadline_minutes === null || p?.payment_deadline_minutes === undefined ? null : Number(p.payment_deadline_minutes),
+            refundMode: p?.refund_mode === "full" || p?.refund_mode === "partial" || p?.refund_mode === "none" ? p.refund_mode : null,
+            refundPercent: p?.refund_percent === null || p?.refund_percent === undefined ? null : Number(p.refund_percent),
+            refundNote: typeof p?.refund_note === "string" && p.refund_note.trim() ? p.refund_note.trim().slice(0, 500) : null,
+            cancellationWindowMinutes: Math.max(0, Number(bs.data?.cancellation_window_minutes) || 0),
+          }
+        : null
+    return {
+      staff: staff.error ? [] : ((staff.data ?? []) as Row[]).map((r) => ({ id: String(r.id), name: String(r.name ?? "").trim() })).filter((s) => s.name),
+      staffChoiceOn: !bs.error && bs.data?.allow_customer_staff_choice === true,
+      policy,
+      maxServicesBooking: resolveMaxServices(bs.data?.max_services_per_booking),
+      maxServicesQueue: resolveMaxServices(qs.data?.max_services_per_queue_entry),
+    }
+  } catch {
+    return none
+  }
+}
+
+/** What the owner's editor needs to build the Booking & Queue extras: the facts above plus every active service and the currency. */
+export interface BookingEditorFacts extends BookingFacts {
+  services: SiteService[]
+  currency: string
+}
+
+/** null when the shop has neither the Booking nor the Queue module (nothing to build extras from). Never throws. */
+export async function loadBookingEditorFacts(db: Db, tenantId: string): Promise<BookingEditorFacts | null> {
+  try {
+    const on = (await Promise.all([isModuleEnabled(tenantId, "booking"), isModuleEnabled(tenantId, "queue")])).some(Boolean)
+    if (!on) return null
+    const [facts, services, settings] = await Promise.all([
+      loadBookingFacts(db, tenantId),
+      db.from("services").select("id, name, price, duration_minutes").eq("tenant_id", tenantId).eq("active", true).order("name", { ascending: true }),
+      db.from("tenant_settings").select("currency").eq("tenant_id", tenantId).maybeSingle(),
+    ])
+    return {
+      ...facts,
+      services: ((services.data ?? []) as Row[]).map((r) => ({ id: String(r.id), name: String(r.name), price: Number(r.price) || 0, durationMinutes: Number(r.duration_minutes) || 0 })),
+      currency: (settings.data?.currency as string | null) || "ZAR",
+    }
+  } catch {
+    return null
+  }
+}
+
 async function loadBooking(db: Db, tenantId: string) {
-  const [services, hours, canBook, canQueue] = await Promise.all([
+  const [services, hours, canBook, canQueue, facts] = await Promise.all([
     db.from("services").select("id, name, price, duration_minutes").eq("tenant_id", tenantId).eq("active", true).order("name", { ascending: true }),
     db.from("business_hours").select("day_of_week, is_closed, open_time, close_time").eq("tenant_id", tenantId),
     isModuleEnabled(tenantId, "booking"),
     isModuleEnabled(tenantId, "queue"),
+    loadBookingFacts(db, tenantId),
   ])
   return {
+    staff: facts.staffChoiceOn ? facts.staff : [],
+    bookingPolicy: facts.policy,
+    maxServices: { booking: facts.maxServicesBooking, queue: facts.maxServicesQueue },
     services: ((services.data ?? []) as Row[]).map((r) => ({ id: String(r.id), name: String(r.name), price: Number(r.price) || 0, durationMinutes: Number(r.duration_minutes) || 0 })),
     businessHours: groupHours((hours.data ?? []) as Row[]),
     canBook,
@@ -285,7 +385,15 @@ async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawC
   const booking =
     template === "booking"
       ? await loadBooking(db, tenantId)
-      : { services: [] as SiteService[], businessHours: [] as { label: string; value: string }[], canBook: false, canQueue: false }
+      : {
+          staff: [] as SiteStaff[],
+          bookingPolicy: null as SiteBookingPolicy | null,
+          maxServices: { booking: 1, queue: 1 },
+          services: [] as SiteService[],
+          businessHours: [] as { label: string; value: string }[],
+          canBook: false,
+          canQueue: false,
+        }
 
   const orders =
     template === "orders"
