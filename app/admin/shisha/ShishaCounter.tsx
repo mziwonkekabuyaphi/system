@@ -38,22 +38,43 @@ export interface CounterStartInput {
 // Small shared bits (same look as ShishaManager)
 // --------------------------------------------------------------------------
 const FIELD =
-  `w-full rounded-md border border-line-strong bg-card px-3 py-2 text-sm text-ink outline-none ${BRAND_FOCUS_BORDER}`
+  `h-12 w-full rounded-xl border border-line-strong bg-card px-3 text-sm text-ink outline-none ${BRAND_FOCUS_BORDER}`
 const BTN =
-  "rounded-md border border-line-strong bg-card px-3 py-2 text-sm text-ink hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50"
+  "min-h-[44px] rounded-xl border border-line-strong bg-card px-4 text-sm font-medium text-ink hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50"
 const BTN_PRIMARY =
-  `rounded-md ${BRAND_BG} ${BRAND_ON} px-4 py-3 text-base font-medium hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50`
+  `min-h-[56px] rounded-xl ${BRAND_BG} ${BRAND_ON} px-5 text-base font-semibold hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50`
 const BTN_DANGER =
-  "rounded-md bg-accent px-3 py-2 text-sm font-medium text-on-color hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
-const CARD = "rounded-lg border border-line bg-card"
-const TILE_BASE =
-  "min-h-[56px] rounded-lg border px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+  "min-h-[44px] rounded-xl bg-accent px-4 text-sm font-semibold text-on-color hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+const CARD = "rounded-2xl border border-line bg-card"
 const TILE_SM =
-  "min-h-[44px] rounded-lg border px-3 py-1.5 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+  "min-h-[52px] rounded-xl border px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40"
 const CHIP =
-  "rounded-full border px-3.5 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+  "min-h-[44px] rounded-xl border px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
 const TILE_OFF = "border-line-strong bg-card text-ink hover:bg-tint"
 const TILE_ON = `${BRAND_BORDER} ${BRAND_BG} ${BRAND_ON}`
+const LABEL = "text-xs font-semibold uppercase tracking-wider text-ink-muted"
+const HEADING = "font-[family-name:var(--font-admin-serif)] text-ink"
+
+/** Floor-board tile look per live status. Status is never colour-only: every tile also has a
+ *  text badge, and the "time's up" tile has a dashed border. */
+const TILE_LOOK: Record<ShishaDisplayStatus, string> = {
+  active: "border border-line bg-card",
+  refill: "border-2 border-warn bg-card",
+  expired: "border-2 border-dashed border-accent bg-accent/[0.08]",
+  paused: "border border-line bg-tint-2",
+}
+const TILE_TIME: Record<ShishaDisplayStatus, string> = {
+  active: "text-ink",
+  refill: "text-ink",
+  expired: "text-accent",
+  paused: "text-ink-soft",
+}
+const BAR_COLOR: Record<ShishaDisplayStatus, string> = {
+  active: "text-success",
+  refill: "text-warn",
+  expired: "text-accent",
+  paused: "text-ink-muted",
+}
 
 const STATUS_LABEL: Record<ShishaDisplayStatus, string> = {
   active: "Running",
@@ -416,6 +437,26 @@ function QrScanner({ onResult, onClose }: { onResult: (raw: string) => void; onC
 }
 
 // --------------------------------------------------------------------------
+// Small presentational pieces for the counter layout
+// --------------------------------------------------------------------------
+function Bar({ pct, className = "" }: { pct: number; className?: string }) {
+  return (
+    <div className={`h-1.5 overflow-hidden rounded-full bg-tint-3 ${className}`} aria-hidden>
+      <div className="h-full rounded-full bg-current" style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
+    </div>
+  )
+}
+
+function Stat({ n, label, className = "text-ink" }: { n: number; label: string; className?: string }) {
+  return (
+    <div className="flex items-center gap-2 rounded-xl border border-line bg-card px-3 py-2">
+      <span className={`font-[family-name:var(--font-admin-serif)] text-xl font-bold tabular-nums ${className}`}>{n}</span>
+      <span className="text-sm text-ink-soft">{label}</span>
+    </div>
+  )
+}
+
+// --------------------------------------------------------------------------
 // The counter
 // --------------------------------------------------------------------------
 const AUTOPRINT_KEY = "shishaCounterAutoPrint"
@@ -464,6 +505,8 @@ export function ShishaCounter({
   const [endingId, setEndingId] = useState<string | null>(null)
   const [endMethod, setEndMethod] = useState<string>(DEFAULT_PAYMENT_METHOD)
   const [refillConfirmId, setRefillConfirmId] = useState<string | null>(null)
+  /** Session shown in the right-hand ticket panel. null = the New session form. */
+  const [selectedId, setSelectedId] = useState<string | null>(null)
 
   // Auto-print preference lives in this browser (one counter terminal, one setting).
   useEffect(() => {
@@ -542,8 +585,17 @@ export function ShishaCounter({
     // Signed value: sessions that ran out sort by how long ago, most overdue first.
     .sort((a, b) => a.signed - b.signed)
 
-  // Expired or refill-soon (paused ones are deliberately excluded), most overdue first.
-  const attention = rows.filter((r) => r.status === "expired" || r.status === "refill")
+  const selected = rows.find((r) => r.s.id === selectedId) ?? null
+  const counts = {
+    active: rows.filter((r) => r.status === "active").length,
+    refill: rows.filter((r) => r.status === "refill").length,
+    expired: rows.filter((r) => r.status === "expired").length,
+    paused: rows.filter((r) => r.status === "paused").length,
+  }
+  // Stations with nobody on them: shown as dashed "Free" tiles that pre-pick the station.
+  const busyStationIds = new Set(rows.map((r) => r.s.locationId).filter(Boolean) as string[])
+  const freeStations = activeStations.filter((st) => !busyStationIds.has(st.id))
+  const coalSeconds = Math.max(snap.settings.coalDurationMinutes * 60, 1)
 
   function receiptFor(d: { deviceCode: string }, f: { name: string; price: number }): ReceiptData {
     return {
@@ -637,15 +689,19 @@ export function ShishaCounter({
     // If the customer already paid at the counter, ending must not ask again.
     const ok = await onEnd(s, s.paymentMethod ? null : endMethod)
     if (ok) {
+      setSelectedId(null)
       setEndingId(null)
       setEndMethod(DEFAULT_PAYMENT_METHOD)
     }
   }
 
-  const noSetup = flavours.length === 0 || (snap.devices.length === 0)
+  const noSetup = flavours.length === 0 || snap.devices.length === 0
+
+  const startedAt = (iso: string) =>
+    new Date(iso).toLocaleTimeString("en-ZA", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hour12: false })
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
       {scanOpen && <QrScanner onResult={handleScan} onClose={() => setScanOpen(false)} />}
 
       {pickerOpen && (
@@ -656,10 +712,10 @@ export function ShishaCounter({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           onClick={() => setPickerOpen(false)}
         >
-          <div className={`${CARD} w-full max-w-lg space-y-3 p-4`} onClick={(e) => e.stopPropagation()}>
+          <div className={`${CARD} w-full max-w-lg space-y-3 p-5`} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-3">
-              <h4 className="font-[family-name:var(--font-admin-serif)] text-lg text-ink">
-                Choose a device <span className="text-sm text-ink-muted">({freeSorted.length} free)</span>
+              <h4 className={`${HEADING} text-lg`}>
+                Choose a hookah <span className="text-sm text-ink-muted">({freeSorted.length} free)</span>
               </h4>
               <button type="button" onClick={() => setPickerOpen(false)} className={BTN}>
                 Close
@@ -688,7 +744,7 @@ export function ShishaCounter({
                   }}
                   className={`${TILE_SM} ${explicitDevice?.id === d.id ? TILE_ON : TILE_OFF}`}
                 >
-                  <span className="block font-medium">{d.deviceCode}</span>
+                  <span className="block font-semibold">{d.deviceCode}</span>
                   <span className="block truncate text-xs opacity-80">{stationName(d.locationId) ?? d.deviceName ?? "\u00a0"}</span>
                 </button>
               ))}
@@ -697,365 +753,457 @@ export function ShishaCounter({
         </div>
       )}
 
-      {/* ---------------- Needs attention ---------------- */}
-      {attention.length > 0 && (
-        <section
-          className="space-y-2 rounded-lg border border-accent/30 bg-accent/[0.06] p-3 lg:col-span-2"
-          aria-label="Needs attention"
-        >
-          <h3 className="text-sm font-semibold text-accent">
-            Needs attention <span className="font-normal">({attention.length})</span>
-          </h3>
-          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {attention.map(({ s, remaining, signed, status }) => (
-              <li
-                key={s.id}
-                className={`flex items-center justify-between gap-3 rounded-md border bg-card px-3 py-2 ${
-                  status === "expired" ? "border-accent/40" : "border-warn/40"
-                }`}
-              >
-                <p className="min-w-0 truncate text-sm">
-                  <span className="font-semibold text-ink">{s.deviceCode}</span>
-                  <StationTag name={s.stationName} />
-                </p>
-                <p
-                  className={`shrink-0 text-sm font-semibold tabular-nums ${
-                    status === "expired" ? "text-accent" : "text-warn"
-                  }`}
-                >
-                  {status === "expired" ? `${formatCountdown(-signed)} over` : `${formatCountdown(remaining)} left`}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* ---------------- New session ---------------- */}
-      <section
-        className={`${CARD} flex flex-col p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start`}
-        aria-label="New session"
-      >
-        <div className="flex shrink-0 items-center justify-between gap-3">
-          <h3 className="font-[family-name:var(--font-admin-serif)] text-lg text-ink">New session</h3>
-          <button type="button" onClick={() => setScanOpen(true)} disabled={busy || snap.devices.length === 0} className={BTN}>
-            Scan QR
+      {/* ================= LEFT: the floor ================= */}
+      <div className="min-w-0 space-y-4">
+        <div role="group" aria-label="Floor summary" className="flex flex-wrap items-center gap-2">
+          <Stat n={counts.active} label="Running" className="text-success" />
+          <Stat n={counts.refill} label="Refill soon" className="text-warn" />
+          <Stat n={counts.expired} label="Time's up" className="text-accent" />
+          <Stat n={counts.paused} label="Paused" />
+          <Stat n={freeDevices.length} label="Hookahs free" />
+          <button type="button" onClick={() => setSelectedId(null)} className={`${BTN_PRIMARY} ml-auto !min-h-[48px]`}>
+            + New session
           </button>
         </div>
 
+        {requestsSlot}
+
+        <section aria-label="Live sessions" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {rows.map(({ s, remaining, signed, status }) => {
+            const isSel = selectedId === s.id
+            return (
+              <button
+                key={s.id}
+                type="button"
+                aria-pressed={isSel}
+                onClick={() => {
+                  setSelectedId(s.id)
+                  setEndingId(null)
+                  setRefillConfirmId(null)
+                }}
+                className={`flex h-40 flex-col gap-1.5 rounded-2xl p-4 text-left transition-colors hover:bg-tint ${TILE_LOOK[status]} ${
+                  isSel ? "outline outline-2 outline-offset-2 outline-ink" : ""
+                }`}
+              >
+                <span className="flex items-start justify-between gap-2">
+                  <span className={`min-w-0 truncate text-base font-semibold ${HEADING}`}>{s.stationName ?? s.deviceCode}</span>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_BADGE[status]}`}>
+                    {STATUS_LABEL[status]}
+                  </span>
+                </span>
+                <span className="truncate text-xs text-ink-soft">
+                  {s.stationName ? `${s.deviceCode} · ` : ""}
+                  {s.flavourName}
+                  {s.refillCount > 0 ? ` · ${s.refillCount} refill${s.refillCount === 1 ? "" : "s"}` : ""}
+                </span>
+                <span
+                  className={`mt-auto font-bold leading-none tabular-nums ${HEADING} ${TILE_TIME[status]} ${
+                    status === "expired" ? "text-2xl" : "text-4xl"
+                  }`}
+                >
+                  {status === "expired" ? `${formatCountdown(-signed)} over` : formatCountdown(remaining)}
+                </span>
+                <Bar className={BAR_COLOR[status]} pct={status === "expired" ? 100 : (remaining / coalSeconds) * 100} />
+              </button>
+            )
+          })}
+
+          {freeStations.map((st) => {
+            const picked = !selected && stationId === st.id
+            return (
+              <button
+                key={st.id}
+                type="button"
+                aria-pressed={picked}
+                onClick={() => {
+                  setSelectedId(null)
+                  setStationId(st.id)
+                }}
+                className={`flex h-40 flex-col gap-1.5 rounded-2xl border border-dashed border-line-strong bg-canvas p-4 text-left transition-colors hover:bg-tint ${
+                  picked ? "outline outline-2 outline-offset-2 outline-ink" : ""
+                }`}
+              >
+                <span className="flex items-start justify-between gap-2">
+                  <span className={`min-w-0 truncate text-base font-semibold ${HEADING}`}>{st.name}</span>
+                  <span className="shrink-0 rounded-full bg-ink/[0.07] px-2 py-0.5 text-xs font-semibold text-ink-soft">Free</span>
+                </span>
+                <span className="text-xs text-ink-muted">No session</span>
+                <span className="mt-auto text-sm font-medium text-ink-soft">Tap to start here</span>
+              </button>
+            )
+          })}
+
+          {rows.length === 0 && freeStations.length === 0 && (
+            <div className={`${CARD} col-span-full px-4 py-10 text-center text-sm text-ink-muted`}>
+              No live sessions. Start one from the panel on the right.
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* ================= RIGHT: ticket or new session ================= */}
+      <aside className="min-w-0 space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
         {flash && (
           <p
             role={flash.kind === "error" ? "alert" : "status"}
-            className={`mt-3 shrink-0 rounded-md px-3 py-2 text-sm ${flash.kind === "error" ? "bg-accent/10 text-accent" : "bg-success/10 text-success"}`}
+            className={`rounded-xl px-3 py-2 text-sm ${flash.kind === "error" ? "bg-accent/10 text-accent" : "bg-success/10 text-success"}`}
           >
             {flash.text}
           </p>
         )}
 
-        {noSetup ? (
-          <p className="mt-3 text-sm text-ink-muted">
-            {flavours.length === 0
-              ? "No flavours are in stock yet. A manager needs to add one first."
-              : "No hookahs have been added yet. A manager needs to add one first."}
-          </p>
-        ) : (
-          <>
-            {/* Everything the cashier taps lives in this one scroll area, so the Start button below never leaves the screen. */}
-            <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
-              {/* Flavour: searchable, fixed-height grid */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm text-ink-muted">Flavour</p>
-                  {flavours.length > 8 && (
-                    <input
-                      value={flavourQuery}
-                      onChange={(e) => setFlavourQuery(e.target.value)}
-                      placeholder="Search flavours…"
-                      aria-label="Search flavours"
-                      className={`${FIELD} !w-44 !py-1`}
-                    />
-                  )}
+        {selected ? (
+          /* ---------- Session ticket ---------- */
+          (() => {
+            const { s, remaining, signed, status } = selected
+            const sessionPrice = Math.max(s.totalAmount - s.refillTotal, 0)
+            return (
+              <section className={`${CARD} flex flex-col gap-4 p-5`} aria-label="Session ticket">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className={`${HEADING} truncate text-2xl font-bold`}>{s.stationName ?? s.deviceCode}</h3>
+                    <p className="mt-0.5 truncate text-sm text-ink-soft">
+                      Hookah {s.deviceCode} · started {startedAt(s.startTime)}
+                    </p>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_BADGE[status]}`}>
+                    {STATUS_LABEL[status]}
+                  </span>
                 </div>
-                <div className="grid max-h-52 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
-                  {shownFlavours.length === 0 && <p className="col-span-full text-sm text-ink-muted">No flavour matches.</p>}
-                  {shownFlavours.map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      aria-pressed={flavour?.id === f.id}
-                      onClick={() => setProductId(f.id)}
-                      className={`${TILE_SM} ${flavour?.id === f.id ? TILE_ON : TILE_OFF}`}
-                    >
-                      <span className="block truncate font-medium">{f.name}</span>
-                      <span className="block text-xs opacity-80">{formatMoney(f.price, snap.currency)}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
 
-              {/* Station: one compact row of chips */}
-              {activeStations.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-sm text-ink-muted">
-                    Station
-                    {stationRequired && (
-                      <>
-                        {" "}
-                        <span className="font-medium text-accent" aria-hidden>
-                          * required
-                        </span>
-                        <span className="sr-only">(required)</span>
-                      </>
-                    )}
-                  </p>
-                  <div
-                    role="group"
-                    aria-label={stationRequired ? "Station (required)" : "Station"}
-                    className="flex flex-wrap gap-2"
+                <div className="rounded-xl border border-line bg-canvas p-4">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className={`${HEADING} text-5xl font-bold leading-none tabular-nums ${TILE_TIME[status]}`}>
+                      {status === "expired" ? formatCountdown(-signed) : formatCountdown(remaining)}
+                    </span>
+                    <span className="text-sm text-ink-soft">
+                      {status === "expired" ? "over time" : s.paused ? "paused" : "left on coal"}
+                    </span>
+                  </div>
+                  <Bar className={`mt-3 ${BAR_COLOR[status]}`} pct={status === "expired" ? 100 : (remaining / coalSeconds) * 100} />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // A refill that costs money asks first; a free one goes straight through.
+                      if (s.refillPrice > 0) setRefillConfirmId(refillConfirmId === s.id ? null : s.id)
+                      else onRefill(s)
+                    }}
+                    disabled={busy || s.paused}
+                    className={`${BTN_PRIMARY} !min-h-[48px] !px-3 !text-sm`}
                   >
-                    {activeStations.map((st) => {
-                      const selected = effectiveStation?.id === st.id
-                      return (
-                        <button
-                          key={st.id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => setStationId(stationId === st.id ? "" : st.id)}
-                          className={`${CHIP} ${selected ? TILE_ON : TILE_OFF}`}
-                        >
-                          {st.name}
-                        </button>
-                      )
-                    })}
-                  </div>
-                  {stationMissing && flavour && device && (
-                    <p className="text-xs text-accent">Pick where this customer is sitting to start the session.</p>
+                    Refill{s.refillPrice > 0 ? ` · ${formatMoney(s.refillPrice, snap.currency)}` : ""}
+                  </button>
+                  {s.paused ? (
+                    <button type="button" onClick={() => onResume(s)} disabled={busy} className={`${BTN} !min-h-[48px]`}>
+                      Resume
+                    </button>
+                  ) : (
+                    <button type="button" onClick={() => onPause(s)} disabled={busy} className={`${BTN} !min-h-[48px]`}>
+                      Pause
+                    </button>
                   )}
-                </div>
-              )}
-
-              {/* Device: auto-assigned, change in a popup */}
-              <div className="space-y-2">
-                <p className="text-sm text-ink-muted">Hookah</p>
-                {!device ? (
-                  <p className="text-sm text-accent">Every hookah is in use or under maintenance.</p>
-                ) : (
-                  <div className="flex items-center justify-between gap-3 rounded-lg border border-line-strong bg-card px-3 py-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-ink">
-                        {device.deviceCode}
-                        {device.deviceName ? <span className="font-normal text-ink-muted"> · {device.deviceName}</span> : null}
-                      </p>
-                      <p className="truncate text-xs text-ink-muted">
-                        {deviceIsAuto ? "Auto-assigned" : "Chosen"}
-                        {stationName(device.locationId) ? ` · usually at ${stationName(device.locationId)}` : ""}
-                        {` · ${freeDevices.length} free`}
-                      </p>
-                    </div>
-                    <button type="button" onClick={() => setPickerOpen(true)} disabled={busy} className={BTN}>
-                      Change
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Payment: one compact row */}
-              <div className="space-y-2">
-                <p className="text-sm text-ink-muted">Paid by</p>
-                <div className="flex flex-wrap gap-2">
-                  {PAYMENT_METHODS.map((m) => (
-                    <button
-                      key={m.value}
-                      type="button"
-                      aria-pressed={payment === m.value}
-                      onClick={() => setPayment(m.value)}
-                      className={`${CHIP} min-w-[5rem] text-center ${payment === m.value ? TILE_ON : TILE_OFF}`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <label className="block space-y-1 text-sm">
-                <span className="text-ink-muted">Customer cellphone (optional)</span>
-                <input
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  inputMode="tel"
-                  placeholder="Leave empty for a walk-in"
-                  className={FIELD}
-                />
-              </label>
-            </div>
-
-            {/* Pinned footer: Start is always on screen */}
-            <div className="mt-3 shrink-0 space-y-2 border-t border-line pt-3">
-              <button type="button" onClick={() => void submit()} disabled={busy || !flavour || !device || stationMissing} className={`${BTN_PRIMARY} w-full`}>
-                {busy
-                  ? "Working…"
-                  : flavour && device && stationMissing
-                    ? "Pick a station to start"
-                    : flavour && device
-                      ? `Start ${device.deviceCode}${effectiveStation ? ` · ${effectiveStation.name}` : ""} · ${formatMoney(flavour.price, snap.currency)}`
-                      : !device
-                        ? "No free hookah"
-                        : "Pick a flavour to start"}
-              </button>
-              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                <label className="flex items-center gap-2 text-ink">
-                  <input type="checkbox" checked={autoPrint} onChange={(e) => changeAutoPrint(e.target.checked)} />
-                  Print receipt on start
-                </label>
-                <button
-                  type="button"
-                  onClick={() => lastReceipt && void printReceipt(lastReceipt)}
-                  disabled={!lastReceipt || printing}
-                  className={BTN}
-                >
-                  {printing ? "Printing…" : "Reprint last receipt"}
-                </button>
-              </div>
-            </div>
-          </>
-        )}
-      </section>
-
-      {/* ---------------- Live sessions ---------------- */}
-      <section className="space-y-3" aria-label="Live sessions">
-        <h3 className="font-[family-name:var(--font-admin-serif)] text-lg text-ink">
-          Live now <span className="text-sm text-ink-muted">({rows.length})</span>
-        </h3>
-
-        {requestsSlot}
-
-        {rows.length === 0 && (
-          <div className={`${CARD} px-4 py-8 text-center text-sm text-ink-muted`}>No live sessions. Start one on the left.</div>
-        )}
-
-        {rows.map(({ s, remaining, status }) => (
-          <article key={s.id} className={`${CARD} p-4`}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-base font-medium text-ink">
-                  {s.deviceCode}
-                  <StationTag name={s.stationName} />
-                </p>
-                <p className="truncate text-sm text-ink-muted">
-                  {s.flavourName} · {formatMoney(s.totalAmount, snap.currency)}
-                  {s.refillCount > 0
-                    ? ` · ${s.refillCount} refill${s.refillCount === 1 ? "" : "s"}${
-                        s.refillTotal > 0 ? ` (${formatMoney(s.refillTotal, snap.currency)})` : ""
-                      }`
-                    : ""}
-                </p>
-                <p className="truncate text-xs text-ink-muted">
-                  {s.customerName || s.customerPhone || "Walk-in"}
-                  {s.paymentMethod ? ` · ${paymentLabel(s.paymentMethod)}` : " · payment not recorded"}
-                </p>
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="text-2xl font-semibold tabular-nums text-ink">{formatCountdown(remaining)}</p>
-                <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_BADGE[status]}`}>{STATUS_LABEL[status]}</span>
-              </div>
-            </div>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  // A refill that costs money asks first; a free one goes straight through.
-                  if (s.refillPrice > 0) setRefillConfirmId(refillConfirmId === s.id ? null : s.id)
-                  else onRefill(s)
-                }}
-                disabled={busy || s.paused}
-                className={BTN}
-              >
-                Refill{s.refillPrice > 0 ? ` · ${formatMoney(s.refillPrice, snap.currency)}` : ""}
-              </button>
-              {s.paused ? (
-                <button type="button" onClick={() => onResume(s)} disabled={busy} className={BTN}>
-                  Resume
-                </button>
-              ) : (
-                <button type="button" onClick={() => onPause(s)} disabled={busy} className={BTN}>
-                  Pause
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setEndingId(endingId === s.id ? null : s.id)
-                  setEndMethod(DEFAULT_PAYMENT_METHOD)
-                }}
-                disabled={busy}
-                className={BTN}
-              >
-                End…
-              </button>
-              <button type="button" onClick={() => void printReceipt(receiptForSession(s))} disabled={printing} className={BTN}>
-                Receipt
-              </button>
-            </div>
-
-            {refillConfirmId === s.id && (
-              <div className="mt-3 space-y-3 rounded-md bg-tint p-3">
-                <p className="text-sm text-ink">
-                  A refill adds {formatMoney(s.refillPrice, snap.currency)} (total becomes{" "}
-                  {formatMoney(s.totalAmount + s.refillPrice, snap.currency)}). Collect it from the customer.
-                </p>
-                <div className="flex justify-end gap-2">
-                  <button type="button" onClick={() => setRefillConfirmId(null)} disabled={busy} className={BTN}>
-                    Cancel
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEndingId(endingId === s.id ? null : s.id)
+                      setEndMethod(DEFAULT_PAYMENT_METHOD)
+                    }}
+                    disabled={busy}
+                    className={`${BTN} !min-h-[48px]`}
+                  >
+                    End…
                   </button>
                   <button
                     type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setRefillConfirmId(null)
-                      onRefill(s)
-                    }}
-                    className={`${BTN_PRIMARY} !px-3 !py-2 !text-sm`}
+                    onClick={() => void printReceipt(receiptForSession(s))}
+                    disabled={printing}
+                    className={`${BTN} !min-h-[48px]`}
                   >
-                    Refill · {formatMoney(s.refillPrice, snap.currency)}
+                    {printing ? "Printing…" : "Receipt"}
                   </button>
                 </div>
-              </div>
-            )}
 
-            {endingId === s.id && (
-              <div className="mt-3 space-y-3 rounded-md bg-tint p-3">
-                {s.paymentMethod ? (
-                  <p className="text-sm text-ink">
-                    Already paid by {paymentLabel(s.paymentMethod)}.
-                    {s.refillTotal > 0 ? ` Refills added since (${formatMoney(s.refillTotal, snap.currency)}): make sure that was collected.` : ""}{" "}
-                    The device becomes available again.
-                  </p>
-                ) : (
-                  <label className="block space-y-1 text-sm">
-                    <span className="text-ink-muted">Paid by</span>
-                    <select value={endMethod} onChange={(e) => setEndMethod(e.target.value)} className={FIELD}>
-                      {PAYMENT_METHODS.map((m) => (
-                        <option key={m.value} value={m.value}>
-                          {m.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                {refillConfirmId === s.id && (
+                  <div className="space-y-3 rounded-xl bg-tint p-3">
+                    <p className="text-sm text-ink">
+                      A refill adds {formatMoney(s.refillPrice, snap.currency)} (total becomes{" "}
+                      {formatMoney(s.totalAmount + s.refillPrice, snap.currency)}). Collect it from the customer.
+                    </p>
+                    <div className="flex justify-end gap-2">
+                      <button type="button" onClick={() => setRefillConfirmId(null)} disabled={busy} className={BTN}>
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setRefillConfirmId(null)
+                          onRefill(s)
+                        }}
+                        className={`${BTN_PRIMARY} !min-h-[44px] !px-4 !text-sm`}
+                      >
+                        Refill · {formatMoney(s.refillPrice, snap.currency)}
+                      </button>
+                    </div>
+                  </div>
                 )}
-                <div className="flex justify-end gap-2">
-                  <button type="button" onClick={() => setEndingId(null)} disabled={busy} className={BTN}>
-                    Keep running
-                  </button>
-                  <button type="button" onClick={() => void confirmEnd(s)} disabled={busy} className={BTN_DANGER}>
-                    {busy ? "Ending…" : "End session"}
-                  </button>
+
+                {endingId === s.id && (
+                  <div className="space-y-3 rounded-xl bg-tint p-3">
+                    {s.paymentMethod ? (
+                      <p className="text-sm text-ink">
+                        Already paid by {paymentLabel(s.paymentMethod)}.
+                        {s.refillTotal > 0 ? ` Refills added since (${formatMoney(s.refillTotal, snap.currency)}): make sure that was collected.` : ""}{" "}
+                        The device becomes available again.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        <p className={LABEL}>Paid by</p>
+                        <div className="grid grid-cols-3 gap-2">
+                          {PAYMENT_METHODS.map((m) => (
+                            <button
+                              key={m.value}
+                              type="button"
+                              aria-pressed={endMethod === m.value}
+                              onClick={() => setEndMethod(m.value)}
+                              className={`${CHIP} ${endMethod === m.value ? TILE_ON : TILE_OFF}`}
+                            >
+                              {m.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex justify-end gap-2">
+                      <button type="button" onClick={() => setEndingId(null)} disabled={busy} className={BTN}>
+                        Keep running
+                      </button>
+                      <button type="button" onClick={() => void confirmEnd(s)} disabled={busy} className={BTN_DANGER}>
+                        {busy ? "Ending…" : "End session"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="border-t border-line pt-2">
+                  <div className="flex justify-between py-2 text-sm text-ink">
+                    <span>{s.flavourName} × 1</span>
+                    <span className="tabular-nums">{formatMoney(sessionPrice, snap.currency)}</span>
+                  </div>
+                  {s.refillCount > 0 && (
+                    <div className="flex justify-between py-2 text-sm text-ink">
+                      <span>Refill × {s.refillCount}</span>
+                      <span className="tabular-nums">{formatMoney(s.refillTotal, snap.currency)}</span>
+                    </div>
+                  )}
+                  <div className={`${HEADING} flex justify-between border-t border-line pt-3 text-xl font-bold`}>
+                    <span>Total</span>
+                    <span className="tabular-nums">{formatMoney(s.totalAmount, snap.currency)}</span>
+                  </div>
                 </div>
-              </div>
+
+                <div className="space-y-1 rounded-xl border border-line bg-canvas px-3 py-2.5 text-sm">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-ink-soft">Customer</span>
+                    <span className="truncate text-ink">{s.customerName || s.customerPhone || "Walk-in"}</span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-ink-soft">Payment</span>
+                    <span className={s.paymentMethod ? "text-ink" : "text-warn"}>
+                      {s.paymentMethod ? `Paid by ${paymentLabel(s.paymentMethod)}` : "Not recorded"}
+                    </span>
+                  </div>
+                </div>
+
+                <button type="button" onClick={() => setSelectedId(null)} className={BTN}>
+                  Back to new session
+                </button>
+              </section>
+            )
+          })()
+        ) : (
+          /* ---------- New session ---------- */
+          <section className={`${CARD} flex flex-col p-5`} aria-label="New session">
+            <div className="flex shrink-0 items-center justify-between gap-3">
+              <h3 className={`${HEADING} text-xl font-bold`}>New session</h3>
+              <button type="button" onClick={() => setScanOpen(true)} disabled={busy || snap.devices.length === 0} className={BTN}>
+                Scan QR
+              </button>
+            </div>
+
+            {noSetup ? (
+              <p className="mt-3 text-sm text-ink-muted">
+                {flavours.length === 0
+                  ? "No flavours are in stock yet. A manager needs to add one first."
+                  : "No hookahs have been added yet. A manager needs to add one first."}
+              </p>
+            ) : (
+              <>
+                <div className="mt-4 min-h-0 flex-1 space-y-5">
+                  {/* Flavour */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className={LABEL}>Flavour</p>
+                      {flavours.length > 8 && (
+                        <input
+                          value={flavourQuery}
+                          onChange={(e) => setFlavourQuery(e.target.value)}
+                          placeholder="Search flavours…"
+                          aria-label="Search flavours"
+                          className={`${FIELD} !h-10 !w-44`}
+                        />
+                      )}
+                    </div>
+                    <div className="grid max-h-52 grid-cols-2 gap-2 overflow-y-auto pr-1">
+                      {shownFlavours.length === 0 && <p className="col-span-full text-sm text-ink-muted">No flavour matches.</p>}
+                      {shownFlavours.map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          aria-pressed={flavour?.id === f.id}
+                          onClick={() => setProductId(f.id)}
+                          className={`${TILE_SM} ${flavour?.id === f.id ? TILE_ON : TILE_OFF}`}
+                        >
+                          <span className="block truncate font-semibold">{f.name}</span>
+                          <span className="block text-xs opacity-80">{formatMoney(f.price, snap.currency)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Station */}
+                  {activeStations.length > 0 && (
+                    <div className="space-y-2">
+                      <p className={LABEL}>
+                        Station
+                        {stationRequired && (
+                          <>
+                            {" "}
+                            <span className="font-semibold normal-case tracking-normal text-accent" aria-hidden>
+                              · required
+                            </span>
+                            <span className="sr-only">(required)</span>
+                          </>
+                        )}
+                      </p>
+                      <div role="group" aria-label={stationRequired ? "Station (required)" : "Station"} className="flex flex-wrap gap-2">
+                        {activeStations.map((st) => {
+                          const sel = effectiveStation?.id === st.id
+                          return (
+                            <button
+                              key={st.id}
+                              type="button"
+                              aria-pressed={sel}
+                              onClick={() => setStationId(stationId === st.id ? "" : st.id)}
+                              className={`${CHIP} ${sel ? TILE_ON : TILE_OFF}`}
+                            >
+                              {st.name}
+                            </button>
+                          )
+                        })}
+                      </div>
+                      {stationMissing && flavour && device && (
+                        <p className="text-xs text-accent">Pick where this customer is sitting to start the session.</p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Hookah */}
+                  <div className="space-y-2">
+                    <p className={LABEL}>Hookah</p>
+                    {!device ? (
+                      <p className="text-sm text-accent">Every hookah is in use or under maintenance.</p>
+                    ) : (
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-line-strong bg-card px-3 py-2.5">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-ink">
+                            {device.deviceCode}
+                            {device.deviceName ? <span className="font-normal text-ink-muted"> · {device.deviceName}</span> : null}
+                          </p>
+                          <p className="truncate text-xs text-ink-muted">
+                            {deviceIsAuto ? "Auto-assigned" : "Chosen"}
+                            {stationName(device.locationId) ? ` · usually at ${stationName(device.locationId)}` : ""}
+                            {` · ${freeDevices.length} free`}
+                          </p>
+                        </div>
+                        <button type="button" onClick={() => setPickerOpen(true)} disabled={busy} className={BTN}>
+                          Change
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Payment */}
+                  <div className="space-y-2">
+                    <p className={LABEL}>Paid by</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {PAYMENT_METHODS.map((m) => (
+                        <button
+                          key={m.value}
+                          type="button"
+                          aria-pressed={payment === m.value}
+                          onClick={() => setPayment(m.value)}
+                          className={`${CHIP} ${payment === m.value ? TILE_ON : TILE_OFF}`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <label className="block space-y-2">
+                    <span className={LABEL}>Customer cellphone (optional)</span>
+                    <input
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      inputMode="tel"
+                      placeholder="Leave empty for a walk-in"
+                      className={FIELD}
+                    />
+                  </label>
+                </div>
+
+                {/* Footer */}
+                <div className="mt-5 shrink-0 space-y-3 border-t border-line pt-4">
+                  <button
+                    type="button"
+                    onClick={() => void submit()}
+                    disabled={busy || !flavour || !device || stationMissing}
+                    className={`${BTN_PRIMARY} w-full`}
+                  >
+                    {busy
+                      ? "Working…"
+                      : flavour && device && stationMissing
+                        ? "Pick a station to start"
+                        : flavour && device
+                          ? `Start ${device.deviceCode}${effectiveStation ? ` · ${effectiveStation.name}` : ""} · ${formatMoney(flavour.price, snap.currency)}`
+                          : !device
+                            ? "No free hookah"
+                            : "Pick a flavour to start"}
+                  </button>
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <label className="flex min-h-[44px] items-center gap-2 text-ink">
+                      <input type="checkbox" checked={autoPrint} onChange={(e) => changeAutoPrint(e.target.checked)} />
+                      Print receipt on start
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => lastReceipt && void printReceipt(lastReceipt)}
+                      disabled={!lastReceipt || printing}
+                      className={BTN}
+                    >
+                      {printing ? "Printing…" : "Reprint last receipt"}
+                    </button>
+                  </div>
+                </div>
+              </>
             )}
-          </article>
-        ))}
-      </section>
+          </section>
+        )}
+      </aside>
     </div>
   )
 }
