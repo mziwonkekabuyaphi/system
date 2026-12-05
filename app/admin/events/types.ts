@@ -161,7 +161,8 @@ export interface SaleReceipt {
   orderId: string
   total: number
   paymentMethod: PaymentMethod | "free"
-  tickets: Array<{ ticketNumber: string; status: TicketStatus }>
+  /** qrToken is what the gate scanner reads; it goes into the printed QR code. */
+  tickets: Array<{ ticketNumber: string; status: TicketStatus; qrToken: string }>
 }
 
 /** A customer's Passport (wallet) as the box office needs it: enough to warn before a sale. */

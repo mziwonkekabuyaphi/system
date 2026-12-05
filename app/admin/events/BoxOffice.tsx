@@ -9,10 +9,11 @@
 // door sales work (the buyer walks straight in).
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import { printEventTickets, type EventPrintJob } from "@/lib/kiosk/printTicket"
 import { loadPassportBalance, searchCustomers, sellTickets } from "./actions"
 import { formatEventDate, formatMoney } from "./format"
 import type { CustomerHit, EventSummary, PassportBalance, PaymentMethod, SaleReceipt } from "./types"
-import { ACCENT_BG, ACCENT_RING, ACCENT_TEXT, BTN_GHOST, BTN_PRIMARY, Chip, EmptyState, FOCUS, INPUT, Icon, LABEL, PANEL, WELL } from "./ui"
+import { BTN_GHOST, EmptyState, Icon } from "./ui"
 
 const METHOD_LABEL: Record<PaymentMethod, { label: string; icon: string }> = {
   cash: { label: "Cash", icon: "money-bill-wave" },
@@ -21,6 +22,13 @@ const METHOD_LABEL: Record<PaymentMethod, { label: string; icon: string }> = {
   wallet: { label: "Passport", icon: "wallet" },
   complimentary: { label: "Complimentary", icon: "gift" },
 }
+
+// Box office look: dark till on the left, light "receipt" checkout on the right.
+// Colours are set here so the screen looks the same in light and dark mode.
+const RING = "focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffc247] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0e1014]"
+const CARD = "rounded-2xl bg-[#171a21] p-5"
+const FIELD = `h-12 w-full rounded-lg border border-[#4a5160] bg-[#0e1014] px-3.5 text-sm text-[#f2f3f5] placeholder:text-[#8d94a3] ${RING}`
+const SHELL = "rounded-3xl bg-[#0e1014] p-4 text-[#f2f3f5] sm:p-6"
 
 export function BoxOffice({
   events,
@@ -61,6 +69,13 @@ export function BoxOffice({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [receipt, setReceipt] = useState<SaleReceipt | null>(null)
+  // Cash handed over. null means the exact amount. Only used to work out change.
+  const [cashIn, setCashIn] = useState<number | null>(null)
+  // Sales made on this screen since it was opened (not a till cash-up).
+  const [session, setSession] = useState({ tickets: 0, total: 0, cash: 0 })
+  const [change, setChange] = useState(0)
+  const [printJob, setPrintJob] = useState<EventPrintJob | null>(null)
+  const [printState, setPrintState] = useState<"idle" | "printing" | "sent" | "failed">("idle")
   // One key per attempt: a retry after a dropped connection can't sell twice.
   const keyRef = useRef<string>(crypto.randomUUID())
 
@@ -79,6 +94,10 @@ export function BoxOffice({
   useEffect(() => {
     keyRef.current = crypto.randomUUID()
   }, [event?.id, tierId, qty, method, customer?.id, admit])
+
+  useEffect(() => {
+    setCashIn(null)
+  }, [event?.id, tierId, qty, method])
 
   useEffect(() => {
     if (customer || query.trim().length < 2) {
@@ -115,8 +134,23 @@ export function BoxOffice({
     (m) => (m !== "wallet" || canChargePassport) && (m !== "complimentary" || canComplimentary),
   )
 
+  const received = cashIn ?? total
+  const cashShort = method === "cash" && received < total
+  const quickCash = [50, 100, 200, 500, 1000, 2000, 5000].filter((n) => n > total).slice(0, 3)
+  const capacity = tiers.reduce((sum, t) => sum + t.capacity, 0)
+  const sold = tiers.reduce((sum, t) => sum + t.sold, 0)
+
+  function addOne(id: string, remaining: number) {
+    if (id !== tierId) {
+      setTierId(id)
+      setQty(1)
+      return
+    }
+    setQty((q) => Math.min(q + 1, remaining, 50))
+  }
+
   async function sell() {
-    if (!event || !tier) return
+    if (!event || !tier || cashShort) return
     if (method === "wallet" && !customer) return setError("Choose the customer whose Passport pays for this.")
     setError(null)
     setBusy(true)
@@ -133,9 +167,37 @@ export function BoxOffice({
     })
     setBusy(false)
     if (!res.ok) return setError(res.error)
+    const paidCash = res.data.paymentMethod === "cash"
+    setChange(paidCash ? Math.max(received - res.data.total, 0) : 0)
+    setSession((s) => ({
+      tickets: s.tickets + res.data.tickets.length,
+      total: s.total + res.data.total,
+      cash: s.cash + (paidCash ? res.data.total : 0),
+    }))
+    setPrintState("idle")
+    setPrintJob({
+      jobId: crypto.randomUUID(),
+      shopName: "",
+      eventName: event.name,
+      eventDate: formatEventDate(event.startTime, timezone),
+      tierName: tier.name,
+      priceLabel: res.data.total === 0 ? "No charge" : formatMoney(res.data.total / res.data.tickets.length, currency),
+      entriesAllowed: tier.entriesAllowed,
+      tickets: res.data.tickets.map((t) => ({ ticketNumber: t.ticketNumber, qrToken: t.qrToken, admitted: t.status === "used" })),
+    })
     setReceipt(res.data)
     keyRef.current = crypto.randomUUID()
     await onSold()
+  }
+
+  async function print() {
+    if (!printJob) return
+    setPrintState("printing")
+    const ok = await printEventTickets(printJob)
+    // After a successful print, "Print again" is a new job. After a failure the id is kept,
+    // so a slow first attempt can't come out twice.
+    if (ok) setPrintJob((job) => (job?.jobId === printJob.jobId ? { ...job, jobId: crypto.randomUUID() } : job))
+    setPrintState(ok ? "sent" : "failed")
   }
 
   function another() {
@@ -145,6 +207,7 @@ export function BoxOffice({
     setPhone("")
     setQuery("")
     setError(null)
+    setCashIn(null)
   }
 
   if (loadError) return <EmptyState icon="triangle-exclamation" title="Couldn't load events">{loadError}</EmptyState>
@@ -163,207 +226,237 @@ export function BoxOffice({
 
   if (receipt) {
     return (
-      <div className={`${PANEL} mx-auto max-w-xl p-6`}>
-        <div className="flex items-center gap-3">
-          <span className={`flex h-11 w-11 items-center justify-center rounded-full ${ACCENT_BG}`}><Icon name="check" /></span>
-          <div>
-            <h2 className="text-lg font-bold text-stone-900">
-              {receipt.tickets.length} {receipt.tickets.length === 1 ? "ticket" : "tickets"} sold
-            </h2>
-            <p className="text-sm text-stone-500">
-              {receipt.total === 0 ? "No charge" : formatMoney(receipt.total, currency)} · {METHOD_LABEL[receipt.paymentMethod as PaymentMethod]?.label ?? "Free"}
-            </p>
+      <div className={SHELL}>
+        <div className="mx-auto max-w-xl rounded-2xl bg-[#f6f4ef] p-6 text-[#16181d]">
+          <div className="flex items-center gap-3">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#146c43] text-white"><Icon name="check" /></span>
+            <div>
+              <h2 className="text-xl font-bold">
+                {receipt.tickets.length} {receipt.tickets.length === 1 ? "ticket" : "tickets"} sold
+              </h2>
+              <p className="text-sm text-[#4a4f59]">
+                {receipt.total === 0 ? "No charge" : formatMoney(receipt.total, currency)} · {METHOD_LABEL[receipt.paymentMethod as PaymentMethod]?.label ?? "Free"}
+              </p>
+            </div>
           </div>
+          {change > 0 && (
+            <div className="mt-5 flex items-baseline justify-between rounded-xl bg-[#ffd57d] px-4 py-3">
+              <span className="font-semibold">Give change</span>
+              <span className="text-3xl font-bold tabular-nums">{formatMoney(change, currency)}</span>
+            </div>
+          )}
+          <ul className="mt-5 grid gap-2 border-t-2 border-dashed border-[#b9b4a8] pt-5 sm:grid-cols-2" aria-label="Ticket numbers">
+            {receipt.tickets.map((t) => (
+              <li key={t.ticketNumber} className="flex items-center justify-between gap-2 rounded-xl border border-[#d5d0c4] bg-white px-3 py-3">
+                <span className="font-mono text-sm font-semibold">{t.ticketNumber}</span>
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${t.status === "used" ? "bg-[#e7e4dc] text-[#3d414a]" : "bg-[#d8f3e3] text-[#0f5534]"}`}>
+                  {t.status === "used" ? "Admitted" : "Valid"}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <button type="button" disabled={!printJob || printState === "printing"} className={`mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-xl border-2 border-[#16181d] bg-white text-base font-bold disabled:opacity-50 ${RING}`} onClick={print}>
+            <Icon name="print" /> {printState === "printing" ? "Printing…" : printState === "idle" ? "Print tickets" : "Print again"}
+          </button>
+          <p aria-live="polite" className={`mt-2 text-center text-sm ${printState === "failed" ? "text-[#b42318]" : "text-[#4a4f59]"}`}>
+            {printState === "sent" ? "Sent to the printer." : printState === "failed" ? "Couldn't print. Check that the print agent is running on this PC, then try again." : ""}
+          </p>
+          <button type="button" disabled={printState === "printing"} className={`mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#16181d] text-base font-bold text-white ${RING}`} onClick={another}>
+            <Icon name="plus" /> Next customer
+          </button>
         </div>
-        <ul className="mt-5 grid gap-2 sm:grid-cols-2" aria-label="Ticket numbers">
-          {receipt.tickets.map((t) => (
-            <li key={t.ticketNumber} className={`${WELL} flex items-center justify-between px-3 py-2.5`}>
-              <span className="font-mono text-sm font-semibold text-stone-900">{t.ticketNumber}</span>
-              <Chip tone={t.status === "used" ? "neutral" : "good"}>{t.status === "used" ? "Admitted" : "Valid"}</Chip>
-            </li>
-          ))}
-        </ul>
-        <button type="button" className={`${BTN_PRIMARY} mt-6`} onClick={another}>
-          <Icon name="plus" /> Sell more tickets
-        </button>
       </div>
     )
   }
 
+  const stats = [
+    { label: "Sold / capacity", value: `${sold} / ${capacity}` },
+    { label: "Tickets left", value: String(Math.max(capacity - sold, 0)) },
+    { label: `Sold this session (${session.tickets})`, value: formatMoney(session.total, currency) },
+    { label: "Cash this session", value: formatMoney(session.cash, currency) },
+  ]
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
-      <div className="space-y-6">
-        <section className={`${PANEL} p-5`}>
-          <label className={LABEL} htmlFor="bo-event">Event</label>
-          <select id="bo-event" className={INPUT} value={event.id} onChange={(e) => onSelect(e.target.value)}>
+    <div className={`${SHELL} space-y-5`}>
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#272b34] pb-4">
+        <div>
+          <h2 className="text-2xl font-bold">Box Office</h2>
+          <p className="text-sm text-[#a3a9b6]">{event.name} · {formatEventDate(event.startTime, timezone)}</p>
+        </div>
+        <label className="w-full text-xs text-[#a3a9b6] sm:w-80">
+          Event
+          <select className={`${FIELD} mt-1`} value={event.id} onChange={(e) => onSelect(e.target.value)}>
             {onSale.map((e) => (
               <option key={e.id} value={e.id}>{e.name} · {formatEventDate(e.startTime, timezone)}</option>
             ))}
           </select>
-        </section>
+        </label>
+      </header>
 
-        <section className={`${PANEL} p-5`} aria-labelledby="bo-tier">
-          <h2 id="bo-tier" className="mb-3 text-sm font-bold text-stone-900">Ticket</h2>
-          {tiers.length === 0 ? (
-            <p className="text-sm text-stone-500">This event has no tiers on sale.</p>
-          ) : (
-            <div role="radiogroup" aria-labelledby="bo-tier" className="grid gap-3 sm:grid-cols-2">
-              {tiers.map((t) => {
-                const remaining = Math.max(t.capacity - t.sold, 0)
-                const active = t.id === tierId
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    disabled={remaining === 0}
-                    onClick={() => { setTierId(t.id); setQty(1) }}
-                    className={`rounded-2xl border bg-card p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS} ${
-                      active ? `border-transparent ${ACCENT_RING}` : "border-stone-200 hover:border-stone-300"
-                    }`}
-                  >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-stone-900">{t.name}</span>
-                      <span className={`text-sm font-bold ${ACCENT_TEXT}`}>{t.price === 0 ? "Free" : formatMoney(t.price, currency)}</span>
-                    </span>
-                    <span className="mt-1 block text-xs text-stone-500">
-                      {remaining === 0 ? "Sold out" : `${remaining} left`}
-                      {t.entriesAllowed > 1 ? ` · ${t.entriesAllowed} entries` : ""}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-        </section>
-
-        <section className={`${PANEL} p-5`} aria-labelledby="bo-cust">
-          <h2 id="bo-cust" className="mb-1 text-sm font-bold text-stone-900">Customer</h2>
-          <p className="mb-3 text-xs text-stone-500">
-            Optional for cash, card and EFT. Needed for Passport, so the right Passport is charged.
-          </p>
-          {customer ? (
-            <div className={`${WELL} flex items-center justify-between px-3 py-2.5`}>
-              <span className="text-sm text-stone-900">
-                <span className="font-semibold">{customer.name ?? "Customer"}</span>
-                <span className="ml-2 text-stone-500">{customer.phone}</span>
-              </span>
-              <button type="button" onClick={() => { setCustomer(null); setQuery("") }} className={`rounded-full px-2 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-500/10 ${FOCUS}`}>
-                Change
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <div className="relative">
-                <input
-                  className={INPUT}
-                  placeholder="Search by name or phone"
-                  aria-label="Search customers"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-                {hits.length > 0 && (
-                  <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-xl border border-stone-200 bg-card shadow-lg">
-                    {hits.map((h) => (
-                      <li key={h.id}>
-                        <button
-                          type="button"
-                          onClick={() => { setCustomer(h); setHits([]) }}
-                          className={`flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-stone-500/10 ${FOCUS}`}
-                        >
-                          <span className="font-medium text-stone-900">{h.name ?? "Customer"}</span>
-                          <span className="text-stone-500">{h.phone}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-              <input
-                className={INPUT}
-                placeholder="Or a phone number for a walk-in (optional)"
-                aria-label="Walk-in phone number"
-                inputMode="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-            </div>
-          )}
-        </section>
-      </div>
-
-      <aside className={`${PANEL} h-fit space-y-5 p-5 lg:sticky lg:top-6`} aria-label="Sale summary">
-        <div>
-          <span className={LABEL} id="bo-qty">Quantity</span>
-          <div className="flex items-center gap-3" role="group" aria-labelledby="bo-qty">
-            <button type="button" className={`${BTN_GHOST} !h-9 !w-9 !p-0`} aria-label="One fewer" disabled={qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))}>
-              <Icon name="minus" />
-            </button>
-            <output className="w-10 text-center text-2xl font-bold text-stone-900" aria-live="polite">{qty}</output>
-            <button type="button" className={`${BTN_GHOST} !h-9 !w-9 !p-0`} aria-label="One more" disabled={!tier || qty >= Math.min(left, 50)} onClick={() => setQty((q) => q + 1)}>
-              <Icon name="plus" />
-            </button>
+      <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-xl bg-[#171a21] px-4 py-3">
+            <dt className="text-xs text-[#a3a9b6]">{s.label}</dt>
+            <dd className="text-2xl font-bold tabular-nums">{s.value}</dd>
           </div>
+        ))}
+      </dl>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)]">
+        <div className="min-w-0 space-y-5">
+          <section aria-labelledby="bo-tier">
+            <h3 id="bo-tier" className="mb-3 text-base font-bold">Tickets</h3>
+            {tiers.length === 0 ? (
+              <p className="text-sm text-[#a3a9b6]">This event has no tiers on sale.</p>
+            ) : (
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                {tiers.map((t) => {
+                  const remaining = Math.max(t.capacity - t.sold, 0)
+                  const active = t.id === tierId && remaining > 0
+                  const count = active ? qty : 0
+                  const pct = t.capacity > 0 ? Math.min((t.sold / t.capacity) * 100, 100) : 0
+                  return (
+                    <div key={t.id} className={`flex flex-col gap-3 rounded-2xl border-2 bg-[#171a21] p-4 transition ${active ? "border-[#ffc247]" : "border-transparent"} ${remaining === 0 ? "opacity-50" : ""}`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="text-lg font-bold">{t.name}</span>
+                        <span className="text-xl font-bold text-[#ffc247]">{t.price === 0 ? "Free" : formatMoney(t.price, currency)}</span>
+                      </div>
+                      <span className="text-sm text-[#a3a9b6]">{t.entriesAllowed > 1 ? `${t.entriesAllowed} entries` : "1 entry"}</span>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-[#2b303b]"><div className="h-full bg-[#ffc247]" style={{ width: `${pct}%` }} /></div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm text-[#c7ccd6]">{remaining === 0 ? "Sold out" : `${remaining} left`}</span>
+                        <div className="flex items-center gap-3">
+                          <button type="button" aria-label={`One fewer ${t.name}`} disabled={!active || qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))} className={`flex h-12 w-12 items-center justify-center rounded-xl border border-[#4a5160] bg-[#0e1014] disabled:opacity-40 ${RING}`}>
+                            <Icon name="minus" />
+                          </button>
+                          <output className="w-8 text-center text-2xl font-bold tabular-nums">{count}</output>
+                          <button type="button" aria-label={`One more ${t.name}`} disabled={remaining === 0 || count >= Math.min(remaining, 50)} onClick={() => addOne(t.id, remaining)} className={`flex h-12 w-12 items-center justify-center rounded-xl bg-[#ffc247] text-[#17120a] disabled:opacity-40 ${RING}`}>
+                            <Icon name="plus" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className={CARD} aria-labelledby="bo-cust">
+            <h3 id="bo-cust" className="text-base font-bold">Customer</h3>
+            <p className="mb-3 text-xs text-[#a3a9b6]">
+              Optional for cash, card and EFT. Needed for Passport, so the right Passport is charged.
+            </p>
+            {customer ? (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-[#4a5160] bg-[#0e1014] px-4 py-3">
+                <span className="text-sm">
+                  <span className="font-semibold">{customer.name ?? "Customer"}</span>
+                  <span className="ml-2 text-[#a3a9b6]">{customer.phone}</span>
+                </span>
+                <button type="button" onClick={() => { setCustomer(null); setQuery("") }} className={`rounded-lg border border-[#4a5160] px-3 py-1.5 text-xs font-semibold ${RING}`}>
+                  Change
+                </button>
+              </div>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="relative">
+                  <input className={FIELD} placeholder="Search by name or phone" aria-label="Search customers" value={query} onChange={(e) => setQuery(e.target.value)} />
+                  {hits.length > 0 && (
+                    <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-xl border border-[#4a5160] bg-[#171a21] shadow-xl">
+                      {hits.map((h) => (
+                        <li key={h.id}>
+                          <button type="button" onClick={() => { setCustomer(h); setHits([]) }} className={`flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left text-sm hover:bg-[#232834] ${RING}`}>
+                            <span className="font-medium">{h.name ?? "Customer"}</span>
+                            <span className="text-[#a3a9b6]">{h.phone}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <input className={FIELD} placeholder="Walk-in phone number (optional)" aria-label="Walk-in phone number" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              </div>
+            )}
+          </section>
         </div>
 
-        <div>
-          <span className={LABEL} id="bo-pay">Payment</span>
-          <div role="radiogroup" aria-labelledby="bo-pay" className="grid grid-cols-2 gap-2">
+        <aside className="space-y-4 rounded-2xl bg-[#f6f4ef] p-5 text-[#16181d] lg:sticky lg:top-6" aria-label="Sale summary">
+          <h3 className="text-lg font-bold">Current sale</h3>
+          <div className="flex min-h-12 justify-between gap-3 text-sm">
+            {tier ? (
+              <>
+                <span>{qty} × {tier.name}</span>
+                <strong>{total === 0 ? "Free" : formatMoney(total, currency)}</strong>
+              </>
+            ) : (
+              <span className="text-[#5a5f69]">Tap + on a ticket to start.</span>
+            )}
+          </div>
+          <div className="flex items-baseline justify-between border-t-2 border-dashed border-[#b9b4a8] pt-3">
+            <span className="font-semibold">Total</span>
+            <span className="text-4xl font-bold tabular-nums">{total === 0 ? "Free" : formatMoney(total, currency)}</span>
+          </div>
+
+          <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-2 gap-2">
             {methods.map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="radio"
-                aria-checked={method === m}
-                onClick={() => setMethod(m)}
-                className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium ${FOCUS} ${
-                  method === m ? `border-transparent ${ACCENT_BG}` : "border-stone-200 text-stone-700 hover:bg-stone-500/10"
-                }`}
-              >
+              <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => setMethod(m)} className={`flex min-h-[52px] items-center justify-center gap-2 rounded-lg border-2 border-[#16181d] px-2 text-sm font-semibold ${method === m ? "bg-[#16181d] text-white" : "bg-transparent"} ${RING}`}>
                 <Icon name={METHOD_LABEL[m].icon} /> {METHOD_LABEL[m].label}
               </button>
             ))}
           </div>
-        </div>
 
-        <label className="flex cursor-pointer items-start gap-3 text-sm">
-          <input type="checkbox" className="mt-0.5" checked={admit} onChange={(e) => setAdmit(e.target.checked)} />
-          <span>
-            <span className="font-medium text-stone-800">Admit at the door now</span>
-            <span className="block text-xs text-stone-500">Marks the tickets as already inside. Turn off to hand them over for later.</span>
-          </span>
-        </label>
+          {method === "cash" && total > 0 && (
+            <div className="space-y-2">
+              <span className="text-sm text-[#4a4f59]">Cash received</span>
+              <div className="grid grid-cols-4 gap-2">
+                {[null, ...quickCash].map((n) => (
+                  <button key={n ?? "exact"} type="button" aria-pressed={cashIn === n} onClick={() => setCashIn(n)} className={`h-11 rounded-lg border border-[#8b8f98] text-sm font-medium ${cashIn === n ? "bg-[#ffd57d]" : "bg-white"} ${RING}`}>
+                    {n === null ? "Exact" : n}
+                  </button>
+                ))}
+              </div>
+              <input type="number" min={0} inputMode="decimal" aria-label="Other cash amount" placeholder="Other amount" value={cashIn ?? ""} onChange={(e) => setCashIn(e.target.value === "" ? null : Number(e.target.value))} className={`h-11 w-full rounded-lg border border-[#8b8f98] bg-white px-3 text-sm ${RING}`} />
+              <div className="flex justify-between text-lg">
+                <span>{cashShort ? "Still owing" : "Change"}</span>
+                <strong className={cashShort ? "text-[#b42318]" : ""}>{formatMoney(Math.abs(received - total), currency)}</strong>
+              </div>
+            </div>
+          )}
 
-        <div className="border-t border-stone-200 pt-4">
-          <div className="flex items-baseline justify-between">
-            <span className="text-sm text-stone-500">Total</span>
-            <span className="text-2xl font-bold text-stone-900">{total === 0 ? "Free" : formatMoney(total, currency)}</span>
-          </div>
           {method === "wallet" && (
-            <div className={`${WELL} mt-3 px-3 py-2 text-sm`} aria-live="polite">
+            <div className="rounded-lg bg-white px-3 py-2.5 text-sm" aria-live="polite">
               {!customer ? (
-                <span className="text-stone-500">Choose a customer to check their Passport balance.</span>
+                <span className="text-[#4a4f59]">Choose a customer to check their Passport balance.</span>
               ) : passportError ? (
-                <span className="text-red-600">{passportError}</span>
+                <span className="text-[#b42318]">{passportError}</span>
               ) : !passport ? (
-                <span className="text-stone-500">Checking Passport…</span>
+                <span className="text-[#4a4f59]">Checking Passport…</span>
               ) : blockedPassport ? (
-                <span className="text-red-600">This Passport is {passport.status}{passport.blockReason ? `: ${passport.blockReason}` : "."}</span>
+                <span className="text-[#b42318]">This Passport is {passport.status}{passport.blockReason ? `: ${passport.blockReason}` : "."}</span>
               ) : (
-                <span className={short ? "text-red-600" : "text-stone-700"}>
+                <span className={short ? "text-[#b42318]" : ""}>
                   Passport balance <strong>{formatMoney(passport.balance, currency)}</strong>
                   {short ? `. ${formatMoney(total - passport.balance, currency)} short, so top up first.` : ""}
                 </span>
               )}
             </div>
           )}
-          {error && <p role="alert" className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-600">{error}</p>}
-          <button type="button" className={`${BTN_PRIMARY} mt-4 w-full !py-2.5 !text-sm`} disabled={busy || !tier || left === 0 || short || blockedPassport} onClick={sell}>
+
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#d5d0c4] p-3 text-sm">
+            <input type="checkbox" className="mt-0.5 h-5 w-5 accent-[#146c43]" checked={admit} onChange={(e) => setAdmit(e.target.checked)} />
+            <span>
+              <span className="font-semibold">Admit at the door now</span>
+              <span className="block text-xs text-[#4a4f59]">Marks the tickets as already inside. Turn off to hand them over for later.</span>
+            </span>
+          </label>
+
+          {error && <p role="alert" className="rounded-lg bg-[#fde4e1] px-3 py-2 text-sm text-[#912018]">{error}</p>}
+
+          <button type="button" className={`h-16 w-full rounded-xl bg-[#146c43] text-lg font-bold text-white disabled:cursor-not-allowed disabled:bg-[#6b707a] ${RING}`} disabled={busy || !tier || left === 0 || short || blockedPassport || cashShort} onClick={sell}>
             {busy ? "Selling…" : `Sell ${qty} ${qty === 1 ? "ticket" : "tickets"}`}
           </button>
-        </div>
-      </aside>
+        </aside>
+      </div>
     </div>
   )
 }

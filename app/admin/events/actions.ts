@@ -562,7 +562,7 @@ export async function sellTickets(input: SellTicketsInput): Promise<ActionResult
 
   const { data: tickets } = await c.read
     .from("event_tickets")
-    .select("ticket_number,status")
+    .select("ticket_number,status,qr_token")
     .eq("order_id", String(order.id))
     .eq("tenant_id", c.tenantId)
     .order("ticket_number")
@@ -576,6 +576,7 @@ export async function sellTickets(input: SellTicketsInput): Promise<ActionResult
       tickets: ((tickets ?? []) as Array<Record<string, unknown>>).map((t) => ({
         ticketNumber: String(t.ticket_number),
         status: t.status as TicketStatus,
+        qrToken: String(t.qr_token ?? ""),
       })),
     },
   }
