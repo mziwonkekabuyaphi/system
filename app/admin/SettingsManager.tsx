@@ -259,7 +259,7 @@ const SETTINGS_NAV: Array<{
         id: "shisha",
         label: "Shisha settings",
         title: "Shisha settings",
-        description: "Session length, refill warning and whether a station is required.",
+        description: "Session length, refill warning, stations and the lounge TV screen.",
         anyOf: ["shisha"],
       },
       {
@@ -607,7 +607,7 @@ export function SettingsManager({
         />
       )}
       {activePage.id === "events" && <EventSettingsPanel />}
-      {activePage.id === "shisha" && <ShishaSettingsPanel canManage={shishaManage} />}
+      {activePage.id === "shisha" && <ShishaSettingsPanel canManage={shishaManage} displayEnabled={flags.on.shisha_monitor === true} />}
       {activePage.id === "website" && <WebsitePanel />}
       {activePage.id === "passport" && <PassportSettingsPanel canManage={passportManage} />}
       {activePage.id === "orders" &&

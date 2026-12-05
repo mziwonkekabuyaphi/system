@@ -528,7 +528,6 @@ export function AdminView({
   const stockTakeEnabled = ordersEnabled && addonOn("stock_take")
   const barcodeEnabled = ordersEnabled && addonOn("barcode_labels")
   const boxOfficeEnabled = eventsEnabled && addonOn("box_office")
-  const shishaMonitorEnabled = shishaEnabled && addonOn("shisha_monitor")
   const shishaPosEnabled = shishaEnabled && addonOn("shisha_pos")
   const isTabVisible = (id: Tab): boolean => {
     switch (id) {
@@ -896,7 +895,6 @@ export function AdminView({
               timezone={timezone}
               canOperate={staffPermissions.shishaOperate}
               canManage={staffPermissions.shishaManage}
-              monitorEnabled={shishaMonitorEnabled}
               posEnabled={shishaPosEnabled}
               section={shishaSection}
               // Falls back to the Counter if an older ShishaManager still asks for the removed Requests page.
