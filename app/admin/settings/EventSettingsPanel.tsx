@@ -8,6 +8,7 @@
 //   Sales rules -> how many tickets customers can buy on WhatsApp, and when selling stops
 //   VVIP tables -> whether customers pick their own table on WhatsApp
 //   Ticket      -> the WhatsApp ticket image (with a live preview of the unsaved values)
+//   Scanner     -> which gate scanner staff use (Classic or Express) and how it behaves
 // Events have no public page, so the ticket image on WhatsApp is what customers see.
 // Data and saving go through the same server actions as before (../events/event-settings-actions),
 // which re-check events.manage and the module switch on every call.
@@ -17,19 +18,20 @@ import { LayoutPicker } from "./LayoutPicker"
 import { useEffect, useRef, useState, useTransition } from "react"
 
 import { BRAND_SELECTED, BRAND_TEXT } from "@/components/admin/brand"
-import type { EventSalesRules, EventTicketHeaderStyle, EventTicketSettings, VvipPassSettings, VvipTableSettings } from "@/lib/services/event-settings"
+import type { EventSalesRules, EventScannerSettings, EventTicketHeaderStyle, EventTicketSettings, ScannerStyle, VvipPassSettings, VvipTableSettings } from "@/lib/services/event-settings"
 
 import {
   getEventSettings,
   previewEventTicket,
   previewTablePass,
   updateEventSalesRules,
+  updateEventScannerSettings,
   updateEventTicketSettings,
   updateVvipPassSettings,
   updateVvipTableSettings,
   type EventSettingsConfig,
 } from "../events/event-settings-actions"
-import { CardSaveRow, ColorField, FieldRow, SettingsCard, Toggle, inputClass } from "./ui"
+import { CardSaveRow, ColorField, FieldRow, SettingsCard, SubSection, Toggle, ToggleRow, inputClass, secondaryButtonClass } from "./ui"
 
 type Message = { ok: boolean; text: string } | null
 
@@ -72,6 +74,7 @@ export function EventSettingsPanel() {
       <TablesCard initial={config.tables} />
       <TablePassCard config={config} />
       <TicketCard config={config} />
+      <ScannerCard config={config} />
     </div>
   )
 }
@@ -612,6 +615,230 @@ function TicketCard({ config }: { config: EventSettingsConfig }) {
           </div>
         </div>
       </div>
+    </SettingsCard>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Scanner (which gate scanner staff use, and how it behaves)
+// ---------------------------------------------------------------------------
+
+const SCANNER_CHOICES: Array<{ value: ScannerStyle; title: string; tag: string; description: string; points: string[] }> = [
+  {
+    value: "classic",
+    title: "Classic",
+    tag: "Dashboard",
+    description: "The scanner you have today: event and gate at the top, live numbers, then a big Scan Ticket button that opens the camera.",
+    points: ["Numbers and live feed on one page", "Result card with a countdown", "Camera opens when staff tap Scan Ticket"],
+  },
+  {
+    value: "express",
+    title: "Express",
+    tag: "Built for queues",
+    description: "Camera first. Staff open the link and are already scanning. The camera stays on between tickets, so the next guest is one point away.",
+    points: ["Camera already open, no extra tap", "Faster reading on phones that support it", "Next ticket takes over from a green result"],
+  },
+]
+
+const OPENS_CHOICES = [0, 30, 60, 120, 180, 360, 720]
+const SUCCESS_CHOICES = [600, 1000, 1200, 2000, 3000]
+const REFUSAL_CHOICES = [0, 3000, 5000, 8000]
+
+const opensText = (m: number) => (m === 0 ? "When the event starts" : m < 60 ? `${m} minutes before` : `${m / 60} hour${m === 60 ? "" : "s"} before`)
+const secs = (ms: number) => `${ms / 1000} second${ms === 1000 ? "" : "s"}`
+
+/** A small drawing of each scanner so the choice is visible, not just described. */
+function ScannerWire({ style, active }: { style: ScannerStyle; active: boolean }) {
+  const strong = active ? "bg-stone-700" : "bg-stone-400"
+  const soft = "bg-stone-200"
+  if (style === "classic") {
+    return (
+      <div className="flex h-28 w-[4.25rem] shrink-0 flex-col overflow-hidden rounded-lg border border-stone-300 bg-stone-100">
+        <div className={`h-5 rounded-b-md ${strong}`} />
+        <div className="flex flex-1 flex-col gap-1 p-1.5">
+          <div className={`h-3 rounded ${soft}`} />
+          <div className="grid grid-cols-3 gap-0.5">
+            <div className="h-3 rounded-sm bg-white" />
+            <div className="h-3 rounded-sm bg-white" />
+            <div className="h-3 rounded-sm bg-white" />
+          </div>
+          <div className={`h-5 rounded-md ${strong}`} />
+          <div className="h-1.5 rounded bg-white" />
+          <div className="h-1.5 rounded bg-white" />
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="relative flex h-28 w-[4.25rem] shrink-0 flex-col overflow-hidden rounded-lg border border-stone-300 bg-stone-800">
+      <div className="flex gap-1 p-1.5">
+        <div className={`h-3 flex-1 rounded-full ${active ? "bg-stone-500" : "bg-stone-600"}`} />
+        <div className="h-3 w-3 rounded-full bg-emerald-400" />
+      </div>
+      <div className="mx-auto mt-3 h-10 w-10 rounded-md border-2 border-dashed border-white/70" />
+      <div className="mt-auto flex items-center justify-center gap-1 pb-1.5">
+        <div className="h-3 w-3 rounded-full bg-white/30" />
+        <div className="h-3 w-7 rounded-full bg-white" />
+        <div className="h-3 w-3 rounded-full bg-white/30" />
+      </div>
+      <div className="h-3.5 bg-black" />
+    </div>
+  )
+}
+
+function ScannerCard({ config }: { config: EventSettingsConfig }) {
+  const [saved, setSaved] = useState<EventScannerSettings>(config.scanner)
+  const [form, setForm] = useState<EventScannerSettings>(config.scanner)
+  const [isPending, startTransition] = useTransition()
+  const [message, setMessage] = useState<Message>(null)
+  const [copied, setCopied] = useState(false)
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved)
+  const set = <K extends keyof EventScannerSettings>(key: K, value: EventScannerSettings[K]) => setForm((f) => ({ ...f, [key]: value }))
+  const express = form.style === "express"
+  const path = config.scannerSlug ? `/scan/${config.scannerSlug}` : null
+
+  function link() {
+    return path ? `${window.location.origin}${path}` : ""
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link())
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1800)
+    } catch {
+      /* clipboard blocked: the link is shown below */
+    }
+  }
+
+  function save() {
+    setMessage(null)
+    startTransition(async () => {
+      const res = await updateEventScannerSettings(form)
+      if (res.success) {
+        setSaved(form)
+        setMessage({ ok: true, text: "Saved. Staff get it the next time they open or refresh the scanner." })
+      } else {
+        setMessage({ ok: false, text: res.error })
+      }
+    })
+  }
+
+  return (
+    <SettingsCard
+      title="Gate scanner"
+      description="The scanner your staff open on their phones at the entrance. Pick the one that suits your door. Both check tickets the same way, so counts and refusals always agree."
+      footer={
+        <CardSaveRow
+          dirty={dirty}
+          isPending={isPending}
+          onSave={save}
+          onDiscard={() => {
+            setForm(saved)
+            setMessage(null)
+          }}
+          message={message}
+        />
+      }
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        {SCANNER_CHOICES.map((c) => {
+          const selected = form.style === c.value
+          return (
+            <button
+              key={c.value}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => set("style", c.value)}
+              className={`flex gap-3 rounded-xl border p-3 text-left transition-colors ${selected ? `${BRAND_SELECTED} bg-card` : "border-stone-300 bg-stone-50 hover:bg-stone-100"}`}
+            >
+              <ScannerWire style={c.value} active={selected} />
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="flex items-center gap-2">
+                  <span className={`text-sm font-semibold ${selected ? BRAND_TEXT : "text-stone-800"}`}>{c.title}</span>
+                  <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[10px] font-semibold text-stone-600">{c.tag}</span>
+                </span>
+                <span className="text-xs text-stone-500">{c.description}</span>
+                <span className="mt-1 space-y-0.5 text-xs text-stone-600">
+                  {c.points.map((p) => (
+                    <span key={p} className="block">
+                      • {p}
+                    </span>
+                  ))}
+                </span>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      <SubSection title="Scanner link" hint="Open it on a phone at the gate, or use Add to Home Screen. Anyone with the link can scan for your venue, so share it with door staff only.">
+        {path ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="min-w-0 flex-1 truncate rounded-md border border-line bg-canvas px-3 py-2 text-xs text-ink">{path}</code>
+            <button type="button" className={secondaryButtonClass} onClick={() => void copy()}>
+              {copied ? "Copied" : "Copy link"}
+            </button>
+            <a className={secondaryButtonClass} href={path} target="_blank" rel="noreferrer">
+              Open scanner
+            </a>
+          </div>
+        ) : (
+          <p className="text-sm text-ink-muted">Your scanner link isn't available yet.</p>
+        )}
+      </SubSection>
+
+      <SubSection title="Gate" hint="Applies to both scanners.">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FieldRow label="Gate opens" hint="How early staff can start checking people in.">
+            <select className={inputClass} value={form.gateOpensMinutes} onChange={(e) => set("gateOpensMinutes", Number(e.target.value))}>
+              {(OPENS_CHOICES.includes(form.gateOpensMinutes) ? OPENS_CHOICES : [...OPENS_CHOICES, form.gateOpensMinutes].sort((a, b) => a - b)).map((m) => (
+                <option key={m} value={m}>
+                  {opensText(m)}
+                </option>
+              ))}
+            </select>
+          </FieldRow>
+          <FieldRow label="Default gate name" hint="Pre-filled on a phone that hasn't chosen one.">
+            <input className={inputClass} maxLength={40} placeholder="Main Gate" value={form.defaultGate ?? ""} onChange={(e) => set("defaultGate", e.target.value || null)} />
+          </FieldRow>
+        </div>
+        <ToggleRow title="Manual entry" description="Staff can type a ticket number, phone number or email when a QR code won't scan." checked={form.allowManual} onChange={(v) => set("allowManual", v)} />
+        <ToggleRow title="Scan anyway" description="Staff can override the gate window for an event that hasn't opened or has finished." checked={form.allowScanAnyway} onChange={(v) => set("allowScanAnyway", v)} />
+        <ToggleRow title="Sound" description="A tone for granted and refused." checked={form.sound} onChange={(v) => set("sound", v)} />
+        <ToggleRow title="Vibration" description="A buzz on every result." checked={form.vibrate} onChange={(v) => set("vibrate", v)} />
+      </SubSection>
+
+      <SubSection title="Express options" hint={express ? "Only used by the Express scanner." : "Choose Express above to use these. They are saved either way."}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FieldRow label="Granted stays up for" hint="Then the camera is ready again. A new ticket skips the wait.">
+            <select className={inputClass} value={form.successMs} onChange={(e) => set("successMs", Number(e.target.value))}>
+              {(SUCCESS_CHOICES.includes(form.successMs) ? SUCCESS_CHOICES : [...SUCCESS_CHOICES, form.successMs].sort((a, b) => a - b)).map((ms) => (
+                <option key={ms} value={ms}>
+                  {secs(ms)}
+                </option>
+              ))}
+            </select>
+          </FieldRow>
+          <FieldRow label="Refusals stay up for" hint="Until tapped is safest: a refusal is never missed.">
+            <select className={inputClass} value={form.refusalMs} onChange={(e) => set("refusalMs", Number(e.target.value))}>
+              {(REFUSAL_CHOICES.includes(form.refusalMs) ? REFUSAL_CHOICES : [...REFUSAL_CHOICES, form.refusalMs].sort((a, b) => a - b)).map((ms) => (
+                <option key={ms} value={ms}>
+                  {ms === 0 ? "Until tapped" : secs(ms)}
+                </option>
+              ))}
+            </select>
+          </FieldRow>
+          <FieldRow label="Camera">
+            <select className={inputClass} value={form.camera} onChange={(e) => set("camera", e.target.value === "front" ? "front" : "back")}>
+              <option value="back">Back camera</option>
+              <option value="front">Front camera (tablet on a stand)</option>
+            </select>
+          </FieldRow>
+        </div>
+        <ToggleRow title="Live counts" description="Checked in, sold and refused over the camera." checked={form.showCounts} onChange={(v) => set("showCounts", v)} />
+        <ToggleRow title="Activity tab" description="The live list of recent scans, with the last scan under the camera." checked={form.showFeed} onChange={(v) => set("showFeed", v)} />
+        <ToggleRow title="Show guest name" description="Put the guest's name on the result. Turn off if you'd rather not show names at the gate." checked={form.showHolder} onChange={(v) => set("showHolder", v)} />
+      </SubSection>
     </SettingsCard>
   )
 }
