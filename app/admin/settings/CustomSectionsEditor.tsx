@@ -3,7 +3,9 @@
 
 import { CUSTOM_SLOTS, TITLE_MAX } from "@/lib/site/layout"
 import { CUSTOM_TEXT_MAX, IMAGE_POSITIONS, MAX_CUSTOM, isImagePosition, type SiteContent, type SiteCustomSection } from "@/lib/site/types"
+import { emptySchedule } from "@/lib/site/schedule"
 import { Field } from "./editor-bits"
+import { ScheduleFields } from "./ScheduleFields"
 import { SettingsCard, inputClass, secondaryButtonClass } from "./ui"
 
 // ---------------------------------------------------------------------------
@@ -23,7 +25,7 @@ export function CustomSectionsCard({ c, set, uploadPhoto, busy }: { c: SiteConte
   const update = (slot: number, patch: Partial<SiteCustomSection>) => save(list.map((s) => (s.slot === slot ? { ...s, ...patch } : s)))
   const add = () => {
     if (!freeSlot) return
-    save([...list, { slot: freeSlot, title: "", text: "", imageUrl: "", imageAlt: "", imagePosition: "right", buttonLabel: "", buttonUrl: "", visible: true }])
+    save([...list, { slot: freeSlot, title: "", text: "", imageUrl: "", imageAlt: "", imagePosition: "right", buttonLabel: "", buttonUrl: "", visible: true, schedule: emptySchedule() }])
   }
   const remove = (s: SiteCustomSection) => {
     if (!window.confirm(`Remove “${s.title || `Custom section ${s.slot}`}”? Its text and picture are deleted from your draft.`)) return
@@ -104,6 +106,7 @@ export function CustomSectionsCard({ c, set, uploadPhoto, busy }: { c: SiteConte
                 <input className={inputClass} maxLength={500} placeholder="https://…" value={s.buttonUrl} onChange={(e) => update(s.slot, { buttonUrl: e.target.value })} />
               </Field>
             </div>
+            <ScheduleFields what="section" value={s.schedule} onChange={(schedule) => update(s.slot, { schedule })} />
             {linkProblem && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">The link has to start with https:// or the button stays hidden.</p>}
             {!linkProblem && halfButton && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Fill in both the button wording and its link, or the button stays hidden.</p>}
             {!s.title && !s.text.trim() && !s.imageUrl && <p className="text-xs text-ink-muted">Nothing shows on your page until this section has a title, some text or a picture.</p>}

@@ -8,6 +8,7 @@ import {
 import { PALETTES } from "@/components/site/shared-sections"
 import { Block, Field, Rows } from "./editor-bits"
 import { SettingsCard, inputClass, secondaryButtonClass } from "./ui"
+import { ScheduleFields } from "./ScheduleFields"
 
 // ---------------------------------------------------------------------------
 // Landing Page > Shisha Lounge: the page's look, its interactive features and its optional sections.
@@ -92,6 +93,7 @@ export function ShishaSectionsEditor({ c, set, uploadPhoto, busy }: Props) {
           <Field label="Title (optional)"><input className={inputClass} maxLength={60} placeholder="Friday special" value={c.offer.title} onChange={(e) => set("offer", { ...c.offer, title: e.target.value })} /></Field>
           <Field label="Message"><input className={inputClass} maxLength={160} placeholder="Free refill with every second hookah" value={c.offer.text} onChange={(e) => set("offer", { ...c.offer, text: e.target.value })} /></Field>
           <Field label="Promo code (optional)"><input className={inputClass} maxLength={20} placeholder="SMOKE20" value={c.offer.code} onChange={(e) => set("offer", { ...c.offer, code: e.target.value })} /></Field>
+          <ScheduleFields what="offer banner" value={c.offer.schedule} onChange={(schedule) => set("offer", { ...c.offer, schedule })} />
         </Block>
 
         <Block title="Signature mixes" hint={`Up to ${MAX_MIXES} blends your lounge is known for. Each gets an “Order this mix” WhatsApp button.`} on={c.show.mixes} onChange={(v) => flip("mixes", v)}>

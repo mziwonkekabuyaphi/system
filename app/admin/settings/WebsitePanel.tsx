@@ -12,6 +12,7 @@ import { BookingSectionsEditor } from "./BookingSectionsEditor"
 import { ShishaSectionsEditor } from "./ShishaSectionsEditor"
 import { SharedSectionsEditor } from "./SharedSectionsEditor"
 import { CustomSectionsCard } from "./CustomSectionsEditor"
+import { GrowthCard } from "./GrowthSectionsEditor"
 import { AnnouncementCard, LayoutCard, SeoCard } from "./SiteBasicsPanels"
 import { SettingsCard, inputClass, primaryButtonClass, secondaryButtonClass } from "./ui"
 
@@ -386,6 +387,7 @@ export function WebsitePanel() {
       </SettingsCard>
 
       <CustomSectionsCard c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />
+      <GrowthCard c={c} set={set} />
       <LayoutCard c={c} set={set} template={template} />
       <AnnouncementCard c={c} set={set} />
 

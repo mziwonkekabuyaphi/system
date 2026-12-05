@@ -196,6 +196,8 @@ export function LayoutCard({ c, set, template }: { c: SiteContent; set: Setter; 
                 {!on && <span className="text-xs font-semibold text-amber-900 sm:hidden">Switched off</span>}
                 {custom ? (
                   <p className="text-xs text-ink-muted">Write its title in “Custom sections” above.</p>
+                ) : def.title === "" ? (
+                  <p className="text-xs text-ink-muted">{def.note ?? "This section has no heading."}</p>
                 ) : (
                   <input
                     aria-label={`Title for ${def.label}`}

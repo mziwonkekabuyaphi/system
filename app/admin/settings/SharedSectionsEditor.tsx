@@ -8,6 +8,7 @@ import {
 import { supports } from "@/lib/site/sections"
 import { Block, Field, Rows } from "./editor-bits"
 import { SettingsCard, inputClass, secondaryButtonClass } from "./ui"
+import { ScheduleFields } from "./ScheduleFields"
 
 // ---------------------------------------------------------------------------
 // Landing Page > Events & Tables and WhatsApp Orders: the optional sections that every template can reuse
@@ -64,6 +65,7 @@ export function SharedSectionsEditor({ c, set, template, uploadPhoto, busy }: Pr
           <Field label="Title (optional)"><input className={inputClass} maxLength={60} placeholder="Summer special" value={c.offer.title} onChange={(e) => set("offer", { ...c.offer, title: e.target.value })} /></Field>
           <Field label="Message"><input className={inputClass} maxLength={160} placeholder="20% off your first order, this month only" value={c.offer.text} onChange={(e) => set("offer", { ...c.offer, text: e.target.value })} /></Field>
           <Field label="Promo code (optional)"><input className={inputClass} maxLength={20} placeholder="WELCOME20" value={c.offer.code} onChange={(e) => set("offer", { ...c.offer, code: e.target.value })} /></Field>
+          <ScheduleFields what="offer banner" value={c.offer.schedule} onChange={(schedule) => set("offer", { ...c.offer, schedule })} />
         </Block>
 
         <Block title="Why choose us" hint={t.whyHint} on={c.show.highlights} onChange={(v) => flip("highlights", v)}>

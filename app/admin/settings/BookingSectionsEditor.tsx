@@ -9,6 +9,7 @@ import {
 } from "@/lib/site/types"
 import { PALETTES } from "@/components/site/shared-sections"
 import { SettingsCard, Toggle, inputClass, secondaryButtonClass } from "./ui"
+import { ScheduleFields } from "./ScheduleFields"
 
 // ---------------------------------------------------------------------------
 // Landing Page > Booking & Queue: the page's look and its optional sections. Each section is a switch;
@@ -53,6 +54,7 @@ export function BookingSectionsEditor({ c, set, uploadPhoto, busy }: Props) {
           <Field label="Title (optional)"><input className={inputClass} maxLength={60} placeholder="Summer special" value={c.offer.title} onChange={(e) => set("offer", { ...c.offer, title: e.target.value })} /></Field>
           <Field label="Message"><input className={inputClass} maxLength={160} placeholder="20% off your first visit, this month only" value={c.offer.text} onChange={(e) => set("offer", { ...c.offer, text: e.target.value })} /></Field>
           <Field label="Promo code (optional)"><input className={inputClass} maxLength={20} placeholder="WELCOME20" value={c.offer.code} onChange={(e) => set("offer", { ...c.offer, code: e.target.value })} /></Field>
+          <ScheduleFields what="offer banner" value={c.offer.schedule} onChange={(schedule) => set("offer", { ...c.offer, schedule })} />
         </Block>
 
         <Block title="Why choose us" hint={`Up to ${MAX_HIGHLIGHTS} short reasons people should pick you.`} on={c.show.highlights} onChange={(v) => flip("highlights", v)}>
