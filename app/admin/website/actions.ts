@@ -15,7 +15,7 @@ import { revalidatePath } from "next/cache"
 
 import { AiUnavailableError } from "@/lib/ai/gateway"
 import { COPY_LANGUAGES, COPY_TONES, writeWebsiteCopy, type CopyLanguage, type CopyTone, type WebsiteCopy } from "@/lib/site/copy"
-import { loadSiteFacts } from "@/lib/site/load-site"
+import { loadSiteFacts, loadBookingEditorFacts, type BookingEditorFacts } from "@/lib/site/load-site"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
@@ -53,6 +53,8 @@ export interface WebsiteState {
   publishedAt: string | null
   /** The draft differs from what visitors see (or nothing is published yet). */
   hasUnpublishedChanges: boolean
+  /** Booking & Queue extras: the shop's real services, staff and payment rules, or null without those modules. */
+  booking: BookingEditorFacts | null
 }
 
 async function availableTemplates(tenantId: string): Promise<SiteTemplate[]> {
@@ -83,6 +85,7 @@ async function readState(s: Extract<Scope, { ok: true }>): Promise<WebsiteState>
     isPublished,
     publishedAt: (data?.published_at as string | null) ?? null,
     hasUnpublishedChanges: !published || liveTemplate !== template || JSON.stringify(published) !== JSON.stringify(draft),
+    booking: await loadBookingEditorFacts(s.db, s.tenantId),
   }
 }
 
