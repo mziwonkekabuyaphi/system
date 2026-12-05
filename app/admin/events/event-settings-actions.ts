@@ -18,6 +18,9 @@ import {
   HEX,
   salesRulesFromRow,
   salesRulesToRow,
+  scannerSettingsFromRow,
+  scannerSettingsToRow,
+  validateScannerSettings,
   ticketSettingsFromRow,
   ticketSettingsToRow,
   validateSalesRules,
@@ -29,6 +32,7 @@ import {
   vvipTableSettingsFromRow,
   vvipTableSettingsToRow,
   type EventSalesRules,
+  type EventScannerSettings,
   type EventTicketSettings,
   type VvipPassSettings,
   type VvipTableSettings,
@@ -44,6 +48,10 @@ export interface EventSettingsConfig {
   /** The QR code + branded pass a table buyer is sent. */
   pass: VvipPassSettings
   ticket: EventTicketSettings
+  /** Which gate scanner the tenant uses, and how it behaves. */
+  scanner: EventScannerSettings
+  /** The tenant's slug: the scanner lives at /scan/<slug>. */
+  scannerSlug: string | null
   /** Brand colours the ticket falls back to, for the colour pickers. */
   brandHeader: string
   brandAccent: string
@@ -69,12 +77,14 @@ export async function getEventSettings(): Promise<Result<{ config: EventSettings
     if (!s.ok) return { success: false, error: s.error }
     const { supabase, tenantId } = s
 
-    const [rulesRes, ticketRes, bookingRes, brandingRes, passRes] = await Promise.all([
+    const [rulesRes, ticketRes, bookingRes, brandingRes, passRes, scannerRes, tenantRes] = await Promise.all([
       supabase.from("tenant_event_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
       supabase.from("tenant_event_ticket_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
       supabase.from("tenant_booking_ticket_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
       supabase.from("tenant_branding").select("primary_color, secondary_color").eq("tenant_id", tenantId).maybeSingle(),
       supabase.from("tenant_vvip_ticket_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
+      supabase.from("tenant_event_scanner_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
+      supabase.from("tenants").select("slug").eq("id", tenantId).maybeSingle(),
     ])
     if (rulesRes.error || ticketRes.error) return { success: false, error: GENERIC }
 
@@ -96,6 +106,9 @@ export async function getEventSettings(): Promise<Result<{ config: EventSettings
         // A database without the table pass migration yet reads as the defaults (both on).
         pass: vvipPassSettingsFromRow(passRes.error ? null : passRes.data),
         ticket: ticketSettingsFromRow(ticketRow, enabled, sendQr),
+        // A database without the scanner migration yet reads as the defaults (classic scanner).
+        scanner: scannerSettingsFromRow(scannerRes.error ? null : scannerRes.data),
+        scannerSlug: typeof tenantRes.data?.slug === "string" ? tenantRes.data.slug : null,
         brandHeader,
         brandAccent,
       },
@@ -228,6 +241,29 @@ export async function previewTablePass(input: VvipPassSettings, names?: { tableN
     return { success: true, dataUri: `data:image/png;base64,${png.toString("base64")}` }
   } catch (err) {
     console.error("[event-settings] table pass preview failed", err)
+    return { success: false, error: GENERIC }
+  }
+}
+
+/** Which gate scanner the tenant uses and how it behaves. Read by app/scan/[slug] on its next load. */
+export async function updateEventScannerSettings(input: EventScannerSettings): Promise<Result> {
+  try {
+    const invalid = validateScannerSettings(input ?? ({} as EventScannerSettings))
+    if (invalid) return { success: false, error: invalid }
+    const s = await scope()
+    if (!s.ok) return { success: false, error: s.error }
+
+    const { error } = await s.supabase
+      .from("tenant_event_scanner_settings")
+      .upsert({ tenant_id: s.tenantId, ...scannerSettingsToRow(input), updated_at: new Date().toISOString() }, { onConflict: "tenant_id" })
+    if (error) {
+      console.error("[event-settings] save scanner failed", error.message)
+      return { success: false, error: GENERIC }
+    }
+    revalidatePath("/admin")
+    return { success: true }
+  } catch (err) {
+    console.error("[event-settings] save scanner failed", err)
     return { success: false, error: GENERIC }
   }
 }
