@@ -14,6 +14,7 @@ import type { ShowKey, SiteTemplate } from "./types"
 export const BLOCK_IDS = [
   "why", "how", "services", "events", "tables", "menu", "delivery", "mixes", "first", "areas",
   "team", "gallery", "reserve", "reviews", "faq", "custom1", "custom2", "custom3", "visit", "cta",
+  "trust", "video", "rate", "perk", "download",
 ] as const
 export type BlockId = (typeof BLOCK_IDS)[number]
 export const isBlockId = (v: unknown): v is BlockId => typeof v === "string" && (BLOCK_IDS as readonly string[]).includes(v)
@@ -40,6 +41,8 @@ export interface BlockDef {
   title: string
   /** The section shows only while at least one of these switches is on. null = always (nothing to switch off). */
   showKeys: ShowKey[] | null
+  /** For a section with no heading of its own to rename: what the editor says instead of a title box. */
+  note?: string
 }
 
 const WHY: Omit<BlockDef, "title"> = { id: "why", label: "Why choose us", showKeys: ["highlights"] }
@@ -48,24 +51,38 @@ const GALLERY: Omit<BlockDef, "title"> = { id: "gallery", label: "Photo gallery"
 const REVIEWS: Omit<BlockDef, "title"> = { id: "reviews", label: "Customer reviews", showKeys: ["testimonials"] }
 const FAQ: Omit<BlockDef, "title"> = { id: "faq", label: "Questions and answers", showKeys: ["faqs"] }
 const VISIT: Omit<BlockDef, "title"> = { id: "visit", label: "Hours, address and map", showKeys: ["hours", "contact", "map"] }
+/** Sections added in Phase 5. A title of "" means the section has no heading of its own to rename (see `note`). */
+const TRUST: BlockDef = { id: "trust", label: "Trust badges", title: "", showKeys: ["trust"], note: "No heading, just the badges." }
+const VIDEO: BlockDef = { id: "video", label: "Video", title: "See it for yourself", showKeys: ["video"] }
+const RATE: BlockDef = { id: "rate", label: "Google reviews", title: "Our Google reviews", showKeys: ["googleReviews"] }
+const PERK: BlockDef = { id: "perk", label: "Gift voucher / loyalty card", title: "", showKeys: ["perk"], note: "Write its title in “Gift voucher or loyalty card” above." }
+const DOWNLOAD: BlockDef = { id: "download", label: "Price list download", title: "", showKeys: ["download"], note: "No heading, just the download button." }
+
 /** Custom sections have no fixed heading and no switch: the owner writes the title and shows or hides each one itself. */
 const CUSTOM: BlockDef[] = CUSTOM_SLOTS.map((n) => ({ id: customBlockId(n), label: `Custom section ${n}`, title: "", showKeys: null }))
 
 /** Each template's body sections, in the order they have always appeared. */
 export const BLOCKS: Record<SiteTemplate, BlockDef[]> = {
   booking: [
+    TRUST,
+    VIDEO,
     { ...WHY, title: "Done properly, every time" },
     { id: "how", label: "How it works", title: "How it works", showKeys: ["howItWorks"] },
     { id: "services", label: "Services and prices", title: "Services & prices", showKeys: ["services"] },
     { ...TEAM, title: "Meet the team" },
     { ...GALLERY, title: "Gallery" },
     { ...REVIEWS, title: "What customers say" },
+    RATE,
     { ...FAQ, title: "Questions, answered" },
     ...CUSTOM,
+    PERK,
+    DOWNLOAD,
     { ...VISIT, title: "Visit us" },
     { id: "cta", label: "Book / join queue strip", title: "Ready when you are", showKeys: null },
   ],
   shisha: [
+    TRUST,
+    VIDEO,
     { ...WHY, title: "The lounge, done right" },
     { id: "mixes", label: "Signature mixes", title: "Signature mixes", showKeys: ["mixes"] },
     { id: "first", label: "First-timer guide", title: "Your first visit", showKeys: ["firstTimer"] },
@@ -75,30 +92,43 @@ export const BLOCKS: Record<SiteTemplate, BlockDef[]> = {
     { ...GALLERY, title: "The vibe" },
     { id: "reserve", label: "Reserve a table", title: "Reserve a table", showKeys: ["reserve"] },
     { ...REVIEWS, title: "What our regulars say" },
+    RATE,
     { ...FAQ, title: "Questions, answered" },
     ...CUSTOM,
+    PERK,
+    DOWNLOAD,
     { ...VISIT, title: "Visit us" },
   ],
   events: [
+    TRUST,
+    VIDEO,
     { id: "events", label: "Upcoming events", title: "Upcoming events", showKeys: ["events"] },
     { id: "tables", label: "Tables and packages", title: "Tables & packages", showKeys: ["packages"] },
     { ...WHY, title: "Why people come back" },
     { ...TEAM, title: "Meet the crew" },
     { ...GALLERY, title: "Gallery" },
     { ...REVIEWS, title: "What customers say" },
+    RATE,
     { ...FAQ, title: "Questions, answered" },
     ...CUSTOM,
+    PERK,
+    DOWNLOAD,
     { ...VISIT, title: "Find us" },
   ],
   orders: [
+    TRUST,
+    VIDEO,
     { id: "menu", label: "Menu", title: "Menu", showKeys: ["menu"] },
     { id: "delivery", label: "Delivery areas", title: "Delivery areas", showKeys: ["areas"] },
     { ...WHY, title: "Why order from us" },
     { ...TEAM, title: "Meet the team" },
     { ...GALLERY, title: "Gallery" },
     { ...REVIEWS, title: "What customers say" },
+    RATE,
     { ...FAQ, title: "Questions, answered" },
     ...CUSTOM,
+    PERK,
+    DOWNLOAD,
     { ...VISIT, title: "Find us" },
   ],
 }

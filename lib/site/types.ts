@@ -6,6 +6,8 @@
 // (escaped); URLs must be https; the WhatsApp number is reduced to digits.
 
 import { cleanButtons, type ButtonLabels } from "./buttons"
+import { cleanVideoUrl } from "./video"
+import { emptySchedule, type SiteSchedule } from "./schedule"
 import { BLOCK_IDS, CUSTOM_SLOTS, TITLE_MAX, isBlockId, isCustomBlock, type CustomSlot, type SiteLayout } from "./layout"
 
 export type SiteTemplate = "shisha" | "events" | "booking" | "orders"
@@ -36,7 +38,39 @@ export const SHISHA_THEMES: { id: SiteTheme; label: string; hint: string }[] = [
   { id: "light", label: "Clean white", hint: "Bright and modern" },
 ]
 
-export interface SiteOffer { title: string; text: string; code: string }
+export interface SiteOffer { title: string; text: string; code: string; /** Optional dates / weekdays it shows on (see ./schedule). */ schedule: SiteSchedule }
+
+/** Fixed set of "good to know" badges. A fixed list (no free text) so there is nothing to sanitise and every badge reads the same on every page. */
+export const TRUST_BADGES = [
+  { id: "halaal", label: "Halaal" },
+  { id: "wheelchair", label: "Wheelchair friendly" },
+  { id: "wifi", label: "Free Wi-Fi" },
+  { id: "card", label: "Card accepted" },
+  { id: "loadshedding", label: "Load-shedding backup" },
+  { id: "parking", label: "Parking available" },
+  { id: "outdoor", label: "Outdoor seating" },
+  { id: "kids", label: "Kid friendly" },
+  { id: "pets", label: "Pet friendly" },
+] as const
+export type TrustId = (typeof TRUST_BADGES)[number]["id"]
+export const isTrustId = (v: unknown): v is TrustId => TRUST_BADGES.some((b) => b.id === v)
+
+/** The Google review link and (typed in by the owner, never fetched) the rating Google shows for the business. */
+export interface SiteGoogleReviews { url: string; /** 1.0 to 5.0, or 0 = not shown */ rating: number; /** number of Google reviews, or 0 = not shown */ count: number }
+
+/** Floating "chat with us" button (tablet and up; phones already have the WhatsApp bar). */
+export type BubbleSide = "right" | "left"
+export interface SiteBubble { side: BubbleSide; greeting: string; message: string }
+
+export interface SiteVideo { /** The one tidy youtube.com / vimeo.com link, or "" (see ./video). */ url: string; /** What the video is, for people using a screen reader. */ title: string }
+export interface SiteDownload { label: string; /** https link to a PDF or any file the owner hosts. */ url: string }
+
+/** A gift-voucher or loyalty card: a title, a line or two, and a button that opens WhatsApp with a ready message. */
+export interface SitePerk { title: string; text: string; buttonLabel: string; message: string; schedule: SiteSchedule }
+
+/** A one-time welcome offer that appears a few seconds after the page opens. */
+export interface SitePopup { title: string; text: string; code: string; buttonLabel: string; message: string; delaySeconds: number; schedule: SiteSchedule }
+export const POPUP_DELAY = { min: 3, max: 60, fallback: 8 } as const
 export interface SiteHighlight { title: string; text: string }
 export interface SiteTeamMember { name: string; role: string; photoUrl: string }
 export interface SiteTestimonial { name: string; quote: string; rating: number }
@@ -92,6 +126,8 @@ export interface SiteCustomSection {
   buttonUrl: string
   /** The owner can hide it without deleting it. */
   visible: boolean
+  /** Optional dates / weekdays it shows on (see ./schedule). */
+  schedule: SiteSchedule
 }
 
 /** What Google and social apps show for the page. A blank field falls back to text taken from the page itself (see ./seo). */
@@ -116,6 +152,7 @@ export const SHOW_KEYS = [
   "openNow", "queueStatus", "serviceButtons",
   "mixes", "happyHour", "reserve", "builder", "flavourFilter", "ageNotice", "firstTimer",
   "ticketsLeft", "announcement",
+  "trust", "video", "googleReviews", "whatsappBubble", "perk", "download", "popup",
 ] as const
 export type ShowKey = (typeof SHOW_KEYS)[number]
 
@@ -149,6 +186,13 @@ export interface SiteContent {
   /** Section order and the owner's own section headings (see ./layout). */
   layout: SiteLayout
   customSections: SiteCustomSection[]
+  trust: TrustId[]
+  googleReviews: SiteGoogleReviews
+  bubble: SiteBubble
+  video: SiteVideo
+  download: SiteDownload
+  perk: SitePerk
+  popup: SitePopup
   show: Record<ShowKey, boolean>
 }
 
@@ -181,7 +225,7 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
     ],
     gallery: [],
     theme: template === "shisha" ? "smoke" : "warm",
-    offer: { title: "", text: "", code: "" },
+    offer: { title: "", text: "", code: "", schedule: emptySchedule() },
     highlights: [],
     team: [],
     testimonials: [],
@@ -193,12 +237,20 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
     seo: { title: "", description: "", imageUrl: "", hideFromSearch: false },
     layout: { order: [], titles: {} },
     customSections: [],
+    trust: [],
+    googleReviews: { url: "", rating: 0, count: 0 },
+    bubble: { side: "right", greeting: "Chat with us", message: "" },
+    video: { url: "", title: "" },
+    download: { label: "", url: "" },
+    perk: { title: "", text: "", buttonLabel: "", message: "", schedule: emptySchedule() },
+    popup: { title: "", text: "", code: "", buttonLabel: "", message: "", delaySeconds: POPUP_DELAY.fallback, schedule: emptySchedule() },
     show: {
       menu: true, areas: true, hours: true, gallery: false, contact: true, events: true, packages: true, services: true,
       offer: false, highlights: false, howItWorks: false, team: false, testimonials: false, faqs: false, social: false, map: false,
       openNow: false, queueStatus: false, serviceButtons: false,
       mixes: false, happyHour: false, reserve: false, builder: false, flavourFilter: false, ageNotice: false, firstTimer: false,
       ticketsLeft: false, announcement: false,
+      trust: false, video: false, googleReviews: false, whatsappBubble: false, perk: false, download: false, popup: false,
     },
   }
 }
@@ -234,6 +286,25 @@ export function cleanWhatsApp(v: unknown): string {
   let d = text(v, 30).replace(/\D/g, "")
   if (d.startsWith("0")) d = `27${d.slice(1)}`
   return d.length >= 8 && d.length <= 15 ? d : ""
+}
+
+/** Optional dates and weekdays. Junk becomes "no limit"; picking all seven days is the same as picking none. */
+export function cleanSchedule(v: unknown): SiteSchedule {
+  const r = (v && typeof v === "object" ? v : {}) as Record<string, unknown>
+  const days = Array.isArray(r.days) ? [...new Set(r.days.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : []
+  return { startsOn: cleanDate(r.startsOn), endsOn: cleanDate(r.endsOn), days: days.length === 7 ? [] : days }
+}
+
+/** Google review links only point at Google (a few of its own short-link hosts), so the button can't be used for anything else. */
+const GOOGLE_HOSTS = new Set(["g.page", "g.co", "google.com", "www.google.com", "search.google.com", "maps.google.com", "maps.app.goo.gl", "goo.gl"])
+export function cleanGoogleUrl(v: unknown): string {
+  const u = cleanUrl(v)
+  if (!u) return ""
+  try {
+    return GOOGLE_HOSTS.has(new URL(u).hostname.toLowerCase()) ? u : ""
+  } catch {
+    return ""
+  }
 }
 
 /** A real calendar date as YYYY-MM-DD, or "". */
@@ -331,10 +402,19 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
         buttonLabel: cleanButtons({ main: it.buttonLabel }).main ?? "",
         buttonUrl: cleanUrl(it.buttonUrl),
         visible: typeof it.visible === "boolean" ? it.visible : true,
+        schedule: cleanSchedule(it.schedule),
       })
     }
     customSections.sort((a, b) => a.slot - b.slot)
   }
+
+  const obj = (v: unknown) => (v && typeof v === "object" ? v : {}) as Record<string, unknown>
+  const gr = obj(r.googleReviews), bub = obj(r.bubble), vid = obj(r.video), dl = obj(r.download), pk = obj(r.perk), pop = obj(r.popup)
+  const rating = Math.round(Number(gr.rating) * 10) / 10
+  const reviewCount = Math.floor(Number(gr.count))
+  const delay = Math.round(Number(pop.delaySeconds))
+  const trust: TrustId[] = []
+  if (Array.isArray(r.trust)) for (const id of r.trust.slice(0, 20)) if (isTrustId(id) && !trust.includes(id)) trust.push(id)
 
   const gallery = Array.isArray(r.gallery) ? r.gallery.map(cleanUrl).filter(Boolean).slice(0, MAX_GALLERY) : base.gallery
 
@@ -350,7 +430,7 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
     hours,
     gallery,
     theme,
-    offer: { title: text(offer.title, 60), text: text(offer.text, 160), code: text(offer.code, 20) },
+    offer: { title: text(offer.title, 60), text: text(offer.text, 160), code: text(offer.code, 20), schedule: cleanSchedule(offer.schedule) },
     highlights: rows(r.highlights, MAX_HIGHLIGHTS, base.highlights, (h) => {
       const title = text(h.title, 40)
       return title ? { title, text: text(h.text, 120) } : null
@@ -376,6 +456,25 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
     happyHour: { text: text(hh.text, 160), days: hhDays, start: hhStart, end: hhEnd },
     layout,
     customSections,
+    trust,
+    googleReviews: {
+      url: cleanGoogleUrl(gr.url),
+      rating: rating >= 1 && rating <= 5 ? rating : 0,
+      count: reviewCount >= 1 && reviewCount <= 1_000_000 ? reviewCount : 0,
+    },
+    bubble: { side: bub.side === "left" ? "left" : "right", greeting: text(bub.greeting, 30) || base.bubble.greeting, message: text(bub.message, 200) },
+    video: { url: cleanVideoUrl(vid.url), title: text(vid.title, 80) },
+    download: { label: cleanButtons({ main: dl.label }).main ?? "", url: cleanUrl(dl.url) },
+    perk: {
+      title: text(pk.title, 60), text: text(pk.text, 300), buttonLabel: cleanButtons({ main: pk.buttonLabel }).main ?? "",
+      message: text(pk.message, 200), schedule: cleanSchedule(pk.schedule),
+    },
+    popup: {
+      title: text(pop.title, 60), text: text(pop.text, 240), code: text(pop.code, 20), buttonLabel: cleanButtons({ main: pop.buttonLabel }).main ?? "",
+      message: text(pop.message, 200),
+      delaySeconds: delay >= POPUP_DELAY.min && delay <= POPUP_DELAY.max ? delay : POPUP_DELAY.fallback,
+      schedule: cleanSchedule(pop.schedule),
+    },
     announcement: {
       text: text(an.text, 160),
       tone: isTone(an.tone) ? an.tone : base.announcement.tone,

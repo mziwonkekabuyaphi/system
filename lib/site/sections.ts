@@ -47,6 +47,14 @@ export const SECTION_REGISTRY: SectionDef[] = [
   { key: "social", label: "Social links", group: "extra", templates: "all" },
   { key: "openNow", label: "“Open now” badge", group: "extra", templates: "all" },
 
+  { key: "trust", label: "Trust badges", group: "extra", templates: "all" },
+  { key: "video", label: "Video", group: "extra", templates: "all" },
+  { key: "googleReviews", label: "Google reviews link and rating", group: "extra", templates: "all" },
+  { key: "perk", label: "Gift voucher / loyalty card", group: "extra", templates: "all" },
+  { key: "download", label: "Menu or price list download", group: "extra", templates: "all" },
+  { key: "whatsappBubble", label: "WhatsApp chat bubble", group: "extra", templates: "all" },
+  { key: "popup", label: "Welcome pop-up offer", group: "extra", templates: "all" },
+
   // --- specific to one template ---
   { key: "howItWorks", label: "How it works", group: "extra", templates: ["booking"] },
   { key: "queueStatus", label: "Live queue status", group: "extra", templates: ["booking"] },
