@@ -2,42 +2,46 @@
 
 // app/admin/events/GatePanel.tsx
 //
-// Door check-in (the Rands "Monitor" view). The scan field keeps focus, so a
-// hardware QR scanner (which types the code and presses Enter) or a person typing
-// a ticket number both work. Every result, including failures, is kept in the
-// event's scan log by the database.
+// Door check-in (the Rands "Monitor" view), styled as an "express scanner":
+// a dark, phone-sized scanner device on the left and a live door-status board
+// on the right.
 //
-// The ScanBox is the main stage: while idle a line sweeps up and down inside a
-// viewfinder; when a scan comes back, the result takes over the same box, then
-// the box returns to idle so the line resumes for the next person.
+// The scan field keeps focus, so a hardware QR scanner (which types the code and
+// presses Enter) or a person typing a ticket number both work. Every result,
+// including failures, is kept in the event's scan log by the database.
+//
+// The viewfinder is the main stage: while idle a line sweeps up and down inside
+// the brackets; when a scan comes back, a full-colour verdict takes over the
+// viewfinder with a draining timer bar, then it hands back to the sweeping line.
+// Tapping the verdict dismisses it early.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { checkInTicket, loadGate } from "./actions"
 import { formatClock, formatEventDate } from "./format"
 import type { CheckInResult, EventScan, EventSummary, GateSnapshot, ScanResult } from "./types"
-import { BTN_GHOST, EmptyState, INPUT, Icon, LABEL, PANEL, ProgressBar, WELL } from "./ui"
+import { EmptyState, Icon } from "./ui"
 
-const RESULT_STYLE: Record<ScanResult, { icon: string; box: string; title: string }> = {
-  valid: { icon: "circle-check", box: "bg-emerald-600 text-white", title: "Let them in" },
-  duplicate: { icon: "rotate-left", box: "bg-amber-500 text-black", title: "Already used" },
-  invalid: { icon: "circle-xmark", box: "bg-red-600 text-white", title: "Not a valid ticket" },
-  wrong_event: { icon: "calendar-xmark", box: "bg-red-600 text-white", title: "Wrong event" },
-  cancelled: { icon: "ban", box: "bg-red-600 text-white", title: "Ticket cancelled" },
-  event_closed: { icon: "lock", box: "bg-stone-700 text-white", title: "Gate is closed" },
+type Tone = "admit" | "warn" | "alarm" | "closed"
+
+const VERDICT: Record<ScanResult, { label: string; note: string; icon: string; tone: Tone }> = {
+  valid: { label: "ADMIT", note: "Let them through", icon: "check", tone: "admit" },
+  duplicate: { label: "ALREADY USED", note: "All entries on this ticket are used", icon: "rotate-left", tone: "warn" },
+  invalid: { label: "NOT FOUND", note: "No ticket matches this code", icon: "xmark", tone: "alarm" },
+  wrong_event: { label: "WRONG EVENT", note: "This ticket is for another event", icon: "calendar-xmark", tone: "alarm" },
+  cancelled: { label: "CANCELLED", note: "Ticket was cancelled or refunded", icon: "ban", tone: "alarm" },
+  event_closed: { label: "GATES CLOSED", note: "Event has ended, no entry", icon: "lock", tone: "closed" },
 }
 
-const SCAN_LABEL: Record<ScanResult, string> = {
-  valid: "Admitted",
-  duplicate: "Duplicate",
-  invalid: "Not found",
-  wrong_event: "Wrong event",
-  cancelled: "Cancelled",
-  event_closed: "Gate closed",
+const TONE: Record<Tone, { surface: string; pill: string; dot: string }> = {
+  admit: { surface: "bg-[#0E7C66] text-white", pill: "bg-[#E3F2EE] text-[#0E7C66]", dot: "bg-emerald-400" },
+  warn: { surface: "bg-[#B45309] text-white", pill: "bg-[#FDF3E1] text-[#B45309]", dot: "bg-amber-400" },
+  alarm: { surface: "bg-[#C2410C] text-white", pill: "bg-[#FBEDE5] text-[#C2410C]", dot: "bg-orange-500" },
+  closed: { surface: "bg-zinc-700 text-white", pill: "bg-zinc-100 text-zinc-700", dot: "bg-zinc-400" },
 }
 
-/** How long a result stays in the box before it returns to the sweeping line. */
-const RESULT_MS_GOOD = 4_000
-const RESULT_MS_BAD = 8_000
+/** How long a verdict stays on screen before the viewfinder returns to idle. */
+const RESULT_MS_GOOD = 2_600
+const RESULT_MS_BAD = 6_000
 
 export function GatePanel({
   events,
@@ -65,17 +69,23 @@ export function GatePanel({
   const [result, setResult] = useState<CheckInResult | null>(null)
   const [scanError, setScanError] = useState<string | null>(null)
   const [snap, setSnap] = useState<GateSnapshot | null>(null)
+  const [online, setOnline] = useState(true)
+  const [soundOn, setSoundOn] = useState(true)
+  const [admittedHere, setAdmittedHere] = useState(0)
   const input = useRef<HTMLInputElement>(null)
+  const audio = useRef<AudioContext | null>(null)
 
   const refreshSnap = useCallback(async () => {
     if (!event) return
     const res = await loadGate(event.id)
+    setOnline(res.ok)
     if (res.ok) setSnap(res.data)
   }, [event])
 
   useEffect(() => {
     setSnap(null)
     setResult(null)
+    setAdmittedHere(0)
     void refreshSnap()
     // Other gates may be scanning too, so keep the counts and feed fresh.
     const id = setInterval(() => void refreshSnap(), 10_000)
@@ -84,20 +94,43 @@ export function GatePanel({
 
   useEffect(() => { input.current?.focus() }, [event?.id])
 
-  // Hand the box back to the sweeping line after a while.
+  const dismiss = useCallback(() => {
+    setResult(null)
+    setScanError(null)
+    input.current?.focus({ preventScroll: true })
+  }, [])
+
+  // Hand the viewfinder back to the sweeping line after a while.
   useEffect(() => {
     if (!result && !scanError) return
     const good = result?.success === true
-    const t = setTimeout(() => {
-      setResult(null)
-      setScanError(null)
-    }, good ? RESULT_MS_GOOD : RESULT_MS_BAD)
+    const t = setTimeout(dismiss, good ? RESULT_MS_GOOD : RESULT_MS_BAD)
     return () => clearTimeout(t)
-  }, [result, scanError])
+  }, [result, scanError, dismiss])
+
+  function feedback(ok: boolean) {
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(ok ? 60 : [120, 60, 120])
+    if (!soundOn) return
+    try {
+      audio.current ??= new AudioContext()
+      const ctx = audio.current
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = ok ? "sine" : "square"
+      osc.frequency.value = ok ? 1320 : 220
+      gain.gain.setValueAtTime(0.08, ctx.currentTime)
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + (ok ? 0.15 : 0.45))
+      osc.connect(gain).connect(ctx.destination)
+      osc.start()
+      osc.stop(ctx.currentTime + 0.5)
+    } catch {
+      // Audio is a nice-to-have; ignore browsers that block it.
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    const value = code.trim()
+    const value = code.trim().toUpperCase()
     if (!event || !value || busy) return
     setBusy(true)
     setScanError(null)
@@ -106,190 +139,380 @@ export function GatePanel({
     setBusy(false)
     setCode("")
     if (res.ok) {
+      setOnline(true)
       setResult(res.data)
+      feedback(res.data.success)
+      if (res.data.success) setAdmittedHere((n) => n + 1)
       await Promise.all([refreshSnap(), res.data.success ? onScanned() : Promise.resolve()])
     } else {
       setScanError(res.error)
+      feedback(false)
     }
     input.current?.focus()
   }
 
   if (loadError) return <EmptyState icon="triangle-exclamation" title="Couldn't load events">{loadError}</EmptyState>
-  if (events === null) return <div className="h-64 animate-pulse rounded-3xl bg-stone-500/10" aria-busy="true" />
+  if (events === null) return <div className="h-[720px] animate-pulse rounded-[2rem] bg-zinc-500/10" aria-busy="true" />
   if (!event) {
     return (
-      <EmptyState icon="qrcode" title="No event is open for check-in" action={<button type="button" className={BTN_GHOST} onClick={onGoToEvents}>Go to Events</button>}>
+      <EmptyState
+        icon="qrcode"
+        title="No event is open for check-in"
+        action={
+          <button type="button" onClick={onGoToEvents} className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white">
+            Go to Events
+          </button>
+        }
+      >
         The gate opens when an event is on sale.
       </EmptyState>
     )
   }
 
   const sold = snap?.sold ?? event.ticketTypes.reduce((n, t) => n + t.sold, 0)
+  const admitted = snap?.admitted ?? 0
+  const pct = sold > 0 ? Math.min(100, Math.round((admitted / sold) * 100)) : 0
+  const recent = snap?.recent ?? []
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
-      <div className="space-y-5">
-        <section className={`${PANEL} grid gap-4 p-5 sm:grid-cols-[1fr_200px]`}>
-          <div>
-            <label className={LABEL} htmlFor="gate-event">Event</label>
-            <select id="gate-event" className={INPUT} value={event.id} onChange={(e) => onSelect(e.target.value)}>
-              {open.map((e) => (
-                <option key={e.id} value={e.id}>{e.name} · {formatEventDate(e.startTime, timezone)}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={LABEL} htmlFor="gate-name">This gate</label>
-            <input id="gate-name" className={INPUT} value={gate} onChange={(e) => setGate(e.target.value)} />
-          </div>
-        </section>
-
-        <ScanBox busy={busy} result={result} error={scanError} timezone={timezone} />
-
-        <form onSubmit={submit} className={`${PANEL} p-5`}>
-          <label className={LABEL} htmlFor="gate-code">Scan or type a ticket</label>
-          <div className="flex gap-2">
-            <input
-              id="gate-code"
-              ref={input}
-              className={`${INPUT} !py-3.5 font-mono !text-lg`}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="TKT-XXXXXXXX"
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              // A scanner types fast and presses Enter; refocusing keeps the next scan ready.
-              onBlur={() => setTimeout(() => { if (document.activeElement === document.body) input.current?.focus() }, 50)}
-            />
-            <button type="submit" disabled={busy || !code.trim()} className={`${BTN_GHOST} !px-5`}>
-              {busy ? "Checking…" : "Check in"}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <div className="space-y-5">
-        <section className={`${PANEL} p-5`} aria-label="Attendance">
-          <div className="flex items-end justify-between">
-            <div>
-              <p className="text-3xl font-bold text-stone-900">{snap?.admitted ?? "–"}</p>
-              <p className="text-xs text-stone-500">checked in of {sold} sold</p>
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+      {/* Scanner device */}
+      <section
+        aria-label="Gate scanner"
+        className="relative mx-auto flex min-h-[720px] w-full flex-col overflow-hidden bg-zinc-900 text-white sm:max-w-sm sm:rounded-[2rem] sm:border-8 sm:border-zinc-800 sm:shadow-2xl lg:mx-0 lg:shrink-0"
+      >
+        <header className="flex flex-col gap-3 px-4 pb-3 pt-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="gate-event" className="sr-only">Event</label>
+              <select
+                id="gate-event"
+                value={event.id}
+                onChange={(e) => onSelect(e.target.value)}
+                className="w-full truncate bg-transparent text-sm font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C66]"
+              >
+                {open.map((e) => (
+                  <option key={e.id} value={e.id} className="text-zinc-900">{e.name}</option>
+                ))}
+              </select>
+              <p className="text-xs text-zinc-400">{formatEventDate(event.startTime, timezone)}</p>
             </div>
-            {snap && snap.failed > 0 && <p className="text-xs text-stone-500">{snap.failed} refused so far</p>}
+            <span
+              className={`flex shrink-0 items-center gap-1.5 rounded-full bg-zinc-800 px-2.5 py-1 text-xs font-medium ${online ? "text-emerald-300" : "text-orange-300"}`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${online ? "animate-pulse bg-emerald-400" : "bg-orange-400"}`} aria-hidden="true" />
+              {online ? "Online" : "Offline"}
+            </span>
           </div>
-          <div className="mt-3">
-            <ProgressBar value={snap?.admitted ?? 0} max={sold} label="Checked in" />
+
+          <div className="flex items-center gap-2">
+            <label htmlFor="gate-name" className="sr-only">This gate</label>
+            <input
+              id="gate-name"
+              value={gate}
+              onChange={(e) => setGate(e.target.value)}
+              className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm font-medium text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C66]"
+            />
+            <div className="rounded-lg bg-zinc-950 px-3 py-1.5 text-right">
+              <p className="font-mono text-base font-semibold leading-tight">{admittedHere}</p>
+              <p className="text-[11px] leading-tight text-zinc-400">admitted here</p>
+            </div>
           </div>
+        </header>
+
+        <Viewfinder
+          busy={busy}
+          result={result}
+          error={scanError}
+          timezone={timezone}
+          soundOn={soundOn}
+          onToggleSound={() => setSoundOn((s) => !s)}
+          onDismiss={dismiss}
+        />
+
+        <form onSubmit={submit} className="flex gap-2 px-4 pt-3" autoComplete="off">
+          <label htmlFor="gate-code" className="sr-only">Scan or type a ticket number</label>
+          <input
+            id="gate-code"
+            ref={input}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Scan or type TKT-XXXXXXXX"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            // A scanner types fast and presses Enter; refocusing keeps the next scan ready.
+            onBlur={() => setTimeout(() => { if (document.activeElement === document.body) input.current?.focus() }, 50)}
+            className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 font-mono text-sm uppercase text-white placeholder:normal-case placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C66]"
+          />
+          <button
+            type="submit"
+            disabled={busy || !code.trim()}
+            className="rounded-lg bg-white px-4 text-sm font-semibold text-zinc-900 disabled:opacity-50"
+          >
+            {busy ? "…" : "Check"}
+          </button>
+        </form>
+
+        <div className="px-4 pb-4 pt-3">
+          <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-500">Last scans</p>
+          <ul className="flex flex-col gap-1 text-sm">
+            {recent.length === 0 ? (
+              <li className="text-xs text-zinc-500">Nothing scanned yet</li>
+            ) : (
+              recent.slice(0, 3).map((s) => <MiniRow key={s.id} scan={s} timezone={timezone} />)
+            )}
+          </ul>
+        </div>
+      </section>
+
+      {/* Door status board */}
+      <aside className="flex w-full flex-col gap-5 lg:flex-1">
+        <section aria-labelledby="door-h" className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-zinc-200">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="door-h" className="text-base font-semibold text-zinc-900">Door status</h2>
+            <p className="text-xs text-zinc-500">all gates, live</p>
+          </div>
+          <div className="mt-4 flex items-end justify-between gap-4">
+            <div>
+              <p className="font-mono text-4xl font-semibold tracking-tight text-zinc-900">
+                {snap ? admitted : "–"}
+                <span className="text-xl text-zinc-400"> / {sold}</span>
+              </p>
+              <p className="text-sm text-zinc-500">tickets checked in</p>
+            </div>
+            <p className="font-mono text-sm text-zinc-500">{pct}%</p>
+          </div>
+          <div
+            className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-100"
+            role="progressbar"
+            aria-label="Checked in"
+            aria-valuemin={0}
+            aria-valuemax={sold}
+            aria-valuenow={admitted}
+          >
+            <div className="h-full rounded-full bg-[#0E7C66] transition-all duration-500" style={{ width: `${pct}%` }} />
+          </div>
+          <RejectionBreakdown failed={snap?.failed ?? 0} recent={recent} />
         </section>
 
-        <section className={`${PANEL} p-5`} aria-labelledby="feed-h">
-          <h2 id="feed-h" className="mb-3 text-sm font-bold text-stone-900">Recent scans</h2>
-          {!snap ? (
-            <div className="h-24 animate-pulse rounded-xl bg-stone-500/10" aria-busy="true" />
-          ) : snap.recent.length === 0 ? (
-            <p className="text-sm text-stone-500">Nothing scanned yet.</p>
-          ) : (
-            <ul className="space-y-1.5">
-              {snap.recent.map((s) => <ScanRow key={s.id} scan={s} timezone={timezone} />)}
-            </ul>
-          )}
+        <section aria-labelledby="log-h" className="rounded-2xl bg-white shadow-sm ring-1 ring-zinc-200">
+          <div className="flex items-center justify-between px-5 pt-5">
+            <h2 id="log-h" className="text-base font-semibold text-zinc-900">Scan log</h2>
+            <span className="text-xs text-zinc-500">refreshes every 10s</span>
+          </div>
+          <div className="mt-3 max-h-96 overflow-y-auto">
+            {!snap ? (
+              <div className="mx-5 mb-5 h-24 animate-pulse rounded-xl bg-zinc-100" aria-busy="true" />
+            ) : recent.length === 0 ? (
+              <p className="px-5 pb-5 pt-2 text-sm text-zinc-400">No scans yet. Scan a ticket or type its number.</p>
+            ) : (
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 bg-white text-xs text-zinc-500">
+                  <tr>
+                    <th scope="col" className="px-5 py-2 font-medium">Time</th>
+                    <th scope="col" className="py-2 font-medium">Ticket</th>
+                    <th scope="col" className="px-5 py-2 text-right font-medium">Result</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {recent.map((s) => (
+                    <tr key={s.id}>
+                      <td className="px-5 py-2 font-mono text-xs text-zinc-500">{formatClock(s.scannedAt, timezone)}</td>
+                      <td className="py-2 font-mono text-xs text-zinc-800">{s.ticketNumber ?? "Unknown code"}</td>
+                      <td className="px-5 py-2 text-right"><ResultPill result={s.result} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
         </section>
-      </div>
+      </aside>
     </div>
   )
 }
 
 /**
- * The viewfinder. Idle: corner brackets + a line sweeping up and down.
- * Busy: the line speeds up. Result / error: the box turns into the result card.
+ * The viewfinder. Idle: brackets + a line sweeping up and down.
+ * Busy: the line speeds up. Result / error: a full-colour verdict covers it.
  */
-function ScanBox({
+function Viewfinder({
   busy,
   result,
   error,
   timezone,
+  soundOn,
+  onToggleSound,
+  onDismiss,
 }: {
   busy: boolean
   result: CheckInResult | null
   error: string | null
   timezone: string
+  soundOn: boolean
+  onToggleSound: () => void
+  onDismiss: () => void
 }) {
-  const style = result ? RESULT_STYLE[result.result] : null
-  const showing = Boolean(error || (result && style))
+  const verdict = result ? VERDICT[result.result] : null
+  const showing = Boolean(error || verdict)
+  const tone = error ? TONE.alarm : verdict ? TONE[verdict.tone] : null
+  const duration = result?.success ? RESULT_MS_GOOD : RESULT_MS_BAD
 
   // Screen readers get the outcome once, without hearing the idle text change.
-  const announce = error ?? (result && style ? `${style.title}. ${result.message}` : "")
+  const announce = error ? `Couldn't check in. ${error}` : verdict && result ? `${verdict.label}. ${result.message}` : ""
 
-  const surface = error ? "bg-red-600 text-white" : style ? style.box : "bg-stone-900 text-white"
+  const multiEntry = result?.entriesAllowed !== undefined && result.entriesAllowed > 1
 
   return (
-    <section aria-label="Scan result" className={`relative min-h-[17rem] overflow-hidden rounded-3xl transition-colors duration-200 ${surface}`}>
+    <div className="relative mx-4 min-h-[330px] flex-1 overflow-hidden rounded-2xl bg-zinc-950">
       <style>{`
-        @keyframes gate-sweep { from { top: 10%; } to { top: 90%; } }
-        .gate-sweep-line { animation: gate-sweep 2.2s ease-in-out infinite alternate; }
-        .gate-sweep-line[data-busy="true"] { animation-duration: 0.7s; }
+        @keyframes gate-sweep { 0% { top: 4%; } 50% { top: 94%; } 100% { top: 4%; } }
+        .gate-sweep-line { animation: gate-sweep 2.6s ease-in-out infinite; }
+        .gate-sweep-line[data-busy="true"] { animation-duration: 0.8s; }
+        @keyframes gate-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+        .gate-pop { animation: gate-pop .18s ease-out both; }
+        @keyframes gate-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+        .gate-drain { animation: gate-drain linear forwards; transform-origin: left; }
         @media (prefers-reduced-motion: reduce) {
           .gate-sweep-line { animation: none; top: 50%; }
+          .gate-pop, .gate-drain { animation: none; }
         }
       `}</style>
 
-      <div className="sr-only" aria-live="assertive" aria-atomic="true">{announce}</div>
+      <div className="sr-only" role="status" aria-live="assertive" aria-atomic="true">{announce}</div>
 
-      {showing ? (
-        <div className="flex min-h-[17rem] flex-col justify-center p-6">
-          <div className="flex items-center gap-4">
-            <Icon name={error ? "triangle-exclamation" : style!.icon} className="text-5xl" />
-            <div className="min-w-0">
-              <p className="text-2xl font-bold">{error ? "Couldn't check in" : style!.title}</p>
-              <p className="text-sm opacity-90">{error ?? result!.message}</p>
-            </div>
-          </div>
-          {result && (result.ticketNumber || result.holder || result.ticketType) && (
-            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-white/25 pt-4 text-sm sm:grid-cols-3">
-              {result.ticketNumber && (<div><dt className="text-xs opacity-75">Ticket</dt><dd className="font-mono font-semibold">{result.ticketNumber}</dd></div>)}
-              {result.ticketType && (<div><dt className="text-xs opacity-75">Tier</dt><dd className="font-semibold">{result.ticketType}</dd></div>)}
-              {result.holder && (<div><dt className="text-xs opacity-75">Holder</dt><dd className="font-semibold">{result.holder}</dd></div>)}
-              {result.entriesAllowed !== undefined && result.entriesAllowed > 1 && (
-                <div><dt className="text-xs opacity-75">Entries</dt><dd className="font-semibold">{result.entriesUsed} of {result.entriesAllowed}</dd></div>
+      {/* Idle viewfinder */}
+      <div aria-hidden="true">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,#3f3f46_0%,#09090b_75%)] opacity-40" />
+        <div className="absolute left-1/2 top-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2">
+          <span className="absolute left-0 top-0 h-9 w-9 rounded-tl-xl border-l-4 border-t-4 border-white" />
+          <span className="absolute right-0 top-0 h-9 w-9 rounded-tr-xl border-r-4 border-t-4 border-white" />
+          <span className="absolute bottom-0 left-0 h-9 w-9 rounded-bl-xl border-b-4 border-l-4 border-white" />
+          <span className="absolute bottom-0 right-0 h-9 w-9 rounded-br-xl border-b-4 border-r-4 border-white" />
+          {!showing && (
+            <span
+              data-busy={busy}
+              className="gate-sweep-line absolute left-3 right-3 h-0.5 rounded bg-emerald-400 shadow-[0_0_12px_2px_rgba(52,211,153,.6)]"
+            />
+          )}
+        </div>
+        <p className="absolute inset-x-0 bottom-4 text-center text-sm text-zinc-300">
+          {busy ? "Checking…" : "Ready to scan"}
+        </p>
+      </div>
+
+      <div className="absolute right-3 top-3">
+        <button
+          type="button"
+          onClick={onToggleSound}
+          aria-pressed={soundOn}
+          aria-label={soundOn ? "Mute scan beep" : "Turn on scan beep"}
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C66]"
+        >
+          <Icon name={soundOn ? "volume-high" : "volume-xmark"} />
+        </button>
+      </div>
+
+      {/* Verdict overlay */}
+      {showing && tone && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss result and scan next"
+          className={`gate-pop absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center ${tone.surface}`}
+        >
+          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-white/15">
+            <Icon name={error ? "triangle-exclamation" : verdict!.icon} className="text-4xl" />
+          </span>
+          <p className="text-3xl font-bold tracking-tight">{error ? "CAN'T CHECK" : verdict!.label}</p>
+
+          {error ? (
+            <p className="text-sm text-white/85">{error}</p>
+          ) : multiEntry && result!.success ? (
+            <p className="rounded-full bg-white/20 px-3 py-1 text-sm font-semibold">
+              Entry {result!.entriesUsed} of {result!.entriesAllowed}
+            </p>
+          ) : (
+            <p className="text-pretty text-sm text-white/85">{result!.message || verdict!.note}</p>
+          )}
+
+          {result && (result.ticketNumber || result.ticketType || result.holder) && (
+            <dl className="mt-2 flex w-full flex-col gap-1 rounded-xl bg-black/20 p-3 text-left text-sm">
+              {result.ticketNumber && (
+                <div className="flex justify-between gap-2"><dt className="text-white/70">Ticket</dt><dd className="font-mono font-medium">{result.ticketNumber}</dd></div>
+              )}
+              {result.ticketType && (
+                <div className="flex justify-between gap-2"><dt className="text-white/70">Type</dt><dd className="font-medium">{result.ticketType}</dd></div>
+              )}
+              {result.holder && (
+                <div className="flex justify-between gap-2"><dt className="text-white/70">Holder</dt><dd className="truncate font-medium">{result.holder}</dd></div>
               )}
               {result.result === "duplicate" && result.lastScannedAt && (
-                <div><dt className="text-xs opacity-75">First scanned</dt><dd className="font-semibold">{formatClock(result.lastScannedAt, timezone)}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-white/70">First scanned</dt><dd className="font-mono font-medium">{formatClock(result.lastScannedAt, timezone)}</dd></div>
               )}
             </dl>
           )}
-        </div>
-      ) : (
-        <div className="relative min-h-[17rem]" aria-hidden="true">
-          {/* Viewfinder corners */}
-          <span className="absolute left-5 top-5 h-8 w-8 rounded-tl-xl border-l-4 border-t-4 border-white/70" />
-          <span className="absolute right-5 top-5 h-8 w-8 rounded-tr-xl border-r-4 border-t-4 border-white/70" />
-          <span className="absolute bottom-5 left-5 h-8 w-8 rounded-bl-xl border-b-4 border-l-4 border-white/70" />
-          <span className="absolute bottom-5 right-5 h-8 w-8 rounded-br-xl border-b-4 border-r-4 border-white/70" />
 
-          {/* The sweeping line */}
-          <span
-            data-busy={busy}
-            className="gate-sweep-line absolute left-8 right-8 h-0.5 rounded-full bg-[var(--sb-accent,var(--color-admin-accent))] shadow-[0_0_14px_3px_var(--sb-accent,var(--color-admin-accent))]"
-          />
-
-          <div className="absolute inset-x-0 bottom-9 text-center text-sm font-medium text-white/70">
-            {busy ? "Checking…" : "Ready to scan"}
-          </div>
-        </div>
+          <p className="mt-1 text-xs text-white/70">Tap anywhere to scan next</p>
+          <span className="absolute inset-x-0 bottom-0 h-1 bg-white/20" aria-hidden="true">
+            <span
+              key={`${result?.ticketNumber ?? ""}-${error ?? ""}-${result?.result ?? ""}`}
+              className="gate-drain block h-full bg-white/80"
+              style={{ animationDuration: `${duration}ms` }}
+            />
+          </span>
+        </button>
       )}
-    </section>
+    </div>
   )
 }
 
-function ScanRow({ scan, timezone }: { scan: EventScan; timezone: string }) {
-  const good = scan.result === "valid"
+function ResultPill({ result }: { result: ScanResult }) {
+  const v = VERDICT[result]
   return (
-    <li className={`${WELL} flex items-center gap-3 px-3 py-2 text-xs`}>
-      <span className={`h-2 w-2 shrink-0 rounded-full ${good ? "bg-emerald-500" : scan.result === "duplicate" ? "bg-amber-500" : "bg-red-500"}`} aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate font-mono text-stone-800">{scan.ticketNumber ?? "Unknown code"}</span>
-      <span className="text-stone-500">{SCAN_LABEL[scan.result]}</span>
-      <span className="text-stone-400">{formatClock(scan.scannedAt, timezone)}</span>
+    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${TONE[v.tone].pill}`}>{v.label}</span>
+  )
+}
+
+function RejectionBreakdown({ failed, recent }: { failed: number; recent: EventScan[] }) {
+  const counts = recent.reduce<Partial<Record<ScanResult, number>>>((acc, s) => {
+    if (s.result !== "valid") acc[s.result] = (acc[s.result] ?? 0) + 1
+    return acc
+  }, {})
+  const entries = Object.entries(counts) as [ScanResult, number][]
+
+  return (
+    <div className="mt-5 flex flex-col gap-2 border-t border-zinc-100 pt-4">
+      <p className="text-xs text-zinc-500">
+        <span className={`font-mono font-semibold ${failed > 0 ? "text-[#C2410C]" : "text-zinc-700"}`}>{failed}</span> refused so far
+        {entries.length > 0 && " · recent breakdown"}
+      </p>
+      {entries.length > 0 && (
+        <div className="flex flex-wrap gap-2 text-xs">
+          {entries.map(([r, c]) => (
+            <span key={r} className="flex items-center gap-1.5">
+              <ResultPill result={r} />
+              <span className="font-mono text-zinc-600">{c}</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function MiniRow({ scan, timezone }: { scan: EventScan; timezone: string }) {
+  const v = VERDICT[scan.result]
+  return (
+    <li className="flex items-center justify-between gap-2 rounded-lg bg-zinc-950 px-3 py-2">
+      <span className="flex min-w-0 items-center gap-2">
+        <span className={`h-2 w-2 shrink-0 rounded-full ${TONE[v.tone].dot}`} aria-hidden="true" />
+        <span className="truncate font-mono text-xs">{scan.ticketNumber ?? "Unknown code"}</span>
+      </span>
+      <span className="shrink-0 text-xs text-zinc-400">
+        {v.label.toLowerCase()} · {formatClock(scan.scannedAt, timezone)}
+      </span>
     </li>
   )
 }
