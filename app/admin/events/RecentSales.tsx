@@ -12,7 +12,7 @@ import { formatEventDate, formatMoney } from "./format"
 import type { EventOrder, EventSummary, EventTicket } from "./types"
 import { Icon } from "./ui"
 
-const RING = "focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffc247]"
+const RING = "focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--sb-accent,var(--color-admin-accent))]"
 const BTN = `inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${RING}`
 const PAY: Record<string, string> = { cash: "Cash", card: "Card", eft: "EFT", wallet: "Passport", complimentary: "Complimentary", free: "Free" }
 
@@ -20,7 +20,7 @@ function ticketState(t: EventTicket): { label: string; tone: string } {
   if (t.status === "refunded") return { label: "Refunded", tone: "text-[#ff8f85]" }
   if (t.status === "cancelled") return { label: "Cancelled", tone: "text-[#ff8f85]" }
   if (t.status === "used") return { label: "Checked in", tone: "text-[#a3a9b6]" }
-  if (t.entriesUsed > 0) return { label: `In ${t.entriesUsed}/${t.entriesAllowed}`, tone: "text-[#ffc247]" }
+  if (t.entriesUsed > 0) return { label: `In ${t.entriesUsed}/${t.entriesAllowed}`, tone: "text-amber-400" }
   return { label: "Valid", tone: "text-[#7ee0a1]" }
 }
 
@@ -151,7 +151,7 @@ export function RecentSales({
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="font-bold tabular-nums text-[#ffc247]">{o.total === 0 ? "Free" : formatMoney(o.total, currency)}</p>
+                    <p className="font-bold tabular-nums text-[color:var(--sb-accent,var(--color-admin-accent))]">{o.total === 0 ? "Free" : formatMoney(o.total, currency)}</p>
                     {o.refundedTotal > 0 && <p className="text-xs text-[#ff8f85]">Refunded {formatMoney(o.refundedTotal, currency)}</p>}
                   </div>
                   <div className="flex gap-2">

@@ -26,7 +26,7 @@ const METHOD_LABEL: Record<PaymentMethod, { label: string; icon: string }> = {
 
 // Box office look: dark till on the left, light "receipt" checkout on the right.
 // Colours are set here so the screen looks the same in light and dark mode.
-const RING = "focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffc247] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0e1014]"
+const RING = "focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--sb-accent,var(--color-admin-accent))] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0e1014]"
 const CARD = "rounded-2xl bg-[#171a21] p-5"
 const FIELD = `h-12 w-full rounded-lg border border-[#4a5160] bg-[#0e1014] px-3.5 text-sm text-[#f2f3f5] placeholder:text-[#8d94a3] ${RING}`
 const SHELL = "rounded-3xl bg-[#0e1014] p-4 text-[#f2f3f5] sm:p-6"
@@ -251,7 +251,7 @@ export function BoxOffice({
             </div>
           </div>
           {change > 0 && (
-            <div className="mt-5 flex items-baseline justify-between rounded-xl bg-[#ffd57d] px-4 py-3">
+            <div className="mt-5 flex items-baseline justify-between rounded-xl bg-[color-mix(in_srgb,var(--sb-accent,var(--color-admin-accent))_30%,#f6f4ef)] px-4 py-3">
               <span className="font-semibold">Give change</span>
               <span className="text-3xl font-bold tabular-nums">{formatMoney(change, currency)}</span>
             </div>
@@ -327,13 +327,13 @@ export function BoxOffice({
                   const count = active ? qty : 0
                   const pct = t.capacity > 0 ? Math.min((t.sold / t.capacity) * 100, 100) : 0
                   return (
-                    <div key={t.id} className={`flex flex-col gap-3 rounded-2xl border-2 bg-[#171a21] p-4 transition ${active ? "border-[#ffc247]" : "border-transparent"} ${remaining === 0 ? "opacity-50" : ""}`}>
+                    <div key={t.id} className={`flex flex-col gap-3 rounded-2xl border-2 bg-[#171a21] p-4 transition ${active ? "border-[color:var(--sb-accent,var(--color-admin-accent))]" : "border-transparent"} ${remaining === 0 ? "opacity-50" : ""}`}>
                       <div className="flex items-start justify-between gap-3">
                         <span className="text-lg font-bold">{t.name}</span>
-                        <span className="text-xl font-bold text-[#ffc247]">{t.price === 0 ? "Free" : formatMoney(t.price, currency)}</span>
+                        <span className="text-xl font-bold text-[color:var(--sb-accent,var(--color-admin-accent))]">{t.price === 0 ? "Free" : formatMoney(t.price, currency)}</span>
                       </div>
                       <span className="text-sm text-[#a3a9b6]">{t.entriesAllowed > 1 ? `${t.entriesAllowed} entries` : "1 entry"}</span>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-[#2b303b]"><div className="h-full bg-[#ffc247]" style={{ width: `${pct}%` }} /></div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-[#2b303b]"><div className="h-full bg-[var(--sb-accent,var(--color-admin-accent))]" style={{ width: `${pct}%` }} /></div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm text-[#c7ccd6]">{remaining === 0 ? "Sold out" : `${remaining} left`}</span>
                         <div className="flex items-center gap-3">
@@ -341,7 +341,7 @@ export function BoxOffice({
                             <Icon name="minus" />
                           </button>
                           <output className="w-8 text-center text-2xl font-bold tabular-nums">{count}</output>
-                          <button type="button" aria-label={`One more ${t.name}`} disabled={remaining === 0 || count >= Math.min(remaining, 50)} onClick={() => addOne(t.id, remaining)} className={`flex h-12 w-12 items-center justify-center rounded-xl bg-[#ffc247] text-[#17120a] disabled:opacity-40 ${RING}`}>
+                          <button type="button" aria-label={`One more ${t.name}`} disabled={remaining === 0 || count >= Math.min(remaining, 50)} onClick={() => addOne(t.id, remaining)} className={`flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--sb-accent,var(--color-admin-accent))] text-[color:var(--sb-on-accent,var(--color-admin-on-accent))] disabled:opacity-40 ${RING}`}>
                             <Icon name="plus" />
                           </button>
                         </div>
@@ -421,7 +421,7 @@ export function BoxOffice({
               <span className="text-sm text-[#4a4f59]">Cash received</span>
               <div className="grid grid-cols-4 gap-2">
                 {[null, ...quickCash].map((n) => (
-                  <button key={n ?? "exact"} type="button" aria-pressed={cashIn === n} onClick={() => setCashIn(n)} className={`h-11 rounded-lg border border-[#8b8f98] text-sm font-medium ${cashIn === n ? "bg-[#ffd57d]" : "bg-white"} ${RING}`}>
+                  <button key={n ?? "exact"} type="button" aria-pressed={cashIn === n} onClick={() => setCashIn(n)} className={`h-11 rounded-lg border border-[#8b8f98] text-sm font-medium ${cashIn === n ? "bg-[color-mix(in_srgb,var(--sb-accent,var(--color-admin-accent))_30%,#f6f4ef)]" : "bg-white"} ${RING}`}>
                     {n === null ? "Exact" : n}
                   </button>
                 ))}
@@ -454,7 +454,7 @@ export function BoxOffice({
           )}
 
           <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#d5d0c4] p-3 text-sm">
-            <input type="checkbox" className="mt-0.5 h-5 w-5 accent-[#146c43]" checked={admit} onChange={(e) => setAdmit(e.target.checked)} />
+            <input type="checkbox" className="mt-0.5 h-5 w-5 accent-[var(--sb-accent,var(--color-admin-accent))]" checked={admit} onChange={(e) => setAdmit(e.target.checked)} />
             <span>
               <span className="font-semibold">Admit at the door now</span>
               <span className="block text-xs text-[#4a4f59]">Marks the tickets as already inside. Turn off to hand them over for later.</span>
@@ -463,7 +463,7 @@ export function BoxOffice({
 
           {error && <p role="alert" className="rounded-lg bg-[#fde4e1] px-3 py-2 text-sm text-[#912018]">{error}</p>}
 
-          <button type="button" className={`h-16 w-full rounded-xl bg-[#146c43] text-lg font-bold text-white disabled:cursor-not-allowed disabled:bg-[#6b707a] ${RING}`} disabled={busy || !tier || left === 0 || short || blockedPassport || cashShort} onClick={sell}>
+          <button type="button" className={`h-16 w-full rounded-xl bg-[var(--sb-accent,var(--color-admin-accent))] text-lg font-bold text-[color:var(--sb-on-accent,var(--color-admin-on-accent))] disabled:cursor-not-allowed disabled:bg-[#6b707a] ${RING}`} disabled={busy || !tier || left === 0 || short || blockedPassport || cashShort} onClick={sell}>
             {busy ? "Selling…" : `Sell ${qty} ${qty === 1 ? "ticket" : "tickets"}`}
           </button>
         </aside>

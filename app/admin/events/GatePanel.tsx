@@ -189,7 +189,7 @@ export function GatePanel({
                 id="gate-event"
                 value={event.id}
                 onChange={(e) => onSelect(e.target.value)}
-                className="w-full truncate bg-transparent text-sm font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C66]"
+                className="w-full truncate bg-transparent text-sm font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--sb-accent,var(--color-admin-accent))]"
               >
                 {open.map((e) => (
                   <option key={e.id} value={e.id} className="text-zinc-900">{e.name}</option>
@@ -211,7 +211,7 @@ export function GatePanel({
               id="gate-name"
               value={gate}
               onChange={(e) => setGate(e.target.value)}
-              className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm font-medium text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C66]"
+              className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm font-medium text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--sb-accent,var(--color-admin-accent))]"
             />
             <div className="rounded-lg bg-zinc-950 px-3 py-1.5 text-right">
               <p className="font-mono text-base font-semibold leading-tight">{admittedHere}</p>
@@ -243,7 +243,7 @@ export function GatePanel({
             spellCheck={false}
             // A scanner types fast and presses Enter; refocusing keeps the next scan ready.
             onBlur={() => setTimeout(() => { if (document.activeElement === document.body) input.current?.focus() }, 50)}
-            className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 font-mono text-sm uppercase text-white placeholder:normal-case placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C66]"
+            className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 font-mono text-sm uppercase text-white placeholder:normal-case placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--sb-accent,var(--color-admin-accent))]"
           />
           <button
             type="submit"
@@ -291,7 +291,7 @@ export function GatePanel({
             aria-valuemax={sold}
             aria-valuenow={admitted}
           >
-            <div className="h-full rounded-full bg-[#0E7C66] transition-all duration-500" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded-full bg-[var(--sb-accent,var(--color-admin-accent))] transition-all duration-500" style={{ width: `${pct}%` }} />
           </div>
           <RejectionBreakdown failed={snap?.failed ?? 0} recent={recent} />
         </section>
@@ -408,7 +408,7 @@ function Viewfinder({
           onClick={onToggleSound}
           aria-pressed={soundOn}
           aria-label={soundOn ? "Mute scan beep" : "Turn on scan beep"}
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C66]"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--sb-accent,var(--color-admin-accent))]"
         >
           <Icon name={soundOn ? "volume-high" : "volume-xmark"} />
         </button>
