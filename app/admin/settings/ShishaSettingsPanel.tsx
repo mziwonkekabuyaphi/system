@@ -6,16 +6,24 @@ import { useEffect, useState, useTransition } from "react"
 import { refreshShisha, updateShishaSettings } from "../shisha/actions"
 import { readAutoPrintRequests, writeAutoPrintRequests } from "../shisha/shisha-autoprint"
 import type { ShishaSettings } from "../shisha/shisha-types"
+import { ShishaDisplayPanel } from "./ShishaDisplayPanel"
 import { SettingsCard, inputClass, primaryButtonClass } from "./ui"
 
 // ---------------------------------------------------------------------------
-// Settings > Customer Journey > Shisha settings. Session length, refill warning
-// and whether a station is required. (These used to be the "Timing" tab on the
+// Settings > Customer Journey > Shisha settings. Session length, refill warning,
+// whether a station is required and (with the Shisha monitor add-on) the lounge TV display. (These used to be the "Timing" tab on the
 // Shisha page.) Loads its own values; saving needs shisha.manage, which the
 // server action checks again.
 // ---------------------------------------------------------------------------
 
-export function ShishaSettingsPanel({ canManage }: { canManage: boolean }) {
+export function ShishaSettingsPanel({
+  canManage,
+  displayEnabled = false,
+}: {
+  canManage: boolean
+  /** Shisha monitor add-on is on for this shop. Shows the TV display card (managers only). */
+  displayEnabled?: boolean
+}) {
   const [settings, setSettings] = useState<ShishaSettings | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -38,6 +46,7 @@ export function ShishaSettingsPanel({ canManage }: { canManage: boolean }) {
     <div className="space-y-6">
       <ShishaSettingsForm initial={settings} canManage={canManage} />
       <SlipPrintingCard />
+      {canManage && displayEnabled && <ShishaDisplayPanel />}
     </div>
   )
 }
