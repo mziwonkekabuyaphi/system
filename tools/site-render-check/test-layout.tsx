@@ -9,7 +9,7 @@ import { ALL_SWITCHES_ON as ALL_ON, rawContent as raw, renderTemplate as html } 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { BLOCKS, resolveOrder } = require(`${process.cwd()}/lib/site/layout`)
 const un = (s: string) => s.replace(/&amp;/g, "&").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-const h2s = (h: string) => [...h.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((m) => un(m[1].replace(/<[^>]+>/g, "")))
+const h2s = (h: string) => [...h.matchAll(/<h2(?![^>]*zw-popup-title)[^>]*>(.*?)<\/h2>/g)].map((m) => un(m[1].replace(/<[^>]+>/g, "")))
 const navHrefs = (h: string) => { const n = h.match(/<nav[\s\S]*?<\/nav>/)![0]; return [...n.matchAll(/href="#(\w+)"/g)].map((m) => m[1]) }
 let failed = 0
 const check = (name: string, fn: () => void) => { try { fn(); console.log("ok   " + name) } catch (e: any) { failed++; console.log("FAIL " + name + "\n     " + e.message.split("\n").slice(0, 6).join("\n     ")) } }
@@ -17,7 +17,12 @@ const content = (layout?: any) => raw(layout ? { layout } : {}, ALL_ON)
 
 for (const t of ["booking", "shisha", "events", "orders"] as const) {
   // Custom sections have no fixed heading and draw nothing until the owner adds one (see test-custom.tsx).
-  const defs = BLOCKS[t].filter((b: any) => !b.id.startsWith("custom"))
+  // The headings a page shows when every section is filled in. Custom sections draw nothing until the owner adds one, and
+  // trust badges / the price-list button have no heading at all; the voucher card's heading is its own title.
+  const FIXTURE_HEADINGS: Record<string, string> = { perk: "Gift vouchers" }
+  const defs = BLOCKS[t]
+    .map((b: any) => ({ ...b, title: b.id.startsWith("custom") ? "" : b.title !== "" ? b.title : (FIXTURE_HEADINGS[b.id] ?? "") }))
+    .filter((b: any) => b.title !== "")
   check(`${t}: default layout shows every section in the template's own order with its own headings`, () => {
     assert.deepEqual(h2s(html(t, content())), defs.map((b: any) => b.title))
   })

@@ -19,6 +19,7 @@ export const ALL_SWITCHES_ON = [
   "menu", "areas", "hours", "gallery", "contact", "events", "packages", "services", "offer", "highlights", "howItWorks", "team",
   "testimonials", "faqs", "social", "map", "mixes", "happyHour", "reserve", "builder", "flavourFilter", "ageNotice", "firstTimer",
   "announcement", "openNow", "ticketsLeft",
+  "trust", "video", "googleReviews", "whatsappBubble", "perk", "download", "popup",
 ]
 
 /** Raw (unsanitised) content for a fully filled-in shop. */
@@ -31,6 +32,11 @@ export function rawContent(extra: Record<string, unknown> = {}, switchesOn: stri
     testimonials: [{ name: "Tee", quote: "Great", rating: 5 }], faqs: [{ q: "Why?", a: "Because." }],
     highlights: [{ title: "Fast", text: "Quick" }], mixes: [{ name: "Mint", blend: "mint", price: "R90", badge: "" }],
     offer: { title: "Deal", text: "10% off", code: "X" }, social: { instagram: "shop" }, announcement: { text: "Closed Monday" },
+    trust: ["halaal", "wifi"], video: { url: "https://youtu.be/dQw4w9WgXcQ", title: "Tour" },
+    googleReviews: { url: "https://g.page/r/abc", rating: 4.8, count: 212 },
+    perk: { title: "Gift vouchers", text: "Give a treat", buttonLabel: "Buy a voucher", message: "Hi, a voucher please" },
+    download: { label: "Download our menu", url: "https://files.example/menu.pdf" },
+    bubble: { side: "right", greeting: "Chat with us", message: "" }, popup: { title: "10% off", text: "First visit", code: "W10", buttonLabel: "Claim", message: "" },
     show, ...extra,
   }
 }

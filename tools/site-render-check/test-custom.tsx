@@ -9,7 +9,7 @@ import { ALL_SWITCHES_ON as ALL_ON, rawContent as raw, renderTemplate as html } 
 const { BLOCKS } = require(`${process.cwd()}/lib/site/layout`)
 
 const un = (s: string) => s.replace(/&amp;/g, "&").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-const h2s = (h: string) => [...h.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((m) => un(m[1].replace(/<[^>]+>/g, "")))
+const h2s = (h: string) => [...h.matchAll(/<h2(?![^>]*zw-popup-title)[^>]*>(.*?)<\/h2>/g)].map((m) => un(m[1].replace(/<[^>]+>/g, "")))
 let failed = 0
 const check = (name: string, fn: () => void) => { try { fn(); console.log("ok   " + name) } catch (e: any) { failed++; console.log("FAIL " + name + "\n     " + e.message.split("\n").slice(0, 6).join("\n     ")) } }
 
@@ -17,15 +17,21 @@ const sec = (slot: number, extra: object = {}) => ({ slot, title: `Custom ${slot
 const content = (custom: object[], layout?: object) => raw({ customSections: custom, ...(layout ? { layout } : {}) }, ALL_ON)
 
 for (const t of ["booking", "shisha", "events", "orders"] as const) {
-  const defs = BLOCKS[t].filter((b: any) => !b.id.startsWith("custom"))
+  const FIXTURE_HEADINGS: Record<string, string> = { perk: "Gift vouchers" }
+  const defs = BLOCKS[t]
+    .map((b: any) => ({ ...b, title: b.id.startsWith("custom") ? "" : b.title !== "" ? b.title : (FIXTURE_HEADINGS[b.id] ?? "") }))
+    .filter((b: any) => b.title !== "")
   const titles = defs.map((b: any) => b.title)
 
   check(`${t}: custom sections appear before "visit" by default, with their own titles`, () => {
     const heads = h2s(html(t, content([sec(1), sec(2), sec(3)])))
-    const visit = defs.find((b: any) => b.id === "visit").title
     const at = heads.indexOf("Custom 1")
     assert.deepEqual(heads.slice(at, at + 3), ["Custom 1", "Custom 2", "Custom 3"])
-    assert.equal(heads[at + 3], visit)
+    // ...then whatever the template places after them by default (the voucher card, then "visit")
+    const ids = BLOCKS[t].map((b: any) => b.id)
+    const after = ids.slice(ids.indexOf("custom3") + 1).map((id: string) => defs.find((d: any) => d.id === id)?.title).filter(Boolean)
+    assert.deepEqual(heads.slice(at + 3, at + 3 + after.length), after)
+    assert.ok(after.includes(defs.find((b: any) => b.id === "visit").title))
     assert.equal(heads.length, titles.length + 3)
   })
   check(`${t}: only the sections that exist are drawn (slot 2 alone)`, () => {
