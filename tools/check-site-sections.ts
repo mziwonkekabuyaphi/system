@@ -8,6 +8,11 @@ import assert from "node:assert/strict"
 import fs from "node:fs"
 
 import { announcementKey, announcementState, todayIn } from "../lib/site/announcement"
+import { resolvePreset } from "../lib/kiosk/preset"
+import { matchStaffRequest } from "../lib/services/shared/staff-request"
+import { bundleQuery, resolveBundle } from "../lib/site/bundles"
+import { estimateText } from "../lib/site/estimates"
+import { formatSpan, policyLines, type SiteBookingPolicy } from "../lib/site/policy"
 import { describeSchedule, isAlways, scheduleState, weekdayIn } from "../lib/site/schedule"
 import { cleanVideoUrl, videoEmbedSrc } from "../lib/site/video"
 import { BLOCKS, BLOCK_IDS, isDefaultLayout, navOrderOf, resolveOrder, titleOf } from "../lib/site/layout"
@@ -215,6 +220,78 @@ check("extras: Google link allow-list, rating bounds, trust ids, bubble, popup d
     const d = sanitizeContent({ headline: "Hi" }, "S", t)
     for (const k of ["trust", "video", "googleReviews", "whatsappBubble", "perk", "download", "popup"] as const) assert.equal(d.show[k], false, k)
   }
+})
+
+check("booking policy: sentences follow the payment screen's wording", () => {
+  const R = (n: number) => `R${n}`
+  const base: SiteBookingPolicy = { timing: "deposit", depositType: "percentage", depositValue: 30, deadlineMinutes: 60, refundMode: "full", refundPercent: null, refundNote: null, cancellationWindowMinutes: 120 }
+  assert.deepEqual(policyLines(base, R), ["A 30% deposit is needed to confirm your booking.", "Pay within 1 hour or the booking is released.", "Cancel at least 2 hours before your appointment for a full refund."])
+  assert.deepEqual(policyLines({ ...base, depositType: "fixed", depositValue: 50, deadlineMinutes: null, refundMode: "partial", refundPercent: 50, cancellationWindowMinutes: 1440 }, R), ["A deposit of R50 is needed to confirm your booking.", "Cancel at least 1 day before your appointment and 50% of what you paid is refunded."])
+  assert.deepEqual(policyLines({ ...base, timing: "full", deadlineMinutes: 30, refundMode: "none" }, R), ["Payment in full is needed to confirm your booking.", "Pay within 30 minutes or the booking is released.", "Payments are not refundable."])
+  assert.deepEqual(policyLines({ ...base, timing: "after_service", refundMode: "full" }, R), ["You pay after your appointment."])
+  assert.deepEqual(policyLines({ ...base, refundMode: "full", cancellationWindowMinutes: 0, deadlineMinutes: null }, R).slice(1), ["Cancel before your appointment starts for a full refund."])
+  assert.equal(formatSpan(150), "2.5 hours"); assert.equal(formatSpan(1), "1 minute"); assert.equal(formatSpan(10080), "7 days")
+})
+check("combos: summed price and time, hidden when a service is gone, URL the booking page understands", () => {
+  const svc = [{ id: "a", name: "Cut", price: 120, durationMinutes: 30 }, { id: "b", name: "Beard", price: 60.5, durationMinutes: 15 }]
+  const r = resolveBundle({ slot: 1, name: "Cut + Beard", description: "", serviceIds: ["a", "b"] }, svc)!
+  assert.equal(r.totalPrice, 180.5); assert.equal(r.totalMinutes, 45)
+  assert.equal(resolveBundle({ slot: 1, name: "x", description: "", serviceIds: ["a", "gone"] }, svc), null)
+  assert.equal(resolveBundle({ slot: 1, name: "x", description: "", serviceIds: ["a"] }, svc), null)
+  assert.equal(bundleQuery(["a", "b"], "booking"), "services=a,b&mode=booking")
+})
+check("service estimate wording: the queue's wait plus the service's own length", () => {
+  assert.equal(estimateText(0, 30), "Walk in now · about 30 min")
+  assert.equal(estimateText(20, 30), "Join now: about 20 min wait, done in about 50 min")
+  assert.equal(estimateText(20, 0), "Join now: about 20 min wait")
+})
+check("landing-page buttons: the URL preset is checked against the shop's services and limits", () => {
+  const offered = [{ id: "a" }, { id: "b" }, { id: "c" }]
+  assert.deepEqual(resolvePreset({ service: "a", mode: "queue" }, offered, 1, 1), { id: "a", ids: ["a"], mode: "queue" })
+  assert.deepEqual(resolvePreset({ services: "a,b", mode: "booking" }, offered, 3, 1), { id: "a", ids: ["a", "b"], mode: "booking" })
+  assert.equal(resolvePreset({ services: "a,b", mode: "booking" }, offered, 1, 1), undefined, "more than the shop allows per booking")
+  assert.equal(resolvePreset({ services: "a,b", mode: "queue" }, offered, 3, 1), undefined, "queue has its own limit")
+  assert.equal(resolvePreset({ service: "a,zzz", mode: "booking" }, offered, 3, 3), undefined, "one unknown id voids it")
+  assert.equal(resolvePreset({ service: "a", mode: "hack" }, offered, 3, 3), undefined)
+  assert.equal(resolvePreset({ service: "a" }, offered, 3, 3), undefined)
+})
+check("landing-page buttons: the kiosk page really passes the preset to KioskApp (this was missing)", () => {
+  const page = fs.readFileSync(`${process.cwd()}/app/kiosk/[slug]/page.tsx`, "utf8")
+  assert.ok(page.includes("resolvePreset(") && page.includes("presetService={"), "app/kiosk/[slug]/page.tsx must read ?service / ?services / ?mode and pass presetService")
+  const app = fs.readFileSync(`${process.cwd()}/components/kiosk/KioskApp.tsx`, "utf8")
+  assert.ok(app.includes("presetService.ids"), "KioskApp must accept every service of a combo")
+})
+check("book with a team member: the WhatsApp sentence is understood by the bot's own staff matcher", () => {
+  const staff = [{ id: "s1", name: "Thandi", active: true }, { id: "s2", name: "Sipho Dlamini", active: true }, { id: "s3", name: "Retired Rick", active: false }]
+  for (const [name, id] of [["Thandi", "s1"], ["Sipho Dlamini", "s2"]] as const) {
+    const m = matchStaffRequest(`Hi, I'd like to book with ${name}.`, staff)
+    assert.equal(m.kind, "match", name)
+    assert.equal(m.kind === "match" ? m.staff.id : "", id)
+  }
+})
+check("booking extras: content is cleaned, capped, and off by default on old pages", () => {
+  const c = sanitizeContent({
+    team: [{ name: "Ann", role: "x", staffId: "st-1" }, { name: "Bo", staffId: "<script>" }, { name: "Cy", staffId: 7 }],
+    beforeAfter: [{ before: "https://x.example/b.jpg", after: "http://insecure.example/a.jpg", caption: "c".repeat(200) }, { before: "", after: "" }, ...Array.from({ length: 9 }, () => ({ before: "https://x.example/1.jpg", after: "https://x.example/2.jpg" }))],
+    bundles: [
+      { slot: 2, name: "B2", serviceIds: ["a", "a", "b", "c", "d", "e", "<x>"] },
+      { slot: 2, name: "Dup slot", serviceIds: ["a", "b"] },
+      { name: "Third" }, { name: "Fourth" }, { name: "Fifth: dropped" },
+    ],
+    policyNote: "p".repeat(500),
+  }, "S", "booking")
+  assert.deepEqual(c.team.map((m) => m.staffId), ["st-1", "", ""])
+  // like every list on the page: the first 6 entries are read, then empty ones are dropped (so 5 here)
+  assert.equal(c.beforeAfter.length, 5); assert.equal(c.beforeAfter[0].caption.length, 80); assert.equal(c.beforeAfter[0].after, "")
+  assert.deepEqual(c.bundles.map((b) => b.slot), [1, 2, 3, 4])
+  assert.deepEqual(c.bundles.find((b) => b.name === "B2")?.serviceIds, ["a", "b", "c", "d"], "unique, URL-safe ids, at most 4")
+  assert.equal(c.bundles.length, 4); assert.equal(c.policyNote.length, 300)
+  for (const t of ids) {
+    const d = sanitizeContent({ headline: "Hi" }, "S", t)
+    for (const k of ["staffPicker", "beforeAfter", "bookingPolicy", "serviceEstimates", "bundles"] as const) assert.equal(d.show[k], false, `${t}/${k}`)
+    assert.deepEqual([d.beforeAfter, d.bundles, d.policyNote], [[], [], ""])
+  }
+  assert.ok(contentImages(c).includes("https://x.example/b.jpg"), "before / after pictures count as in use (photo cleanup keeps them)")
 })
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nall checks passed")
