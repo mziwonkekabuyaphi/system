@@ -9,7 +9,6 @@
 // ./actions.ts. Needs shisha.operate (the Counter tab is hidden without it).
 "use client"
 
-import { BRAND_BG, BRAND_BORDER, BRAND_FOCUS_BORDER, BRAND_ON } from "@/components/admin/brand"
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
@@ -37,12 +36,19 @@ export interface CounterStartInput {
 // --------------------------------------------------------------------------
 // Small shared bits (same look as ShishaManager)
 // --------------------------------------------------------------------------
+// Same brand source as the events Box Office (app/admin/events/ui.tsx): the shop's accent colour
+// (--sb-accent) when it set one, else the theme accent (red in the dark theme). Not the sidebar colour.
+const ACCENT_BG =
+  "bg-[var(--sb-accent,var(--color-admin-accent))] text-[color:var(--sb-on-accent,var(--color-admin-on-accent))]"
+const ACCENT_BORDER = "border-[color:var(--sb-accent,var(--color-admin-accent))]"
+const ACCENT_FOCUS_BORDER = "focus:border-[color:var(--sb-accent,var(--color-admin-accent))]"
+
 const FIELD =
-  `h-12 w-full rounded-xl border border-line-strong bg-card px-3 text-sm text-ink outline-none ${BRAND_FOCUS_BORDER}`
+  `h-12 w-full rounded-xl border border-line-strong bg-card px-3 text-sm text-ink outline-none ${ACCENT_FOCUS_BORDER}`
 const BTN =
   "min-h-[44px] rounded-xl border border-line-strong bg-card px-4 text-sm font-medium text-ink hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50"
 const BTN_PRIMARY =
-  `min-h-[56px] rounded-xl ${BRAND_BG} ${BRAND_ON} px-5 text-base font-semibold hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50`
+  `min-h-[56px] rounded-xl ${ACCENT_BG} px-5 text-base font-semibold hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50`
 const BTN_DANGER =
   "min-h-[44px] rounded-xl bg-accent px-4 text-sm font-semibold text-on-color hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
 const CARD = "rounded-2xl border border-line bg-card"
@@ -51,7 +57,7 @@ const TILE_SM =
 const CHIP =
   "min-h-[44px] rounded-xl border px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
 const TILE_OFF = "border-line-strong bg-card text-ink hover:bg-tint"
-const TILE_ON = `${BRAND_BORDER} ${BRAND_BG} ${BRAND_ON}`
+const TILE_ON = `${ACCENT_BORDER} ${ACCENT_BG}`
 const LABEL = "text-xs font-semibold uppercase tracking-wider text-ink-muted"
 const HEADING = "font-[family-name:var(--font-admin-serif)] text-ink"
 
