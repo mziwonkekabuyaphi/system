@@ -20,6 +20,19 @@ import type { KioskBookingTicket, KioskQueueTicket } from "@/app/kiosk/[slug]/ac
 
 type Ticket = KioskBookingTicket | KioskQueueTicket
 
+/** One box office sale: one slip is printed (and cut) per ticket. */
+export interface EventPrintJob {
+  /** Same id on a retry never prints twice; a new id prints a fresh copy. */
+  jobId: string
+  shopName: string
+  eventName: string
+  eventDate: string
+  tierName: string
+  priceLabel: string
+  entriesAllowed: number
+  tickets: Array<{ ticketNumber: string; qrToken: string; admitted: boolean }>
+}
+
 // Overridable via env so a kiosk PC running the agent on a different
 // port doesn't require a code change — falls back to the agent's
 // default of 127.0.0.1:4000.
@@ -42,6 +55,22 @@ export async function printKioskTicket(ticket: Ticket, shopName: string): Promis
     return res.ok
   } catch (error) {
     console.warn("[kiosk] Ticket print failed", error)
+    return false
+  }
+}
+
+/** Prints box office tickets through the same agent (its /print-event-tickets route). */
+export async function printEventTickets(job: EventPrintJob): Promise<boolean> {
+  try {
+    const res = await fetch(new URL("/print-event-tickets", PRINT_AGENT_URL), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(job),
+      signal: AbortSignal.timeout(35000),
+    })
+    return res.ok
+  } catch (error) {
+    console.warn("[box office] Ticket print failed", error)
     return false
   }
 }
