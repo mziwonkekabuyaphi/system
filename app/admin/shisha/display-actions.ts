@@ -2,7 +2,7 @@
 "use server"
 
 /**
- * Admin actions for the Shisha TV display settings (the right-hand drawer).
+ * Admin actions for the Shisha TV display settings (Settings > Shisha settings > TV display).
  * Same guard as ./actions.ts: shisha.manage for THEIR tenant (tenantId comes
  * from the membership, never the client) + the shisha module switched on.
  * Kept in its own file because `scoped()` in actions.ts is private, and a
