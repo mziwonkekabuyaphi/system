@@ -8,6 +8,8 @@ import assert from "node:assert/strict"
 import fs from "node:fs"
 
 import { announcementKey, announcementState, todayIn } from "../lib/site/announcement"
+import { describeSchedule, isAlways, scheduleState, weekdayIn } from "../lib/site/schedule"
+import { cleanVideoUrl, videoEmbedSrc } from "../lib/site/video"
 import { BLOCKS, BLOCK_IDS, isDefaultLayout, navOrderOf, resolveOrder, titleOf } from "../lib/site/layout"
 import { SECTION_REGISTRY, registryProblems, sectionsFor, supports } from "../lib/site/sections"
 import { resolveSeo } from "../lib/site/seo"
@@ -102,7 +104,9 @@ check("layout: every section of every template is wired into that template's fil
     const src = fs.readFileSync(`${process.cwd()}/components/site/${files[t]}.tsx`, "utf8")
     for (const b of BLOCKS[t]) {
       if (b.id.startsWith("custom")) assert.ok(src.includes(`slot={${b.id.slice(-1)}}`), `${t}: no <CustomSection slot={${b.id.slice(-1)}}> for "${b.id}"`)
-      else assert.ok(src.includes(`title("${b.id}")`), `${t}: no heading wired for "${b.id}" (use title("${b.id}"))`)
+      else if (b.title !== "") assert.ok(src.includes(`title("${b.id}")`), `${t}: no heading wired for "${b.id}" (use title("${b.id}"))`)
+      // a section with no heading of its own (title "") must say why in the layout card
+      else assert.ok(b.note, `${t}: "${b.id}" has no heading, so it needs a \`note\` for the layout card`)
       assert.ok(new RegExp(`\\n    ${b.id}: \\(`).test(src), `${t}: block "${b.id}" is missing from the blocks list`)
     }
   }
@@ -169,6 +173,48 @@ check("custom sections: cleaned, capped at 3, slots kept", () => {
   assert.ok(contentImages(sanitizeContent({ customSections: [{ slot: 1, imageUrl: img }] }, "S", "events")).includes(img))
   // a stray custom title in the layout is ignored (a custom section's title is its own field)
   assert.deepEqual(sanitizeContent({ layout: { titles: { custom1: "x", team: "y" } } }, "S", "events").layout.titles, { team: "y" })
+})
+
+check("schedule: junk is cleaned; all seven days = always; dates and weekdays follow the shop's time zone", () => {
+  const c = sanitizeContent({ offer: { text: "x", schedule: { startsOn: "2026-02-30", endsOn: "2026-12-31", days: [5, 5, 6, 9, -1, "x", 1.5, 0] } } }, "S", "orders")
+  assert.deepEqual(c.offer.schedule, { startsOn: "", endsOn: "2026-12-31", days: [0, 5, 6] })
+  assert.deepEqual(sanitizeContent({ perk: { title: "t", schedule: { days: [0, 1, 2, 3, 4, 5, 6] } } }, "S", "booking").perk.schedule.days, [])
+  assert.ok(isAlways(sanitizeContent({}, "S", "booking").offer.schedule))
+  const tz = "Africa/Johannesburg"
+  assert.equal(weekdayIn(tz, new Date("2026-12-04T21:59:00Z")), 5) // Friday 23:59 in Johannesburg
+  assert.equal(weekdayIn(tz, new Date("2026-12-04T22:00:00Z")), 6) // Saturday 00:00
+  assert.equal(scheduleState({ startsOn: "", endsOn: "", days: [5, 6, 0] }, tz, new Date("2026-12-07T10:00:00Z")), "not-today") // Monday
+  assert.equal(describeSchedule({ startsOn: "2026-12-05", endsOn: "", days: [5] }), "Fri, from 2026-12-05")
+})
+check("video: only YouTube / Vimeo, reduced to a bare id", () => {
+  assert.equal(cleanVideoUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=5"), "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+  assert.equal(videoEmbedSrc("https://vimeo.com/76979871"), "https://player.vimeo.com/video/76979871?dnt=1")
+  for (const bad of ["https://evil.example/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ", "javascript:alert(1)", 'https://youtu.be/dQw4w9WgXcQ"><script>']) assert.equal(cleanVideoUrl(bad), "", bad)
+  assert.equal(sanitizeContent({ video: { url: "https://evil.example/x", title: "t" } }, "S", "events").video.url, "")
+})
+check("extras: Google link allow-list, rating bounds, trust ids, bubble, popup delay, download link", () => {
+  const c = sanitizeContent({
+    googleReviews: { url: "https://evil.example/r", rating: 4.84, count: 212.9 },
+    trust: ["halaal", "halaal", "nope", "wifi", 7],
+    bubble: { side: "up", greeting: "", message: "m".repeat(500) },
+    popup: { title: "t", delaySeconds: 1 },
+    download: { label: "<b>Menu</b>", url: "http://insecure.example/m.pdf" },
+    perk: { title: "p", buttonLabel: "x".repeat(99) },
+  }, "S", "booking")
+  assert.equal(c.googleReviews.url, "")
+  assert.equal(c.googleReviews.rating, 4.8)
+  assert.equal(c.googleReviews.count, 212)
+  assert.deepEqual(c.trust, ["halaal", "wifi"])
+  assert.equal(c.bubble.side, "right"); assert.equal(c.bubble.greeting, "Chat with us"); assert.equal(c.bubble.message.length, 200)
+  assert.equal(c.popup.delaySeconds, 8)
+  assert.equal(c.download.url, ""); assert.ok(!c.download.label.includes("<"))
+  assert.ok(c.perk.buttonLabel.length <= 28)
+  assert.equal(sanitizeContent({ googleReviews: { url: "https://g.page/r/abc" } }, "S", "booking").googleReviews.url, "https://g.page/r/abc")
+  assert.equal(sanitizeContent({ googleReviews: { rating: 9 } }, "S", "booking").googleReviews.rating, 0)
+  for (const t of ids) { // old pages: everything new is empty and OFF
+    const d = sanitizeContent({ headline: "Hi" }, "S", t)
+    for (const k of ["trust", "video", "googleReviews", "whatsappBubble", "perk", "download", "popup"] as const) assert.equal(d.show[k], false, k)
+  }
 })
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nall checks passed")
