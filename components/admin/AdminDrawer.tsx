@@ -1,7 +1,7 @@
 // components/admin/AdminDrawer.tsx
 //
 // Reusable right-hand overlay shell, same look and behaviour as
-// shisha/ShishaDisplayDrawer.tsx: slides in from the right, dim backdrop,
+// the Shisha TV display (now settings/ShishaDisplayPanel.tsx): slides in from the right, dim backdrop,
 // Escape / backdrop click / × closes, page behind doesn't scroll.
 //
 // It only provides the frame (header + scrolling body). The content decides
@@ -119,7 +119,7 @@ export function AdminDrawer({
   )
 }
 
-// ---- shared building blocks (same look as ShishaDisplayDrawer) --------------
+// ---- shared building blocks (same look as the Shisha TV display panel) --------------
 
 export const DRAWER_FIELD = `w-full rounded-md border border-line-strong bg-card px-3 py-1.5 text-sm text-ink outline-none ${BRAND_FOCUS_BORDER} disabled:bg-tint`
 export const DRAWER_BTN =
