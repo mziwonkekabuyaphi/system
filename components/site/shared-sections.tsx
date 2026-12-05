@@ -10,11 +10,15 @@ import type { CSSProperties, ReactNode } from "react"
 
 import type { SiteContent, SiteTheme, SocialKind } from "@/lib/site/types"
 import type { CustomSlot } from "@/lib/site/layout"
-import { SOCIAL_KINDS } from "@/lib/site/types"
+import { SOCIAL_KINDS, TRUST_BADGES, waLink } from "@/lib/site/types"
+import { isAlways, scheduleState, type SiteSchedule } from "@/lib/site/schedule"
+import { videoEmbedSrc } from "@/lib/site/video"
 import { announcementState } from "@/lib/site/announcement"
 import type { PublishedSite } from "@/lib/site/load-site"
 import { AnnouncementBar } from "./AnnouncementBar"
-import { onColor } from "./parts"
+import { OfferPopup } from "./OfferPopup"
+import { Scheduled } from "./Scheduled"
+import { WHATSAPP_GREEN, WHATSAPP_INK, onColor } from "./parts"
 
 export interface Palette {
   bg: string
@@ -61,21 +65,36 @@ export function SiteAnnouncement({ site, preview = false }: { site: PublishedSit
   return <AnnouncementBar a={a} timezone={site.timezone} initiallyLive={announcementState(a, site.timezone) === "live"} preview={preview} />
 }
 
-/** Thin promo strip across the very top of the page (with an optional promo code). */
-export function OfferBar({ c, accent }: { c: SiteContent; accent: string }) {
+/**
+ * Wraps a section so it only shows while its schedule says so (see ./Scheduled). A section with no schedule is not wrapped
+ * at all, so pages that don't use scheduling render exactly as they always did.
+ */
+function Timed({ schedule, timezone, preview, what, children }: { schedule: SiteSchedule; timezone?: string; preview?: boolean; what: string; children: ReactNode }) {
+  if (!timezone || isAlways(schedule)) return <>{children}</>
+  return (
+    <Scheduled schedule={schedule} timezone={timezone} initiallyLive={scheduleState(schedule, timezone) === "live"} preview={Boolean(preview)} what={what}>
+      {children}
+    </Scheduled>
+  )
+}
+
+/** Thin promo strip across the very top of the page (with an optional promo code). Can be limited to dates / weekdays. */
+export function OfferBar({ c, accent, timezone, preview }: { c: SiteContent; accent: string; timezone?: string; preview?: boolean }) {
   const o = c.offer
   if (!c.show.offer || !(o.title || o.text)) return null
   const on = onColor(accent, "#1A1410")
   return (
-    <div className="px-4 py-2.5 text-center text-sm font-medium" style={{ background: accent, color: on }} role="note">
-      {o.title && <b className="mr-2">{o.title}</b>}
-      {o.text}
-      {o.code && (
-        <span className="ml-2 inline-block rounded-md border border-current px-2 py-0.5 font-mono text-xs font-bold tracking-wider">
-          Use code {o.code}
-        </span>
-      )}
-    </div>
+    <Timed schedule={o.schedule} timezone={timezone} preview={preview} what="offer banner">
+      <div className="px-4 py-2.5 text-center text-sm font-medium" style={{ background: accent, color: on }} role="note">
+        {o.title && <b className="mr-2">{o.title}</b>}
+        {o.text}
+        {o.code && (
+          <span className="ml-2 inline-block rounded-md border border-current px-2 py-0.5 font-mono text-xs font-bold tracking-wider">
+            Use code {o.code}
+          </span>
+        )}
+      </div>
+    </Timed>
   )
 }
 
@@ -204,7 +223,7 @@ export function Faqs({ c, p, display, heading = "Questions, answered" }: Omit<Co
  * optional button. Everything is plain text rendered through React (escaped); the picture and button link are https only
  * (cleaned on the server). A hidden or empty section draws nothing.
  */
-export function CustomSection({ c, p, accent, display, slot }: Common & { slot: CustomSlot }) {
+export function CustomSection({ c, p, accent, display, slot, timezone, preview }: Common & { slot: CustomSlot; timezone?: string; preview?: boolean }) {
   const s = c.customSections.find((x) => x.slot === slot)
   if (!s || !s.visible) return null
   const paragraphs = s.text.split(/\n{2,}/).map((t) => t.trim()).filter(Boolean)
@@ -232,6 +251,7 @@ export function CustomSection({ c, p, accent, display, slot }: Common & { slot: 
   )
 
   return (
+    <Timed schedule={s.schedule} timezone={timezone} preview={preview} what="section">
     <section className="mt-14 scroll-mt-6" id={`custom-${slot}`} {...(s.title ? { "aria-labelledby": headingId } : {})}>
       {side ? (
         <div className="grid items-center gap-6 sm:grid-cols-2 sm:gap-10">
@@ -244,6 +264,7 @@ export function CustomSection({ c, p, accent, display, slot }: Common & { slot: 
         </>
       )}
     </section>
+    </Timed>
   )
 }
 
@@ -277,4 +298,152 @@ export function SocialLinks({ c, p, style }: { c: SiteContent; p: Palette; style
       ))}
     </div>
   )
+}
+
+// ---------------------------------------------------------------------------
+// Phase 5: trust badges, video, Google reviews, voucher / loyalty card, price-list download, WhatsApp bubble, welcome offer.
+// Same rules as every section above: only already-sanitised content in, text rendered through React (escaped), https links
+// only, and a section the owner switched on but left empty draws nothing.
+// ---------------------------------------------------------------------------
+
+/** A row of "good to know" badges (Halaal, Free Wi-Fi...). A fixed list, so nothing to escape and every page reads alike. */
+export function TrustStrip({ c, p }: { c: SiteContent; p: Palette }) {
+  const badges = TRUST_BADGES.filter((b) => c.trust.includes(b.id))
+  if (!c.show.trust || badges.length === 0) return null
+  return (
+    <section className="mt-10" aria-label="Good to know">
+      <ul className="flex flex-wrap gap-2">
+        {badges.map((b) => (
+          <li key={b.id} className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium" style={{ background: p.card, borderColor: p.line, color: p.ink }}>
+            <span aria-hidden style={{ color: p.kicker }}>✓</span>
+            {b.label}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** One YouTube or Vimeo video, embedded from its privacy-friendly address only (never a link the owner typed). */
+export function VideoSection({ c, p, display, heading = "See it for yourself" }: Omit<Common, "accent"> & { heading?: string }) {
+  const src = c.show.video ? videoEmbedSrc(c.video.url) : null
+  if (!src) return null
+  return (
+    <section className="mt-14 scroll-mt-6" id="video" aria-labelledby="video-h">
+      <SectionHeading id="video-h" p={p} display={display}>{heading}</SectionHeading>
+      <div className="aspect-video overflow-hidden rounded-2xl border" style={{ borderColor: p.line, background: p.soft }}>
+        <iframe
+          src={src}
+          title={c.video.title || "Video"}
+          loading="lazy"
+          className="h-full w-full"
+          allow="fullscreen; picture-in-picture"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+          sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+        />
+      </div>
+    </section>
+  )
+}
+
+/** "Leave us a Google review" button, plus the rating the owner typed in (we never fetch or verify it). */
+export function GoogleReviews({ c, p, accent, display, heading = "Our Google reviews" }: Common & { heading?: string }) {
+  const g = c.googleReviews
+  if (!c.show.googleReviews || (!g.url && !g.rating)) return null
+  const filled = Math.round(g.rating)
+  return (
+    <section className="mt-14 scroll-mt-6" id="rate" aria-labelledby="rate-h">
+      <SectionHeading id="rate-h" p={p} display={display}>{heading}</SectionHeading>
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-4 rounded-2xl border p-6" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
+        {g.rating > 0 && (
+          <div>
+            <p className="flex items-baseline gap-3">
+              <span className={`${display} text-5xl font-semibold`}>{g.rating.toFixed(1)}</span>
+              <span role="img" aria-label={`Rated ${g.rating.toFixed(1)} out of 5 on Google`} className="text-xl tracking-wider">
+                {[1, 2, 3, 4, 5].map((n) => <span key={n} style={{ color: n <= filled ? accent : p.line }}>★</span>)}
+              </span>
+            </p>
+            {g.count > 0 && <p className="mt-1 text-sm" style={{ color: p.muted }}>{g.count.toLocaleString("en-ZA")} Google reviews</p>}
+          </div>
+        )}
+        {g.url && (
+          <a href={g.url} target="_blank" rel="noopener noreferrer" className="inline-block rounded-xl px-6 py-3.5 text-[15px] font-bold" style={{ background: accent, color: onColor(accent, "#1A1410") }}>
+            Leave a Google review
+          </a>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** A gift-voucher or loyalty card: the owner's words, and a button that opens WhatsApp with their message ready. */
+export function PerkCard({ c, p, accent, display, timezone, preview }: Common & { timezone?: string; preview?: boolean }) {
+  const k = c.perk
+  if (!c.show.perk || !(k.title || k.text)) return null
+  const href = waLink(c.whatsappNumber, k.message || `Hi, I'm interested in: ${k.title || "your offer"}`)
+  return (
+    <Timed schedule={k.schedule} timezone={timezone} preview={preview} what="voucher card">
+      <section className="mt-14 scroll-mt-6" id="perk" {...(k.title ? { "aria-labelledby": "perk-h" } : {})}>
+        <div className="rounded-3xl border p-7 sm:p-9" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
+          {k.title && <SectionHeading id="perk-h" p={p} display={display}>{k.title}</SectionHeading>}
+          {k.text && <p className="max-w-2xl whitespace-pre-line text-[17px] leading-relaxed" style={{ color: p.muted }}>{k.text}</p>}
+          {href && (
+            <a href={href} className="mt-5 inline-block rounded-xl px-6 py-3.5 text-[15px] font-bold" style={{ background: accent, color: onColor(accent, "#1A1410") }}>
+              {k.buttonLabel || "Ask on WhatsApp"}
+            </a>
+          )}
+        </div>
+      </section>
+    </Timed>
+  )
+}
+
+/** A "download our menu / price list" button that opens the owner's own https link in a new tab. */
+export function DownloadCard({ c, p, accent }: Omit<Common, "display">) {
+  const d = c.download
+  if (!c.show.download || !d.url) return null
+  return (
+    <section className="mt-10 scroll-mt-6" id="download">
+      <a href={d.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-3 rounded-2xl border px-5 py-4 text-[15px] font-semibold" style={{ background: p.card, borderColor: p.line, color: p.ink, boxShadow: p.shadow }}>
+        <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6 shrink-0" fill="none" stroke={accent} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M12 11v6M9.5 14.5 12 17l2.5-2.5" />
+        </svg>
+        <span>
+          {d.label || "Download our price list"}
+          <span className="block text-xs font-normal" style={{ color: p.muted }}>Opens in a new tab</span>
+        </span>
+      </a>
+    </section>
+  )
+}
+
+/**
+ * Floating "chat with us" button, bottom corner. Tablet size and up only: every template already has a WhatsApp bar fixed
+ * to the bottom of a phone screen, so the bubble would just sit on top of it. It's a plain wa.me link, so the page's
+ * WhatsApp-tap counter sees it like any other WhatsApp button.
+ */
+export function WhatsAppBubble({ c }: { c: SiteContent }) {
+  const href = c.show.whatsappBubble ? waLink(c.whatsappNumber, c.bubble.message || c.whatsappMessage || "Hi!") : null
+  if (!href) return null
+  return (
+    <a
+      href={href}
+      aria-label={`${c.bubble.greeting} on WhatsApp`}
+      className={`fixed bottom-5 z-30 hidden items-center gap-2 rounded-full py-3 pl-4 pr-5 text-sm font-bold shadow-xl sm:inline-flex ${c.bubble.side === "left" ? "left-5" : "right-5"}`}
+      style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}
+    >
+      <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 20.5l1.6-5.4A8.4 8.4 0 1 1 21 11.5z" /></svg>
+      {c.bubble.greeting}
+    </a>
+  )
+}
+
+/** The welcome offer pop-up (see ./OfferPopup). Draws nothing unless the owner switched it on and wrote something. */
+export function SiteOfferPopup({ site, p, accent, preview = false }: { site: PublishedSite; p: Palette; accent: string; preview?: boolean }) {
+  const c = site.content
+  const o = c.popup
+  if (!c.show.popup || !(o.title || o.text)) return null
+  const message = o.message || `Hi, I'd like the offer: ${o.title || o.text}${o.code ? ` (code ${o.code})` : ""}`
+  return <OfferPopup popup={o} href={waLink(c.whatsappNumber, message) ?? ""} timezone={site.timezone} preview={preview} p={p} accent={accent} accentInk={onColor(accent, "#1A1410")} />
 }

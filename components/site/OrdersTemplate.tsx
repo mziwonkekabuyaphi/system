@@ -14,7 +14,7 @@ import { waLink } from "@/lib/site/types"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { LiveStatus } from "./LiveStatus"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
-import { CustomSection, Faqs, Highlights, MapEmbed, ORDERS_PALETTE, OfferBar, SiteAnnouncement, SocialLinks, Team, Testimonials } from "./shared-sections"
+import { CustomSection, Faqs, Highlights, MapEmbed, ORDERS_PALETTE, OfferBar, SiteAnnouncement, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], display: "swap" })
 const body = Inter({ subsets: ["latin"], display: "swap" })
@@ -171,17 +171,42 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     custom1: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={1} />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={1} timezone={site.timezone} preview={preview} />
       </>
     ),
     custom2: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={2} />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={2} timezone={site.timezone} preview={preview} />
       </>
     ),
     custom3: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={3} />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={3} timezone={site.timezone} preview={preview} />
+      </>
+    ),
+    trust: (
+      <>
+        <TrustStrip c={c} p={p} />
+      </>
+    ),
+    video: (
+      <>
+        <VideoSection c={c} p={p} display={display.className} heading={title("video")} />
+      </>
+    ),
+    rate: (
+      <>
+        <GoogleReviews c={c} p={p} accent={accent} display={display.className} heading={title("rate")} />
+      </>
+    ),
+    perk: (
+      <>
+        <PerkCard c={c} p={p} accent={accent} display={display.className} timezone={site.timezone} preview={preview} />
+      </>
+    ),
+    download: (
+      <>
+        <DownloadCard c={c} p={p} accent={accent} />
       </>
     ),
     visit: (
@@ -222,7 +247,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
   return (
     <div className={`${body.className} relative min-h-screen overflow-x-hidden bg-[#F7F8FA] text-[#16181D] scroll-smooth`}>
       <SiteAnnouncement site={site} preview={preview} />
-      <OfferBar c={c} accent={accent} />
+      <OfferBar c={c} accent={accent} timezone={site.timezone} preview={preview} />
       <div className="mx-auto max-w-3xl px-5 pb-28 sm:pb-16">
         <nav className="flex items-center justify-between py-5">
           <span className={`${display.className} flex items-center gap-3 text-xl font-bold`}>
@@ -270,6 +295,8 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
 
         <SocialLinks c={c} p={p} />
         <SiteFooter site={site} className="text-[#5C6370]" />
+        <WhatsAppBubble c={c} />
+        <SiteOfferPopup site={site} p={p} accent={accent} preview={preview} />
       </div>
 
       {general && (

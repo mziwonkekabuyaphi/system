@@ -15,7 +15,7 @@ import { Fragment, type ReactNode } from "react"
 import type { PublishedSite } from "@/lib/site/load-site"
 import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
-import { CustomSection, Faqs, Highlights, HowItWorks, MapEmbed, OfferBar, SiteAnnouncement, PALETTES, SocialLinks, Team, Testimonials } from "./shared-sections"
+import { CustomSection, Faqs, Highlights, HowItWorks, MapEmbed, OfferBar, SiteAnnouncement, PALETTES, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { LiveStatus } from "./LiveStatus"
@@ -141,17 +141,42 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     ),
     custom1: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display} slot={1} />
+        <CustomSection c={c} p={p} accent={accent} display={display} slot={1} timezone={site.timezone} preview={preview} />
       </>
     ),
     custom2: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display} slot={2} />
+        <CustomSection c={c} p={p} accent={accent} display={display} slot={2} timezone={site.timezone} preview={preview} />
       </>
     ),
     custom3: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display} slot={3} />
+        <CustomSection c={c} p={p} accent={accent} display={display} slot={3} timezone={site.timezone} preview={preview} />
+      </>
+    ),
+    trust: (
+      <>
+        <TrustStrip c={c} p={p} />
+      </>
+    ),
+    video: (
+      <>
+        <VideoSection c={c} p={p} display={display} heading={title("video")} />
+      </>
+    ),
+    rate: (
+      <>
+        <GoogleReviews c={c} p={p} accent={accent} display={display} heading={title("rate")} />
+      </>
+    ),
+    perk: (
+      <>
+        <PerkCard c={c} p={p} accent={accent} display={display} timezone={site.timezone} preview={preview} />
+      </>
+    ),
+    download: (
+      <>
+        <DownloadCard c={c} p={p} accent={accent} />
       </>
     ),
     visit: (
@@ -204,7 +229,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
   return (
     <div className={`${body.className} relative min-h-screen overflow-x-hidden scroll-smooth`} style={{ background: p.bg, color: p.ink }}>
       <SiteAnnouncement site={site} preview={preview} />
-      <OfferBar c={c} accent={accent} />
+      <OfferBar c={c} accent={accent} timezone={site.timezone} preview={preview} />
       <div className="mx-auto max-w-4xl px-5 pb-28 sm:pb-16">
         <nav className="flex items-center justify-between py-5">
           <span className={`${display} flex items-center gap-3 text-xl font-semibold`}>
@@ -259,6 +284,8 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
 
         <SocialLinks c={c} p={p} />
         <div style={{ color: p.muted }}><SiteFooter site={site} /></div>
+        <WhatsAppBubble c={c} />
+        <SiteOfferPopup site={site} p={p} accent={accent} preview={preview} />
       </div>
 
       {canAct && (

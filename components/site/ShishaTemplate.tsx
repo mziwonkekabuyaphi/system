@@ -16,7 +16,7 @@ import { Fragment, type ReactNode } from "react"
 import type { PublishedSite } from "@/lib/site/load-site"
 import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
-import { CustomSection, Faqs, Highlights, MapEmbed, OfferBar, SiteAnnouncement, PALETTES, SocialLinks, Team, Testimonials } from "./shared-sections"
+import { CustomSection, Faqs, Highlights, MapEmbed, OfferBar, SiteAnnouncement, PALETTES, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { LiveStatus } from "./LiveStatus"
@@ -214,17 +214,42 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     custom1: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={1} />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={1} timezone={site.timezone} preview={preview} />
       </>
     ),
     custom2: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={2} />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={2} timezone={site.timezone} preview={preview} />
       </>
     ),
     custom3: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={3} />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={3} timezone={site.timezone} preview={preview} />
+      </>
+    ),
+    trust: (
+      <>
+        <TrustStrip c={c} p={p} />
+      </>
+    ),
+    video: (
+      <>
+        <VideoSection c={c} p={p} display={display.className} heading={title("video")} />
+      </>
+    ),
+    rate: (
+      <>
+        <GoogleReviews c={c} p={p} accent={accent} display={display.className} heading={title("rate")} />
+      </>
+    ),
+    perk: (
+      <>
+        <PerkCard c={c} p={p} accent={accent} display={display.className} timezone={site.timezone} preview={preview} />
+      </>
+    ),
+    download: (
+      <>
+        <DownloadCard c={c} p={p} accent={accent} />
       </>
     ),
     visit: (
@@ -269,7 +294,7 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
   return (
     <div className={`${body.className} relative min-h-screen overflow-x-hidden scroll-smooth`} style={{ background: p.bg, color: p.ink }}>
       <SiteAnnouncement site={site} preview={preview} />
-      <OfferBar c={c} accent={accent} />
+      <OfferBar c={c} accent={accent} timezone={site.timezone} preview={preview} />
       {c.show.ageNotice && (
         <div className="px-4 py-2 text-center text-xs font-semibold tracking-wide" style={{ background: p.soft, color: p.muted }} role="note">
           18+ only · Please bring valid ID. We can&apos;t serve anyone under 18.
@@ -328,6 +353,8 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
 
         <SocialLinks c={c} p={p} />
         <div style={{ color: p.muted }}><SiteFooter site={site} /></div>
+        <WhatsAppBubble c={c} />
+        <SiteOfferPopup site={site} p={p} accent={accent} preview={preview} />
       </div>
 
       {wa && (

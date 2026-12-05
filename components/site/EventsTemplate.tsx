@@ -14,7 +14,7 @@ import { waLink } from "@/lib/site/types"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { LiveStatus } from "./LiveStatus"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
-import { CustomSection, EVENTS_PALETTE, Faqs, Highlights, MapEmbed, OfferBar, SiteAnnouncement, SocialLinks, Team, Testimonials, type Palette } from "./shared-sections"
+import { CustomSection, EVENTS_PALETTE, Faqs, Highlights, MapEmbed, OfferBar, SiteAnnouncement, SocialLinks, Team, Testimonials, type Palette, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
 
 const display = Unbounded({ subsets: ["latin"], display: "swap" })
 const body = Space_Grotesk({ subsets: ["latin"], display: "swap" })
@@ -202,17 +202,42 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     custom1: (
       <>
-        <CustomSection c={c} p={pal} accent={accent} display={display.className} slot={1} />
+        <CustomSection c={c} p={pal} accent={accent} display={display.className} slot={1} timezone={site.timezone} preview={preview} />
       </>
     ),
     custom2: (
       <>
-        <CustomSection c={c} p={pal} accent={accent} display={display.className} slot={2} />
+        <CustomSection c={c} p={pal} accent={accent} display={display.className} slot={2} timezone={site.timezone} preview={preview} />
       </>
     ),
     custom3: (
       <>
-        <CustomSection c={c} p={pal} accent={accent} display={display.className} slot={3} />
+        <CustomSection c={c} p={pal} accent={accent} display={display.className} slot={3} timezone={site.timezone} preview={preview} />
+      </>
+    ),
+    trust: (
+      <>
+        <TrustStrip c={c} p={pal} />
+      </>
+    ),
+    video: (
+      <>
+        <VideoSection c={c} p={pal} display={display.className} heading={title("video")} />
+      </>
+    ),
+    rate: (
+      <>
+        <GoogleReviews c={c} p={pal} accent={accent} display={display.className} heading={title("rate")} />
+      </>
+    ),
+    perk: (
+      <>
+        <PerkCard c={c} p={pal} accent={accent} display={display.className} timezone={site.timezone} preview={preview} />
+      </>
+    ),
+    download: (
+      <>
+        <DownloadCard c={c} p={pal} accent={accent} />
       </>
     ),
     visit: (
@@ -255,7 +280,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
   return (
     <div className={`${body.className} relative min-h-screen overflow-x-hidden bg-[#0C0919] text-[#F4F1FF] scroll-smooth`}>
       <SiteAnnouncement site={site} preview={preview} />
-      <OfferBar c={c} accent={accent} />
+      <OfferBar c={c} accent={accent} timezone={site.timezone} preview={preview} />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[560px] opacity-40" style={{ background: `radial-gradient(55% 60% at 80% 0%, ${accent}, transparent), radial-gradient(40% 50% at 0% 20%, #4B2BD8, transparent)` }} aria-hidden />
 
       <div className="relative mx-auto max-w-4xl px-5 pb-28 sm:pb-16">
@@ -296,6 +321,8 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
 
         <SocialLinks c={c} p={pal} />
         <SiteFooter site={site} className="text-[#A39CC4]" />
+        <WhatsAppBubble c={c} />
+        <SiteOfferPopup site={site} p={pal} accent={accent} preview={preview} />
       </div>
 
       {generalWa && (
