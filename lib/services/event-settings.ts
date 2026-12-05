@@ -322,6 +322,130 @@ export function validateTicketSettings(s: EventTicketSettings): string | null {
   return null
 }
 
+
+// ----------------------------------------------------------------------------
+// Gate scanner (tenant_event_scanner_settings): which scanner the tenant uses and how it behaves.
+// ----------------------------------------------------------------------------
+
+export type ScannerStyle = "classic" | "express"
+export const SCANNER_STYLES: readonly ScannerStyle[] = ["classic", "express"]
+
+export interface EventScannerSettings {
+  /** classic = the dashboard scanner. express = camera-first, built for queues. */
+  style: ScannerStyle
+  // Both scanners
+  /** How long before the listed start the gate accepts scans (minutes). */
+  gateOpensMinutes: number
+  /** Pre-filled gate name on a device that hasn't picked one. null = "Main Gate". */
+  defaultGate: string | null
+  sound: boolean
+  vibrate: boolean
+  /** Typing a ticket number, phone or email. */
+  allowManual: boolean
+  /** The "Scan anyway" override outside the gate window. */
+  allowScanAnyway: boolean
+  // Express only
+  /** How long an ACCESS GRANTED result stays up before the camera is ready again. */
+  successMs: number
+  /** How long a refusal stays up. 0 = until the staff member taps it (the default, so a refusal is never missed). */
+  refusalMs: number
+  showCounts: boolean
+  showFeed: boolean
+  /** The guest's name on the result. Off for venues that prefer not to show it at the gate. */
+  showHolder: boolean
+  camera: "back" | "front"
+}
+
+export const DEFAULT_SCANNER_SETTINGS: EventScannerSettings = {
+  style: "classic",
+  gateOpensMinutes: 180,
+  defaultGate: null,
+  sound: true,
+  vibrate: true,
+  allowManual: true,
+  allowScanAnyway: true,
+  successMs: 1200,
+  refusalMs: 0,
+  showCounts: true,
+  showFeed: true,
+  showHolder: true,
+  camera: "back",
+}
+
+export const MAX_GATE_NAME = 40
+
+export function scannerSettingsFromRow(row: Row | null | undefined): EventScannerSettings {
+  const d = DEFAULT_SCANNER_SETTINGS
+  if (!row) return d
+  const flag = (k: string, fb: boolean) => (typeof row[k] === "boolean" ? (row[k] as boolean) : fb)
+  const whole = (k: string, fb: number) => {
+    const n = int(row[k])
+    return n === null ? fb : n
+  }
+  const gate = typeof row.default_gate === "string" && row.default_gate.trim() ? row.default_gate.trim() : null
+  return {
+    style: row.style === "express" ? "express" : "classic",
+    gateOpensMinutes: whole("gate_opens_minutes", d.gateOpensMinutes),
+    defaultGate: gate,
+    sound: flag("sound", d.sound),
+    vibrate: flag("vibrate", d.vibrate),
+    allowManual: flag("allow_manual", d.allowManual),
+    allowScanAnyway: flag("allow_scan_anyway", d.allowScanAnyway),
+    successMs: whole("success_ms", d.successMs),
+    refusalMs: whole("refusal_ms", d.refusalMs),
+    showCounts: flag("show_counts", d.showCounts),
+    showFeed: flag("show_feed", d.showFeed),
+    showHolder: flag("show_holder", d.showHolder),
+    camera: row.camera === "front" ? "front" : "back",
+  }
+}
+
+export function scannerSettingsToRow(s: EventScannerSettings) {
+  return {
+    style: s.style,
+    gate_opens_minutes: s.gateOpensMinutes,
+    default_gate: s.defaultGate?.trim() || null,
+    sound: s.sound,
+    vibrate: s.vibrate,
+    allow_manual: s.allowManual,
+    allow_scan_anyway: s.allowScanAnyway,
+    success_ms: s.successMs,
+    refusal_ms: s.refusalMs,
+    show_counts: s.showCounts,
+    show_feed: s.showFeed,
+    show_holder: s.showHolder,
+    camera: s.camera,
+  }
+}
+
+export function validateScannerSettings(s: EventScannerSettings): string | null {
+  if (!SCANNER_STYLES.includes(s.style)) return "Choose a valid scanner."
+  if (!Number.isInteger(s.gateOpensMinutes) || s.gateOpensMinutes < 0 || s.gateOpensMinutes > 1440) {
+    return "Gate opens must be between 0 minutes and 24 hours (1440 minutes) before the start."
+  }
+  if ((s.defaultGate ?? "").trim().length > MAX_GATE_NAME) return `Gate name must be ${MAX_GATE_NAME} characters or fewer.`
+  if (!Number.isInteger(s.successMs) || s.successMs < 400 || s.successMs > 5000) return "Granted result time must be between 0.4 and 5 seconds."
+  if (!Number.isInteger(s.refusalMs) || (s.refusalMs !== 0 && (s.refusalMs < 1000 || s.refusalMs > 10000))) {
+    return "Refusal time must be 0 (stays until tapped) or between 1 and 10 seconds."
+  }
+  if (s.camera !== "back" && s.camera !== "front") return "Choose a camera."
+  for (const k of ["sound", "vibrate", "allowManual", "allowScanAnyway", "showCounts", "showFeed", "showHolder"] as const) {
+    if (typeof s[k] !== "boolean") return "Invalid setting."
+  }
+  return null
+}
+
+/** The scanner page's settings. Never throws: any read problem (or a database without the table yet) = today's behaviour. */
+export async function loadEventScannerSettings(supabase: SupabaseClient, tenantId: string): Promise<EventScannerSettings> {
+  try {
+    const { data, error } = await supabase.from("tenant_event_scanner_settings").select("*").eq("tenant_id", tenantId).maybeSingle()
+    if (error) return DEFAULT_SCANNER_SETTINGS
+    return scannerSettingsFromRow(data as Row | null)
+  } catch {
+    return DEFAULT_SCANNER_SETTINGS
+  }
+}
+
 // ----------------------------------------------------------------------------
 // Loaders (service-role client, always filtered by tenant). Never throw: a read problem falls back
 // to the defaults, which are the behaviour before this feature existed.
