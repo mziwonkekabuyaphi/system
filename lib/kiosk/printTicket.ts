@@ -26,6 +26,10 @@ export interface EventPrintJob {
   jobId: string
   shopName: string
   eventName: string
+  location: string
+  paymentLabel: string
+  soldAt: string
+  reprint: boolean
   eventDate: string
   tierName: string
   priceLabel: string
@@ -66,7 +70,7 @@ export async function printEventTickets(job: EventPrintJob): Promise<boolean> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(job),
-      signal: AbortSignal.timeout(35000),
+      signal: AbortSignal.timeout(90000),
     })
     return res.ok
   } catch (error) {
