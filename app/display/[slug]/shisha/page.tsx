@@ -5,7 +5,7 @@
 // (slug, status = 'active') on the server on every request. Two switches
 // apply, both checked inside fetchShishaDisplayData():
 //   - the Shisha module must be on for the tenant (opt-in, tenant_modules);
-//   - the owner's "Screen switched on" toggle (Shisha > TV display).
+//   - the owner's "Screen switched on" toggle (Settings > Shisha settings > TV display).
 
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
@@ -61,7 +61,7 @@ export default async function ShishaDisplayPage({ params }: PageProps) {
       case "monitor_off":
         return <Message title="The Shisha monitor isn't switched on" body="Ask for the Shisha monitor add-on to be switched on for your business, then reload this screen." />
       case "screen_off":
-        return <Message title="The shisha display is switched off" body="Turn it on in Shisha > TV display, then reload this screen." />
+        return <Message title="The shisha display is switched off" body="Turn it on in Settings > Shisha settings > TV display, then reload this screen." />
       default:
         return <Message title="Couldn't load the display" body="Please check the connection and reload this screen." />
     }
