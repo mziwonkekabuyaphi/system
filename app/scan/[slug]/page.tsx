@@ -12,6 +12,7 @@ import type { Metadata, Viewport } from "next"
 import { notFound } from "next/navigation"
 import { loadOpenEvents, resolveScanTenant } from "./data"
 import { ScanHeader } from "./ScanHeader"
+import { ExpressScanner } from "./ExpressScanner"
 import { ScannerApp } from "./ScannerApp"
 import { themeColor } from "./branding"
 import "./scanner.css"
@@ -84,6 +85,17 @@ export default async function ScanPage({ params }: Props) {
   }
 
   const events = await loadOpenEvents(found.db, found.tenantId)
+  // The tenant chooses in Settings > Event settings > Scanner. No choice saved = the classic scanner.
+  if (found.tenant.scanner.style === "express") {
+    return (
+      <>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
+        <ExpressScanner tenant={found.tenant} initialEvents={events} />
+      </>
+    )
+  }
   return (
     <>
       <Assets />

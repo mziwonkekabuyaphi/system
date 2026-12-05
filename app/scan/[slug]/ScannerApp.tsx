@@ -25,7 +25,6 @@ import type { ScanEvent, ScanOutcome, ScanResult, ScanSnapshot, ScanTenant } fro
 // ----------------------------------------------------------------------------
 
 const QR_LIB_URL = "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"
-const GATE_OPENS_BEFORE_MS = 3 * 60 * 60 * 1000 // doors can open 3h before the listed start
 const SNAPSHOT_EVERY_MS = 5_000
 const EVENTS_EVERY_MS = 30_000
 const SUCCESS_SHOWN_MS = 3_000
@@ -80,20 +79,20 @@ function loadQrLibrary(): Promise<void> {
 
 type EventWindow = "live" | "upcoming" | "past"
 
-function windowOf(ev: ScanEvent, now: number): EventWindow {
+function windowOf(ev: ScanEvent, now: number, opensBeforeMs: number): EventWindow {
   const start = Date.parse(ev.startTime)
   const end = ev.endTime ? Date.parse(ev.endTime) : NaN
-  if (Number.isFinite(start) && now < start - GATE_OPENS_BEFORE_MS) return "upcoming"
+  if (Number.isFinite(start) && now < start - opensBeforeMs) return "upcoming"
   if (Number.isFinite(end) && now > end) return "past"
   return "live"
 }
 
 /** The event to start on: what's running now, else what's next, else the latest one. */
-function pickDefault(events: ScanEvent[], now: number): string {
+function pickDefault(events: ScanEvent[], now: number, opensBeforeMs: number): string {
   const byStart = (a: ScanEvent, b: ScanEvent) => Date.parse(a.startTime) - Date.parse(b.startTime)
-  const live = events.filter((e) => windowOf(e, now) === "live").sort((a, b) => byStart(b, a))
+  const live = events.filter((e) => windowOf(e, now, opensBeforeMs) === "live").sort((a, b) => byStart(b, a))
   if (live[0]) return live[0].id
-  const next = events.filter((e) => windowOf(e, now) === "upcoming").sort(byStart)
+  const next = events.filter((e) => windowOf(e, now, opensBeforeMs) === "upcoming").sort(byStart)
   if (next[0]) return next[0].id
   return [...events].sort((a, b) => byStart(b, a))[0]?.id ?? ""
 }
@@ -168,13 +167,14 @@ function audioContext(): AudioContext | null {
   }
 }
 
-function feedback(success: boolean) {
+function feedback(success: boolean, sound = true, vibrate = true) {
   try {
-    navigator.vibrate?.(success ? [80] : [120, 60, 120])
+    if (vibrate) navigator.vibrate?.(success ? [80] : [120, 60, 120])
   } catch {
     /* not supported */
   }
   try {
+    if (!sound) return
     const ctx = audioContext()
     if (!ctx) return
     const gain = ctx.createGain()
@@ -250,11 +250,12 @@ const store = {
 // ----------------------------------------------------------------------------
 
 export function ScannerApp({ tenant, initialEvents }: { tenant: ScanTenant; initialEvents: ScanEvent[] }) {
-  const { slug, timezone } = tenant
+  const { slug, timezone, scanner } = tenant
+  const opensBeforeMs = scanner.gateOpensMinutes * 60_000
 
   const [events, setEvents] = useState<ScanEvent[]>(initialEvents)
   const [eventId, setEventId] = useState("")
-  const [gate, setGate] = useState("Main Gate")
+  const [gate, setGate] = useState(scanner.defaultGate ?? "Main Gate")
   const [forced, setForced] = useState(false)
   const [now, setNow] = useState<number | null>(null)
 
@@ -285,7 +286,7 @@ export function ScannerApp({ tenant, initialEvents }: { tenant: ScanTenant; init
   const sheetInput = useRef<HTMLInputElement>(null)
 
   const event = events.find((e) => e.id === eventId) ?? null
-  const win: EventWindow = event && now !== null ? windowOf(event, now) : "live"
+  const win: EventWindow = event && now !== null ? windowOf(event, now, opensBeforeMs) : "live"
   const canScan = event !== null && (win === "live" || forced)
 
   // ---- toast ---------------------------------------------------------------
@@ -317,9 +318,9 @@ export function ScannerApp({ tenant, initialEvents }: { tenant: ScanTenant; init
     if (now === null) return
     if (events.some((e) => e.id === eventId)) return
     const saved = store.get(`ndi-scan:${slug}:event`)
-    setEventId(saved && events.some((e) => e.id === saved) ? saved : pickDefault(events, now))
+    setEventId(saved && events.some((e) => e.id === saved) ? saved : pickDefault(events, now, opensBeforeMs))
     setForced(false)
-  }, [events, eventId, now, slug])
+  }, [events, eventId, now, slug, opensBeforeMs])
 
   const chooseEvent = (id: string) => {
     setEventId(id)
@@ -475,14 +476,14 @@ export function ScannerApp({ tenant, initialEvents }: { tenant: ScanTenant; init
       try {
         const res = await submitScan(slug, event.id, raw, gate)
         if (res.ok) {
-          feedback(res.data.success)
+          feedback(res.data.success, scanner.sound, scanner.vibrate)
           showResult(describe(res.data, event.name, timezone))
         } else {
-          feedback(false)
+          feedback(false, scanner.sound, scanner.vibrate)
           showResult({ tone: "error", title: "CHECK-IN FAILED", message: res.error, rows: [], ms: REFUSAL_SHOWN_MS })
         }
       } catch {
-        feedback(false)
+        feedback(false, scanner.sound, scanner.vibrate)
         showResult(
           navigator.onLine
             ? { tone: "error", title: "CHECK-IN FAILED", message: "Couldn't reach the server. Try that ticket again.", rows: [], ms: REFUSAL_SHOWN_MS }
@@ -493,7 +494,7 @@ export function ScannerApp({ tenant, initialEvents }: { tenant: ScanTenant; init
         void refreshSnapshot()
       }
     },
-    [event, slug, gate, timezone, showResult, refreshSnapshot],
+    [event, slug, gate, timezone, scanner.sound, scanner.vibrate, showResult, refreshSnapshot],
   )
 
   useEffect(() => {
@@ -503,7 +504,7 @@ export function ScannerApp({ tenant, initialEvents }: { tenant: ScanTenant; init
   /** Typed entries (ticket number, phone or email) go through the same path as a camera read. */
   const submitTyped = (value: string) => {
     const code = value.trim()
-    if (!code || lockRef.current || !canScan) return
+    if (!code || lockRef.current || !canScan || !scanner.allowManual) return
     lockRef.current = true
     lastCodeRef.current = { code, at: Date.now() }
     void processRef.current(code)
@@ -617,7 +618,7 @@ export function ScannerApp({ tenant, initialEvents }: { tenant: ScanTenant; init
   }
 
   const openSheet = () => {
-    if (!canScan) return
+    if (!canScan || !scanner.allowManual) return
     audioContext()
     setSheetOpen(true)
     setTimeout(() => sheetInput.current?.focus(), 100)
@@ -664,9 +665,10 @@ export function ScannerApp({ tenant, initialEvents }: { tenant: ScanTenant; init
   const tone = result ? TONE_STYLE[result.tone] : null
   const options = useMemo(() => events.map((e) => ({ id: e.id, label: `${e.name} · ${eventStamp(e.startTime, timezone)}` })), [events, timezone])
 
+  const opensLabel = scanner.gateOpensMinutes % 60 === 0 ? `${scanner.gateOpensMinutes / 60} hour${scanner.gateOpensMinutes === 60 ? "" : "s"}` : `${scanner.gateOpensMinutes} minutes`
   const notLiveMessage =
     win === "upcoming"
-      ? "Gate isn't open yet. Check-in opens 3 hours before the event starts."
+      ? `Gate isn't open yet. Check-in opens ${scanner.gateOpensMinutes === 0 ? "when the event starts" : `${opensLabel} before the event starts`}.`
       : "This event has finished."
 
   // ============================================================================
@@ -685,9 +687,11 @@ export function ScannerApp({ tenant, initialEvents }: { tenant: ScanTenant; init
         <div className="no-event-banner show" role="status">
           <Icon name="calendar-xmark" />
           <span>{notLiveMessage}</span>
-          <button type="button" onClick={() => setForced(true)}>
-            Scan anyway
-          </button>
+          {scanner.allowScanAnyway && (
+            <button type="button" onClick={() => setForced(true)}>
+              Scan anyway
+            </button>
+          )}
         </div>
       )}
 
@@ -801,10 +805,12 @@ export function ScannerApp({ tenant, initialEvents }: { tenant: ScanTenant; init
                   <span className="btn-sub">Tap to open camera</span>
                 </div>
               </button>
-              <button type="button" className="manual-hero-btn" disabled={!canScan} onClick={openSheet} aria-label="Enter code manually">
-                <Icon name="keyboard" />
-                <span>Manual</span>
-              </button>
+              {scanner.allowManual && (
+                <button type="button" className="manual-hero-btn" disabled={!canScan} onClick={openSheet} aria-label="Enter code manually">
+                  <Icon name="keyboard" />
+                  <span>Manual</span>
+                </button>
+              )}
             </div>
 
             {/* LIVE FEED */}
@@ -923,7 +929,7 @@ export function ScannerApp({ tenant, initialEvents }: { tenant: ScanTenant; init
           </button>
         </div>
 
-        <form
+        {scanner.allowManual && <form
           className="manual-strip"
           onSubmit={(e: FormEvent) => {
             e.preventDefault()
@@ -944,7 +950,7 @@ export function ScannerApp({ tenant, initialEvents }: { tenant: ScanTenant; init
             spellCheck={false}
           />
           <button type="submit" className="manual-go">VERIFY</button>
-        </form>
+        </form>}
       </div>
 
       {/* MANUAL SHEET */}

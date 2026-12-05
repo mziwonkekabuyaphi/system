@@ -10,6 +10,7 @@
 import { cache } from "react"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
+import { loadEventScannerSettings } from "@/lib/services/event-settings"
 import { buildBrandVars } from "./branding"
 import type { ScanEvent, ScanTenant } from "./types"
 
@@ -19,6 +20,9 @@ export type ScanLookup =
   | { status: "ok"; db: ServerClient; tenantId: string; tenant: ScanTenant }
   | { status: "not_found" }
   | { status: "unavailable"; tenant: ScanTenant | null; message: string }
+
+const AUTH_TTL_MS = 15_000
+const authCache = new Map<string, { value: Extract<ScanLookup, { status: "ok" }>; expiresAt: number }>()
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,79}$/
 const DEFAULT_TIMEZONE = "Africa/Johannesburg"
@@ -48,13 +52,14 @@ export const resolveScanTenant = cache(async (slug: string): Promise<ScanLookup>
   if (!row) return { status: "not_found" }
 
   const tenantId = String(row.id)
-  const [branding, settings] = await Promise.all([
+  const [branding, settings, scanner] = await Promise.all([
     db
       .from("tenant_branding")
       .select("display_name,logo_url,primary_color,secondary_color,remove_powered_by")
       .eq("tenant_id", tenantId)
       .maybeSingle(),
     db.from("tenant_settings").select("timezone,brand_name").eq("tenant_id", tenantId).maybeSingle(),
+    loadEventScannerSettings(db, tenantId),
   ])
 
   const b = (branding.data ?? {}) as Record<string, unknown>
@@ -70,6 +75,7 @@ export const resolveScanTenant = cache(async (slug: string): Promise<ScanLookup>
     timezone: safeTimezone(s.timezone),
     showPoweredBy: b.remove_powered_by !== true,
     brandVars: buildBrandVars(text(b.primary_color), text(b.secondary_color)),
+    scanner,
   }
 
   if (row.status !== "active") {
@@ -90,7 +96,20 @@ export const resolveScanTenant = cache(async (slug: string): Promise<ScanLookup>
  * and switch the check-in calls in actions.ts to the session-based event_check_in_ticket().
  */
 export async function authorizeScan(slug: string): Promise<ScanLookup> {
-  return resolveScanTenant(slug)
+  // Speed: a check-in used to repeat the tenant, branding, settings and module lookups on EVERY scan
+  // (4+ database round trips before the check-in itself). A successful lookup is now reused for a few
+  // seconds on this server instance, so a scan costs one round trip: the check-in. A venue switched
+  // off or a module turned off takes effect within AUTH_TTL_MS. Refusals are never cached.
+  const hit = authCache.get(slug)
+  if (hit && Date.now() < hit.expiresAt) return hit.value
+  const found = await resolveScanTenant(slug)
+  if (found.status === "ok") {
+    if (authCache.size > 200) authCache.clear()
+    authCache.set(slug, { value: found, expiresAt: Date.now() + AUTH_TTL_MS })
+  } else {
+    authCache.delete(slug)
+  }
+  return found
 }
 
 /** Events the gate can check people into: status = active, soonest first. */

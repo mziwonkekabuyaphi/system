@@ -1,5 +1,7 @@
 // app/scan/[slug]/types.ts
 //
+import type { EventScannerSettings } from "@/lib/services/event-settings"
+
 // Shapes shared by the scanner page, the client app and the server actions.
 
 export type ScanResult = "valid" | "invalid" | "duplicate" | "wrong_event" | "cancelled" | "event_closed"
@@ -14,6 +16,8 @@ export interface ScanTenant {
   showPoweredBy: boolean
   /** CSS custom properties (--brand, --accent...) built from the tenant's colours. */
   brandVars: Record<string, string>
+  /** Which scanner this tenant picked (Settings > Event settings) and how it behaves. */
+  scanner: EventScannerSettings
 }
 
 /** An event the gate can check people into (status = active). */
