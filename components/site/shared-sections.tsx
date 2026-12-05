@@ -146,7 +146,7 @@ export function HowItWorks({ c, p, accent, display, canBook, canQueue, heading =
   )
 }
 
-export function Team({ c, p, accent, display, kicker = "The people", heading = "Meet the team" }: Common & { kicker?: string; heading?: string }) {
+export function Team({ c, p, accent, display, kicker = "The people", heading = "Meet the team", cta }: Common & { kicker?: string; heading?: string; /** An optional button under a person ("Book with Thandi"). Return null for people who have none. */ cta?: (member: SiteContent["team"][number]) => ReactNode }) {
   if (!c.show.team || c.team.length === 0) return null
   return (
     <section className="mt-14 scroll-mt-6" id="team" aria-labelledby="team-h">
@@ -167,6 +167,7 @@ export function Team({ c, p, accent, display, kicker = "The people", heading = "
             <div className="px-3 py-4">
               <b className="block text-[16px]">{m.name}</b>
               {m.role && <span className="text-sm" style={{ color: p.muted }}>{m.role}</span>}
+              {cta?.(m)}
             </div>
           </li>
         ))}

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 
 import type { SiteStatusResponse } from "@/app/api/site/status/route"
 import type { Palette } from "./shared-sections"
+import { fetchSiteStatus } from "./status-client"
 
 /**
  * "Open now" and "N waiting" pills for the Booking & Queue page. The page is cached, so this asks
@@ -19,12 +20,8 @@ export function LiveStatus({ slug, p, showOpen, showQueue }: { slug: string; p: 
     let stopped = false
     async function load() {
       if (document.visibilityState === "hidden") return
-      try {
-        const res = await fetch(`/api/site/status?slug=${encodeURIComponent(slug)}`, { cache: "no-store" })
-        if (res.ok && !stopped) setData((await res.json()) as SiteStatusResponse)
-      } catch {
-        /* offline or blocked: keep whatever is shown */
-      }
+      const next = await fetchSiteStatus(slug) // shared with the per-service estimates: one request per page
+      if (next && !stopped) setData(next)
     }
     void load()
     const id = window.setInterval(load, 60_000)

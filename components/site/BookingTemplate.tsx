@@ -16,6 +16,8 @@ import type { PublishedSite } from "@/lib/site/load-site"
 import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
 import { CustomSection, Faqs, Highlights, HowItWorks, MapEmbed, OfferBar, SiteAnnouncement, PALETTES, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
+import { BeforeAfterSection, BookingPolicySection, BundlesSection } from "./booking-extras"
+import { ServiceEstimate } from "./ServiceEstimate"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { LiveStatus } from "./LiveStatus"
@@ -64,6 +66,24 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     visit: showVisit && <a href="#visit">Visit</a>,
   }
 
+  // "Book with Thandi": only for team members linked to a real, active staff member, only while the shop lets customers choose
+  // (site.staff is empty otherwise), and only on WhatsApp, where the bot understands the sentence. It uses the staff member's
+  // real name, so the bot always recognises them.
+  const staffNames = new Map(site.staff.map((m) => [m.id, m.name]))
+  const staffCta =
+    c.show.staffPicker && site.canBook && c.whatsappNumber && staffNames.size > 0
+      ? (m: { name: string; staffId: string }) => {
+          const real = m.staffId ? staffNames.get(m.staffId) : undefined
+          const href = real ? waLink(c.whatsappNumber, `Hi, I'd like to book with ${real}.`) : null
+          return href ? (
+            <a href={href} className="mt-3 block rounded-full px-3 py-2 text-sm font-bold" style={{ background: accent, color: on }}>
+              {label.staffBook} {m.name}
+            </a>
+          ) : null
+        }
+      : undefined
+  const showEstimates = c.show.serviceEstimates && site.canQueue && !preview
+
   const blocks: Partial<Record<BlockId, ReactNode>> = {
     why: (
       <>
@@ -102,6 +122,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
                       )}
                     </span>
                   )}
+                  {showEstimates && <ServiceEstimate slug={site.slug} durationMinutes={s.durationMinutes} color={p.muted} />}
                 </li>
               ))}
             </ul>
@@ -111,7 +132,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     ),
     team: (
       <>
-        <Team c={c} p={p} accent={accent} display={display} heading={title("team")} />
+        <Team c={c} p={p} accent={accent} display={display} heading={title("team")} cta={staffCta} />
       </>
     ),
     gallery: (
@@ -177,6 +198,21 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     download: (
       <>
         <DownloadCard c={c} p={p} accent={accent} />
+      </>
+    ),
+    bundles: (
+      <>
+        <BundlesSection site={site} p={p} accent={accent} display={display} heading={title("bundles")} bookLabel={label.bundleBook} queueLabel={label.bundleQueue} />
+      </>
+    ),
+    results: (
+      <>
+        <BeforeAfterSection site={site} p={p} display={display} heading={title("results")} />
+      </>
+    ),
+    policy: (
+      <>
+        <BookingPolicySection site={site} p={p} display={display} heading={title("policy")} />
       </>
     ),
     visit: (
