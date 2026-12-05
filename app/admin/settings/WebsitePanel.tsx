@@ -11,6 +11,7 @@ import { TEMPLATES, type SiteContent, type SiteTemplate } from "@/lib/site/types
 import { BookingSectionsEditor } from "./BookingSectionsEditor"
 import { ShishaSectionsEditor } from "./ShishaSectionsEditor"
 import { SharedSectionsEditor } from "./SharedSectionsEditor"
+import { BookingExtrasCard } from "./BookingExtrasEditor"
 import { CustomSectionsCard } from "./CustomSectionsEditor"
 import { GrowthCard } from "./GrowthSectionsEditor"
 import { AnnouncementCard, LayoutCard, SeoCard } from "./SiteBasicsPanels"
@@ -388,6 +389,7 @@ export function WebsitePanel() {
 
       <CustomSectionsCard c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />
       <GrowthCard c={c} set={set} />
+      {template === "booking" && <BookingExtrasCard c={c} set={set} facts={state.booking} uploadPhoto={uploadOne} busy={uploading || pending} />}
       <LayoutCard c={c} set={set} template={template} />
       <AnnouncementCard c={c} set={set} />
 

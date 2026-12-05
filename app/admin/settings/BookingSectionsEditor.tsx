@@ -79,7 +79,7 @@ export function BookingSectionsEditor({ c, set, uploadPhoto, busy }: Props) {
           <Rows
             items={c.team}
             max={MAX_TEAM}
-            blank={{ name: "", role: "", photoUrl: "" }}
+            blank={{ name: "", role: "", photoUrl: "", staffId: "" }}
             addLabel="Add a person"
             onChange={(v) => set("team", v)}
             render={(m, upd) => (
