@@ -90,6 +90,7 @@ import { getBookableServices } from "@/lib/services/shared/services-catalog"
 import { resolveScreenLocation } from "@/lib/services/shared/locations"
 import { getEnabledProducts, isKioskEnabled, shouldShowPoweredBy, tenantHasModule, MODULE_KEYS } from "@/lib/services/plans"
 import { KioskApp } from "@/components/kiosk/KioskApp"
+import { resolvePreset } from "@/lib/kiosk/preset"
 import { detailsFieldsFrom, type KioskDetailsFields } from "@/lib/kiosk/detailsFields"
 
 const manrope = Manrope({ subsets: ["latin"], weight: ["500", "600", "700", "800"] })
@@ -438,10 +439,11 @@ export default async function KioskPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>
-  searchParams: Promise<{ loc?: string | string[] }>
+  searchParams: Promise<{ loc?: string | string[]; service?: string | string[]; services?: string | string[]; mode?: string | string[] }>
 }) {
   const { slug } = await params
-  const { loc } = await searchParams
+  const query = await searchParams
+  const { loc } = query
   const data = await loadKioskData(slug, Array.isArray(loc) ? loc[0] : loc)
   if (!data) notFound()
 
@@ -485,6 +487,9 @@ export default async function KioskPage({
         maxServicesQueue={queueBehavior.maxServicesQueue}
         printBooking={queueBehavior.printBooking}
         printQueue={queueBehavior.printQueue}
+        // From the landing page's Book / Join queue buttons: ?service=ID or ?services=ID1,ID2, plus &mode=booking|queue.
+        // Every id is checked against this shop's real services and its limit per visit; anything else is ignored.
+        presetService={resolvePreset(query, services, queueBehavior.maxServicesBooking, queueBehavior.maxServicesQueue)}
       />
     </div>
   )
