@@ -38,6 +38,7 @@ import type {
   GateSnapshot,
   PassportBalance,
   PaymentMethod,
+  ReprintData,
   RevenuePoint,
   SaleReceipt,
   ScanResult,
@@ -531,6 +532,64 @@ export async function loadPassportBalance(customerId: string): Promise<ActionRes
   }
 }
 
+/** The business name for printed slips: the branding display name, else the tenant's name. */
+async function shopNameFor(read: ServerClient, tenantId: string): Promise<string> {
+  const [branding, tenant] = await Promise.all([
+    read.from("tenant_branding").select("display_name").eq("tenant_id", tenantId).maybeSingle(),
+    read.from("tenants").select("name").eq("id", tenantId).maybeSingle(),
+  ])
+  return String(branding.data?.display_name || tenant.data?.name || "").trim()
+}
+
+/** QR tokens are only handed out to people who may sell tickets. Refunded and cancelled tickets never reprint. */
+export async function loadReprint(orderId: string): Promise<ActionResult<ReprintData>> {
+  const c = await scoped("tickets.issue")
+  if (!c.ok) return c
+  const { read, tenantId } = c
+  if (!(await isModuleEnabled(tenantId, "box_office"))) return fail("Box office isn't switched on for your business.")
+  if (!isUuid(orderId)) return fail("Order not found.")
+
+  const { data: order } = await read
+    .from("event_orders")
+    .select("event_id,ticket_type_id,unit_price,payment_method,created_at")
+    .eq("id", orderId)
+    .eq("tenant_id", tenantId)
+    .maybeSingle()
+  if (!order) return fail("Order not found.")
+
+  const [event, type, tickets, shopName] = await Promise.all([
+    read.from("events").select("name,start_time,location").eq("id", order.event_id).eq("tenant_id", tenantId).maybeSingle(),
+    read.from("event_ticket_types").select("name").eq("id", order.ticket_type_id).eq("tenant_id", tenantId).maybeSingle(),
+    read
+      .from("event_tickets")
+      .select("ticket_number,qr_token,status,entries_allowed")
+      .eq("order_id", orderId)
+      .eq("tenant_id", tenantId)
+      .in("status", ["issued", "used"])
+      .order("ticket_number"),
+    shopNameFor(read, tenantId),
+  ])
+  if (!event.data) return fail(NOT_FOUND)
+  const rows = (tickets.data ?? []) as Array<Record<string, unknown>>
+  if (tickets.error || rows.length === 0) return fail("There are no tickets to reprint on this order.")
+
+  return {
+    ok: true,
+    data: {
+      shopName,
+      eventName: String(event.data.name),
+      startTime: String(event.data.start_time),
+      location: (event.data.location as string | null) ?? null,
+      tierName: String(type.data?.name ?? "Ticket"),
+      unitPrice: num(order.unit_price),
+      paymentMethod: order.payment_method as ReprintData["paymentMethod"],
+      soldAt: String(order.created_at),
+      entriesAllowed: num(rows[0].entries_allowed) || 1,
+      tickets: rows.map((t) => ({ ticketNumber: String(t.ticket_number), qrToken: String(t.qr_token), admitted: t.status === "used" })),
+    },
+  }
+}
+
 export async function sellTickets(input: SellTicketsInput): Promise<ActionResult<SaleReceipt>> {
   const c = await scoped("tickets.issue")
   if (!c.ok) return c
@@ -571,6 +630,7 @@ export async function sellTickets(input: SellTicketsInput): Promise<ActionResult
     ok: true,
     data: {
       orderId: String(order.id),
+      shopName: await shopNameFor(c.read, c.tenantId),
       total: num(order.total),
       paymentMethod: order.payment_method as PaymentMethod | "free",
       tickets: ((tickets ?? []) as Array<Record<string, unknown>>).map((t) => ({

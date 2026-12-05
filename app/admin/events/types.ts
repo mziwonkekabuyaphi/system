@@ -157,8 +157,24 @@ export interface SellTicketsInput {
   idempotencyKey: string
 }
 
+/** Everything needed to print an order's slips again. */
+export interface ReprintData {
+  shopName: string
+  eventName: string
+  startTime: string
+  location: string | null
+  tierName: string
+  unitPrice: number
+  paymentMethod: PaymentMethod | "free"
+  soldAt: string
+  entriesAllowed: number
+  tickets: Array<{ ticketNumber: string; qrToken: string; admitted: boolean }>
+}
+
 export interface SaleReceipt {
   orderId: string
+  /** Printed at the top of each slip. */
+  shopName: string
   total: number
   paymentMethod: PaymentMethod | "free"
   /** qrToken is what the gate scanner reads; it goes into the printed QR code. */

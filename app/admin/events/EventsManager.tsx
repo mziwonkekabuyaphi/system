@@ -145,6 +145,8 @@ export function EventsManager({ section, onSectionChange, permissions, timezone,
           onSelect={setSelectedId}
           canComplimentary={permissions.eventsManage}
           canChargePassport={canChargePassport}
+          canViewSales={permissions.ticketsView}
+          canRefund={permissions.ticketsManage}
           timezone={tz}
           currency={currency}
           onSold={refresh}

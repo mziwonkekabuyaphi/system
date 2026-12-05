@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { printEventTickets, type EventPrintJob } from "@/lib/kiosk/printTicket"
 import { loadPassportBalance, searchCustomers, sellTickets } from "./actions"
 import { formatEventDate, formatMoney } from "./format"
+import { RecentSales } from "./RecentSales"
 import type { CustomerHit, EventSummary, PassportBalance, PaymentMethod, SaleReceipt } from "./types"
 import { BTN_GHOST, EmptyState, Icon } from "./ui"
 
@@ -37,6 +38,8 @@ export function BoxOffice({
   onSelect,
   canComplimentary,
   canChargePassport,
+  canViewSales,
+  canRefund,
   timezone,
   currency,
   onSold,
@@ -48,6 +51,10 @@ export function BoxOffice({
   onSelect: (id: string) => void
   canComplimentary: boolean
   canChargePassport: boolean
+  /** tickets.view: shows Recent sales. */
+  canViewSales: boolean
+  /** tickets.manage: allows refunds. */
+  canRefund: boolean
   timezone: string
   currency: string
   onSold: () => Promise<void>
@@ -177,7 +184,11 @@ export function BoxOffice({
     setPrintState("idle")
     setPrintJob({
       jobId: crypto.randomUUID(),
-      shopName: "",
+      shopName: res.data.shopName,
+      location: event.location ?? "",
+      paymentLabel: METHOD_LABEL[res.data.paymentMethod as PaymentMethod]?.label ?? "Free",
+      soldAt: formatEventDate(new Date().toISOString(), timezone),
+      reprint: false,
       eventName: event.name,
       eventDate: formatEventDate(event.startTime, timezone),
       tierName: tier.name,
@@ -457,6 +468,10 @@ export function BoxOffice({
           </button>
         </aside>
       </div>
+
+      {canViewSales && (
+        <RecentSales key={event.id} event={event} timezone={timezone} currency={currency} canPrint canRefund={canRefund} onChanged={onSold} />
+      )}
     </div>
   )
 }
