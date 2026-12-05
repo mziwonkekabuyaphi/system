@@ -210,9 +210,11 @@ interface DateOption {
 type Ticket = KioskBookingTicket | KioskQueueTicket
 
 interface KioskAppProps {
-  /** From the landing page's per-service buttons (/web?service=ID&mode=booking|queue), already checked against this
-   *  shop's services on the server. Only used on a customer's own phone (/web), never on the shop's kiosk. */
-  presetService?: { id: string; mode: "booking" | "queue" }
+  /** From the landing page's per-service buttons (/web?service=ID&mode=booking|queue) and service combos
+   *  (/web?services=ID1,ID2&mode=...), already checked against this shop's services and limits on the server
+   *  (lib/kiosk/preset.ts). `ids` lists every service of a combo, `id` is the first. Only used on a customer's own phone
+   *  (/web), never on the shop's kiosk. */
+  presetService?: { id: string; ids?: string[]; mode: "booking" | "queue" }
   slug: string
   /** The branch this kiosk is pinned to (page's ?loc=). Omitted = the whole shop / default, exactly as before. */
   locationId?: string
@@ -601,13 +603,14 @@ export function KioskApp({
   useEffect(() => {
     if (presetApplied.current || !presetService || !isWeb) return
     presetApplied.current = true
-    const svc = services.find((s) => s.id === presetService.id)
+    // One service, or every service of a combo. If any of them isn't on offer after all, start from the normal welcome screen.
+    const chosen = (presetService.ids?.length ? presetService.ids : [presetService.id]).map((id) => services.find((s) => s.id === id))
     const wants: Path = presetService.mode
     const allowed = wants === "queue" ? branding.registrationType !== "booking" : branding.registrationType !== "queue"
-    if (!svc || !allowed) return
+    if (chosen.length === 0 || chosen.some((s) => !s) || !allowed) return
     setPath(wants)
     setStep("service") // so that if loading dates fails, the error shows on a screen that can show it
-    void chooseServices([svc], wants)
+    void chooseServices(chosen as CatalogService[], wants)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
