@@ -117,7 +117,7 @@ export default function ShishaGuide() {
             <section id="tv">
               <span className={styles.kicker}>4 · The lounge TV</span>
               <h2>A live screen for the wall</h2>
-              <p>Walk-ins can see which hookahs are free and what’s on your flavour menu without asking anyone. Open <b>Shisha → TV display</b>. It shows your screen’s address, which opens on any browser with no login. Switch the screen on, set it up, and open the address on your TV.</p>
+              <p>Walk-ins can see which hookahs are free and what’s on your flavour menu without asking anyone. Open <b>Settings → Shisha settings → TV display</b>. It shows your screen’s address, which opens on any browser with no login. Switch the screen on, set it up, and open the address on your TV.</p>
               <ul>
                 <li><b>Look.</b> Choose Board (hookah cards), Lounge (a big ring for the session finishing soonest and a live list of the rest) or Rotate (alternates, with your own timing). Pick dark, light or a custom background. Custom colours need branding enabled on your account.</li>
                 <li><b>What to show.</b> Free hookahs, statistics, flavour, station, a clock, and a ticker with your flavours and prices, so walk-ins know what’s available. Customer first names are off by default; switch them on only if you’re comfortable with that on a public screen.</li>
@@ -169,7 +169,7 @@ export default function ShishaGuide() {
                     <tr><td>A request shows a flavour flag</td><td>The flavour ran out or was removed after the customer asked. Reject with a reason, or pick another with the customer.</td></tr>
                     <tr><td>Customer says the payment link stopped working</td><td>Links are valid for 10 minutes. After that the request is closed and they can send a new one by replying “shisha”.</td></tr>
                     <tr><td>Slips aren’t printing</td><td>Check auto-print is on for that PC, the Shisha page is open there, and the printer is the default. Requests that arrive while the page was closed aren’t printed.</td></tr>
-                    <tr><td>The TV shows “not available”</td><td>Shisha must be switched on for your business and “Screen switched on” must be enabled in TV display settings.</td></tr>
+                    <tr><td>The TV shows “not available”</td><td>Shisha must be switched on for your business and “Screen switched on” must be enabled in Settings → Shisha settings → TV display.</td></tr>
                   </tbody>
                 </table>
               </div>
