@@ -12,6 +12,9 @@ import { resolvePreset } from "../lib/kiosk/preset"
 import { matchStaffRequest } from "../lib/services/shared/staff-request"
 import { bundleQuery, resolveBundle } from "../lib/site/bundles"
 import { busyLevel, countFreeDevices } from "../lib/site/busy"
+import { countdownParts } from "../lib/site/countdown"
+import { buildIcs, foldLine, googleCalendarUrl, icsDate, icsEscape, icsFileName } from "../lib/site/ics"
+import { directionsUrl, sameVenue } from "../lib/site/maps"
 import { estimateText } from "../lib/site/estimates"
 import { formatSpan, policyLines, type SiteBookingPolicy } from "../lib/site/policy"
 import { describeSchedule, isAlways, scheduleState, weekdayIn } from "../lib/site/schedule"
@@ -334,6 +337,59 @@ check("shisha extras: cleaned, capped, linked by safe ids, and off by default on
     for (const k of ["specials", "soldOutBadge", "pairings", "stampCard", "busyStatus", "groupBooking"] as const) assert.equal(d.show[k], false, `${t}/${k}`)
     assert.deepEqual([d.specials, d.pairings, d.stampCard.goal, d.groupBooking.minGuests], [[], [], 8, 6])
   }
+})
+
+check("calendar file: standard escaping, CRLF lines, 75-byte folding, and text can't inject calendar lines", () => {
+  const start = new Date("2027-01-08T18:00:00Z")
+  assert.equal(icsDate(start), "20270108T180000Z")
+  assert.equal(icsEscape("a,b;c\\d\ne"), "a\\,b\\;c\\\\d\\ne")
+  assert.equal(icsEscape("x\u0000y\u0007z"), "xyz")
+  const ics = buildIcs({ id: "ev-1", name: "Friday Night, Live", description: "Doors 8pm;\nBring ID", location: "The Hall, 1 Long St", start, end: new Date("2027-01-08T23:00:00Z") }, new Date("2026-12-01T10:00:00Z"))
+  assert.ok(ics.startsWith("BEGIN:VCALENDAR\r\n") && ics.endsWith("END:VCALENDAR\r\n"))
+  for (const l of ["VERSION:2.0", "DTSTAMP:20261201T100000Z", "DTSTART:20270108T180000Z", "DTEND:20270108T230000Z", "SUMMARY:Friday Night\\, Live", "LOCATION:The Hall\\, 1 Long St", "DESCRIPTION:Doors 8pm\\;\\nBring ID", "UID:ev-1@zozoweb"]) assert.ok(ics.includes(l), l)
+  assert.ok(!/[^\r]\n/.test(ics), "every line ends CRLF")
+  assert.ok(buildIcs({ id: "x", name: "n", start }).includes("DTEND:20270108T220000Z"), "no end time: +4 hours")
+  assert.ok(buildIcs({ id: "x", name: "n", start, end: new Date("2020-01-01T00:00:00Z") }).includes("DTEND:20270108T220000Z"), "an end before the start is ignored")
+  const evil = buildIcs({ id: "x", name: "Party\r\nATTENDEE:mailto:evil@example.com\r\nEND:VEVENT", start })
+  const lines = evil.replace(/\r\n /g, "").split("\r\n")
+  assert.equal(lines.filter((l) => l === "END:VEVENT").length, 1); assert.ok(!lines.some((l) => l.startsWith("ATTENDEE")))
+  const long = foldLine("SUMMARY:" + "é".repeat(100))
+  for (const part of long.split("\r\n")) assert.ok(new TextEncoder().encode(part).length <= 75)
+  assert.equal(long.replace(/\r\n /g, ""), "SUMMARY:" + "é".repeat(100))
+  const g = googleCalendarUrl({ id: "x", name: "A&B night", location: "Hall", start })
+  assert.ok(g.startsWith("https://calendar.google.com/calendar/render?") && g.includes("dates=20270108T180000Z%2F20270108T220000Z") && g.includes("text=A%26B+night"))
+  assert.equal(icsFileName("Friday Night: Live! ★"), "Friday-Night-Live.ics"); assert.equal(icsFileName("★★★"), "event.ics")
+})
+check("countdown and venue maps: clock maths, and Google-only links", () => {
+  const s0 = Date.parse("2027-01-08T18:00:00Z")
+  assert.deepEqual(countdownParts(s0 - (3 * 86400 + 4 * 3600 + 12 * 60 + 5) * 1000, s0, null), { state: "before", days: 3, hours: 4, minutes: 12, seconds: 5 })
+  assert.equal(countdownParts(s0, s0, null).state, "now"); assert.equal(countdownParts(s0 + 3_600_000, s0, s0 + 7_200_000).state, "now")
+  assert.equal(countdownParts(s0 + 7_200_000, s0, s0 + 7_200_000).state, "over"); assert.equal(countdownParts(s0 + 6 * 3_600_000, s0, null).state, "over")
+  assert.equal(directionsUrl("The Hall, 1 Long St"), "https://www.google.com/maps/dir/?api=1&destination=The%20Hall%2C%201%20Long%20St")
+  assert.ok(sameVenue("12 Long St, Cape Town", "12 long st cape town")); assert.ok(sameVenue("The Hall, 12 Long St, Cape Town", "12 Long St"))
+  assert.ok(!sameVenue("Club A", "Club B")); assert.ok(!sameVenue("", "x"))
+})
+check("calendar endpoint: published, switched on, own active event, uniform 404s (source guard)", () => {
+  const r = fs.readFileSync(`${process.cwd()}/app/api/site/ics/route.ts`, "utf8")
+  for (const needle of ["SLUG.test(slug)", "EVENT_ID.test(eventId)", "site?.is_published", ".show.calendar", '.eq("tenant_id", tenantId)', '.eq("status", "active")', "isModuleEnabled(tenantId, \"events\")", "allowed(ip)", "nosniff"]) assert.ok(r.includes(needle), `route must contain ${needle}`)
+})
+check("events extras: content is cleaned, capped, ids URL-safe, and everything is off by default on old pages", () => {
+  const c = sanitizeContent({
+    lineup: [{ name: "DJ", role: "r".repeat(100), photoUrl: "http://insecure.example/p.jpg", eventId: "e-1" }, { name: "", role: "no name: dropped" }, { name: "Bad id", eventId: "<script>" }, ...Array.from({ length: 15 }, (_, i) => ({ name: `Act ${i}` }))],
+    eventPhotos: [{ url: "https://x.example/1.jpg", caption: "c".repeat(200) }, { url: "http://insecure.example/2.jpg" }, { url: "javascript:alert(1)" }, ...Array.from({ length: 15 }, () => ({ url: "https://x.example/n.jpg" }))],
+    directions: "d".repeat(900),
+  }, "S", "events")
+  assert.equal(c.lineup.length, 11, "first 12 read, nameless dropped")
+  assert.equal(c.lineup[0].role.length, 40); assert.equal(c.lineup[0].photoUrl, ""); assert.equal(c.lineup[0].eventId, "e-1"); assert.equal(c.lineup[1].eventId, "")
+  assert.equal(c.eventPhotos.length, 10, "first 12 read, unsafe ones dropped"); assert.equal(c.eventPhotos[0].caption.length, 80)
+  assert.equal(c.directions.length, 500)
+  for (const t of ids) {
+    const d = sanitizeContent({ headline: "Hi" }, "S", t)
+    for (const k of ["countdown", "lineup", "calendar", "waitlist", "venue", "pastEvents"] as const) assert.equal(d.show[k], false, `${t}/${k}`)
+    assert.deepEqual([d.lineup, d.eventPhotos, d.directions], [[], [], ""])
+  }
+  const img = "https://x.supabase.co/storage/v1/object/public/site/n.jpg"
+  assert.ok(contentImages(sanitizeContent({ eventPhotos: [{ url: img }], lineup: [{ name: "A", photoUrl: img + "2" }] }, "S", "events")).includes(img), "photos count as in use")
 })
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nall checks passed")
