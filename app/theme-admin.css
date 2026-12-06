@@ -1,61 +1,80 @@
 /* ==========================================================================
-   Admin theme colours — the cream theme (the current look).
-   Every value is the EXACT colour it replaced, so nothing changes visually.
+   Admin theme colours — the LIGHT theme ("cream" is kept as the attribute name
+   so no component code has to change). Cool neutral page, white cards, slate
+   text and one crimson accent that matches the Rands dark theme.
    The Rands dark theme (bottom of this file) overrides these same names.
    Used as Tailwind colours: text-ink, bg-card, border-line, ring-accent, ...
    ========================================================================== */
 @theme {
   /* text */
-  --color-ink: #1c1a17;            /* main text */
-  --color-ink-soft: #6b6558;       /* secondary text */
-  --color-ink-muted: #8a8375;      /* captions, hints */
-  --color-on-primary: #faf6ee;     /* text on a primary (dark) button */
+  --color-ink: #0f172a;            /* main text */
+  --color-ink-soft: #475569;       /* secondary text */
+  --color-ink-muted: #5f6b7c;      /* captions, hints (AA on white and on the page) */
+  --color-on-primary: #ffffff;     /* text on a primary (dark) button */
   --color-on-color: #ffffff;       /* text on a coloured button */
 
   /* surfaces */
   --color-card: #ffffff;           /* cards, inputs, tables */
-  --color-panel: #fbf9f3;          /* drawer panels */
-  --color-dialog: #faf6ee;         /* modal dialogs */
-  --color-canvas: #faf8f3;         /* quiet section backgrounds */
-  --color-tint: #f3eee2;           /* hover rows, chips */
-  --color-tint-2: #f1ecdf;
-  --color-tint-3: #ede8da;
+  --color-panel: #fafbfc;          /* drawer panels */
+  --color-dialog: #ffffff;         /* modal dialogs */
+  --color-canvas: #f9fafb;         /* quiet section backgrounds */
+  --color-tint: #f2f4f7;           /* hover rows, chips */
+  --color-tint-2: #eef0f4;
+  --color-tint-3: #e4e7ec;
 
   /* lines */
-  --color-line: #e6e1d4;           /* dividers, card borders */
-  --color-line-strong: #d9d3c3;    /* input borders */
+  --color-line: #e4e7ec;           /* dividers, card borders */
+  --color-line-strong: #d0d5dd;    /* input borders */
 
   /* primary button */
-  --color-primary: #1c1a17;
-  --color-primary-hover: #33302a;
-  --color-primary-hover-strong: #000000;
+  --color-primary: #0f172a;
+  --color-primary-hover: #1e293b;
+  --color-primary-hover-strong: #020617;
 
-  /* brand accent (burgundy) and its alternate */
-  --color-accent: #7a2e2e;
-  --color-accent-hover: #651f1f;
-  --color-accent-hover-2: #662525;
-  --color-accent-alt: #7a2e3a;
-  --color-accent-alt-hover: #651f2a;
+  /* brand accent (crimson) and its alternate */
+  --color-accent: #c8102e;
+  --color-accent-hover: #a50d26;
+  --color-accent-hover-2: #9a0c22;
+  --color-accent-alt: #b4102b;
+  --color-accent-alt-hover: #9a0c22;
 
   /* status */
-  --color-success: #4b6b54;
-  --color-success-hover: #3d5745;
-  --color-success-soft: #e1ede0;
-  --color-success-strong: #2f5d2e;
-  --color-success-alt: #2b6f5c;
-  --color-warn: #9a6a12;
-  --color-warn-strong: #5c4a12;
-  --color-warn-soft: #fbf3dc;
-  --color-warn-soft-2: #fbf5e8;
-  --color-warn-line: #e3c98a;
-  --color-warn-alt: #a66a1e;
-  --color-danger: #b3402a;
-  --color-danger-soft: #f3e3e0;
-  --color-danger-line: #e0b4ad;
-  --color-info: #2557a7;
+  --color-success: #116a43;
+  --color-success-hover: #0d5636;
+  --color-success-soft: #e3f5ec;
+  --color-success-strong: #0b5a39;
+  --color-success-alt: #0f766e;
+  --color-warn: #92580a;
+  --color-warn-strong: #6b3f06;
+  --color-warn-soft: #fdf1d8;
+  --color-warn-soft-2: #fef7e6;
+  --color-warn-line: #ecc979;
+  --color-warn-alt: #b45309;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdeceb;
+  --color-danger-line: #f1b5b0;
+  --color-info: #1d4ed8;
 
-  /* selected pill / active filter chip (was stone-800) */
-  --color-selected: #292524;
+  /* selected pill / active filter chip */
+  --color-selected: #0f172a;
+}
+
+/* Light theme only: slate greys instead of Tailwind's warm stone, Space Grotesk
+   headings (same as dark), and a cool tint on the red/amber/emerald helpers.
+   Scoped to the admin so the marketing site keeps its own palette. */
+:is(div, body)[data-admin-theme="cream"] {
+  --font-admin-serif: var(--font-space-grotesk), var(--font-inter), sans-serif;
+
+  --color-stone-50: #f8fafc;
+  --color-stone-100: #f1f5f9;
+  --color-stone-200: #e2e8f0;
+  --color-stone-300: #cbd5e1;
+  --color-stone-400: #94a3b8;
+  --color-stone-500: #64748b;
+  --color-stone-600: #475569;
+  --color-stone-700: #334155;
+  --color-stone-800: #1e293b;
+  --color-stone-900: #0f172a;
 }
 
 
@@ -126,6 +145,9 @@
   --color-admin-accent: #e30613;
   --color-admin-on-accent: #ffffff;
   --color-admin-on-sidebar: #f4f4f5;
+  --color-admin-brand: #111114;         /* BRAND_* classes (components/admin/brand.ts) */
+  --color-admin-on-brand: #f4f4f5;
+  --color-admin-nav-active: #ff3344;    /* active sidebar item text */
   --color-admin-text: #f4f4f5;
   --color-admin-text-muted: #a1a1aa;
   --color-admin-border: #26262c;
