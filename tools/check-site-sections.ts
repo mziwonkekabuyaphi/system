@@ -11,6 +11,7 @@ import { announcementKey, announcementState, todayIn } from "../lib/site/announc
 import { resolvePreset } from "../lib/kiosk/preset"
 import { matchStaffRequest } from "../lib/services/shared/staff-request"
 import { bundleQuery, resolveBundle } from "../lib/site/bundles"
+import { busyLevel, countFreeDevices } from "../lib/site/busy"
 import { estimateText } from "../lib/site/estimates"
 import { formatSpan, policyLines, type SiteBookingPolicy } from "../lib/site/policy"
 import { describeSchedule, isAlways, scheduleState, weekdayIn } from "../lib/site/schedule"
@@ -292,6 +293,47 @@ check("booking extras: content is cleaned, capped, and off by default on old pag
     assert.deepEqual([d.beforeAfter, d.bundles, d.policyNote], [[], [], ""])
   }
   assert.ok(contentImages(c).includes("https://x.example/b.jpg"), "before / after pictures count as in use (photo cleanup keeps them)")
+})
+
+check("busy badge: the counter's free-hookah rule, and only ever a level", () => {
+  const dev = (id: string, status: string, archived = false) => ({ id, status, archived })
+  // d1 free, d2 has a live session, d3 in maintenance (doesn't count), d4 archived (doesn't count)
+  const mix = [dev("d1", "available"), dev("d2", "in_use"), dev("d3", "maintenance"), dev("d4", "available", true)]
+  assert.deepEqual(countFreeDevices(mix, new Set(["d2"])), { free: 1, total: 2 })
+  assert.deepEqual(countFreeDevices([dev("d1", "in_use")], new Set()), { free: 1, total: 1 }, "only a live session makes a hookah occupied, as on the counter")
+  assert.equal(busyLevel(1, 2), "quiet"); assert.equal(busyLevel(2, 4), "quiet")
+  assert.equal(busyLevel(1, 4), "busy"); assert.equal(busyLevel(1, 8), "busy")
+  assert.equal(busyLevel(0, 3), "full")
+  assert.equal(busyLevel(0, 0), null, "no hookahs set up = nothing true to say"); assert.equal(busyLevel(NaN, 3), null)
+  const route = fs.readFileSync(`${process.cwd()}/app/api/site/status/route.ts`, "utf8")
+  assert.ok(route.includes("countFreeDevices(") && route.includes("busyLevel(") && route.includes("SHISHA_LIVE_STATUSES"), "the route must use the shared rule")
+  assert.ok(!/busy:\s*\{[^}]*(free|total|count)/.test(route), "the response carries a level, never a count")
+})
+check("shisha extras: cleaned, capped, linked by safe ids, and off by default on old pages", () => {
+  const c = sanitizeContent({
+    specials: [
+      { slot: 2, kind: "week", title: "t".repeat(200), text: "x", productId: "p-1", schedule: { days: [5, 6, 9] } },
+      { slot: 2, kind: "nonsense", productId: "<script>" },
+      { title: "third" }, { title: "fourth: dropped" },
+    ],
+    pairings: [{ mix: "Apple", drink: "Tea", note: "n".repeat(300) }, { mix: "", drink: "" }, ...Array.from({ length: 9 }, () => ({ mix: "M", drink: "D" }))],
+    stampCard: { goal: 99, reward: "r".repeat(100), text: "t".repeat(300), buttonLabel: "<b>Ask</b>" },
+    groupBooking: { title: "g".repeat(100), intro: "i".repeat(400), minGuests: 1 },
+  }, "S", "shisha")
+  assert.deepEqual(c.specials.map((x) => x.slot), [1, 2, 3])
+  const two = c.specials.find((x) => x.slot === 2)!
+  assert.equal(two.kind, "week"); assert.equal(two.title.length, 60); assert.equal(two.productId, "p-1"); assert.deepEqual(two.schedule.days, [5, 6])
+  const first = c.specials.find((x) => x.title === "")!
+  assert.equal(first.kind, "tonight"); assert.equal(first.productId, "", "an unsafe id is dropped")
+  assert.equal(c.pairings.length, 5, "first 6 entries read, empty ones dropped"); assert.equal(c.pairings[0].note.length, 100)
+  assert.equal(c.stampCard.goal, 8); assert.equal(c.stampCard.reward.length, 40); assert.equal(c.stampCard.text.length, 160); assert.ok(!c.stampCard.buttonLabel.includes("<"))
+  assert.equal(c.groupBooking.title.length, 60); assert.equal(c.groupBooking.intro.length, 200); assert.equal(c.groupBooking.minGuests, 6)
+  assert.equal(sanitizeContent({ stampCard: { goal: 12 } }, "S", "shisha").stampCard.goal, 12)
+  for (const t of ids) {
+    const d = sanitizeContent({ headline: "Hi" }, "S", t)
+    for (const k of ["specials", "soldOutBadge", "pairings", "stampCard", "busyStatus", "groupBooking"] as const) assert.equal(d.show[k], false, `${t}/${k}`)
+    assert.deepEqual([d.specials, d.pairings, d.stampCard.goal, d.groupBooking.minGuests], [[], [], 8, 6])
+  }
 })
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nall checks passed")
