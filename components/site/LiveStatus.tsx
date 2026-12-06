@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react"
 
 import type { SiteStatusResponse } from "@/app/api/site/status/route"
+import { BUSY_DOT, BUSY_TEXT } from "@/lib/site/busy"
 import type { Palette } from "./shared-sections"
 import { fetchSiteStatus } from "./status-client"
 
@@ -12,11 +13,11 @@ import { fetchSiteStatus } from "./status-client"
  * /api/site/status after it loads and again every minute while the tab is visible. Until the first answer
  * (or if it fails) nothing is drawn, so the page never shows a wrong or half-loaded state.
  */
-export function LiveStatus({ slug, p, showOpen, showQueue }: { slug: string; p: Palette; showOpen: boolean; showQueue: boolean }) {
+export function LiveStatus({ slug, p, showOpen, showQueue, showBusy = false }: { slug: string; p: Palette; showOpen: boolean; showQueue: boolean; showBusy?: boolean }) {
   const [data, setData] = useState<SiteStatusResponse | null>(null)
 
   useEffect(() => {
-    if (!showOpen && !showQueue) return
+    if (!showOpen && !showQueue && !showBusy) return
     let stopped = false
     async function load() {
       if (document.visibilityState === "hidden") return
@@ -31,7 +32,7 @@ export function LiveStatus({ slug, p, showOpen, showQueue }: { slug: string; p: 
       window.clearInterval(id)
       document.removeEventListener("visibilitychange", load)
     }
-  }, [slug, showOpen, showQueue])
+  }, [slug, showOpen, showQueue, showBusy])
 
   const open = showOpen ? data?.open : null
   const queue = showQueue ? data?.queue : null
@@ -48,6 +49,8 @@ export function LiveStatus({ slug, p, showOpen, showQueue }: { slug: string; p: 
         : `${queue.waiting} ${queue.waiting === 1 ? "person" : "people"} waiting${queue.estimatedWaitMinutes > 0 ? ` · about ${queue.estimatedWaitMinutes} min` : ""}`
     pills.push({ key: "queue", dot: queue.estimatedWaitMinutes > 30 ? "#F59E0B" : "#22C55E", text: line })
   }
+  const busy = showBusy ? data?.busy : null
+  if (busy) pills.push({ key: "busy", dot: BUSY_DOT[busy.level], text: BUSY_TEXT[busy.level] })
   if (pills.length === 0) return null
 
   return (

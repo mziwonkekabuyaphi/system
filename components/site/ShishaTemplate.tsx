@@ -21,6 +21,7 @@ import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, 
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { LiveStatus } from "./LiveStatus"
 import { FlavourMenu, HappyHour, ReserveForm } from "./ShishaInteractive"
+import { GroupBookingSection, PairingsSection, SpecialsSection, StampCardSection } from "./shisha-extras"
 
 const display = Fraunces({ subsets: ["latin"], display: "swap" })
 const body = Inter({ subsets: ["latin"], display: "swap" })
@@ -35,7 +36,6 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
   const on = onColor(accent)
   const label = buttonLabels(c.buttons, "shisha")
   const wa = waLink(c.whatsappNumber, c.whatsappMessage || "Hi, I'd like to order a shisha.")
-  const showMenu = c.show.menu && site.menu.length > 0
   const showAreas = c.show.areas && site.areas.length > 0
   const showHours = c.show.hours && c.hours.length > 0
   const showGallery = c.show.gallery && c.gallery.length > 0
@@ -54,7 +54,14 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
   const card = "rounded-2xl border p-5"
   const cardStyle = { background: p.card, borderColor: p.line, boxShadow: p.shadow }
   const kicker = "mb-2 text-xs font-semibold uppercase tracking-[0.2em]"
-  const menuItems = site.menu.map((m) => ({ id: m.id, name: m.name, priceText: money(m.price, site.currency) }))
+  const menuItems = site.menu.map((m) => ({ id: m.id, name: m.name, priceText: money(m.price, site.currency), soldOut: false }))
+  // "Show sold-out flavours with a tag": flavours the shop switched to unavailable stay on the menu, marked, instead of vanishing.
+  // Off (the default) = exactly the list this page always showed.
+  if (c.show.soldOutBadge) {
+    menuItems.push(...site.menuSoldOut.map((m) => ({ id: m.id, name: m.name, priceText: money(m.price, site.currency), soldOut: true })))
+    menuItems.sort((a, b) => a.name.localeCompare(b.name))
+  }
+  const showMenu = c.show.menu && menuItems.length > 0
 
   const steps = [
     { t: "Pick your spot", d: showAreas ? "Choose where you'd like to sit: inside, outside or the lounge." : "Grab a seat, or tell us where you'd like to sit." },
@@ -252,6 +259,26 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
         <DownloadCard c={c} p={p} accent={accent} />
       </>
     ),
+    specials: (
+      <>
+        <SpecialsSection site={site} p={p} accent={accent} display={display.className} heading={title("specials")} askLabel={label.specialAsk} preview={preview} />
+      </>
+    ),
+    pairings: (
+      <>
+        <PairingsSection c={c} p={p} accent={accent} display={display.className} heading={title("pairings")} />
+      </>
+    ),
+    stamps: (
+      <>
+        <StampCardSection site={site} p={p} accent={accent} display={display.className} heading={title("stamps")} preview={preview} />
+      </>
+    ),
+    group: (
+      <>
+        <GroupBookingSection site={site} p={p} accent={accent} display={display.className} on={on} dark={dark} heading={title("group")} submitLabel={label.groupSend} />
+      </>
+    ),
     visit: (
       <>
         {showVisit && (
@@ -324,7 +351,7 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
           <HeroPhoto url={c.heroImageUrl} alt={site.name} />
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/5" aria-hidden />
           <div className="relative max-w-2xl">
-            <LiveStatus slug={site.slug} p={HERO_PILLS} showOpen={c.show.openNow && !preview} showQueue={false} />
+            <LiveStatus slug={site.slug} p={HERO_PILLS} showOpen={c.show.openNow && !preview} showQueue={false} showBusy={c.show.busyStatus && !preview} />
             <p className={kicker} style={{ color: accent }}>Shisha lounge</p>
             <h1 className={`${display.className} text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl`}>{c.headline}</h1>
             {c.subheadline && <p className="mt-4 max-w-xl text-base text-[#E8DCCB] sm:text-lg">{c.subheadline}</p>}

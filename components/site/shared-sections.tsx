@@ -69,7 +69,7 @@ export function SiteAnnouncement({ site, preview = false }: { site: PublishedSit
  * Wraps a section so it only shows while its schedule says so (see ./Scheduled). A section with no schedule is not wrapped
  * at all, so pages that don't use scheduling render exactly as they always did.
  */
-function Timed({ schedule, timezone, preview, what, children }: { schedule: SiteSchedule; timezone?: string; preview?: boolean; what: string; children: ReactNode }) {
+export function Timed({ schedule, timezone, preview, what, children }: { schedule: SiteSchedule; timezone?: string; preview?: boolean; what: string; children: ReactNode }) {
   if (!timezone || isAlways(schedule)) return <>{children}</>
   return (
     <Scheduled schedule={schedule} timezone={timezone} initiallyLive={scheduleState(schedule, timezone) === "live"} preview={Boolean(preview)} what={what}>

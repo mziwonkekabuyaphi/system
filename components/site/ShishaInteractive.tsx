@@ -21,7 +21,7 @@ const waHref = (number: string, message: string) => `https://wa.me/${number}?tex
 const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]
 
-export interface MenuItem { id: string; name: string; priceText: string }
+export interface MenuItem { id: string; name: string; priceText: string; /** Switched to "unavailable" by the shop: shown with a tag, can't be picked. */ soldOut?: boolean }
 
 export function FlavourMenu({ items, p, accent, on, waNumber, shopName, filter, builder, sendLabel }: {
   items: MenuItem[]
@@ -87,19 +87,22 @@ export function FlavourMenu({ items, p, accent, on, waNumber, shopName, filter, 
           const row = (
             <>
               <span className="flex items-center gap-3">
-                {canBuild && (
+                {canBuild && !m.soldOut && (
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 text-xs font-extrabold" style={{ borderColor: isOn ? accent : p.line, background: isOn ? accent : "transparent", color: on }} aria-hidden>
                     {isOn ? "✓" : ""}
                   </span>
                 )}
                 {m.name}
+                {m.soldOut && <span className="rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-wider" style={{ borderColor: p.line, color: p.muted }}>Sold out</span>}
               </span>
-              <b className="shrink-0" style={{ color: accent }}>{m.priceText}</b>
+              <b className="shrink-0" style={{ color: m.soldOut ? p.muted : accent }}>{m.priceText}</b>
             </>
           )
           return (
             <li key={m.id} className="border-t first:border-0" style={{ borderColor: p.soft }}>
-              {canBuild ? (
+              {m.soldOut ? (
+                <div className="flex w-full items-baseline justify-between gap-4 px-5 py-4 text-base opacity-60" aria-label={`${m.name}, sold out`}>{row}</div>
+              ) : canBuild ? (
                 <button type="button" aria-pressed={isOn} onClick={() => toggle(m.id)} className="flex w-full items-baseline justify-between gap-4 px-5 py-4 text-left text-base">
                   {row}
                 </button>
@@ -249,6 +252,86 @@ export function ReserveForm({ waNumber, shopName, areas, p, accent, on, dark, su
           </button>
         )}
         <p className="mt-2 text-xs" style={{ color: p.muted }}>This opens WhatsApp with your details filled in. {shopName} confirms your table there.</p>
+      </div>
+    </form>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Birthday / group enquiry. Same idea as ReserveForm: a small form that turns into a pre-filled WhatsApp message (no backend,
+// nothing stored); the shop confirms the booking on WhatsApp. The occasions are a fixed list, so the message always reads cleanly.
+// ---------------------------------------------------------------------------------------------------------------------
+export const GROUP_OCCASIONS = [
+  { id: "birthday", label: "Birthday", phrase: "a birthday" },
+  { id: "friends", label: "Group of friends", phrase: "a group of friends" },
+  { id: "work", label: "Work function", phrase: "a work function" },
+  { id: "party", label: "Bachelor / bachelorette party", phrase: "a bachelor / bachelorette party" },
+  { id: "other", label: "Other celebration", phrase: "a celebration" },
+] as const
+
+export function GroupBookingForm({ waNumber, shopName, areas, minGuests, p, accent, on, dark, submitLabel }: { submitLabel: string; waNumber: string; shopName: string; areas: string[]; minGuests: number; p: Palette; accent: string; on: string; dark: boolean }) {
+  const [name, setName] = useState("")
+  const [occasion, setOccasion] = useState<(typeof GROUP_OCCASIONS)[number]["id"]>("birthday")
+  const [guests, setGuests] = useState(String(minGuests))
+  const [date, setDate] = useState("")
+  const [time, setTime] = useState("20:00")
+  const [area, setArea] = useState("")
+  const [note, setNote] = useState("")
+  const [minDate, setMinDate] = useState<string | undefined>(undefined)
+  useEffect(() => setMinDate(new Date().toLocaleDateString("en-CA")), [])
+
+  const phrase = GROUP_OCCASIONS.find((o) => o.id === occasion)?.phrase ?? "a celebration"
+  const when = date ? `${new Date(`${date}T12:00:00`).toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" })} at ${time}` : `at ${time}`
+  const message = [
+    `Hi ${shopName}, I'd like to book for ${phrase}.`,
+    `Name: ${name.trim()}`,
+    `Guests: ${guests}`,
+    `When: ${when}`,
+    area && `Area: ${area}`,
+    note.trim() && `Note: ${note.trim()}`,
+  ].filter(Boolean).join("\n")
+
+  const field = "w-full rounded-xl border px-3.5 py-3 text-base outline-none"
+  const style = { background: p.soft, borderColor: p.line, color: p.ink, colorScheme: dark ? "dark" : "light" } as const
+  const label = "mb-1 block text-sm font-semibold"
+  const sizes = Array.from({ length: 41 - minGuests }, (_, i) => minGuests + i)
+
+  return (
+    <form className="grid gap-4 rounded-2xl border p-5 sm:grid-cols-2 sm:p-6" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }} onSubmit={(e) => e.preventDefault()}>
+      <label className="block"><span className={label}>Your name</span><input className={field} style={style} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} autoComplete="given-name" /></label>
+      <label className="block"><span className={label}>What are you celebrating?</span>
+        <select className={field} style={style} value={occasion} onChange={(e) => setOccasion(e.target.value as typeof occasion)}>
+          {GROUP_OCCASIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
+      </label>
+      <label className="block"><span className={label}>How many of you?</span>
+        <select className={field} style={style} value={guests} onChange={(e) => setGuests(e.target.value)}>
+          {sizes.map((n) => <option key={n} value={n}>{n}</option>)}
+          <option value="40+">More than 40</option>
+        </select>
+      </label>
+      <label className="block"><span className={label}>Date</span><input type="date" className={field} style={style} value={date} min={minDate} onChange={(e) => setDate(e.target.value)} /></label>
+      <label className="block"><span className={label}>Time</span><input type="time" className={field} style={style} value={time} onChange={(e) => setTime(e.target.value)} /></label>
+      {areas.length > 0 && (
+        <label className="block"><span className={label}>Where would you like to sit?</span>
+          <select className={field} style={style} value={area} onChange={(e) => setArea(e.target.value)}>
+            <option value="">No preference</option>
+            {areas.map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
+        </label>
+      )}
+      <label className="block sm:col-span-2"><span className={label}>Anything we should know? (optional)</span><input className={field} style={style} value={note} maxLength={160} placeholder="Cake, decorations, favourite flavours…" onChange={(e) => setNote(e.target.value)} /></label>
+      <div className="sm:col-span-2">
+        {name.trim() ? (
+          <a href={waHref(waNumber, message)} className="block rounded-xl py-3.5 text-center text-base font-extrabold" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
+            {submitLabel}
+          </a>
+        ) : (
+          <button type="button" disabled className="block w-full rounded-xl py-3.5 text-center text-base font-extrabold opacity-50" style={{ background: accent, color: on }}>
+            Add your name to continue
+          </button>
+        )}
+        <p className="mt-2 text-xs" style={{ color: p.muted }}>This opens WhatsApp with your details filled in. {shopName} confirms your booking there, nothing is booked until they reply.</p>
       </div>
     </form>
   )
