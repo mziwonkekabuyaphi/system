@@ -1,23 +1,16 @@
 // app/admin/layout.tsx
 import type { ReactNode } from "react"
-import { Fraunces, Inter, Space_Grotesk } from "next/font/google"
+import { Inter, Space_Grotesk } from "next/font/google"
 import { redirect } from "next/navigation"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { requireTenantMember } from "@/lib/tenant/current-tenant-member"
 
 /**
- * Fonts scoped to /admin only, not added to the root layout — the
- * customer-facing side of this repo is WhatsApp-only and has no web UI to
- * theme. Fraunces carries the "shop signage / ledger" character for
- * headings; Inter stays quiet underneath for the actual operational data
- * (times, prices, lists) where legibility matters more than personality.
+ * Fonts scoped to /admin only, not added to the root layout. Space Grotesk carries
+ * the headings in both the light and dark themes (set via --font-admin-serif in
+ * app/theme-admin.css); Inter stays quiet underneath for the actual operational
+ * data (times, prices, lists) where legibility matters more than personality.
  */
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-admin-serif",
-  display: "swap",
-})
-
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
@@ -58,7 +51,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   return (
     <div
       data-admin-theme={dark ? "dark" : "cream"}
-      className={`${fraunces.variable} ${inter.variable} ${spaceGrotesk.variable} min-h-screen bg-admin-body [font-family:var(--font-inter)] antialiased`}
+      className={`${inter.variable} ${spaceGrotesk.variable} min-h-screen bg-admin-body [font-family:var(--font-inter)] antialiased`}
     >
       {/* Font Awesome, for the WhatsApp icon on the Inbox tab (same CDN + version the Rands dashboard uses). */}
       <link

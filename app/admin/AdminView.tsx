@@ -763,7 +763,7 @@ export function AdminView({
         // Matches the Rands admin sidebar: see-through tint, thin border, red text + icon,
         // and a small glowing bar on the left edge (not a solid fill).
         navActive:
-          "relative border-admin-accent/25 bg-admin-accent/[0.12] text-[#ff3344] before:absolute before:left-0 before:top-[20%] before:bottom-[20%] before:w-0.5 before:rounded-full before:bg-admin-accent before:shadow-[0_0_8px_var(--color-admin-accent)]",
+          "relative border-admin-accent/25 bg-admin-accent/[0.08] font-medium text-admin-nav-active before:absolute before:left-0 before:top-[20%] before:bottom-[20%] before:w-0.5 before:rounded-full before:bg-admin-accent [[data-admin-theme=dark]_&]:bg-admin-accent/[0.12] [[data-admin-theme=dark]_&]:before:shadow-[0_0_8px_var(--color-admin-accent)]",
         navActiveIcon: "",
         navIdle: "text-admin-on-sidebar/60 hover:bg-admin-on-sidebar/[0.07] hover:text-admin-on-sidebar",
       }
@@ -802,7 +802,7 @@ export function AdminView({
           }
         }}
         style={{ width: expanded ? SIDEBAR_EXPANDED : SIDEBAR_COLLAPSED, ...(sidebarVars ?? {}) }}
-        className={`fixed inset-y-0 left-0 z-30 flex flex-col overflow-hidden ${SB.bg} transition-[width,transform] duration-200 ease-out ${
+        className={`fixed inset-y-0 left-0 z-30 flex flex-col overflow-hidden border-r border-admin-border ${SB.bg} transition-[width,transform] duration-200 ease-out ${
           expanded ? "shadow-2xl" : ""
         } ${sidebarOut ? "-translate-x-full" : "translate-x-0"}`}
       >
@@ -824,7 +824,7 @@ export function AdminView({
             <img
               src={branding.logoUrl}
               alt=""
-              className="h-9 w-9 shrink-0 rounded-full border border-white/10 object-cover"
+              className="h-9 w-9 shrink-0 rounded-full border border-admin-border object-cover"
             />
           ) : (
             <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${SB.badge} font-[family-name:var(--font-admin-serif)] text-base`}>
@@ -961,30 +961,21 @@ export function AdminView({
       >
         {/* Inbox is full-screen and has its own header, so the page header is hidden there. */}
         <header className={`flex items-center gap-3 px-6 pb-3 pt-6 ${tab === "inbox" ? "hidden" : ""}`}>
-          {branding.logoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- external Storage URL, not a static/local asset
-            <img
-              src={branding.logoUrl}
-              alt=""
-              className="h-10 w-10 shrink-0 rounded-lg border border-stone-200 object-contain bg-card"
-            />
-          )}
+          {/* The shop's logo and name live in the sidebar, so they are not repeated here. The header
+              names the page; the small line above it says which section it belongs to. When the
+              sidebar is hidden (focus mode) the shop name moves up here so it is still visible. */}
           <div>
-            <h1 className="font-[family-name:var(--font-admin-serif)] text-2xl tracking-tight text-stone-900">
-              {brandName}
+            {(() => {
+              const group = NAV_GROUPS.find((g) => g.ids.includes(tab))
+              const section = group ? navGroupLabel(group.label) : ""
+              const eyebrow = [sidebarOut ? brandName : "", section].filter(Boolean).join(" · ")
+              return eyebrow ? (
+                <p className="text-xs font-medium uppercase tracking-[0.08em] text-stone-500">{eyebrow}</p>
+              ) : null
+            })()}
+            <h1 className="mt-1 font-[family-name:var(--font-admin-serif)] text-2xl tracking-tight text-stone-900">
+              {TABS.find((t) => t.id === tab)?.label ?? brandName}
             </h1>
-            <p className="mt-1 text-sm text-stone-500">
-              {shishaSection
-                ? "Shisha · "
-                : passportSection
-                  ? `${navGroupLabel("Events")} · `
-                  : eventsSection || vvipSection
-                    ? "Events · "
-                    : ordersSection
-                      ? "Order management · "
-                      : ""}
-              {TABS.find((t) => t.id === tab)?.label ?? ""}
-            </p>
           </div>
         </header>
 
