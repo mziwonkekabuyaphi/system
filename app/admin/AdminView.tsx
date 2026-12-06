@@ -963,7 +963,24 @@ export function AdminView({
         <header className={`flex items-center gap-3 px-6 pb-3 pt-6 ${tab === "inbox" ? "hidden" : ""}`}>
           {/* The shop's logo and name live in the sidebar, so they are not repeated here. The header
               names the page; the small line above it says which section it belongs to. When the
-              sidebar is hidden (focus mode) the shop name moves up here so it is still visible. */}
+              sidebar is hidden (focus mode) the logo and shop name move up here so the brand is still
+              visible, and go away again when the sidebar comes back. */}
+          {sidebarOut &&
+            (branding.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- external Storage URL, not a static/local asset
+              <img
+                src={branding.logoUrl}
+                alt=""
+                className="h-10 w-10 shrink-0 rounded-lg border border-admin-border bg-card object-contain"
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${SB.badge} font-[family-name:var(--font-admin-serif)] text-lg`}
+              >
+                {brandInitial}
+              </span>
+            ))}
           <div>
             {(() => {
               const group = NAV_GROUPS.find((g) => g.ids.includes(tab))
