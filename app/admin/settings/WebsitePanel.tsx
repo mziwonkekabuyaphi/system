@@ -13,6 +13,7 @@ import { ShishaSectionsEditor } from "./ShishaSectionsEditor"
 import { SharedSectionsEditor } from "./SharedSectionsEditor"
 import { BookingExtrasCard } from "./BookingExtrasEditor"
 import { CustomSectionsCard } from "./CustomSectionsEditor"
+import { EventsExtrasCard } from "./EventsExtrasEditor"
 import { GrowthCard } from "./GrowthSectionsEditor"
 import { ShishaExtrasCard } from "./ShishaExtrasEditor"
 import { AnnouncementCard, LayoutCard, SeoCard } from "./SiteBasicsPanels"
@@ -390,6 +391,7 @@ export function WebsitePanel() {
 
       <CustomSectionsCard c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />
       <GrowthCard c={c} set={set} />
+      {template === "events" && <EventsExtrasCard c={c} set={set} facts={state.events} uploadPhoto={uploadOne} busy={uploading || pending} />}
       {template === "shisha" && <ShishaExtrasCard c={c} set={set} facts={state.shisha} />}
       {template === "booking" && <BookingExtrasCard c={c} set={set} facts={state.booking} uploadPhoto={uploadOne} busy={uploading || pending} />}
       <LayoutCard c={c} set={set} template={template} />
