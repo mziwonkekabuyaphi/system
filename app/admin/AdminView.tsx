@@ -129,6 +129,8 @@ const ORDERS_TAB_SECTION: Partial<Record<Tab, OrdersSection>> = {
 
 const SIDEBAR_COLLAPSED = 65 // px
 const SIDEBAR_EXPANDED = 240 // px
+/** localStorage key: "1" when the owner chose to hide the sidebar (focus mode). */
+const SIDEBAR_HIDDEN_KEY = "zozoq.admin.sidebarHidden"
 
 // ============================================================================
 // ICONS — small monoline set, kept local so the sidebar has no icon-library
@@ -364,6 +366,15 @@ function VvipTabsIcon(props: SVGProps<SVGSVGElement>) {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" {...props}>
       <path d="M6 3.5h12v17l-2.2-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5L6 20.5z" />
       <path d="M9 8.5h6M9 12h6M9 15.5h3.5" />
+    </svg>
+  )
+}
+
+function PanelLeftIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
     </svg>
   )
 }
@@ -625,7 +636,51 @@ export function AdminView({
   const [bookingSettings, setBookingSettings] = useState(initialBookingSettings)
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
-  const expanded = hovered || pinned
+  // Hide mode (full-screen work area): the sidebar slides out of view and the page uses the whole
+  // width. A small arrow on the left edge (or Ctrl/Cmd + \\) brings it back as an overlay that
+  // closes again when the mouse leaves, a page is picked, or Esc is pressed. Remembered per browser.
+  const [sidebarHidden, setSidebarHiddenState] = useState(false)
+  const [peek, setPeek] = useState(false)
+  const expanded = hovered || pinned || (sidebarHidden && peek)
+  const sidebarOut = sidebarHidden && !peek
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(SIDEBAR_HIDDEN_KEY) === "1") setSidebarHiddenState(true)
+    } catch {
+      // Storage can be blocked (private mode); hide mode just won't be remembered.
+    }
+  }, [])
+
+  const setSidebarHidden = (hide: boolean) => {
+    setSidebarHiddenState(hide)
+    setPeek(false)
+    setHovered(false)
+    try {
+      window.localStorage.setItem(SIDEBAR_HIDDEN_KEY, hide ? "1" : "0")
+    } catch {
+      // not remembered, still works for this visit
+    }
+  }
+
+  // Picking a page closes the overlay.
+  useEffect(() => {
+    setPeek(false)
+  }, [tab])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
+        e.preventDefault()
+        setSidebarHidden(!sidebarHidden)
+      } else if (e.key === "Escape" && sidebarHidden && peek) {
+        setPeek(false)
+      }
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setSidebarHidden only uses stable setters
+  }, [sidebarHidden, peek])
 
   // Services/Settings tabs are hidden from a caller without the matching
   // permission — this mirrors, but does not replace, the data-layer fix
@@ -731,15 +786,25 @@ export function AdminView({
       {/* ================= SIDEBAR ================= */}
       <aside
         onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onFocus={() => setHovered(true)}
+        onMouseLeave={() => {
+          setHovered(false)
+          if (sidebarHidden) setPeek(false)
+        }}
+        onFocus={() => {
+          setHovered(true)
+          // Tabbing into a hidden sidebar brings it into view.
+          if (sidebarHidden) setPeek(true)
+        }}
         onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node)) setHovered(false)
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+            setHovered(false)
+            if (sidebarHidden) setPeek(false)
+          }
         }}
         style={{ width: expanded ? SIDEBAR_EXPANDED : SIDEBAR_COLLAPSED, ...(sidebarVars ?? {}) }}
-        className={`fixed inset-y-0 left-0 z-30 flex flex-col overflow-hidden ${SB.bg} transition-[width] duration-200 ease-out ${
+        className={`fixed inset-y-0 left-0 z-30 flex flex-col overflow-hidden ${SB.bg} transition-[width,transform] duration-200 ease-out ${
           expanded ? "shadow-2xl" : ""
-        }`}
+        } ${sidebarOut ? "-translate-x-full" : "translate-x-0"}`}
       >
         {/* Dark theme only: the thin glowing line down the sidebar's left edge (as in Rands).
             Fades in while the sidebar is open, in the shop's accent colour when one is set. */}
@@ -855,11 +920,45 @@ export function AdminView({
               {pinned ? "Collapse" : "Keep open"}
             </span>
           </button>
+          <button
+            type="button"
+            onClick={() => setSidebarHidden(!sidebarHidden)}
+            aria-pressed={sidebarHidden}
+            title={sidebarHidden ? "Always show the sidebar (Ctrl+\\)" : "Hide the sidebar for more room (Ctrl+\\)"}
+            className={`mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 transition-colors ${SB.navIdle}`}
+          >
+            <PanelLeftIcon className="h-5 w-5 shrink-0" />
+            <span
+              className={`whitespace-nowrap text-sm transition-opacity duration-150 ${
+                expanded ? "opacity-100 delay-100" : "opacity-0"
+              }`}
+            >
+              {sidebarHidden ? "Always show" : "Hide sidebar"}
+            </span>
+          </button>
         </div>
       </aside>
 
+      {/* Edge arrow: only while the sidebar is hidden. Hover or tap to bring it back. */}
+      {sidebarOut && (
+        <button
+          type="button"
+          onClick={() => setPeek(true)}
+          onMouseEnter={() => setPeek(true)}
+          aria-label="Show sidebar"
+          title="Show sidebar (Ctrl+\\)"
+          style={sidebarVars ?? undefined}
+          className={`fixed left-0 top-1/2 z-30 flex h-14 w-5 -translate-y-1/2 items-center justify-center rounded-r-lg border border-l-0 ${SB.line} ${SB.bg} ${SB.text} opacity-70 shadow-md transition-opacity hover:opacity-100`}
+        >
+          <ChevronIcon className="h-4 w-4" />
+        </button>
+      )}
+
       {/* ================= CONTENT ================= */}
-      <div style={{ paddingLeft: SIDEBAR_COLLAPSED }}>
+      <div
+        style={{ paddingLeft: sidebarHidden ? 0 : SIDEBAR_COLLAPSED }}
+        className="transition-[padding] duration-200 ease-out motion-reduce:transition-none"
+      >
         {/* Inbox is full-screen and has its own header, so the page header is hidden there. */}
         <header className={`flex items-center gap-3 px-6 pb-3 pt-6 ${tab === "inbox" ? "hidden" : ""}`}>
           {branding.logoUrl && (
