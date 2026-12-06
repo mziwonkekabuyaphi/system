@@ -38,7 +38,7 @@ const FEATURES: ReadonlyArray<readonly [React.ComponentType<{ size?: number }>, 
 const FAQS: readonly FaqItem[] = [
   ["Do my customers need an app or a phone?", "No. Walk-ins order at the counter or from a staff member at their table, and the TV shows what’s free. Nothing to install, no account to create."],
   ["Do I have to use WhatsApp?", "No. The counter and floor POS work without it. If you connect your number, customers can also request a session or refill, end their session, report a problem and track their time in chat. Many lounges use both."],
-  ["How does the floor POS work?", "Staff take the order at the table on a phone or tablet and it arrives at the counter POS as a request, so one person approves everything. It’s an add-on we’re rolling out; ask us about it."],
+  ["How does the floor POS work?", "Staff take the order at the table on a phone or tablet and it arrives at the counter POS as a request, so one person approves everything. It’s an optional add-on: ask us to switch it on for your lounge."],
   ["Is Shisha part of the ZozoQueue plans?", "No. Shisha is its own product with its own pay-per-use billing, so you never pay for a plan you don’t use. Ndithini switches it on for your business; ask us and we’ll do it."],
   ["Can I have more than one area?", "Yes. You set up stations — a Terrace, an Inside lounge, a VIP corner — and link each hookah to its usual station. You can require a station on every session or switch that off."],
   ["How does payment work?", "At the counter staff record Card, Cash or EFT. If you connect Yoco, approving a request can send the customer a payment link instead; the session starts once they’ve paid."],
