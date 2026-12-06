@@ -32,6 +32,7 @@ import { deriveDisplayStatus, type ShishaDisplayStatus } from "@/app/admin/shish
 import { CallAlertOverlay, type CallAlertEntry } from "../CallAlertOverlay"
 import { DEFAULT_ACCENT, DEFAULT_SECONDARY, ensureContrast, hexToRgba, mixHex, resolveThemeTokens } from "../displayTheme"
 import { HookahIcon, hookahCss } from "./HookahIcon"
+import { ShishaFlavoursView } from "./ShishaFlavoursView"
 import { ShishaLoungeView } from "./ShishaLoungeView"
 import {
   STATUS_BASE,
@@ -112,16 +113,23 @@ export function ShishaDisplayScreen({ slug, initialData }: { slug: string; initi
 
   const { settings, timing } = data
 
-  // ---- Rotate layout: alternate Board / Lounge, each for its own number of seconds ----
-  const [rotIndex, setRotIndex] = useState(0)
-  const rotating = settings.layout === "rotate"
-  const effectiveLayout: "board" | "lounge" = rotating ? (rotIndex === 0 ? "board" : "lounge") : settings.layout === "lounge" ? "lounge" : "board"
-  const rotateSeconds = rotIndex === 0 ? settings.rotateBoardSeconds : settings.rotateLoungeSeconds
+  // ---- Rotation: Board and/or Lounge (per layout) plus the Available Flavours screen when switched on ----
+  const [slideIndex, setSlideIndex] = useState(0)
+  const slides = useMemo(() => {
+    const list: Array<{ key: "board" | "lounge" | "flavours"; seconds: number }> = []
+    if (settings.layout !== "lounge") list.push({ key: "board", seconds: settings.rotateBoardSeconds })
+    if (settings.layout !== "board") list.push({ key: "lounge", seconds: settings.rotateLoungeSeconds })
+    // Like the queue display, a screen with nothing to show is skipped.
+    if (settings.showFlavoursScreen && data.menu.length > 0) list.push({ key: "flavours", seconds: settings.flavoursSeconds })
+    return list
+  }, [settings.layout, settings.rotateBoardSeconds, settings.rotateLoungeSeconds, settings.showFlavoursScreen, settings.flavoursSeconds, data.menu.length])
+  const current = slides[slideIndex % slides.length]
+  const effectiveLayout = current.key
   useEffect(() => {
-    if (!rotating) return
-    const id = setTimeout(() => setRotIndex((i) => (i + 1) % 2), rotateSeconds * 1000)
+    if (slides.length < 2) return
+    const id = setTimeout(() => setSlideIndex((i) => (i + 1) % slides.length), current.seconds * 1000)
     return () => clearTimeout(id)
-  }, [rotating, rotIndex, rotateSeconds])
+  }, [slides.length, slideIndex, current.seconds])
   const label = (key: ShishaDisplayLabelKey) => settings.labels[key]?.trim() || SHISHA_DISPLAY_LABEL_DEFAULTS[key]
   const coalSeconds = timing.coalDurationMinutes * 60
 
@@ -228,9 +236,9 @@ export function ShishaDisplayScreen({ slug, initialData }: { slug: string; initi
 
   const tickerItems = useMemo(() => {
     const items: string[] = [settings.tickerText?.trim() || DISPLAY_TICKER_DEFAULT]
-    for (const m of data.menu) items.push(`${m.name}  ${formatPrice(m.price, data.currency)}`)
+    if (settings.showMenu) for (const m of data.menu) items.push(`${m.name}  ${formatPrice(m.price, data.currency)}`)
     return items
-  }, [settings.tickerText, data.menu, data.currency])
+  }, [settings.tickerText, settings.showMenu, data.menu, data.currency])
 
   const clock = mounted ? new Date(nowMs) : null
 
@@ -260,6 +268,25 @@ export function ShishaDisplayScreen({ slug, initialData }: { slug: string; initi
     "--ring": ringCss,
     "--ticker-s": `${Math.max(24, tickerItems.length * 7)}s`,
   } as CSSProperties
+
+  if (effectiveLayout === "flavours") {
+    return (
+      <>
+        {alertOverlay}
+        <Fade key="flavours">
+          <ShishaFlavoursView
+            data={data}
+            online={online}
+            blocked={blocked}
+            label={label}
+            stage={stage}
+            seconds={current.seconds}
+            brandName={brandName}
+          />
+        </Fade>
+      </>
+    )
+  }
 
   if (effectiveLayout === "lounge") {
     return (

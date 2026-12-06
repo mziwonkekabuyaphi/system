@@ -70,7 +70,7 @@ export interface ShishaDisplayData {
   timing: { coalDurationMinutes: number; refillThresholdMinutes: number }
   currency: string
   devices: ShishaDisplayDevice[]
-  /** Available flavours with prices. Empty unless "Flavour menu in the ticker" is on. */
+  /** Available flavours with prices. Empty unless the ticker menu or the Flavours screen is on. */
   menu: Array<{ id: string; name: string; price: number }>
 }
 
@@ -204,7 +204,7 @@ export async function fetchShishaDisplayData(slug: string): Promise<ShishaDispla
       }
     })
 
-    const menu = settings.showMenu
+    const menu = settings.showMenu || settings.showFlavoursScreen
       ? productRows
           .filter((p) => p.archived_at === null && p.is_available)
           .map((p) => ({ id: p.id, name: p.name, price: Number(p.price) }))
