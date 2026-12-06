@@ -9,7 +9,7 @@ import assert from "node:assert/strict"
 import { ALL_SWITCHES_ON as ALL_ON, rawContent as raw, renderTemplate as html } from "./harness"
 const { weekdayIn } = require(`${process.cwd()}/lib/site/schedule`)
 
-const NEW = ["trust", "video", "googleReviews", "whatsappBubble", "perk", "download", "popup", "staffPicker", "beforeAfter", "bookingPolicy", "serviceEstimates", "bundles"]
+const NEW = ["trust", "video", "googleReviews", "whatsappBubble", "perk", "download", "popup", "staffPicker", "beforeAfter", "bookingPolicy", "serviceEstimates", "bundles", "specials", "soldOutBadge", "pairings", "stampCard", "busyStatus", "groupBooking"]
 const OLD_ONLY = ALL_ON.filter((k: string) => !NEW.includes(k))
 const without = (...keys: string[]) => ALL_ON.filter((k: string) => !keys.includes(k))
 const h2s = (h: string) => [...h.matchAll(/<h2(?![^>]*zw-popup-title)[^>]*>(.*?)<\/h2>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""))

@@ -21,6 +21,7 @@ export const ALL_SWITCHES_ON = [
   "announcement", "openNow", "ticketsLeft",
   "trust", "video", "googleReviews", "whatsappBubble", "perk", "download", "popup",
   "staffPicker", "beforeAfter", "bookingPolicy", "serviceEstimates", "bundles",
+  "specials", "soldOutBadge", "pairings", "stampCard", "busyStatus", "groupBooking",
 ]
 
 /** Raw (unsanitised) content for a fully filled-in shop. */
@@ -40,6 +41,10 @@ export function rawContent(extra: Record<string, unknown> = {}, switchesOn: stri
     beforeAfter: [{ before: "https://x.example/b1.jpg", after: "https://x.example/a1.jpg", caption: "Balayage" }],
     bundles: [{ slot: 1, name: "Cut + Beard", description: "Our favourite pair", serviceIds: ["s1", "s2"] }],
     policyNote: "No-shows lose their deposit.",
+    specials: [{ slot: 1, kind: "tonight", title: "Double Apple + Mint", text: "Only tonight", productId: "m1" }],
+    pairings: [{ mix: "Double Apple", drink: "Iced Mint Tea", note: "Fresh and cool" }],
+    stampCard: { goal: 8, reward: "a free hookah", text: "One stamp per hookah.", buttonLabel: "" },
+    groupBooking: { title: "", intro: "", minGuests: 6 },
     bubble: { side: "right", greeting: "Chat with us", message: "" }, popup: { title: "10% off", text: "First visit", code: "W10", buttonLabel: "Claim", message: "" },
     show, ...extra,
   }
@@ -49,7 +54,8 @@ function sampleSite(template: string, raw: unknown, overrides: Record<string, un
   return {
     template, tenantId: "t", slug: "shop", name: "Shop", logoUrl: null, accent: "#C8553D", currency: "ZAR", timezone: "Africa/Johannesburg",
     content: sanitizeContent(raw, "Shop", template),
-    menu: [{ id: "m1", name: "Double apple", price: 120 }], areas: [{ id: "a1", name: "Patio" }],
+    menu: [{ id: "m1", name: "Double apple", price: 120 }],
+    menuSoldOut: template === "shisha" ? [{ id: "m9", name: "Blueberry", price: 110 }] : [], areas: [{ id: "a1", name: "Patio" }],
     events: [{ id: "e1", name: "Friday Night", description: "d", location: "Hall", startTime: "2027-01-08T20:00:00Z", imageUrl: null, tickets: [{ id: "k", name: "GA", price: 100, soldOut: false, left: 5 }] }],
     packages: [{ id: "p1", name: "VIP", description: "x", price: 500, tabCredit: 100, seats: 6, benefits: ["Bottle"], imageUrl: null, eventName: null }],
     services: [{ id: "s1", name: "Cut", price: 100, durationMinutes: 30 }, { id: "s2", name: "Beard", price: 60, durationMinutes: 15 }],
