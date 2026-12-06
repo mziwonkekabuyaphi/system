@@ -147,8 +147,33 @@ export interface ShishaRequest {
   flavourIssue: "out_of_stock" | "missing" | null
   /** issue_report: the label the customer picked / typed. */
   issueLabel: string | null
+  /** Who filed it: a WhatsApp customer, or floor staff on the mobile POS (then the fields below are set). */
+  source: "whatsapp" | "floor"
+  /** floor: the staff member's first name. */
+  floorStaff: string | null
+  /** floor: the payment method staff already took at the table, if any (pre-fills the counter's Accept). */
+  floorPayment: string | null
   /** ISO timestamp */
   createdAt: string
+}
+
+/** A request floor staff filed in the last half hour, whatever happened to it since. Lets the mobile POS
+ *  show "waiting at the counter" and tell staff when an order was rejected. Only loaded while the
+ *  Shisha mobile POS add-on is on. */
+export interface ShishaFloorRecent {
+  id: string
+  /** refill / close requests: the session they are about. */
+  sessionId: string | null
+  requestType: "order_session" | "maintenance" | "end_session"
+  status: "pending" | "awaiting_payment" | "paid" | "approved" | "rejected" | "completed"
+  stationName: string | null
+  flavourName: string | null
+  deviceCode: string | null
+  staffName: string | null
+  rejectionReason: string | null
+  /** ISO timestamps */
+  createdAt: string
+  respondedAt: string | null
 }
 
 export interface ShishaTodaySummary {
@@ -181,6 +206,8 @@ export interface ShishaSnapshot {
   sessions: ShishaSession[]
   /** Open requests, oldest first (see ShishaRequestStatus). */
   requests: ShishaRequest[]
+  /** Mobile POS only: what happened to the requests floor staff filed lately (newest first). */
+  floorRecent?: ShishaFloorRecent[]
   /** Approving a session request sends the customer a payment link (the shop turned online payment on
    *  AND has an active Yoco connection). Undefined/false = approving works at the counter as before. */
   onlinePayment?: boolean

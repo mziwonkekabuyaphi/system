@@ -43,7 +43,7 @@ interface RequestRow {
   flavour_name: string | null
   device_code: string | null
   amount: number | string | null
-  request_data: { issueLabel?: string | null } | null
+  request_data: { issueLabel?: string | null; source?: string; staffName?: string | null; paymentMethod?: string | null } | null
   created_at: string
 }
 
@@ -308,6 +308,9 @@ export async function loadShishaSnapshot(
               ? "out_of_stock"
               : null,
       issueLabel: r.request_type === "issue_report" ? (r.request_data?.issueLabel ?? null) : null,
+      source: r.request_data?.source === "floor_pos" ? "floor" : "whatsapp",
+      floorStaff: r.request_data?.source === "floor_pos" ? (r.request_data?.staffName ?? null) : null,
+      floorPayment: r.request_data?.source === "floor_pos" ? (r.request_data?.paymentMethod ?? null) : null,
       createdAt: r.created_at,
     }
   })

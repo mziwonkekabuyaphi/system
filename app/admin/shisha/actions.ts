@@ -25,6 +25,7 @@
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { requireTenantPermission, type PermissionKey } from "@/lib/tenant/require-tenant-permission"
 import { MODULE_KEYS, isTenantModuleEnabled } from "@/lib/services/plans"
+import { isModuleEnabled } from "@/lib/tenant/modules"
 import * as messages from "@/lib/services/messages/shisha"
 import { notifyShishaCustomer } from "@/lib/services/shisha-notify"
 import { getCardOption } from "@/lib/payments/card"
@@ -35,6 +36,7 @@ import {
   SHISHA_LIVE_STATUSES,
   liveRemainingSeconds,
   type ShishaActionResult,
+  type ShishaFloorRecent,
   type ShishaSnapshot,
 } from "./shisha-types"
 
@@ -139,11 +141,59 @@ export async function refreshShisha(): Promise<
     // The fee ledger is only shown to shisha.manage (service-role client, so
     // this check is the guard, not RLS).
     const canSeeUsage = (await requireTenantPermission("shisha.manage")).ok
-    return { ok: true, snapshot: await loadShishaSnapshot(s.supabase, s.tenantId, { includeUsage: canSeeUsage }) }
+    const snapshot = await loadShishaSnapshot(s.supabase, s.tenantId, { includeUsage: canSeeUsage })
+    // Mobile POS add-on only: what happened to the requests floor staff filed lately.
+    if (await isModuleEnabled(s.tenantId, "shisha_pos")) {
+      snapshot.floorRecent = await loadFloorRecent(s.supabase, s.tenantId)
+    }
+    return { ok: true, snapshot }
   } catch (err) {
     console.error("[shisha] refreshShisha failed", { tenantId: s.tenantId, error: err })
     return fail("Couldn't load shisha data.")
   }
+}
+
+/** Requests floor staff filed in the last 30 minutes, newest first. Best effort: the floor POS works
+ *  without it, so a failed read just returns nothing. */
+async function loadFloorRecent(supabase: ServerClient, tenantId: string): Promise<ShishaFloorRecent[]> {
+  const since = new Date(Date.now() - 30 * 60_000).toISOString()
+  const { data, error } = await supabase
+    .from("shisha_requests")
+    .select("id, session_id, request_type, status, location_name, flavour_name, device_code, request_data, rejection_reason, created_at, responded_at")
+    .eq("tenant_id", tenantId)
+    .eq("request_data->>source", "floor_pos")
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(40)
+  if (error) {
+    console.error("[shisha] couldn't load recent floor requests", { tenantId, error: error.message })
+    return []
+  }
+  return ((data ?? []) as Array<{
+    id: string
+    session_id: string | null
+    request_type: ShishaFloorRecent["requestType"]
+    status: ShishaFloorRecent["status"]
+    location_name: string | null
+    flavour_name: string | null
+    device_code: string | null
+    request_data: { staffName?: string | null } | null
+    rejection_reason: string | null
+    created_at: string
+    responded_at: string | null
+  }>).map((r) => ({
+    id: r.id,
+    sessionId: r.session_id,
+    requestType: r.request_type,
+    status: r.status,
+    stationName: r.location_name,
+    flavourName: r.flavour_name,
+    deviceCode: r.device_code,
+    staffName: r.request_data?.staffName ?? null,
+    rejectionReason: r.rejection_reason,
+    createdAt: r.created_at,
+    respondedAt: r.responded_at,
+  }))
 }
 
 // ============================================================================
@@ -813,6 +863,25 @@ interface RequestRow {
   flavour_name: string | null
   device_code: string | null
   amount: number | string | null
+  request_data: Record<string, unknown> | null
+}
+
+/** Requests filed by floor staff (the mobile POS) carry request_data.source = "floor_pos", and the payment
+ *  method staff already took at the table, if any. Everything else is a WhatsApp customer request. */
+function floorInfo(req: RequestRow): { isFloor: boolean; paymentMethod: string | null } {
+  const data = req.request_data ?? {}
+  const method = typeof data.paymentMethod === "string" ? data.paymentMethod : null
+  return {
+    isFloor: data.source === "floor_pos",
+    paymentMethod: PAYMENT_METHODS.find((m) => m.value === method)?.value ?? null,
+  }
+}
+
+/** Messages the customer about their request. A floor order usually has no phone number (a walk-in at the
+ *  table), so there is nobody to message and nothing to warn staff about. */
+async function notifyRequest(ctx: Ctx, req: RequestRow, text: string): Promise<string | null> {
+  if (!req.customer_phone && floorInfo(req).isFloor) return null
+  return notifyShishaCustomer(ctx.tenantId, req.customer_phone, text)
 }
 
 /** Loads a request staff may act on. Normally only 'pending'. With `allowPaid`, an order_session that the
@@ -825,7 +894,7 @@ async function loadPendingRequest(
   if (typeof id !== "string" || !UUID_RE.test(id)) return { error: "Request not found." }
   const { data, error } = await ctx.supabase
     .from("shisha_requests")
-    .select("id, request_type, status, session_id, customer_id, customer_phone, location_name, flavour_name, device_code, amount")
+    .select("id, request_type, status, session_id, customer_id, customer_phone, location_name, flavour_name, device_code, amount, request_data")
     .eq("id", id)
     .eq("tenant_id", ctx.tenantId)
     .maybeSingle()
@@ -946,7 +1015,9 @@ export async function acceptShishaRequest(input: {
     case "maintenance":
       return acceptRefillRequest(s, req)
     case "end_session":
-      return acceptEndRequest(s, req, input.paymentMethod ?? null)
+      // undefined = the screen didn't say: fall back to what floor staff collected at the table.
+      // null = the screen said "already paid", which must not be overwritten.
+      return acceptEndRequest(s, req, input.paymentMethod !== undefined ? input.paymentMethod : floorInfo(req).paymentMethod)
     case "issue_report":
       return acceptIssueReport(s, req)
     default:
@@ -1030,9 +1101,9 @@ async function tryApproveForPayment(ctx: Ctx, req: RequestRow): Promise<ShishaAc
     return fail(checkout.message)
   }
 
-  const notifyWarning = await notifyShishaCustomer(
-    ctx.tenantId,
-    req.customer_phone,
+  const notifyWarning = await notifyRequest(
+    ctx,
+    req,
     messages.requestApprovedPleasePay({
       station: req.location_name,
       flavour: product.name,
@@ -1059,7 +1130,9 @@ async function acceptOrderSession(
   const alreadyPaid = req.status === "paid"
 
   // Online payment first: it needs no hookah yet. null = not applicable, carry on as before.
-  if (!alreadyPaid) {
+  // Floor orders are handled by staff at the table (paid there, or paid at the counter), so they never get a link.
+  const floor = floorInfo(req)
+  if (!alreadyPaid && !floor.isFloor) {
     const paying = await tryApproveForPayment(ctx, req)
     if (paying) return paying
   }
@@ -1068,7 +1141,7 @@ async function acceptOrderSession(
   // Paid online = paid by card, whatever the screen sent.
   const paymentMethod = alreadyPaid
     ? "card"
-    : (PAYMENT_METHODS.find((m) => m.value === input.paymentMethod)?.value ?? null)
+    : (PAYMENT_METHODS.find((m) => m.value === (input.paymentMethod ?? floor.paymentMethod))?.value ?? null)
   if (!alreadyPaid && input.paymentMethod && !paymentMethod) return fail("Pick a valid payment method.")
   if (!req.flavour_name) return fail("This request has no flavour. Reject it, or start the session at the counter.")
 
@@ -1132,9 +1205,9 @@ async function acceptOrderSession(
   }
 
   await linkRequestToSession(ctx, req.id, started.sessionId)
-  const warning = await notifyShishaCustomer(
-    ctx.tenantId,
-    req.customer_phone,
+  const warning = await notifyRequest(
+    ctx,
+    req,
     messages.requestAcceptedSession({
       station: started.stationName,
       flavour: product.name,
@@ -1161,9 +1234,9 @@ async function acceptRefillRequest(ctx: Ctx, req: RequestRow): Promise<ShishaAct
   }
 
   await linkRequestToSession(ctx, req.id, target.row.id)
-  const notifyWarning = await notifyShishaCustomer(
-    ctx.tenantId,
-    req.customer_phone,
+  const notifyWarning = await notifyRequest(
+    ctx,
+    req,
     messages.requestAcceptedRefill(refilled.charged),
   )
   const warning = joinWarnings(refilled.priceMissing ? REFILL_PRICE_MISSING_WARNING : null, notifyWarning)
@@ -1193,7 +1266,7 @@ async function acceptEndRequest(ctx: Ctx, req: RequestRow, paymentMethod: string
   }
 
   await linkRequestToSession(ctx, req.id, target.row.id)
-  const warning = await notifyShishaCustomer(ctx.tenantId, req.customer_phone, messages.requestAcceptedEnd(ended.totalAmount))
+  const warning = await notifyRequest(ctx, req, messages.requestAcceptedEnd(ended.totalAmount))
   return { ok: true, message: "Session ended.", ...(warning ? { warning } : {}) }
 }
 
@@ -1231,6 +1304,289 @@ export async function rejectShishaRequest(requestId: string, reason?: string | n
   if (error) return fail(error.message)
   if (!data || data.length === 0) return fail(REQUEST_STALE)
 
-  const warning = await notifyShishaCustomer(s.tenantId, req.customer_phone, messages.requestRejected(cleanedReason))
+  const warning = await notifyRequest(s, req, messages.requestRejected(cleanedReason))
   return { ok: true, message: "Request rejected.", ...(warning ? { warning } : {}) }
+}
+
+// ============================================================================
+// Floor POS: floor staff file requests; the counter approves them
+// ============================================================================
+// Staff walking the floor never start or change a session themselves. Each tap files the same kind of
+// shisha_requests row a WhatsApp customer would (tagged request_data.source = "floor_pos"), and the counter
+// accepts it with the normal Accept flow, so one person still signs off everything. Needs shisha.operate AND the
+// "Shisha mobile POS" add-on (platform admin > Modules); both are re-checked on every call.
+
+async function floorScoped(): Promise<Scoped> {
+  const s = await scoped("shisha.operate")
+  if (!s.ok) return s
+  if (!(await isModuleEnabled(s.tenantId, "shisha_pos"))) {
+    return { ok: false, error: "The Shisha mobile POS isn't switched on for your business." }
+  }
+  return s
+}
+
+/** A per-tap id the screen makes up, so a retry after a dropped connection can't file the order twice. */
+const CLIENT_REF_RE = /^[A-Za-z0-9-]{8,64}$/
+const FLOOR_SENT = "Sent to the counter."
+
+/** First name of the signed-in staff member, shown on the request ("Floor · Thandi"). Best effort. */
+async function floorStaffName(ctx: Ctx): Promise<string | null> {
+  if (!ctx.actorId) return null
+  const { data } = await ctx.supabase.from("profiles").select("full_name").eq("id", ctx.actorId).maybeSingle()
+  const full = (data as { full_name: string | null } | null)?.full_name?.trim()
+  return full ? full.split(/\s+/)[0].slice(0, 30) : null
+}
+
+/** Has a request with this client reference already been filed? (a retry). */
+async function floorAlreadyFiled(ctx: Ctx, clientRef: string): Promise<{ filed: boolean } | { error: string }> {
+  const { data, error } = await ctx.supabase
+    .from("shisha_requests")
+    .select("id")
+    .eq("tenant_id", ctx.tenantId)
+    .eq("request_data->>clientRef", clientRef)
+    .limit(1)
+  if (error) return { error: "Couldn't send that. Please try again." }
+  return { filed: (data ?? []).length > 0 }
+}
+
+async function fileFloorRequest(ctx: Ctx, row: Record<string, unknown>, data: Record<string, unknown>): Promise<ShishaActionResult> {
+  const { error } = await ctx.supabase.from("shisha_requests").insert({
+    tenant_id: ctx.tenantId,
+    status: "pending",
+    ...row,
+    request_data: { source: "floor_pos", staffId: ctx.actorId, staffName: await floorStaffName(ctx), ...data },
+  })
+  if (error) return fail("Couldn't send that to the counter. Please try again.")
+  return { ok: true, message: FLOOR_SENT }
+}
+
+export async function submitFloorOrder(input: {
+  productId: string
+  /** "" = no station */
+  locationId: string
+  customerPhone: string
+  /** Method taken at the table, or "" when the counter will collect. */
+  paymentMethod: string
+  clientRef: string
+}): Promise<ShishaActionResult> {
+  const s = await floorScoped()
+  if (!s.ok) return s
+
+  if (typeof input.clientRef !== "string" || !CLIENT_REF_RE.test(input.clientRef)) {
+    return fail("Something went wrong. Please try again.")
+  }
+  if (typeof input.productId !== "string" || !UUID_RE.test(input.productId)) return fail("Pick a flavour.")
+  const method = input.paymentMethod ? (PAYMENT_METHODS.find((m) => m.value === input.paymentMethod)?.value ?? null) : null
+  if (input.paymentMethod && !method) return fail("Pick a valid payment method.")
+  const phone = typeof input.customerPhone === "string" ? input.customerPhone.replace(/\s+/g, "").slice(0, 20) : ""
+
+  const filed = await floorAlreadyFiled(s, input.clientRef)
+  if ("error" in filed) return fail(filed.error)
+  if (filed.filed) return { ok: true, message: FLOOR_SENT }
+
+  const [productRes, stationRes] = await Promise.all([
+    s.supabase
+      .from("shisha_products")
+      .select("id, name, price, is_available")
+      .eq("id", input.productId)
+      .eq("tenant_id", s.tenantId)
+      .is("archived_at", null)
+      .maybeSingle(),
+    s.supabase
+      .from("shisha_locations")
+      .select("id, name")
+      .eq("tenant_id", s.tenantId)
+      .eq("is_active", true)
+      .is("archived_at", null),
+  ])
+  if (productRes.error) return fail(productRes.error.message)
+  if (stationRes.error) return fail(stationRes.error.message)
+  const product = productRes.data as { id: string; name: string; price: number | string; is_available: boolean } | null
+  if (!product || !product.is_available) return fail("That flavour isn't available.")
+
+  const stations = new Map(((stationRes.data ?? []) as Array<{ id: string; name: string }>).map((r) => [r.id, r.name]))
+  let stationName: string | null = null
+  if (input.locationId) {
+    stationName = stations.get(input.locationId) ?? null
+    if (!stationName) return fail("That table isn't available.")
+  } else {
+    let settings
+    try {
+      settings = await loadShishaSettings(s.supabase, s.tenantId)
+    } catch {
+      return fail("Couldn't load shisha settings.")
+    }
+    if (settings.requireStation && stations.size > 0) return fail("Pick a table for this order.")
+  }
+
+  // Same rule as starting a session: link to an existing customer by (tenant, phone), else a walk-in.
+  let customerId: string | null = null
+  if (phone) {
+    const { data } = await s.supabase
+      .from("tenant_customers")
+      .select("id")
+      .eq("tenant_id", s.tenantId)
+      .eq("phone", phone)
+      .maybeSingle()
+    customerId = (data as { id: string } | null)?.id ?? null
+  }
+
+  return fileFloorRequest(
+    s,
+    {
+      request_type: "order_session",
+      customer_id: customerId,
+      customer_phone: phone || null,
+      location_name: stationName,
+      flavour_name: product.name,
+      amount: round2(Number(product.price)),
+    },
+    { paymentMethod: method, clientRef: input.clientRef },
+  )
+}
+
+type FloorSessionFacts = {
+  row: {
+    id: string
+    customer_id: string | null
+    customer_phone: string | null
+    device_id: string | null
+    product_id: string | null
+    location_id: string | null
+    paused: boolean
+    total_amount: number | string
+  }
+  deviceCode: string | null
+  flavourName: string | null
+  refillPrice: number | string | null
+  stationName: string | null
+}
+
+/** Looks up what a request about a live session needs to carry. */
+async function floorSessionFacts(ctx: Ctx, sessionId: string): Promise<FloorSessionFacts | { error: string }> {
+  if (typeof sessionId !== "string" || !UUID_RE.test(sessionId)) return { error: "Session not found." }
+  const { data, error } = await ctx.supabase
+    .from("shisha_sessions")
+    .select("id, customer_id, customer_phone, device_id, product_id, location_id, paused, total_amount")
+    .eq("id", sessionId)
+    .eq("tenant_id", ctx.tenantId)
+    .in("status", SHISHA_LIVE_STATUSES)
+    .maybeSingle()
+  if (error) return { error: error.message }
+  const row = data as {
+    id: string
+    customer_id: string | null
+    customer_phone: string | null
+    device_id: string | null
+    product_id: string | null
+    location_id: string | null
+    paused: boolean
+    total_amount: number | string
+  } | null
+  if (!row) return { error: "That session has already ended." }
+
+  const [device, product, station] = await Promise.all([
+    row.device_id
+      ? ctx.supabase.from("shisha_devices").select("device_code").eq("id", row.device_id).eq("tenant_id", ctx.tenantId).maybeSingle()
+      : Promise.resolve({ data: null }),
+    row.product_id
+      ? ctx.supabase.from("shisha_products").select("name, refill_price").eq("id", row.product_id).eq("tenant_id", ctx.tenantId).maybeSingle()
+      : Promise.resolve({ data: null }),
+    row.location_id
+      ? ctx.supabase.from("shisha_locations").select("name").eq("id", row.location_id).eq("tenant_id", ctx.tenantId).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ])
+  return {
+    row,
+    deviceCode: (device.data as { device_code: string } | null)?.device_code ?? null,
+    flavourName: (product.data as { name: string } | null)?.name ?? null,
+    refillPrice: (product.data as { refill_price: number | string | null } | null)?.refill_price ?? null,
+    stationName: (station.data as { name: string } | null)?.name ?? null,
+  }
+}
+
+/** One open request of a kind per session: a second tap says so instead of filing a duplicate. */
+async function floorOpenRequestExists(ctx: Ctx, sessionId: string, type: "maintenance" | "end_session"): Promise<boolean | null> {
+  const { data, error } = await ctx.supabase
+    .from("shisha_requests")
+    .select("id")
+    .eq("tenant_id", ctx.tenantId)
+    .eq("session_id", sessionId)
+    .eq("request_type", type)
+    .eq("status", "pending")
+    .limit(1)
+  if (error) return null
+  return (data ?? []).length > 0
+}
+
+export async function submitFloorRefill(sessionId: string, clientRef: string): Promise<ShishaActionResult> {
+  const s = await floorScoped()
+  if (!s.ok) return s
+  if (typeof clientRef !== "string" || !CLIENT_REF_RE.test(clientRef)) return fail("Something went wrong. Please try again.")
+
+  const filed = await floorAlreadyFiled(s, clientRef)
+  if ("error" in filed) return fail(filed.error)
+  if (filed.filed) return { ok: true, message: FLOOR_SENT }
+
+  const facts = await floorSessionFacts(s, sessionId)
+  if ("error" in facts) return fail(facts.error)
+  if (facts.row.paused) return fail("That session is paused. Ask the counter to resume it first.")
+
+  const open = await floorOpenRequestExists(s, sessionId, "maintenance")
+  if (open === null) return fail("Couldn't send that. Please try again.")
+  if (open) return fail("A refill for this table is already waiting at the counter.")
+
+  return fileFloorRequest(
+    s,
+    {
+      request_type: "maintenance",
+      session_id: sessionId,
+      customer_id: facts.row.customer_id,
+      customer_phone: facts.row.customer_phone,
+      location_name: facts.stationName,
+      flavour_name: facts.flavourName,
+      device_code: facts.deviceCode,
+      amount: facts.refillPrice === null ? null : round2(Number(facts.refillPrice)),
+    },
+    { clientRef },
+  )
+}
+
+export async function submitFloorEnd(
+  sessionId: string,
+  /** Method taken at the table, or null (the counter collects, or it was already paid). */
+  paymentMethod: string | null,
+  clientRef: string,
+): Promise<ShishaActionResult> {
+  const s = await floorScoped()
+  if (!s.ok) return s
+  if (typeof clientRef !== "string" || !CLIENT_REF_RE.test(clientRef)) return fail("Something went wrong. Please try again.")
+  const method = paymentMethod ? (PAYMENT_METHODS.find((m) => m.value === paymentMethod)?.value ?? null) : null
+  if (paymentMethod && !method) return fail("Pick a valid payment method.")
+
+  const filed = await floorAlreadyFiled(s, clientRef)
+  if ("error" in filed) return fail(filed.error)
+  if (filed.filed) return { ok: true, message: FLOOR_SENT }
+
+  const facts = await floorSessionFacts(s, sessionId)
+  if ("error" in facts) return fail(facts.error)
+
+  const open = await floorOpenRequestExists(s, sessionId, "end_session")
+  if (open === null) return fail("Couldn't send that. Please try again.")
+  if (open) return fail("This table is already waiting to be closed at the counter.")
+
+  return fileFloorRequest(
+    s,
+    {
+      request_type: "end_session",
+      session_id: sessionId,
+      customer_id: facts.row.customer_id,
+      customer_phone: facts.row.customer_phone,
+      location_name: facts.stationName,
+      flavour_name: facts.flavourName,
+      device_code: facts.deviceCode,
+      amount: round2(Number(facts.row.total_amount)),
+    },
+    { paymentMethod: method, clientRef },
+  )
 }

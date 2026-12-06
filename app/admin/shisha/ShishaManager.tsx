@@ -12,7 +12,6 @@ import { BRAND_BG, BRAND_FOCUS_BORDER, BRAND_ON } from "@/components/admin/brand
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { AdminDialog } from "../AdminDialog"
-import { ComingSoonDialog } from "../ComingSoonDialog"
 import {
   AUTOPRINT_REQUESTS_KEY,
   readAutoPrintEnabledAt,
@@ -22,6 +21,7 @@ import { printRequestSlip, slipProblem, toPlain, type RequestSlip } from "./shis
 import { ShishaCounter, StationTag } from "./ShishaCounter"
 import { CoalControl } from "./CoalControl"
 import { ShishaDisplayDrawer } from "./ShishaDisplayDrawer"
+import { ShishaFloorPos } from "./ShishaFloorPos"
 import { deleteDevice, deleteFlavour, deleteStation } from "./delete-actions"
 import {
   acceptShishaRequest,
@@ -41,6 +41,9 @@ import {
   setFlavourAvailable,
   setStationActive,
   startSession,
+  submitFloorEnd,
+  submitFloorOrder,
+  submitFloorRefill,
   updateDevice,
   updateFlavour,
   updateStation,
@@ -76,10 +79,11 @@ const PRINTED_REQUESTS_KEY = "shishaPrintedRequests"
 const MAX_SLIP_AGE_MS = 30 * 60_000
 
 /** Which Shisha page to show. Chosen from the sidebar (AdminView). Settings like session length live in Settings > Shisha settings. */
-export type ShishaSection = "counter" | "sessions" | "flavours" | "devices" | "stations"
+export type ShishaSection = "counter" | "floor" | "sessions" | "flavours" | "devices" | "stations"
 type Section = ShishaSection
 export const SHISHA_SECTION_LABELS: Record<ShishaSection, string> = {
   counter: "Counter",
+  floor: "Floor POS",
   sessions: "Sessions",
   flavours: "Flavours",
   devices: "Hookahs",
@@ -200,7 +204,6 @@ export function ShishaManager({
   const [archiveTarget, setArchiveTarget] = useState<ArchiveTarget | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ArchiveTarget | null>(null)
   const [displayOpen, setDisplayOpen] = useState(false)
-  const [posOpen, setPosOpen] = useState(false)
 
   const [lastUpdated, setLastUpdated] = useState<number | null>(null)
   const [refreshFailed, setRefreshFailed] = useState(false)
@@ -347,7 +350,7 @@ export function ShishaManager({
       const amount = req.currentAmount ?? req.quotedAmount
       return {
         jobId,
-        customer: req.customerName ?? req.customerPhone ?? "Unknown customer",
+        customer: req.customerName ?? req.customerPhone ?? (req.source === "floor" ? "Walk-in" : "Unknown customer"),
         phone: req.customerName ? req.customerPhone : null,
         station: req.stationName,
         flavour: req.flavourName ?? "Not specified",
@@ -472,14 +475,14 @@ export function ShishaManager({
             </button>
           )}
           {(canOperate || canManage) && posEnabled && (
-            <button type="button" onClick={() => setPosOpen(true)} className={BTN}>
+            <button type="button" onClick={() => onSectionChange("floor")} className={BTN}>
               Mobile POS
             </button>
           )}
         </div>
       </div>
 
-      {notice && (
+      {notice && section !== "floor" && (
         <div
           role={notice.kind === "error" ? "alert" : "status"}
           className={`flex items-start justify-between gap-3 rounded-md px-3 py-2 text-sm ${
@@ -497,7 +500,7 @@ export function ShishaManager({
         </div>
       )}
 
-      {canOperate && pendingCount > 0 && section !== "counter" && (
+      {canOperate && pendingCount > 0 && section !== "counter" && section !== "floor" && (
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-sm text-warn"
@@ -550,6 +553,19 @@ export function ShishaManager({
               onResume={(s) => void run(() => resumeSession(s.id), `${s.deviceCode} resumed.`)}
               onRefill={(s) => void run(() => refillSession(s.id), refillText(s))}
               onEnd={(s, method) => run(() => endSession(s.id, method), `${s.deviceCode} session ended.`)}
+            />
+          )}
+
+          {section === "floor" && canOperate && posEnabled && (
+            <ShishaFloorPos
+              snap={snap}
+              timezone={timezone}
+              busy={busy}
+              notice={notice}
+              onDismissNotice={() => setNotice(null)}
+              onOrder={(input) => run(() => submitFloorOrder(input), "Sent to the counter.")}
+              onRefill={(s, clientRef) => run(() => submitFloorRefill(s.id, clientRef), "Refill sent to the counter.")}
+              onEnd={(s, method, clientRef) => run(() => submitFloorEnd(s.id, method, clientRef), "Sent to the counter.")}
             />
           )}
 
@@ -745,14 +761,6 @@ export function ShishaManager({
 
       {/* TV display settings: right-hand overlay panel */}
       {canManage && monitorEnabled && <ShishaDisplayDrawer open={displayOpen} onClose={() => setDisplayOpen(false)} />}
-
-      {/* Mobile POS add-on: placeholder until it is built. */}
-      {posEnabled && (
-        <ComingSoonDialog open={posOpen} title="Shisha mobile POS" onClose={() => setPosOpen(false)}>
-          <p>Take shisha orders and payments from a phone or tablet on the floor.</p>
-          <p className="text-ink-muted">This add-on is switched on for your business but isn&rsquo;t ready yet.</p>
-        </ComingSoonDialog>
-      )}
     </div>
   )
 }
@@ -871,11 +879,14 @@ function RequestsPanel({
                       {REQUEST_TYPE_LABEL[req.requestType]}
                     </p>
                     <p className="truncate text-sm text-ink-soft">
-                      {req.customerName ?? req.customerPhone ?? "Unknown customer"}
+                      {req.customerName ?? req.customerPhone ?? (req.source === "floor" ? "Walk-in" : "Unknown customer")}
                       {req.customerName && req.customerPhone ? ` · ${req.customerPhone}` : ""}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center justify-end gap-2">
+                    {req.source === "floor" && (
+                      <Badge className="bg-ink/[0.07] text-ink-soft">Floor{req.floorStaff ? ` · ${req.floorStaff}` : ""}</Badge>
+                    )}
                     {req.status === "paid" && <Badge className="bg-success/10 text-success">Paid · ready to start</Badge>}
                     {req.status === "awaiting_payment" && (
                       <Badge className="bg-ink/[0.07] text-ink-soft">Waiting for payment</Badge>
@@ -890,6 +901,12 @@ function RequestsPanel({
                 {details && <p className="text-sm text-ink">{details}</p>}
                 {req.issueLabel && <p className="text-sm text-ink">“{req.issueLabel}”</p>}
                 {amountText && <p className="text-sm tabular-nums text-ink-soft">{amountText}</p>}
+                {req.source === "floor" && req.floorPayment && (
+                  <p className="text-xs text-success">Paid at the table by {paymentMethodLabel(req.floorPayment)}.</p>
+                )}
+                {req.source === "floor" && !req.floorPayment && req.requestType !== "maintenance" && (
+                  <p className="text-xs text-ink-muted">Not paid yet: collect it when you accept.</p>
+                )}
 
                 {req.flavourIssue === "missing" && (
                   <p className="text-xs text-accent">That flavour is no longer on the menu.</p>
@@ -935,7 +952,7 @@ function RequestsPanel({
                         ? "Mark handled"
                         : req.status === "paid"
                           ? "Start session"
-                          : req.requestType === "order_session" && snap.onlinePayment
+                          : req.requestType === "order_session" && snap.onlinePayment && req.source !== "floor"
                             ? "Approve · send payment link"
                             : "Accept"}
                     </button>
@@ -968,14 +985,14 @@ function RequestsPanel({
           target
             ? target.status === "paid"
               ? "Start session"
-              : `${target.requestType === "order_session" && snap.onlinePayment ? "Approve" : "Accept"} · ${REQUEST_TYPE_LABEL[target.requestType]}`
+              : `${target.requestType === "order_session" && snap.onlinePayment && target.source !== "floor" ? "Approve" : "Accept"} · ${REQUEST_TYPE_LABEL[target.requestType]}`
             : "Accept"
         }
         onClose={() => !busy && setActing(null)}
       >
         {target && acting?.kind === "accept" && (
           <>
-            {target.requestType === "order_session" && target.status === "pending" && snap.onlinePayment && (
+            {target.requestType === "order_session" && target.status === "pending" && snap.onlinePayment && target.source !== "floor" && (
               <ApproveForPaymentForm
                 key={target.id}
                 req={target}
@@ -987,7 +1004,7 @@ function RequestsPanel({
                 }}
               />
             )}
-            {target.requestType === "order_session" && (target.status === "paid" || !snap.onlinePayment) && (
+            {target.requestType === "order_session" && (target.status === "paid" || !snap.onlinePayment || target.source === "floor") && (
               <AcceptSessionForm
                 key={target.id}
                 paid={target.status === "paid"}
@@ -1055,7 +1072,7 @@ function RequestSummary({ req, currency }: { req: ShishaRequest; currency: strin
   const amountText = requestAmountText(req, currency)
   return (
     <div className="space-y-1 rounded-md bg-tint p-3 text-sm text-ink">
-      <p className="font-medium">{req.customerName ?? req.customerPhone ?? "Unknown customer"}</p>
+      <p className="font-medium">{req.customerName ?? req.customerPhone ?? (req.source === "floor" ? "Walk-in" : "Unknown customer")}</p>
       {req.flavourName && (
         <p>
           {req.flavourName}
@@ -1134,7 +1151,7 @@ function AcceptSessionForm({
   const [deviceId, setDeviceId] = useState(devices[0]?.id ?? "")
   // Pre-pick the station the customer asked for (if it's still offered).
   const [locationId, setLocationId] = useState(stations.find((st) => st.name === req.stationName)?.id ?? "")
-  const [method, setMethod] = useState<string>(DEFAULT_PAYMENT_METHOD)
+  const [method, setMethod] = useState<string>(req.floorPayment ?? DEFAULT_PAYMENT_METHOD)
 
   if (devices.length === 0) {
     return (
@@ -1294,7 +1311,7 @@ function AcceptEndForm({
   onCancel: () => void
   onSubmit: (input: AcceptInput) => Promise<void>
 }) {
-  const [method, setMethod] = useState<string>(DEFAULT_PAYMENT_METHOD)
+  const [method, setMethod] = useState<string>(req.floorPayment ?? DEFAULT_PAYMENT_METHOD)
   const alreadyPaid = paymentMethodLabel(req.sessionPaymentMethod)
   return (
     <div className="space-y-4">
