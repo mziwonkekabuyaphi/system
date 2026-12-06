@@ -1,6 +1,6 @@
 "use client"
 
-import { BRAND_BG, BRAND_BORDER, BRAND_BTN_DISABLED, BRAND_FOCUS_BORDER, BRAND_FOCUS_RING, BRAND_FOCUS_VISIBLE_RING, BRAND_ON, BRAND_TEXT } from "@/components/admin/brand"
+import { BRAND_BG, BRAND_BTN_DISABLED, BRAND_FOCUS_BORDER, BRAND_FOCUS_RING, BRAND_FOCUS_VISIBLE_RING, BRAND_ON, BRAND_TOGGLE_BG, BRAND_TOGGLE_BORDER, BRAND_TOGGLE_TEXT } from "@/components/admin/brand"
 
 import { useState } from "react"
 
@@ -350,7 +350,7 @@ export function Toggle({
       <span
         className={`relative inline-block h-6 w-11 rounded-full border-2 transition-colors ${
           checked
-            ? `${BRAND_BORDER} ${BRAND_BG} [[data-admin-theme=dark]_&]:border-accent [[data-admin-theme=dark]_&]:bg-accent [[data-admin-theme=dark]_&]:shadow-[0_0_10px_rgba(227,6,19,0.45)]`
+            ? `${BRAND_TOGGLE_BORDER} ${BRAND_TOGGLE_BG} [[data-admin-theme=dark]_&]:border-accent [[data-admin-theme=dark]_&]:bg-accent [[data-admin-theme=dark]_&]:shadow-[0_0_10px_rgba(227,6,19,0.45)]`
             : "border-stone-400 bg-stone-300"
         }`}
       >
@@ -361,7 +361,7 @@ export function Toggle({
         />
       </span>
       {showState && (
-        <span className={`w-6 text-xs font-semibold ${checked ? `${BRAND_TEXT} [[data-admin-theme=dark]_&]:text-accent` : "text-stone-500"}`}>
+        <span className={`w-6 text-xs font-semibold ${checked ? `${BRAND_TOGGLE_TEXT} [[data-admin-theme=dark]_&]:text-accent` : "text-stone-500"}`}>
           {checked ? "On" : "Off"}
         </span>
       )}
