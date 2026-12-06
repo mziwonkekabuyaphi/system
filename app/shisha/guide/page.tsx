@@ -96,7 +96,7 @@ export default function ShishaGuide() {
               <p>For walk-ins. Pick a flavour, pick or scan a hookah (or let the counter assign one), choose a station if you use them, optionally add the customer’s phone number, choose how they’re paying — Card, Cash or EFT — and start. A receipt can print straight from the browser on an 80mm thermal printer.</p>
 
               <h3>Floor POS<Soon /></h3>
-              <p>Staff take orders at the table on a phone or tablet. Each order is sent to the counter as a request, ready for approval. It’s an add-on; <a href="mailto:hello@ndithini.com?subject=Shisha%20floor%20POS" style={{ color: "var(--ember)", fontWeight: 700 }}>ask us</a> when you’d like it.</p>
+              <p>Staff sign in on a phone or tablet and open <b>Shisha → Floor POS</b>. Tap a free table, pick a flavour, add the customer’s phone number if you like, record how they paid at the table (or leave it for the counter) and send. The order arrives at the counter as a request tagged with the staff member’s name, with the payment already filled in, ready to approve. On a running table, staff can ask for a refill or close the table the same way, and they see a message on the floor screen if the counter rejects something. It’s an add-on; <a href="mailto:hello@ndithini.com?subject=Shisha%20floor%20POS" style={{ color: "var(--ember)", fontWeight: 700 }}>ask us</a> to switch it on for your lounge.</p>
 
               <h3>Requests</h3>
               <p>Requests from floor staff and WhatsApp wait at the top. <b>Approve</b> to act on one or <b>Reject</b> to decline it with a reason the customer will see. If a flavour has run out or been removed since the customer asked, you’ll see a flag on the request before you accept.</p>
