@@ -2,7 +2,7 @@
 "use server"
 
 /**
- * Admin actions for the Shisha TV display settings (Settings > Shisha settings > TV display).
+ * Admin actions for the Shisha TV display settings (the right-hand drawer).
  * Same guard as ./actions.ts: shisha.manage for THEIR tenant (tenantId comes
  * from the membership, never the client) + the shisha module switched on.
  * Kept in its own file because `scoped()` in actions.ts is private, and a
@@ -14,7 +14,7 @@ import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import { MODULE_KEYS, isTenantModuleEnabled, tenantHasModule } from "@/lib/services/plans"
 import {
-  DISPLAY_LABEL_MAX,
+  displayLabelMax,
   DISPLAY_TICKER_MAX,
   DISPLAY_TITLE_MAX,
   SHISHA_DISPLAY_LABELS,
@@ -91,6 +91,8 @@ const BOOLEAN_KEYS = [
   "showClock",
   "showTicker",
   "showMenu",
+  "showFlavoursScreen",
+  "showFlavourPrices",
   "timeUpAlertEnabled",
 ] as const
 
@@ -109,7 +111,7 @@ export async function updateShishaDisplaySettings(input: ShishaDisplaySettings):
   if (input.layout !== "board" && input.layout !== "lounge" && input.layout !== "rotate") {
     return { ok: false, error: "Pick a layout." }
   }
-  for (const seconds of [input.rotateBoardSeconds, input.rotateLoungeSeconds]) {
+  for (const seconds of [input.rotateBoardSeconds, input.rotateLoungeSeconds, input.flavoursSeconds]) {
     if (!Number.isInteger(seconds) || seconds < 5 || seconds > 300) {
       return { ok: false, error: "Rotation timing must be a whole number between 5 and 300 seconds." }
     }
@@ -126,7 +128,7 @@ export async function updateShishaDisplaySettings(input: ShishaDisplaySettings):
   const lengthError =
     tooLong(value.title, DISPLAY_TITLE_MAX, "The heading") ??
     tooLong(value.tickerText, DISPLAY_TICKER_MAX, "The ticker message") ??
-    SHISHA_DISPLAY_LABELS.map((l) => tooLong(value.labels[l.key], DISPLAY_LABEL_MAX, `"${l.title}"`)).find(Boolean) ??
+    SHISHA_DISPLAY_LABELS.map((l) => tooLong(value.labels[l.key], displayLabelMax(l), `"${l.title}"`)).find(Boolean) ??
     null
   if (lengthError) return { ok: false, error: lengthError }
 

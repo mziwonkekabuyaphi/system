@@ -23,6 +23,8 @@ export const SHISHA_DISPLAY_LABELS = [
   { key: "timeUp", column: "label_time_up", title: "Time-up alert heading", fallback: "Time's up", hint: "Heading on the full-screen alert." },
   { key: "soonest", column: "label_soonest", title: "Lounge layout: featured heading", fallback: "Finishing soonest", hint: "Heading above the big hookah in the Lounge layout." },
   { key: "empty", column: "label_empty", title: "No hookahs message", fallback: "No hookahs set up yet.", hint: "Shown when you haven't added any hookahs." },
+  { key: "flavoursTitle", column: "label_flavours_title", title: "Flavours screen: heading", fallback: "Available flavours", hint: "Big heading on the Available Flavours screen.", max: 40 },
+  { key: "flavoursSubtitle", column: "label_flavours_subtitle", title: "Flavours screen: sub-heading", fallback: "Ask our staff to order yours", hint: "Line under the heading on the Available Flavours screen.", max: 60 },
 ] as const
 
 export type ShishaDisplayLabelKey = (typeof SHISHA_DISPLAY_LABELS)[number]["key"]
@@ -37,6 +39,11 @@ export const DISPLAY_TICKER_DEFAULT = "Ask our staff to start your session"
 export const DISPLAY_TITLE_MAX = 60
 export const DISPLAY_TICKER_MAX = 140
 export const DISPLAY_LABEL_MAX = 24
+/** Max length of one label (a few have more room than the default). */
+export const displayLabelMax = (l: object): number =>
+  "max" in l && typeof l.max === "number" ? l.max : DISPLAY_LABEL_MAX
+
+export const FLAVOURS_SECONDS_DEFAULT = 15
 
 export interface ShishaDisplaySettings {
   /** Owner's on/off switch for the TV address. */
@@ -63,6 +70,12 @@ export interface ShishaDisplaySettings {
   showMenu: boolean
   /** null = DISPLAY_TICKER_DEFAULT. */
   tickerText: string | null
+  /** Owner's on/off switch for the full "Available flavours" screen (joins the rotation). */
+  showFlavoursScreen: boolean
+  /** Seconds the Flavours screen stays up. 5-300. */
+  flavoursSeconds: number
+  /** Prices next to each flavour on the Flavours screen. */
+  showFlavourPrices: boolean
   timeUpAlertEnabled: boolean
   /** 3-60 */
   timeUpAlertSeconds: number
@@ -87,6 +100,9 @@ export const DEFAULT_SHISHA_DISPLAY_SETTINGS: ShishaDisplaySettings = {
   showTicker: true,
   showMenu: true,
   tickerText: null,
+  showFlavoursScreen: false,
+  flavoursSeconds: FLAVOURS_SECONDS_DEFAULT,
+  showFlavourPrices: true,
   timeUpAlertEnabled: false,
   timeUpAlertSeconds: 8,
   labels: Object.fromEntries(SHISHA_DISPLAY_LABELS.map((l) => [l.key, null])) as Record<ShishaDisplayLabelKey, null>,
@@ -111,6 +127,9 @@ export const SHISHA_DISPLAY_SELECT = [
   "show_ticker",
   "show_menu",
   "ticker_text",
+  "show_flavours_screen",
+  "flavours_seconds",
+  "show_flavour_prices",
   "time_up_alert_enabled",
   "time_up_alert_seconds",
   ...SHISHA_DISPLAY_LABELS.map((l) => l.column),
@@ -151,6 +170,9 @@ export function rowToShishaDisplaySettings(row: Record<string, unknown> | null |
     showTicker: flag(row.show_ticker, d.showTicker),
     showMenu: flag(row.show_menu, d.showMenu),
     tickerText: text(row.ticker_text),
+    showFlavoursScreen: flag(row.show_flavours_screen, d.showFlavoursScreen),
+    flavoursSeconds: rotateSeconds(row.flavours_seconds, d.flavoursSeconds),
+    showFlavourPrices: flag(row.show_flavour_prices, d.showFlavourPrices),
     timeUpAlertEnabled: flag(row.time_up_alert_enabled, d.timeUpAlertEnabled),
     timeUpAlertSeconds: Number.isInteger(seconds) && seconds >= 3 && seconds <= 60 ? seconds : d.timeUpAlertSeconds,
     labels,
@@ -177,6 +199,9 @@ export function shishaDisplaySettingsToRow(s: ShishaDisplaySettings): Record<str
     show_ticker: s.showTicker,
     show_menu: s.showMenu,
     ticker_text: s.tickerText,
+    show_flavours_screen: s.showFlavoursScreen,
+    flavours_seconds: s.flavoursSeconds,
+    show_flavour_prices: s.showFlavourPrices,
     time_up_alert_enabled: s.timeUpAlertEnabled,
     time_up_alert_seconds: s.timeUpAlertSeconds,
   }
