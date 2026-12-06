@@ -12,6 +12,7 @@ import type { PublishedSite } from "@/lib/site/load-site"
 import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
+import { CalendarLinks, CountdownSection, LineupSection, PastEventsSection, VenueSection } from "./events-extras"
 import { LiveStatus } from "./LiveStatus"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 import { CustomSection, EVENTS_PALETTE, Faqs, Highlights, MapEmbed, OfferBar, SiteAnnouncement, SocialLinks, Team, Testimonials, type Palette, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
@@ -110,11 +111,21 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
                             ))}
                           </p>
                         )}
+                        <CalendarLinks site={site} event={e} />
                       </div>
                       {link && onSale.length > 0 ? (
                         <a href={link} className={btn} style={{ background: accent, color: on }}>{label.tickets}</a>
                       ) : (
-                        e.tickets.length > 0 && onSale.length === 0 && <span className="text-sm font-semibold text-[#C9C2E6]">Sold out</span>
+                        e.tickets.length > 0 && onSale.length === 0 && (
+                          <span className="flex flex-col items-end gap-2">
+                            <span className="text-sm font-semibold text-[#C9C2E6]">Sold out</span>
+                            {c.show.waitlist && wa(`Hi, please add me to the waitlist for ${e.name}.`) && (
+                              <a href={wa(`Hi, please add me to the waitlist for ${e.name}.`)!} className={btn} style={{ background: accent, color: on }}>
+                                {label.waitlist}<span className="sr-only"> for {e.name}</span>
+                              </a>
+                            )}
+                          </span>
+                        )
                       )}
                     </article>
                   )
@@ -238,6 +249,26 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     download: (
       <>
         <DownloadCard c={c} p={pal} accent={accent} />
+      </>
+    ),
+    countdown: (
+      <>
+        <CountdownSection site={site} accent={accent} />
+      </>
+    ),
+    lineup: (
+      <>
+        <LineupSection site={site} accent={accent} display={display.className} heading={title("lineup")} />
+      </>
+    ),
+    past: (
+      <>
+        <PastEventsSection site={site} display={display.className} heading={title("past")} />
+      </>
+    ),
+    venue: (
+      <>
+        <VenueSection site={site} accent={accent} display={display.className} heading={title("venue")} />
       </>
     ),
     visit: (
