@@ -7,7 +7,7 @@ import { AdminDialog } from "./AdminDialog"
 
 /**
  * Placeholder for an add-on that is switched on for the shop but not built yet
- * (Barcode / label printing, Shisha mobile POS). It tells the owner so, instead of a dead button.
+ * (Barcode / label printing). It tells the owner so, instead of a dead button.
  * Replace the button that opens it with the real screen when the feature ships.
  */
 export function ComingSoonDialog({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children?: ReactNode }) {

@@ -46,6 +46,7 @@ type Tab =
   | "today"
   | "queue"
   | "shishaCounter"
+  | "shishaFloor"
   | "shishaSessions"
   | "shishaFlavours"
   | "shishaHookahs"
@@ -70,6 +71,7 @@ type Tab =
 /** Sidebar entry -> the Shisha page it opens. */
 const SHISHA_TAB_SECTION: Partial<Record<Tab, ShishaSection>> = {
   shishaCounter: "counter",
+  shishaFloor: "floor",
   shishaSessions: "sessions",
   shishaFlavours: "flavours",
   shishaHookahs: "devices",
@@ -77,6 +79,7 @@ const SHISHA_TAB_SECTION: Partial<Record<Tab, ShishaSection>> = {
 }
 const SECTION_SHISHA_TAB: Record<ShishaSection, Tab> = {
   counter: "shishaCounter",
+  floor: "shishaFloor",
   sessions: "shishaSessions",
   flavours: "shishaFlavours",
   devices: "shishaHookahs",
@@ -219,6 +222,17 @@ function ShishaCounterIcon(props: SVGProps<SVGSVGElement>) {
       <rect x="4" y="3.5" width="16" height="6" rx="1.5" />
       <path d="M6 9.5V20h12V9.5" />
       <path d="M9.5 14h5" />
+    </svg>
+  )
+}
+
+function ShishaFloorIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <rect x="5" y="2.5" width="14" height="19" rx="2.5" />
+      <path d="M9 7h6" />
+      <path d="M9 11h6" />
+      <path d="M11 18h2" />
     </svg>
   )
 }
@@ -366,6 +380,7 @@ const TABS: Array<{ id: Tab; label: string; icon: (props: SVGProps<SVGSVGElement
   { id: "today", label: "Appointments", icon: CalendarIcon },
   { id: "queue", label: "Live Queue", icon: TicketIcon },
   { id: "shishaCounter", label: "Counter", icon: ShishaCounterIcon },
+  { id: "shishaFloor", label: "Floor POS", icon: ShishaFloorIcon },
   { id: "shishaSessions", label: "Sessions", icon: ShishaSessionsIcon },
   { id: "shishaFlavours", label: "Flavours", icon: ShishaFlavoursIcon },
   { id: "shishaHookahs", label: "Hookahs", icon: HookahIcon },
@@ -392,7 +407,7 @@ const TABS: Array<{ id: Tab; label: string; icon: (props: SVGProps<SVGSVGElement
 const NAV_GROUPS: Array<{ label: string; ids: Tab[] }> = [
   { label: "Control Centre", ids: ["today", "queue", "inbox"] },
   // Shown only while Shisha is switched on. Each entry is one page of the Shisha area.
-  { label: "Shisha", ids: ["shishaCounter", "shishaSessions", "shishaFlavours", "shishaHookahs", "shishaStations"] },
+  { label: "Shisha", ids: ["shishaCounter", "shishaFloor", "shishaSessions", "shishaFlavours", "shishaHookahs", "shishaStations"] },
   // Customer accounts (the "Passport" wallet) and Events share one group: Events needs the wallet (module_requires),
   // so wherever Events is on, the customer-account pages are there too. Each entry shows only if its own module is on
   // and the caller holds the matching permission. The VVIP pages have their own switch (needs Events).
@@ -546,6 +561,10 @@ export function AdminView({
       // The counter (which also holds the customer request queue) is for staff who run sessions.
       case "shishaCounter":
         return shishaEnabled && staffPermissions.shishaView && staffPermissions.shishaOperate
+      // Mobile POS for floor staff: Shisha + its mobile POS add-on + the same permissions as the counter.
+      // The actions re-check the add-on server-side.
+      case "shishaFloor":
+        return shishaPosEnabled && staffPermissions.shishaView && staffPermissions.shishaOperate
       // Events: module on + the permission for that page. Every action re-checks both server-side.
       case "eventsList":
         return eventsEnabled && eventsPermissions.eventsView
