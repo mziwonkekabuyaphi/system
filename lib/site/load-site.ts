@@ -92,6 +92,9 @@ export interface PublishedSite {
   content: SiteContent
   /** shisha: live from shisha_products (available, not archived). */
   menu: { id: string; name: string; price: number }[]
+  /** shisha: flavours switched to "unavailable" (not archived). Kept apart from `menu` so nothing that reads the menu changes: only the
+   *  "Show sold-out flavours" switch and a special linked to a flavour use it. */
+  menuSoldOut: { id: string; name: string; price: number }[]
   /** shisha: live from shisha_locations (active, not archived). */
   areas: { id: string; name: string }[]
   /** events: upcoming, on sale, soonest first. */
@@ -129,11 +132,13 @@ type Row = Record<string, unknown>
 
 async function loadShisha(db: Db, tenantId: string) {
   const [products, locations] = await Promise.all([
-    db.from("shisha_products").select("id, name, price").eq("tenant_id", tenantId).eq("is_available", true).is("archived_at", null).order("name", { ascending: true }),
+    db.from("shisha_products").select("id, name, price, is_available").eq("tenant_id", tenantId).is("archived_at", null).order("name", { ascending: true }),
     db.from("shisha_locations").select("id, name").eq("tenant_id", tenantId).eq("is_active", true).is("archived_at", null).order("name", { ascending: true }),
   ])
+  const all = (products.data ?? []).map((p) => ({ id: p.id as string, name: p.name as string, price: Number(p.price) || 0, available: p.is_available === true }))
   return {
-    menu: (products.data ?? []).map((p) => ({ id: p.id as string, name: p.name as string, price: Number(p.price) || 0 })),
+    menu: all.filter((p) => p.available).map(({ id, name, price }) => ({ id, name, price })),
+    menuSoldOut: all.filter((p) => !p.available).map(({ id, name, price }) => ({ id, name, price })),
     areas: (locations.data ?? []).map((l) => ({ id: l.id as string, name: l.name as string })),
   }
 }
@@ -316,6 +321,30 @@ export async function loadBookingFacts(db: Db, tenantId: string): Promise<Bookin
   }
 }
 
+/** What the owner's editor needs to build the Shisha extras: every flavour (so a special can be linked to one) and how many hookahs there are. */
+export interface ShishaEditorFacts {
+  flavours: { id: string; name: string; price: number; available: boolean }[]
+  /** Hookahs that can serve customers (not archived, not in maintenance). 0 = the live "busy" badge has nothing to go on. */
+  hookahs: number
+}
+
+/** null when the shop doesn't have the Shisha module. Never throws. */
+export async function loadShishaEditorFacts(db: Db, tenantId: string): Promise<ShishaEditorFacts | null> {
+  try {
+    if (!(await isModuleEnabled(tenantId, "shisha"))) return null
+    const [products, devices] = await Promise.all([
+      db.from("shisha_products").select("id, name, price, is_available").eq("tenant_id", tenantId).is("archived_at", null).order("name", { ascending: true }),
+      db.from("shisha_devices").select("id, status, archived_at").eq("tenant_id", tenantId),
+    ])
+    return {
+      flavours: ((products.data ?? []) as Row[]).map((p) => ({ id: String(p.id), name: String(p.name), price: Number(p.price) || 0, available: p.is_available === true })),
+      hookahs: ((devices.data ?? []) as Row[]).filter((d) => d.archived_at === null && d.status !== "maintenance").length,
+    }
+  } catch {
+    return null
+  }
+}
+
 /** What the owner's editor needs to build the Booking & Queue extras: the facts above plus every active service and the currency. */
 export interface BookingEditorFacts extends BookingFacts {
   services: SiteService[]
@@ -376,7 +405,7 @@ async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawC
   // Same rule as the kiosk: the switch must be on AND the plan must still include the module (a tenant that
   // downgrades gets the label back). isModuleEnabled fails closed, which here means the label stays.
   const removePoweredBy = brandingRes.data?.remove_powered_by === true && (await isModuleEnabled(tenantId, "remove_powered_by"))
-  const shisha = template === "shisha" ? await loadShisha(db, tenantId) : { menu: [], areas: [] }
+  const shisha = template === "shisha" ? await loadShisha(db, tenantId) : { menu: [], menuSoldOut: [], areas: [] }
   const ev =
     template === "events"
       ? await loadEvents(db, tenantId, await isModuleEnabled(tenantId, "vvip"))

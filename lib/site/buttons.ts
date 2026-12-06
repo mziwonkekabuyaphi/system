@@ -12,7 +12,7 @@ import type { SiteTemplate } from "./types"
 
 export const BUTTON_KEYS = [
   "main", "nav", "contact", "item", "tickets", "reserve", "book", "queue", "serviceBook", "serviceQueue",
-  "mix", "send", "reserveSend", "staffBook", "bundleBook", "bundleQueue",
+  "mix", "send", "reserveSend", "staffBook", "bundleBook", "bundleQueue", "specialAsk", "groupSend",
 ] as const
 export type ButtonKey = (typeof BUTTON_KEYS)[number]
 export type ButtonLabels = Partial<Record<ButtonKey, string>>
@@ -35,6 +35,8 @@ export const BUTTON_FIELDS: Record<SiteTemplate, ButtonField[]> = {
     { key: "nav", label: "Menu bar button", where: "The small button in the top menu", fallback: "Order now" },
     { key: "reserve", label: "Reserve button", where: "Top of the page. Needs “Reserve a table” switched on", fallback: "Reserve a table" },
     { key: "reserveSend", label: "Reserve form button", where: "The button under the Reserve a table form. Opens WhatsApp", fallback: "Reserve on WhatsApp" },
+    { key: "specialAsk", label: "Ask for a special", where: "On a special (tonight's special, flavour of the week). Opens WhatsApp", fallback: "Ask for this" },
+    { key: "groupSend", label: "Send group booking", where: "Under the birthday / group booking form. Opens WhatsApp with the details", fallback: "Send on WhatsApp" },
     { key: "mix", label: "Signature mix button", where: "On each signature mix. The mix name is added after it for screen readers", fallback: "Order this mix" },
     { key: "send", label: "Build your hookah button", where: "The bar that appears when a customer taps flavours. Needs “Build your hookah” switched on", fallback: "Send on WhatsApp" },
   ],

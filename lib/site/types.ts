@@ -81,6 +81,35 @@ export interface SiteTeamMember {
   staffId: string
 }
 
+/** Shisha: tonight's special / flavour of the week / new flavour. Can link to a real flavour (live price, "Sold out") and run on set days or dates. */
+export type SpecialKind = "tonight" | "week" | "new"
+export const SPECIAL_KINDS: { id: SpecialKind; label: string }[] = [
+  { id: "tonight", label: "Tonight’s special" },
+  { id: "week", label: "Flavour of the week" },
+  { id: "new", label: "New on the menu" },
+]
+export const isSpecialKind = (v: unknown): v is SpecialKind => v === "tonight" || v === "week" || v === "new"
+export const MAX_SPECIALS = 3
+export interface SiteSpecial {
+  /** Which place it holds (1 to MAX_SPECIALS). Stays the same when another is removed. */
+  slot: number
+  kind: SpecialKind
+  title: string
+  text: string
+  /** A real flavour (shisha_products id) this special is about, or "". Gives the live price and a "Sold out" tag. */
+  productId: string
+  schedule: SiteSchedule
+}
+/** Shisha: "Double Apple + Iced Mint Tea". Plain text the owner writes. */
+export interface SitePairing { mix: string; drink: string; note: string }
+export const MAX_PAIRINGS = 6
+/** Shisha: a picture of the shop's own stamp-card offer. The shop hands out the stamps; the system does not count them. */
+export interface SiteStampCard { goal: number; reward: string; text: string; buttonLabel: string }
+export const STAMP_GOAL = { min: 3, max: 12, fallback: 8 } as const
+/** Shisha: a birthday / group enquiry form that opens WhatsApp with the details filled in. */
+export interface SiteGroupBooking { title: string; intro: string; minGuests: number }
+export const GROUP_MIN_GUESTS = { min: 3, max: 40, fallback: 6 } as const
+
 /** Booking & Queue: a result picture pair. */
 export interface SiteBeforeAfter { before: string; after: string; caption: string }
 export const MAX_BEFORE_AFTER = 6
@@ -165,6 +194,7 @@ export const SHOW_KEYS = [
   "ticketsLeft", "announcement",
   "trust", "video", "googleReviews", "whatsappBubble", "perk", "download", "popup",
   "staffPicker", "beforeAfter", "bookingPolicy", "serviceEstimates", "bundles",
+  "specials", "soldOutBadge", "pairings", "stampCard", "busyStatus", "groupBooking",
 ] as const
 export type ShowKey = (typeof SHOW_KEYS)[number]
 
@@ -189,6 +219,10 @@ export interface SiteContent {
   team: SiteTeamMember[]
   beforeAfter: SiteBeforeAfter[]
   bundles: SiteBundle[]
+  specials: SiteSpecial[]
+  pairings: SitePairing[]
+  stampCard: SiteStampCard
+  groupBooking: SiteGroupBooking
   /** Booking & Queue: the owner's own words under the booking policy (for example a no-show rule). */
   policyNote: string
   testimonials: SiteTestimonial[]
@@ -246,6 +280,10 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
     team: [],
     beforeAfter: [],
     bundles: [],
+    specials: [],
+    pairings: [],
+    stampCard: { goal: STAMP_GOAL.fallback, reward: "", text: "", buttonLabel: "" },
+    groupBooking: { title: "", intro: "", minGuests: GROUP_MIN_GUESTS.fallback },
     policyNote: "",
     testimonials: [],
     faqs: [],
@@ -271,6 +309,7 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
       ticketsLeft: false, announcement: false,
       trust: false, video: false, googleReviews: false, whatsappBubble: false, perk: false, download: false, popup: false,
       staffPicker: false, beforeAfter: false, bookingPolicy: false, serviceEstimates: false, bundles: false,
+      specials: false, soldOutBadge: false, pairings: false, stampCard: false, busyStatus: false, groupBooking: false,
     },
   }
 }
@@ -330,6 +369,39 @@ export function cleanGoogleUrl(v: unknown): string {
   } catch {
     return ""
   }
+}
+
+/** Specials: up to MAX_SPECIALS, each in its own slot. Half-written ones are kept (the owner may be mid-edit). */
+function cleanSpecials(v: unknown): SiteSpecial[] {
+  const out: SiteSpecial[] = []
+  if (!Array.isArray(v)) return out
+  for (const item of v.slice(0, MAX_SPECIALS * 2)) {
+    if (out.length >= MAX_SPECIALS) break
+    const it = (item && typeof item === "object" ? item : {}) as Record<string, unknown>
+    const want = Number(it.slot)
+    const free = Array.from({ length: MAX_SPECIALS }, (_, i) => i + 1)
+    const slot = Number.isInteger(want) && want >= 1 && want <= MAX_SPECIALS && !out.some((s) => s.slot === want) ? want : free.find((n) => !out.some((s) => s.slot === n))
+    if (!slot) break
+    out.push({ slot, kind: isSpecialKind(it.kind) ? it.kind : "tonight", title: text(it.title, 60), text: text(it.text, 160), productId: cleanId(it.productId), schedule: cleanSchedule(it.schedule) })
+  }
+  return out.sort((a, b) => a.slot - b.slot)
+}
+
+function cleanStampCard(v: unknown): SiteStampCard {
+  const r = (v && typeof v === "object" ? v : {}) as Record<string, unknown>
+  const goal = Math.round(Number(r.goal))
+  return {
+    goal: goal >= STAMP_GOAL.min && goal <= STAMP_GOAL.max ? goal : STAMP_GOAL.fallback,
+    reward: text(r.reward, 40),
+    text: text(r.text, 160),
+    buttonLabel: cleanButtons({ main: r.buttonLabel }).main ?? "",
+  }
+}
+
+function cleanGroupBooking(v: unknown): SiteGroupBooking {
+  const r = (v && typeof v === "object" ? v : {}) as Record<string, unknown>
+  const min = Math.round(Number(r.minGuests))
+  return { title: text(r.title, 60), intro: text(r.intro, 200), minGuests: min >= GROUP_MIN_GUESTS.min && min <= GROUP_MIN_GUESTS.max ? min : GROUP_MIN_GUESTS.fallback }
 }
 
 /** Bundles: 2 to 4 services each, up to MAX_BUNDLES, each in its own slot. Half-written ones are kept (the owner may be mid-edit). */
@@ -504,6 +576,13 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
       return before || after ? { before, after, caption: text(b.caption, 80) } : null
     }),
     bundles: cleanBundles(r.bundles),
+    specials: cleanSpecials(r.specials),
+    pairings: rows(r.pairings, MAX_PAIRINGS, base.pairings, (x) => {
+      const mix = text(x.mix, 60), drink = text(x.drink, 60)
+      return mix || drink ? { mix, drink, note: text(x.note, 100) } : null
+    }),
+    stampCard: cleanStampCard(r.stampCard),
+    groupBooking: cleanGroupBooking(r.groupBooking),
     policyNote: text(r.policyNote, 300),
     trust,
     googleReviews: {

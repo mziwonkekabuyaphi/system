@@ -16,6 +16,7 @@ export const BLOCK_IDS = [
   "team", "gallery", "reserve", "reviews", "faq", "custom1", "custom2", "custom3", "visit", "cta",
   "trust", "video", "rate", "perk", "download",
   "results", "policy", "bundles",
+  "specials", "pairings", "stamps", "group",
 ] as const
 export type BlockId = (typeof BLOCK_IDS)[number]
 export const isBlockId = (v: unknown): v is BlockId => typeof v === "string" && (BLOCK_IDS as readonly string[]).includes(v)
@@ -57,6 +58,11 @@ const TRUST: BlockDef = { id: "trust", label: "Trust badges", title: "", showKey
 const VIDEO: BlockDef = { id: "video", label: "Video", title: "See it for yourself", showKeys: ["video"] }
 const RATE: BlockDef = { id: "rate", label: "Google reviews", title: "Our Google reviews", showKeys: ["googleReviews"] }
 const PERK: BlockDef = { id: "perk", label: "Gift voucher / loyalty card", title: "", showKeys: ["perk"], note: "Write its title in “Gift voucher or loyalty card” above." }
+/** Shisha only. */
+const SPECIALS: BlockDef = { id: "specials", label: "Specials", title: "Specials", showKeys: ["specials"] }
+const PAIRINGS: BlockDef = { id: "pairings", label: "Pairings", title: "Perfect pairings", showKeys: ["pairings"] }
+const GROUP: BlockDef = { id: "group", label: "Birthday / group booking", title: "Birthdays & groups", showKeys: ["groupBooking"] }
+const STAMPS: BlockDef = { id: "stamps", label: "Loyalty stamp card", title: "Loyalty card", showKeys: ["stampCard"] }
 /** Booking & Queue only. */
 const RESULTS: BlockDef = { id: "results", label: "Before and after", title: "Before & after", showKeys: ["beforeAfter"] }
 const POLICY: BlockDef = { id: "policy", label: "Booking policy", title: "Booking policy", showKeys: ["bookingPolicy"] }
@@ -91,14 +97,18 @@ export const BLOCKS: Record<SiteTemplate, BlockDef[]> = {
   shisha: [
     TRUST,
     VIDEO,
+    SPECIALS,
     { ...WHY, title: "The lounge, done right" },
     { id: "mixes", label: "Signature mixes", title: "Signature mixes", showKeys: ["mixes"] },
+    PAIRINGS,
     { id: "first", label: "First-timer guide", title: "Your first visit", showKeys: ["firstTimer"] },
     { id: "menu", label: "Menu", title: "The menu", showKeys: ["menu"] },
     { id: "areas", label: "Where to sit", title: "Where to sit", showKeys: ["areas"] },
     { ...TEAM, title: "Meet the hookah crew" },
     { ...GALLERY, title: "The vibe" },
     { id: "reserve", label: "Reserve a table", title: "Reserve a table", showKeys: ["reserve"] },
+    GROUP,
+    STAMPS,
     { ...REVIEWS, title: "What our regulars say" },
     RATE,
     { ...FAQ, title: "Questions, answered" },
