@@ -22,7 +22,9 @@
 import { NextResponse, type NextRequest } from "next/server"
 
 import { safeTimezone } from "@/app/admin/tz"
+import { SHISHA_LIVE_STATUSES } from "@/app/admin/shisha/shisha-types"
 import { getPublicQueueSnapshot, type PublicQueueSnapshot } from "@/lib/services/queue"
+import { busyLevel, countFreeDevices, type SiteBusy } from "@/lib/site/busy"
 import { openStatus, type HourRow, type OpenStatus } from "@/lib/site/open-now"
 import { TEMPLATES, isTemplate, sanitizeContent } from "@/lib/site/types"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
@@ -34,9 +36,11 @@ export const dynamic = "force-dynamic"
 export interface SiteStatusResponse {
   open: OpenStatus | null
   queue: PublicQueueSnapshot | null
+  /** Shisha only: "quiet / getting busy / busy", from how many hookahs are free. A level, never a count. */
+  busy: SiteBusy | null
 }
 
-const NOTHING: SiteStatusResponse = { open: null, queue: null }
+const NOTHING: SiteStatusResponse = { open: null, queue: null, busy: null }
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/i
 const LIMIT = 90
 const WINDOW_MS = 60_000
@@ -94,7 +98,8 @@ export async function GET(request: NextRequest) {
     const content = sanitizeContent(site.published, tenant.name as string, template)
     const wantOpen = content.show.openNow
     const wantQueue = (content.show.queueStatus || content.show.serviceEstimates) && queueOn
-    if (!wantOpen && !wantQueue) return json(NOTHING)
+    const wantBusy = template === "shisha" && content.show.busyStatus
+    if (!wantOpen && !wantQueue && !wantBusy) return json(NOTHING)
 
     let open: OpenStatus | null = null
     if (wantOpen) {
@@ -109,7 +114,26 @@ export async function GET(request: NextRequest) {
     }
 
     const queue = wantQueue ? await getPublicQueueSnapshot(tenantId) : null
-    return json({ open, queue })
+
+    // How busy the lounge is: the counter's own rule (a hookah is free when it isn't in maintenance and has no live session).
+    // A failed read, or a shop with no hookahs set up, draws nothing rather than guessing.
+    let busy: SiteBusy | null = null
+    if (wantBusy) {
+      const [devices, live] = await Promise.all([
+        db.from("shisha_devices").select("id, status, archived_at").eq("tenant_id", tenantId),
+        db.from("shisha_sessions").select("device_id").eq("tenant_id", tenantId).in("status", SHISHA_LIVE_STATUSES),
+      ])
+      if (!devices.error && !live.error) {
+        const liveIds = new Set(((live.data ?? []) as { device_id: string | null }[]).map((r) => r.device_id).filter((id): id is string => Boolean(id)))
+        const { free, total } = countFreeDevices(
+          ((devices.data ?? []) as { id: string; status: string | null; archived_at: string | null }[]).map((d) => ({ id: d.id, status: d.status, archived: d.archived_at !== null })),
+          liveIds,
+        )
+        const level = busyLevel(free, total)
+        busy = level ? { level } : null
+      }
+    }
+    return json({ open, queue, busy })
   } catch {
     return json(NOTHING, 503, "no-store")
   }
