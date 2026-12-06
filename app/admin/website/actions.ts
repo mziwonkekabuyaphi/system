@@ -15,7 +15,7 @@ import { revalidatePath } from "next/cache"
 
 import { AiUnavailableError } from "@/lib/ai/gateway"
 import { COPY_LANGUAGES, COPY_TONES, writeWebsiteCopy, type CopyLanguage, type CopyTone, type WebsiteCopy } from "@/lib/site/copy"
-import { loadSiteFacts, loadBookingEditorFacts, type BookingEditorFacts } from "@/lib/site/load-site"
+import { loadSiteFacts, loadBookingEditorFacts, loadShishaEditorFacts, type BookingEditorFacts, type ShishaEditorFacts } from "@/lib/site/load-site"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
@@ -55,6 +55,8 @@ export interface WebsiteState {
   hasUnpublishedChanges: boolean
   /** Booking & Queue extras: the shop's real services, staff and payment rules, or null without those modules. */
   booking: BookingEditorFacts | null
+  /** Shisha extras: the shop's real flavours and hookah count, or null without the Shisha module. */
+  shisha: ShishaEditorFacts | null
 }
 
 async function availableTemplates(tenantId: string): Promise<SiteTemplate[]> {
@@ -86,6 +88,7 @@ async function readState(s: Extract<Scope, { ok: true }>): Promise<WebsiteState>
     publishedAt: (data?.published_at as string | null) ?? null,
     hasUnpublishedChanges: !published || liveTemplate !== template || JSON.stringify(published) !== JSON.stringify(draft),
     booking: await loadBookingEditorFacts(s.db, s.tenantId),
+    shisha: await loadShishaEditorFacts(s.db, s.tenantId),
   }
 }
 
