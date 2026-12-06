@@ -10,6 +10,10 @@
 // list, where one person approves it. It owns no data and calls no server action itself:
 // ShishaManager passes the snapshot and the handlers (submitFloorOrder / submitFloorRefill /
 // submitFloorEnd in ./actions.ts). Needs shisha.operate and the "Shisha mobile POS" add-on.
+//
+// Two layouts from one set of parts: on a phone the order flow is a full-screen sheet and a table opens
+// as a bottom sheet; on a tablet in landscape (lg and up) the list sits on the left and the order /
+// table panel stays on the right, so nothing ever covers the floor.
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -349,7 +353,12 @@ export function ShishaFloorPos({
         ? `Refill sent · ${minutesAgo(refillSent.createdAt, now)}`
         : `${STATUS_LABEL[status]} · ${s.flavourName}${s.refillCount > 0 ? ` · ${s.refillCount} refill${s.refillCount === 1 ? "" : "s"}` : ""}`
     return (
-      <li key={s.id} className={`flex min-h-[76px] items-center gap-2 rounded-2xl p-3 ${ROW_LOOK[status]}`}>
+      <li
+        key={s.id}
+        className={`flex min-h-[76px] items-center gap-2 rounded-2xl p-3 ${ROW_LOOK[status]} ${
+          selected?.s.id === s.id ? "outline outline-2 outline-offset-2 outline-ink" : ""
+        }`}
+      >
         <button
           type="button"
           onClick={() => openSession(s.id)}
@@ -394,7 +403,7 @@ export function ShishaFloorPos({
   const empty = rows.length === 0 && waitingOrders.length === 0 && freeStations.length === 0
 
   return (
-    <div className="mx-auto w-full max-w-2xl pb-32">
+    <div className="mx-auto w-full max-w-2xl pb-32 lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6 lg:pb-8 xl:grid-cols-[minmax(0,1fr)_420px]">
       {/* Result of the last send: shown here because the sheets cover the page-level notice. */}
       {notice && (
         <div
@@ -414,6 +423,8 @@ export function ShishaFloorPos({
         </div>
       )}
 
+      {/* ================= Left: the floor ================= */}
+      <div className="min-w-0">
       {/* Header */}
       <div className="flex items-end justify-between gap-3">
         <div>
@@ -422,9 +433,17 @@ export function ShishaFloorPos({
             {needsYou.length > 0 ? `${needsYou.length} need${needsYou.length === 1 ? "s" : ""} you now` : "Nothing needs you right now"}
           </p>
         </div>
-        <div className="flex gap-2 text-xs text-ink-soft" aria-label="Summary">
+        <div className="flex items-center gap-2 text-xs text-ink-soft" aria-label="Summary">
           <span className="rounded-full border border-line bg-card px-3 py-1.5">{rows.length} running</span>
           <span className="rounded-full border border-line bg-card px-3 py-1.5">{waiting.length} waiting</span>
+          <button
+            type="button"
+            disabled={noSetup}
+            onClick={() => openOrder("")}
+            className={`${BTN_PRIMARY} ml-1 hidden lg:inline-flex lg:items-center`}
+          >
+            + New order
+          </button>
         </div>
       </div>
 
@@ -454,7 +473,7 @@ export function ShishaFloorPos({
       {needsYou.length > 0 && (
         <section aria-label="Needs you now">
           <SectionTitle count={needsYou.length}>Needs you now</SectionTitle>
-          <ul className="space-y-2">
+          <ul className="grid gap-2 xl:grid-cols-2">
             {needsYou.map((r) => renderRow(r, r.status === "expired" ? "end" : "refill"))}
           </ul>
         </section>
@@ -463,7 +482,7 @@ export function ShishaFloorPos({
       {(waitingOrders.length > 0 || sentRows.length > 0) && (
         <section aria-label="Waiting at the counter">
           <SectionTitle count={waitingOrders.length + sentRows.length}>Waiting at the counter</SectionTitle>
-          <ul className="space-y-2">
+          <ul className="grid gap-2 xl:grid-cols-2">
             {waitingOrders.map((r) => (
               <li key={r.id} className="flex min-h-[68px] items-center gap-3 rounded-2xl border-2 border-dashed border-line-strong bg-tint-2 p-3">
                 <span className="w-14 shrink-0 text-center text-xs text-ink-soft">{minutesAgo(r.createdAt, now)}</span>
@@ -481,7 +500,7 @@ export function ShishaFloorPos({
       {runningRows.length > 0 && (
         <section aria-label="Running">
           <SectionTitle count={runningRows.length}>Running</SectionTitle>
-          <ul className="space-y-2">
+          <ul className="grid gap-2 xl:grid-cols-2">
             {runningRows.map((r) => renderRow(r))}
           </ul>
         </section>
@@ -492,7 +511,7 @@ export function ShishaFloorPos({
           <SectionTitle count={freeStations.length}>Free tables</SectionTitle>
           <div className="flex flex-wrap gap-2">
             {freeStations.map((st) => (
-              <button key={st.id} type="button" disabled={noSetup} onClick={() => openOrder(st.id)} className={`${CHIP} ${CHIP_OFF} border-dashed`}>
+              <button key={st.id} type="button" disabled={noSetup} onClick={() => openOrder(st.id)} className={`${CHIP} border-dashed ${sheet === "order" && orderStationId === st.id ? CHIP_ON : CHIP_OFF}`}>
                 {st.name}
               </button>
             ))}
@@ -508,7 +527,7 @@ export function ShishaFloorPos({
 
       {/* The one big button, always in thumb reach */}
       {!sheet && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex justify-center pb-[env(safe-area-inset-bottom)]">
+        <div className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex justify-center pb-[env(safe-area-inset-bottom)] lg:hidden">
           <button
             type="button"
             disabled={noSetup}
@@ -520,16 +539,38 @@ export function ShishaFloorPos({
         </div>
       )}
 
-      {/* ================= New order: full-screen flow ================= */}
-      {sheet === "order" && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="New order"
-          className="fixed inset-0 z-50 flex flex-col bg-canvas lg:items-center lg:justify-center lg:bg-black/60 lg:p-6"
-        >
-          <div className="flex min-h-0 w-full flex-1 flex-col bg-canvas lg:max-h-[92vh] lg:max-w-xl lg:flex-none lg:rounded-3xl lg:border lg:border-line">
-            <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-[max(1rem,env(safe-area-inset-top))]">
+      </div>
+
+      {/* ================= Right: order / table panel =================
+          Phone: the order flow is a full-screen sheet and a table is a bottom sheet.
+          Tablet (lg+): the same content sits in a column beside the list and never covers it. */}
+      {sheet === "session" && (
+        <button type="button" aria-label="Close" onClick={closePanel} className="fixed inset-0 z-40 bg-black/50 lg:hidden" />
+      )}
+      <aside
+        aria-label={sheet === "order" ? "New order" : sheet === "session" ? "Table" : "Floor POS"}
+        className={
+          sheet === "order"
+            ? "fixed inset-0 z-50 flex flex-col bg-canvas lg:sticky lg:top-4 lg:z-auto lg:max-h-[calc(100vh-2rem)] lg:overflow-hidden lg:rounded-2xl lg:border lg:border-line lg:bg-card"
+            : sheet === "session"
+              ? "fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-line bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl lg:sticky lg:top-4 lg:z-auto lg:mx-0 lg:max-h-[calc(100vh-2rem)] lg:max-w-none lg:rounded-2xl lg:pb-5 lg:shadow-none"
+              : "hidden lg:sticky lg:top-4 lg:block lg:rounded-2xl lg:border lg:border-line lg:bg-card lg:p-6"
+        }
+      >
+        {sheet === null && (
+          <div className="py-8 text-center">
+            <p className={`${HEADING} text-lg font-bold`}>Ready when you are</p>
+            <p className="mx-auto mt-2 max-w-[18rem] text-sm text-ink-muted">
+              Tap a free table or “New order” to take an order, or a running table to ask for a refill or close it. Everything you
+              send goes to the counter to approve.
+            </p>
+          </div>
+        )}
+
+        {/* ---------- New order ---------- */}
+        {sheet === "order" && (
+          <>
+            <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-[max(1rem,env(safe-area-inset-top))] lg:pt-4">
               <button type="button" onClick={closePanel} className={`${BTN} !px-4`}>
                 ‹ Back
               </button>
@@ -556,7 +597,7 @@ export function ShishaFloorPos({
                           </>
                         )}
                       </p>
-                      <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
+                      <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
                         {activeStations.map((st) => {
                           const sel = orderStationId === st.id
                           return (
@@ -615,7 +656,7 @@ export function ShishaFloorPos({
 
             {/* Bottom bar: total, payment, phone, send */}
             {!noSetup && (
-              <div className="space-y-3 rounded-t-3xl border-t border-line bg-card px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 lg:rounded-b-3xl">
+              <div className="space-y-3 rounded-t-3xl border-t border-line bg-card px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 lg:rounded-none lg:pb-5">
                 <div className="flex items-baseline justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate text-xs text-ink-soft">{orderStation ? orderStation.name : "No table picked"}</p>
@@ -664,27 +705,19 @@ export function ShishaFloorPos({
                 </p>
               </div>
             )}
-          </div>
-        </div>
-      )}
+          </>
+        )}
 
-      {/* ================= Table sheet ================= */}
-      {sheet === "session" &&
-        selected &&
-        (() => {
-          const { s, remaining, signed, status } = selected
-          const refillSent = sentFor(s.id, "maintenance")
-          const endSent = sentFor(s.id, "end_session")
-          const sessionPrice = Math.max(s.totalAmount - s.refillTotal, 0)
-          return (
-            <>
-              <button type="button" aria-label="Close" onClick={closePanel} className="fixed inset-0 z-40 bg-black/50" />
-              <section
-                role="dialog"
-                aria-modal="true"
-                aria-label="Table"
-                className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92vh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-t-3xl border border-line bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl"
-              >
+        {/* ---------- Table ---------- */}
+        {sheet === "session" &&
+          selected &&
+          (() => {
+            const { s, remaining, signed, status } = selected
+            const refillSent = sentFor(s.id, "maintenance")
+            const endSent = sentFor(s.id, "end_session")
+            const sessionPrice = Math.max(s.totalAmount - s.refillTotal, 0)
+            return (
+              <div className="flex flex-col gap-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className={`${HEADING} truncate text-2xl font-bold`}>{s.stationName ?? s.deviceCode}</h3>
@@ -826,10 +859,10 @@ export function ShishaFloorPos({
                     </span>
                   </div>
                 </div>
-              </section>
-            </>
-          )
-        })()}
+              </div>
+            )
+          })()}
+      </aside>
     </div>
   )
 }
