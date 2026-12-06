@@ -29,9 +29,13 @@ export interface SiteEvent {
   description: string | null
   location: string | null
   startTime: string
+  /** null = the shop didn't set an end time. */
+  endTime: string | null
   imageUrl: string | null
   tickets: SiteTicketType[]
 }
+/** events: a night that has already happened (flyer, name, date). Only ones with a picture. */
+export interface SitePastEvent { id: string; name: string; startTime: string; location: string | null; imageUrl: string }
 export interface SitePackage {
   id: string
   name: string
@@ -92,6 +96,8 @@ export interface PublishedSite {
   content: SiteContent
   /** shisha: live from shisha_products (available, not archived). */
   menu: { id: string; name: string; price: number }[]
+  /** events: nights that already happened and have a picture (newest first), for the "Past events" section. */
+  pastEvents: SitePastEvent[]
   /** shisha: flavours switched to "unavailable" (not archived). Kept apart from `menu` so nothing that reads the menu changes: only the
    *  "Show sold-out flavours" switch and a special linked to a flavour use it. */
   menuSoldOut: { id: string; name: string; price: number }[]
@@ -167,6 +173,7 @@ async function loadEvents(db: Db, tenantId: string, withPackages: boolean) {
     description: (e.description as string | null) ?? null,
     location: (e.location as string | null) ?? null,
     startTime: String(e.start_time),
+    endTime: e.end_time ? String(e.end_time) : null,
     imageUrl: typeof e.image_url === "string" && e.image_url.startsWith("https://") ? e.image_url : null,
     tickets: ((e.event_ticket_types as Row[] | null) ?? [])
       .filter((t) => t.is_active)
@@ -202,7 +209,32 @@ async function loadEvents(db: Db, tenantId: string, withPackages: boolean) {
       eventName: names.get(String(p.event_id)) ?? null,
     }))
   }
-  return { events, packages }
+
+  // Nights that already happened, for the "Past events" section: finished (or still-"active" but over), with a picture. A read that
+  // fails just means no past events; it never breaks the page.
+  let pastEvents: SitePastEvent[] = []
+  try {
+    const { data: past } = await db
+      .from("events")
+      .select("id, name, location, start_time, end_time, image_url")
+      .eq("tenant_id", tenantId)
+      .in("status", ["active", "ended"])
+      .not("image_url", "is", null)
+      .lt("start_time", new Date(now).toISOString())
+      .order("start_time", { ascending: false })
+      .limit(24)
+    pastEvents = ((past ?? []) as Row[])
+      .filter((e) => {
+        const start = Date.parse(String(e.start_time))
+        const end = e.end_time ? Date.parse(String(e.end_time)) : start + SIX_HOURS
+        return Number.isFinite(end) && end < now && typeof e.image_url === "string" && e.image_url.startsWith("https://")
+      })
+      .slice(0, 8)
+      .map((e) => ({ id: String(e.id), name: String(e.name), startTime: String(e.start_time), location: (e.location as string | null) ?? null, imageUrl: String(e.image_url) }))
+  } catch {
+    pastEvents = []
+  }
+  return { events, packages, pastEvents }
 }
 
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -321,6 +353,23 @@ export async function loadBookingFacts(db: Db, tenantId: string): Promise<Bookin
   }
 }
 
+/** What the owner's editor needs to build the Events extras: the upcoming events (so a line-up entry can be tied to one) and how many past nights have a flyer. */
+export interface EventsEditorFacts {
+  upcoming: { id: string; name: string; startTime: string }[]
+  pastWithPictures: number
+}
+
+/** null when the shop doesn't have the Events module. Never throws. */
+export async function loadEventsEditorFacts(db: Db, tenantId: string): Promise<EventsEditorFacts | null> {
+  try {
+    if (!(await isModuleEnabled(tenantId, "events"))) return null
+    const ev = await loadEvents(db, tenantId, false)
+    return { upcoming: ev.events.map((e) => ({ id: e.id, name: e.name, startTime: e.startTime })), pastWithPictures: ev.pastEvents.length }
+  } catch {
+    return null
+  }
+}
+
 /** What the owner's editor needs to build the Shisha extras: every flavour (so a special can be linked to one) and how many hookahs there are. */
 export interface ShishaEditorFacts {
   flavours: { id: string; name: string; price: number; available: boolean }[]
@@ -409,7 +458,7 @@ async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawC
   const ev =
     template === "events"
       ? await loadEvents(db, tenantId, await isModuleEnabled(tenantId, "vvip"))
-      : { events: [] as SiteEvent[], packages: [] as SitePackage[] }
+      : { events: [] as SiteEvent[], packages: [] as SitePackage[], pastEvents: [] as SitePastEvent[] }
 
   const booking =
     template === "booking"

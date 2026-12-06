@@ -110,6 +110,13 @@ export const STAMP_GOAL = { min: 3, max: 12, fallback: 8 } as const
 export interface SiteGroupBooking { title: string; intro: string; minGuests: number }
 export const GROUP_MIN_GUESTS = { min: 3, max: 40, fallback: 6 } as const
 
+/** Events: an artist or act. Can be tied to one event, or shown for every event. */
+export interface SiteLineupEntry { name: string; role: string; photoUrl: string; /** An event id, or "" = every event. */ eventId: string }
+export const MAX_LINEUP = 12
+/** Events: a photo from a past night. */
+export interface SiteEventPhoto { url: string; caption: string }
+export const MAX_EVENT_PHOTOS = 12
+
 /** Booking & Queue: a result picture pair. */
 export interface SiteBeforeAfter { before: string; after: string; caption: string }
 export const MAX_BEFORE_AFTER = 6
@@ -195,6 +202,7 @@ export const SHOW_KEYS = [
   "trust", "video", "googleReviews", "whatsappBubble", "perk", "download", "popup",
   "staffPicker", "beforeAfter", "bookingPolicy", "serviceEstimates", "bundles",
   "specials", "soldOutBadge", "pairings", "stampCard", "busyStatus", "groupBooking",
+  "countdown", "lineup", "calendar", "waitlist", "venue", "pastEvents",
 ] as const
 export type ShowKey = (typeof SHOW_KEYS)[number]
 
@@ -219,6 +227,10 @@ export interface SiteContent {
   team: SiteTeamMember[]
   beforeAfter: SiteBeforeAfter[]
   bundles: SiteBundle[]
+  lineup: SiteLineupEntry[]
+  eventPhotos: SiteEventPhoto[]
+  /** Events: how to get to the venue (parking, drop-off, landmarks). */
+  directions: string
   specials: SiteSpecial[]
   pairings: SitePairing[]
   stampCard: SiteStampCard
@@ -280,6 +292,9 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
     team: [],
     beforeAfter: [],
     bundles: [],
+    lineup: [],
+    eventPhotos: [],
+    directions: "",
     specials: [],
     pairings: [],
     stampCard: { goal: STAMP_GOAL.fallback, reward: "", text: "", buttonLabel: "" },
@@ -310,13 +325,14 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
       trust: false, video: false, googleReviews: false, whatsappBubble: false, perk: false, download: false, popup: false,
       staffPicker: false, beforeAfter: false, bookingPolicy: false, serviceEstimates: false, bundles: false,
       specials: false, soldOutBadge: false, pairings: false, stampCard: false, busyStatus: false, groupBooking: false,
+      countdown: false, lineup: false, calendar: false, waitlist: false, venue: false, pastEvents: false,
     },
   }
 }
 
 /** Every uploaded photo this content uses (so cleanup never deletes one that's still in use). */
 export function contentImages(c: SiteContent): string[] {
-  return [c.heroImageUrl, c.seo.imageUrl, ...c.beforeAfter.flatMap((b) => [b.before, b.after]), ...c.gallery, ...c.team.map((m) => m.photoUrl), ...c.customSections.map((s) => s.imageUrl)].filter(Boolean)
+  return [c.heroImageUrl, c.seo.imageUrl, ...c.beforeAfter.flatMap((b) => [b.before, b.after]), ...c.lineup.map((a) => a.photoUrl), ...c.eventPhotos.map((ph) => ph.url), ...c.gallery, ...c.team.map((m) => m.photoUrl), ...c.customSections.map((s) => s.imageUrl)].filter(Boolean)
 }
 
 /** wa.me link with a pre-filled message, or null when the shop has no WhatsApp number. */
@@ -576,6 +592,15 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
       return before || after ? { before, after, caption: text(b.caption, 80) } : null
     }),
     bundles: cleanBundles(r.bundles),
+    lineup: rows(r.lineup, MAX_LINEUP, base.lineup, (a) => {
+      const name = text(a.name, 40)
+      return name ? { name, role: text(a.role, 40), photoUrl: cleanUrl(a.photoUrl), eventId: cleanId(a.eventId) } : null
+    }),
+    eventPhotos: rows(r.eventPhotos, MAX_EVENT_PHOTOS, base.eventPhotos, (ph) => {
+      const url = cleanUrl(ph.url)
+      return url ? { url, caption: text(ph.caption, 80) } : null
+    }),
+    directions: text(r.directions, 500),
     specials: cleanSpecials(r.specials),
     pairings: rows(r.pairings, MAX_PAIRINGS, base.pairings, (x) => {
       const mix = text(x.mix, 60), drink = text(x.drink, 60)

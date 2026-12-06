@@ -17,6 +17,7 @@ export const BLOCK_IDS = [
   "trust", "video", "rate", "perk", "download",
   "results", "policy", "bundles",
   "specials", "pairings", "stamps", "group",
+  "countdown", "lineup", "venue", "past",
 ] as const
 export type BlockId = (typeof BLOCK_IDS)[number]
 export const isBlockId = (v: unknown): v is BlockId => typeof v === "string" && (BLOCK_IDS as readonly string[]).includes(v)
@@ -58,6 +59,11 @@ const TRUST: BlockDef = { id: "trust", label: "Trust badges", title: "", showKey
 const VIDEO: BlockDef = { id: "video", label: "Video", title: "See it for yourself", showKeys: ["video"] }
 const RATE: BlockDef = { id: "rate", label: "Google reviews", title: "Our Google reviews", showKeys: ["googleReviews"] }
 const PERK: BlockDef = { id: "perk", label: "Gift voucher / loyalty card", title: "", showKeys: ["perk"], note: "Write its title in “Gift voucher or loyalty card” above." }
+/** Events only. */
+const COUNTDOWN: BlockDef = { id: "countdown", label: "Countdown to the next event", title: "", showKeys: ["countdown"], note: "No heading, just the countdown." }
+const LINEUP: BlockDef = { id: "lineup", label: "Line-up", title: "Line-up", showKeys: ["lineup"] }
+const VENUE: BlockDef = { id: "venue", label: "Getting there", title: "Getting there", showKeys: ["venue"] }
+const PAST: BlockDef = { id: "past", label: "Past events", title: "Past events", showKeys: ["pastEvents"] }
 /** Shisha only. */
 const SPECIALS: BlockDef = { id: "specials", label: "Specials", title: "Specials", showKeys: ["specials"] }
 const PAIRINGS: BlockDef = { id: "pairings", label: "Pairings", title: "Perfect pairings", showKeys: ["pairings"] }
@@ -120,17 +126,21 @@ export const BLOCKS: Record<SiteTemplate, BlockDef[]> = {
   events: [
     TRUST,
     VIDEO,
+    COUNTDOWN,
     { id: "events", label: "Upcoming events", title: "Upcoming events", showKeys: ["events"] },
     { id: "tables", label: "Tables and packages", title: "Tables & packages", showKeys: ["packages"] },
+    LINEUP,
     { ...WHY, title: "Why people come back" },
     { ...TEAM, title: "Meet the crew" },
     { ...GALLERY, title: "Gallery" },
+    PAST,
     { ...REVIEWS, title: "What customers say" },
     RATE,
     { ...FAQ, title: "Questions, answered" },
     ...CUSTOM,
     PERK,
     DOWNLOAD,
+    VENUE,
     { ...VISIT, title: "Find us" },
   ],
   orders: [
