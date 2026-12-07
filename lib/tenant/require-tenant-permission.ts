@@ -70,6 +70,9 @@ export type PermissionKey =
   | "orders.view"
   | "orders.operate"
   | "orders.manage"
+  | "lounge.view"
+  | "lounge.operate"
+  | "lounge.manage"
 
 
 export type PermissionCheckResult =
