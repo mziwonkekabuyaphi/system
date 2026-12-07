@@ -17,7 +17,7 @@ import { invalidateEffectiveCache } from "@/lib/tenant/effective-modules"
 // lib/services/plans.ts.
 const SWITCHABLE_KEYS = [
   // products
-  "booking", "queue", "shisha", "staff", "orders", "wallet", "events",
+  "booking", "queue", "shisha", "lounge", "staff", "orders", "wallet", "events",
   // add-ons that sit under a product (see FAMILIES in ./page.tsx)
   "stock_take", "barcode_labels", // under orders
   "shifts", "payroll", "staff_clock_in", "whatsapp", // under staff

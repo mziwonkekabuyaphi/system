@@ -6,6 +6,7 @@
 //   Event Management            Box office, Tables and Tabs
 //   Booking & Queue             Kiosk, TV display
 //   Shisha Lounge               Shisha monitor, Shisha mobile POS
+//   Lounge                      (no add-ons yet)
 // Customer Passport (wallet) and Custom domain are standalone.
 // Everything else is decided by the shop's plan and is shown read-only at the bottom.
 //
@@ -54,6 +55,7 @@ const SPECS: Spec[] = [
   { key: "booking", label: "Booking", icon: "📅", blurb: "Customers book appointments by WhatsApp or online", defaultOn: false, planGated: false },
   { key: "queue", label: "Queue", icon: "🚶", blurb: "Walk-in tickets and a live queue", defaultOn: false, planGated: false },
   { key: "shisha", label: "Shisha Lounge", icon: "💨", blurb: "Sessions, coal refills and tracking", defaultOn: false, planGated: false },
+  { key: "lounge", label: "Lounge", icon: "🛋️", blurb: "Memberships, ID checks and door check-in for a members' lounge", defaultOn: false, planGated: false },
   // ── add-ons ──
   { key: "stock_take", label: "Stock take", icon: "📋", blurb: "Count stock by hand and apply the differences", defaultOn: false, planGated: false },
   { key: "barcode_labels", label: "Barcode / label printing", icon: "🏷️", blurb: "Print barcodes and shelf labels for products", defaultOn: false, planGated: false, soon: true },
@@ -84,6 +86,7 @@ const FAMILIES: Family[] = [
   { id: "events", title: "Event Management", icon: "🎟️", blurb: "Tickets, door sales and tables", products: ["events"], addons: ["box_office", "vvip"], accent: "bg-rose-500", bar: "bg-rose-500" },
   { id: "bookqueue", title: "Booking & Queue", icon: "📅", blurb: "Appointments, walk-ins, kiosk and TV", products: ["booking", "queue"], addons: ["kiosk", "display"], accent: "bg-sky-500", bar: "bg-sky-500" },
   { id: "shisha", title: "Shisha Lounge", icon: "💨", blurb: "Sessions, monitor and POS", products: ["shisha"], addons: ["shisha_monitor", "shisha_pos"], accent: "bg-emerald-500", bar: "bg-emerald-500" },
+  { id: "lounge", title: "Lounge", icon: "🛋️", blurb: "Memberships, ID checks and door check-in", products: ["lounge"], addons: [], accent: "bg-fuchsia-500", bar: "bg-fuchsia-500" },
 ]
 const STANDALONE: string[] = ["wallet", "custom_domain", "web"]
 
@@ -226,8 +229,12 @@ export default async function PlatformModules({ searchParams }: { searchParams: 
                 {f.title}
               </p>
               <AdoptionList specs={specsOf(f.products)} adoption={adoption} total={allTenants.length} bar={f.bar} />
-              <p className="mb-1.5 mt-3 text-[10px] font-semibold uppercase tracking-wider text-stone-400">Add-ons</p>
-              <AdoptionList specs={specsOf(f.addons)} adoption={adoption} total={allTenants.length} bar="bg-stone-400" />
+              {f.addons.length > 0 && (
+                <>
+                  <p className="mb-1.5 mt-3 text-[10px] font-semibold uppercase tracking-wider text-stone-400">Add-ons</p>
+                  <AdoptionList specs={specsOf(f.addons)} adoption={adoption} total={allTenants.length} bar="bg-stone-400" />
+                </>
+              )}
             </div>
           ))}
           <div className={`${PLATFORM_CARD} p-4`}>
@@ -423,9 +430,11 @@ function FamilyCard({
             <p className="text-xs text-stone-400">{family.blurb}</p>
           </div>
         </div>
-        <span className="shrink-0 text-xs text-stone-500">
-          <span className="font-semibold tabular-nums text-stone-900">{addonsOn}</span> of {addons.length} add-ons on
-        </span>
+        {addons.length > 0 && (
+          <span className="shrink-0 text-xs text-stone-500">
+            <span className="font-semibold tabular-nums text-stone-900">{addonsOn}</span> of {addons.length} add-ons on
+          </span>
+        )}
       </div>
 
       <div className="space-y-4 p-4">
@@ -437,19 +446,21 @@ function FamilyCard({
           ))}
         </ul>
 
-        <div>
-          <p className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-            Add-ons
-            {!productOn && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium normal-case tracking-normal text-amber-800">Switch the product on first</span>}
-          </p>
-          <ul className="grid gap-3 border-l-2 border-stone-200 pl-4 sm:grid-cols-2">
-            {addons.map((spec) => (
-              <li key={spec.key}>
-                <ModuleRow tenantId={tenantId} spec={spec} state={stateOf(spec)} needs={needsText(spec.key)} kind="addon" />
-              </li>
-            ))}
-          </ul>
-        </div>
+        {addons.length > 0 && (
+          <div>
+            <p className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+              Add-ons
+              {!productOn && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium normal-case tracking-normal text-amber-800">Switch the product on first</span>}
+            </p>
+            <ul className="grid gap-3 border-l-2 border-stone-200 pl-4 sm:grid-cols-2">
+              {addons.map((spec) => (
+                <li key={spec.key}>
+                  <ModuleRow tenantId={tenantId} spec={spec} state={stateOf(spec)} needs={needsText(spec.key)} kind="addon" />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </div>
   )
