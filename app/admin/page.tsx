@@ -61,6 +61,7 @@ import type { EventsPermissions } from "./events/types"
 import type { VvipPermissions } from "./vvip/types"
 import { NO_ORDERS_PERMISSIONS, type OrdersData, type OrdersPermissions } from "./orders/types"
 import { loadOrdersData } from "./orders/orders-data"
+import { NO_LOUNGE_PERMISSIONS, type LoungePermissions } from "./lounge/lounge-types"
 import { joinServiceLabels, loadDisplayContext, loadQueueEntries } from "./admin-data"
 import { BOOKING_WINDOW_DAYS_AHEAD, BOOKING_WINDOW_DAYS_BACK, addDaysKey, dateKeyInTz, startOfDayUtc } from "./tz"
 import type {
@@ -850,6 +851,10 @@ export default async function AdminPage() {
     "orders.view",
     "orders.operate",
     "orders.manage",
+    // Lounge (its own module switch). Same batched lookup.
+    "lounge.view",
+    "lounge.operate",
+    "lounge.manage",
   ]
 
   const NO_EVENTS_PERMISSIONS: EventsPermissions = {
@@ -866,6 +871,7 @@ export default async function AdminPage() {
   let vvipPermissions: VvipPermissions = NO_VVIP_PERMISSIONS
 
   let ordersPermissions: OrdersPermissions = NO_ORDERS_PERMISSIONS
+  let loungePermissions: LoungePermissions = NO_LOUNGE_PERMISSIONS
 
   let permissions: AdminStaffPermissions
   try {
@@ -903,6 +909,11 @@ export default async function AdminPage() {
       view: granted.has("orders.view"),
       operate: granted.has("orders.operate"),
       manage: granted.has("orders.manage"),
+    }
+    loungePermissions = {
+      view: granted.has("lounge.view"),
+      operate: granted.has("lounge.operate"),
+      manage: granted.has("lounge.manage"),
     }
   } catch (err) {
     console.error("[admin] getTenantPermissions failed — falling back to no staff/payroll/settings/services access", err)
@@ -949,6 +960,9 @@ export default async function AdminPage() {
   // Order management is its own module switch. Off = same fail-closed zeroing, even for an owner.
   const ordersEnabled = mods.on("orders")
   if (!ordersEnabled) ordersPermissions = NO_ORDERS_PERMISSIONS
+  // Lounge is its own product switch (platform admin > Modules). Off = same fail-closed zeroing, even for an owner.
+  const loungeEnabled = mods.on("lounge")
+  if (!loungeEnabled) loungePermissions = NO_LOUNGE_PERMISSIONS
   // Fetched only when the module is on AND the caller can see it. A failed load is logged and
   // surfaced in the page (initialOrdersError) instead of silently hiding the whole area.
   let initialOrdersData: OrdersData | null = null
@@ -1041,10 +1055,12 @@ export default async function AdminPage() {
       vvipPermissions={vvipPermissions}
       ordersEnabled={ordersEnabled}
       ordersPermissions={ordersPermissions}
+      loungeEnabled={loungeEnabled}
+      loungePermissions={loungePermissions}
       initialOrdersData={initialOrdersData}
       initialOrdersError={initialOrdersError}
       whatsappEnabled={whatsappEnabled}
-      staffEnabled={["staff", "booking", "queue", "shisha", "shifts", "payroll"].some((k) => mods.on(k))}
+      staffEnabled={["staff", "booking", "queue", "shisha", "lounge", "shifts", "payroll"].some((k) => mods.on(k))}
       settingsModules={mods.flags()}
       initialConversations={inbox.conversations}
       initialInboxStats={inbox.stats}

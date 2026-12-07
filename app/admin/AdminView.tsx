@@ -10,6 +10,8 @@ import { InboxManager } from "./InboxManager"
 import { PassportManager, type PassportSection } from "./passport/PassportManager"
 import { QueueManager } from "./queue/QueueManager"
 import { ShishaManager, type ShishaSection } from "./shisha/ShishaManager"
+import { LoungeManager } from "./lounge/LoungeManager"
+import type { LoungePermissions } from "./lounge/lounge-types"
 import { EventsManager } from "./events/EventsManager"
 import type { EventsPermissions, EventsSection } from "./events/types"
 import { VvipManager } from "./vvip/VvipManager"
@@ -51,6 +53,7 @@ type Tab =
   | "shishaFlavours"
   | "shishaHookahs"
   | "shishaStations"
+  | "lounge"
   | "passportOverview"
   | "passportAccounts"
   | "passportRefunds"
@@ -326,6 +329,16 @@ function GateIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+function LoungeIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M5 11V9a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v2" />
+      <path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+      <path d="M6 18v2M18 18v2" />
+    </svg>
+  )
+}
+
 function VvipTablesIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" {...props}>
@@ -396,6 +409,7 @@ const TABS: Array<{ id: Tab; label: string; icon: (props: SVGProps<SVGSVGElement
   { id: "shishaFlavours", label: "Flavours", icon: ShishaFlavoursIcon },
   { id: "shishaHookahs", label: "Hookahs", icon: HookahIcon },
   { id: "shishaStations", label: "Stations", icon: ShishaStationsIcon },
+  { id: "lounge", label: "Members", icon: LoungeIcon },
   { id: "passportOverview", label: "Overview", icon: PassportOverviewIcon },
   { id: "passportAccounts", label: "Customer accounts", icon: PassportAccountsIcon },
   { id: "passportRefunds", label: "Refunds", icon: PassportRefundsIcon },
@@ -419,6 +433,8 @@ const NAV_GROUPS: Array<{ label: string; ids: Tab[] }> = [
   { label: "Control Centre", ids: ["today", "queue", "inbox"] },
   // Shown only while Shisha is switched on. Each entry is one page of the Shisha area.
   { label: "Shisha", ids: ["shishaCounter", "shishaFloor", "shishaSessions", "shishaFlavours", "shishaHookahs", "shishaStations"] },
+  // Shown only while Lounge is switched on (and the caller has lounge.view).
+  { label: "Lounge", ids: ["lounge"] },
   // Customer accounts (the "Passport" wallet) and Events share one group: Events needs the wallet (module_requires),
   // so wherever Events is on, the customer-account pages are there too. Each entry shows only if its own module is on
   // and the caller holds the matching permission. The VVIP pages have their own switch (needs Events).
@@ -461,6 +477,8 @@ export function AdminView({
   vvipPermissions,
   ordersEnabled,
   ordersPermissions,
+  loungeEnabled,
+  loungePermissions,
   initialOrdersData,
   initialOrdersError,
   whatsappEnabled,
@@ -509,6 +527,9 @@ export function AdminView({
   /** The Orders module is switched on for the shop AND tenant_modules says so (page.tsx zeroes ordersPermissions when off). */
   ordersEnabled: boolean
   ordersPermissions: OrdersPermissions
+  /** The Lounge module is effectively on for the shop (page.tsx zeroes loungePermissions when off). */
+  loungeEnabled: boolean
+  loungePermissions: LoungePermissions
   /** Null when the module is off, the caller lacks orders.view, or the load failed (then initialOrdersError says why). */
   initialOrdersData: OrdersData | null
   initialOrdersError: string | null
@@ -547,7 +568,7 @@ export function AdminView({
   // covers Shifts and Payroll, see staffEnabled in page.tsx), Passport/wallet, or Events (which
   // needs Passport). All of these are the effective, parent-checked states from page.tsx.
   const hasAnyModule =
-    hasBookingOrQueue || shishaEnabled || eventsEnabled || ordersEnabled || staffEnabled || settingsModules?.on.wallet === true
+    hasBookingOrQueue || shishaEnabled || loungeEnabled || eventsEnabled || ordersEnabled || staffEnabled || settingsModules?.on.wallet === true
   // Add-ons that sit under a product (platform admin > Modules). Each is effective only while its product is on too
   // (module_requires), so these are safe to trust. Missing flags = off (fails closed).
   const addonOn = (key: string) => settingsModules?.on[key] === true
@@ -576,6 +597,9 @@ export function AdminView({
       // The actions re-check the add-on server-side.
       case "shishaFloor":
         return shishaPosEnabled && staffPermissions.shishaView && staffPermissions.shishaOperate
+      // Lounge: module on + lounge.view. Every action re-checks module and permission server-side.
+      case "lounge":
+        return loungeEnabled && loungePermissions.view
       // Events: module on + the permission for that page. Every action re-checks both server-side.
       case "eventsList":
         return eventsEnabled && eventsPermissions.eventsView
@@ -1025,6 +1049,14 @@ export function AdminView({
               section={shishaSection}
               // Falls back to the Counter if an older ShishaManager still asks for the removed Requests page.
               onSectionChange={(next) => setTab(SECTION_SHISHA_TAB[next] ?? "shishaCounter")}
+            />
+          )}
+          {/* Lounge: one page (members + plans) that loads its own data. */}
+          {tab === "lounge" && isTabVisible("lounge") && (
+            <LoungeManager
+              permissions={loungePermissions}
+              timezone={timezone}
+              currency={initialTenantSettings?.currency ?? "ZAR"}
             />
           )}
           {/* One Customer accounts page for the three sidebar entries, same idea as Shisha above. */}
