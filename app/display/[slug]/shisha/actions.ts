@@ -11,7 +11,9 @@
  *
  * PRIVACY BY OMISSION: a field the owner switched off (flavour, station,
  * customer name) is never put in the payload, so it can't be read from the
- * network tab of a public screen. Customer names are first names only.
+ * network tab of a public screen. Customer names are first names only. The
+ * same goes for a whole screen: open orders and the featured blend are only
+ * read when the Live orders screen is switched on.
  *
  * TIMERS: the screen ticks locally each second from the stored anchor
  * (lastRefillTime + remainingSeconds). `serverNow` lets it correct for a TV
@@ -62,6 +64,34 @@ export interface ShishaDisplayDevice {
   session: ShishaDisplaySession | null
 }
 
+/** "queued" = waiting for staff or for payment; "preparing" = paid, being set up;
+ *  "served" = a hookah started for the customer in the last few minutes. */
+export type ShishaDisplayOrderStatus = "queued" | "preparing" | "served"
+
+export interface ShishaDisplayOrder {
+  id: string
+  /** Station (or hookah code) the order is for. null when "Show station" is off or unknown. */
+  table: string | null
+  /** null when "Show flavour" is off. */
+  flavour: string | null
+  /** First name. null unless "Show customer first name" is on and the order is linked to a customer. */
+  firstName: string | null
+  status: ShishaDisplayOrderStatus
+  /** ISO timestamp the order was placed (or the session started, for "served"). */
+  since: string
+}
+
+export interface ShishaDisplayFeatured {
+  name: string
+  price: number
+  note: string | null
+}
+
+/** How long a just-started hookah stays on the Live orders list as "served". */
+const SERVED_WINDOW_MINUTES = 10
+/** The Live orders list is a TV: only the first few fit. */
+const MAX_ORDERS = 8
+
 export interface ShishaDisplayData {
   /** Server clock (ms) when this payload was built. */
   serverNow: number
@@ -72,6 +102,10 @@ export interface ShishaDisplayData {
   devices: ShishaDisplayDevice[]
   /** Available flavours with prices. Empty unless the ticker menu or the Flavours screen is on. */
   menu: Array<{ id: string; name: string; price: number }>
+  /** Open orders for the Live orders screen. Empty unless that screen is on. */
+  orders: ShishaDisplayOrder[]
+  /** The featured blend. null unless the Live orders screen is on and a still-available flavour is picked. */
+  featured: ShishaDisplayFeatured | null
 }
 
 export type ShishaDisplayFailure = "not_found" | "shisha_off" | "monitor_off" | "screen_off" | "error"
@@ -211,6 +245,21 @@ export async function fetchShishaDisplayData(slug: string): Promise<ShishaDispla
           .sort((a, b) => a.name.localeCompare(b.name))
       : []
 
+    // ---- Live orders + featured blend: only read when that screen is switched on ----
+    const orders: ShishaDisplayOrder[] = settings.showLiveOrdersScreen
+      ? await loadOrders(supabase, tenantId, settings, {
+          stationName,
+          flavourName,
+          deviceCode: new Map(deviceRows.map((d) => [d.id, d.device_code])),
+        })
+      : []
+    const featuredProduct = settings.showLiveOrdersScreen && settings.featuredProductId
+      ? productRows.find((p) => p.id === settings.featuredProductId && p.archived_at === null && p.is_available)
+      : undefined
+    const featured: ShishaDisplayFeatured | null = featuredProduct
+      ? { name: featuredProduct.name, price: Number(featuredProduct.price), note: settings.featuredNote }
+      : null
+
     const timing = timingRes.data as { coal_duration_minutes: number; refill_threshold_minutes: number } | null
     const branding = brandingRes.data as {
       display_name: string | null
@@ -237,10 +286,103 @@ export async function fetchShishaDisplayData(slug: string): Promise<ShishaDispla
         currency: (currencyRes.data as { currency?: string } | null)?.currency || "ZAR",
         devices,
         menu,
+        orders,
+        featured,
       },
     }
   } catch (error) {
     console.error("[shisha-display] fetchShishaDisplayData failed", { slug, error })
     return { ok: false, reason: "error" }
   }
+}
+
+type OrderLookups = {
+  stationName: Map<string, string>
+  flavourName: Map<string, string>
+  deviceCode: Map<string, string>
+}
+type SupabaseServer = NonNullable<ReturnType<typeof getSupabaseServerClient>>
+
+/**
+ * Open orders for the Live orders screen, oldest first, then hookahs started in the last few
+ * minutes (newest first). Every query carries tenant_id (service-role client, no RLS).
+ * Station, flavour and first name are left out of the payload unless the owner switched them on.
+ */
+async function loadOrders(
+  supabase: SupabaseServer,
+  tenantId: string,
+  settings: ShishaDisplaySettings,
+  lookups: OrderLookups,
+): Promise<ShishaDisplayOrder[]> {
+  const servedSince = new Date(Date.now() - SERVED_WINDOW_MINUTES * 60_000).toISOString()
+  const [requestsRes, servedRes] = await Promise.all([
+    supabase
+      .from("shisha_requests")
+      .select("id, status, customer_id, location_name, flavour_name, created_at")
+      .eq("tenant_id", tenantId)
+      .eq("request_type", "order_session")
+      .in("status", ["pending", "awaiting_payment", "paid"])
+      .order("created_at", { ascending: true })
+      .limit(MAX_ORDERS),
+    supabase
+      .from("shisha_sessions")
+      .select("id, device_id, product_id, customer_id, location_id, start_time")
+      .eq("tenant_id", tenantId)
+      .in("status", SHISHA_LIVE_STATUSES)
+      .gte("start_time", servedSince)
+      .order("start_time", { ascending: false })
+      .limit(MAX_ORDERS),
+  ])
+  if (requestsRes.error) throw new Error(requestsRes.error.message)
+  if (servedRes.error) throw new Error(servedRes.error.message)
+
+  const requests = (requestsRes.data ?? []) as unknown as Array<{
+    id: string
+    status: string
+    customer_id: string | null
+    location_name: string | null
+    flavour_name: string | null
+    created_at: string
+  }>
+  const served = (servedRes.data ?? []) as unknown as Array<{
+    id: string
+    device_id: string | null
+    product_id: string | null
+    customer_id: string | null
+    location_id: string | null
+    start_time: string
+  }>
+
+  const firstNames = new Map<string, string | null>()
+  if (settings.showCustomerName) {
+    const ids = [...new Set([...requests, ...served].map((r) => r.customer_id).filter((id): id is string => Boolean(id)))]
+    if (ids.length > 0) {
+      const { data, error } = await supabase.from("tenant_customers").select("id, full_name").eq("tenant_id", tenantId).in("id", ids)
+      if (error) throw new Error(error.message)
+      for (const c of (data ?? []) as unknown as Array<{ id: string; full_name: string | null }>) {
+        firstNames.set(c.id, firstNameOf(c.full_name))
+      }
+    }
+  }
+  const nameOf = (customerId: string | null) => (settings.showCustomerName && customerId ? (firstNames.get(customerId) ?? null) : null)
+
+  const open: ShishaDisplayOrder[] = requests.map((r) => ({
+    id: r.id,
+    table: settings.showStation ? r.location_name : null,
+    flavour: settings.showFlavour ? r.flavour_name : null,
+    firstName: nameOf(r.customer_id),
+    status: r.status === "paid" ? "preparing" : "queued",
+    since: r.created_at,
+  }))
+  const justServed: ShishaDisplayOrder[] = served.map((s) => ({
+    id: s.id,
+    table:
+      (settings.showStation && s.location_id ? (lookups.stationName.get(s.location_id) ?? null) : null) ??
+      (s.device_id ? (lookups.deviceCode.get(s.device_id) ?? null) : null),
+    flavour: settings.showFlavour && s.product_id ? (lookups.flavourName.get(s.product_id) ?? null) : null,
+    firstName: nameOf(s.customer_id),
+    status: "served",
+    since: s.start_time,
+  }))
+  return [...open, ...justServed].slice(0, MAX_ORDERS)
 }

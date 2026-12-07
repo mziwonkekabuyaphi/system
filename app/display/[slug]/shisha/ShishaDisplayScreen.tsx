@@ -27,12 +27,14 @@ import {
   DISPLAY_TITLE_DEFAULT,
   SHISHA_DISPLAY_LABEL_DEFAULTS,
   type ShishaDisplayLabelKey,
+  type ShishaScreenKey,
 } from "@/app/admin/shisha/shisha-display-types"
 import { deriveDisplayStatus, type ShishaDisplayStatus } from "@/app/admin/shisha/shisha-types"
 import { CallAlertOverlay, type CallAlertEntry } from "../CallAlertOverlay"
 import { DEFAULT_ACCENT, DEFAULT_SECONDARY, ensureContrast, hexToRgba, mixHex, resolveThemeTokens } from "../displayTheme"
 import { HookahIcon, hookahCss } from "./HookahIcon"
 import { ShishaFlavoursView } from "./ShishaFlavoursView"
+import { ShishaLiveOrdersView } from "./ShishaLiveOrdersView"
 import { ShishaLoungeView } from "./ShishaLoungeView"
 import {
   STATUS_BASE,
@@ -113,16 +115,33 @@ export function ShishaDisplayScreen({ slug, initialData }: { slug: string; initi
 
   const { settings, timing } = data
 
-  // ---- Rotation: Board and/or Lounge (per layout) plus the Available Flavours screen when switched on ----
+  // ---- Rotation: every screen the owner switched on takes a turn (Settings > Shisha > TV display > Screens) ----
   const [slideIndex, setSlideIndex] = useState(0)
+  const hasFeatured = data.featured !== null
+  const orderCount = data.orders.length
   const slides = useMemo(() => {
-    const list: Array<{ key: "board" | "lounge" | "flavours"; seconds: number }> = []
-    if (settings.layout !== "lounge") list.push({ key: "board", seconds: settings.rotateBoardSeconds })
-    if (settings.layout !== "board") list.push({ key: "lounge", seconds: settings.rotateLoungeSeconds })
-    // Like the queue display, a screen with nothing to show is skipped.
+    const list: Array<{ key: ShishaScreenKey; seconds: number }> = []
+    if (settings.showBoardScreen) list.push({ key: "board", seconds: settings.rotateBoardSeconds })
+    if (settings.showLoungeScreen) list.push({ key: "lounge", seconds: settings.rotateLoungeSeconds })
+    // Like the booking/queue display, a screen with nothing to show is skipped.
     if (settings.showFlavoursScreen && data.menu.length > 0) list.push({ key: "flavours", seconds: settings.flavoursSeconds })
+    if (settings.showLiveOrdersScreen && (orderCount > 0 || hasFeatured)) list.push({ key: "orders", seconds: settings.liveOrdersSeconds })
+    // Everything is off or empty: fall back to the Board so the TV is never blank.
+    if (list.length === 0) list.push({ key: "board", seconds: settings.rotateBoardSeconds })
     return list
-  }, [settings.layout, settings.rotateBoardSeconds, settings.rotateLoungeSeconds, settings.showFlavoursScreen, settings.flavoursSeconds, data.menu.length])
+  }, [
+    settings.showBoardScreen,
+    settings.showLoungeScreen,
+    settings.showFlavoursScreen,
+    settings.showLiveOrdersScreen,
+    settings.rotateBoardSeconds,
+    settings.rotateLoungeSeconds,
+    settings.flavoursSeconds,
+    settings.liveOrdersSeconds,
+    data.menu.length,
+    orderCount,
+    hasFeatured,
+  ])
   const current = slides[slideIndex % slides.length]
   const effectiveLayout = current.key
   useEffect(() => {
@@ -282,6 +301,29 @@ export function ShishaDisplayScreen({ slug, initialData }: { slug: string; initi
             stage={stage}
             seconds={current.seconds}
             brandName={brandName}
+            nowMs={nowMs}
+            mounted={mounted}
+          />
+        </Fade>
+      </>
+    )
+  }
+
+  if (effectiveLayout === "orders") {
+    return (
+      <>
+        {alertOverlay}
+        <Fade key="orders">
+          <ShishaLiveOrdersView
+            data={data}
+            online={online}
+            blocked={blocked}
+            label={label}
+            stage={stage}
+            brandName={brandName}
+            nowMs={nowMs}
+            mounted={mounted}
+            tickerItems={tickerItems}
           />
         </Fade>
       </>

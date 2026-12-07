@@ -2,14 +2,14 @@
 
 // app/display/[slug]/shisha/ShishaFlavoursView.tsx
 /**
- * "Available flavours" screen for the Shisha TV. Same idea as the Menu slide
- * on the queue display: a full screen that joins the rotation when the owner
- * switches it on (Shisha > TV display > Available Flavours screen).
+ * "Menu board" screen for the Shisha TV (Settings > Shisha settings > TV display > Screens > Menu board).
+ * Your available flavours and prices set out like a printed menu: columns with a rule on top,
+ * each line a flavour name and its price. It is the same screen that used to be called
+ * "Available flavours": the switch, the price toggle, the timing and the heading/sub-heading
+ * wording (labels.flavoursTitle / flavoursSubtitle) all carry over.
  *
- * ShishaDisplayScreen owns data, polling, theme and the rotation timer; this
- * file only draws. A TV can't be scrolled, so a long list is split into pages
- * that share the screen's time evenly. Heading and sub-heading are the
- * owner's wording (labels.flavoursTitle / flavoursSubtitle).
+ * ShishaDisplayScreen owns data, polling, theme and the rotation timer; this file only draws.
+ * A TV can't be scrolled, so a long list is split into pages that share the screen's time evenly.
  */
 
 import { useEffect, useState } from "react"
@@ -19,8 +19,12 @@ import type { ShishaDisplayLabelKey } from "@/app/admin/shisha/shisha-display-ty
 import type { ShishaDisplayData, ShishaDisplayFailure } from "./actions"
 import { formatPrice } from "./shisha-display-shared"
 
+/** 3 columns x 6 lines. */
 const PER_PAGE = 18
 const MIN_PAGE_SECONDS = 4
+
+/** Columns for one page: few flavours read best in one column, many in three. */
+const columnCount = (n: number) => (n <= 5 ? 1 : n <= 12 ? 2 : 3)
 
 export function ShishaFlavoursView({
   data,
@@ -30,6 +34,8 @@ export function ShishaFlavoursView({
   stage,
   seconds,
   brandName,
+  nowMs,
+  mounted,
 }: {
   data: ShishaDisplayData
   online: boolean
@@ -39,6 +45,8 @@ export function ShishaFlavoursView({
   /** How long this screen stays up; pages split it evenly. */
   seconds: number
   brandName: string
+  nowMs: number
+  mounted: boolean
 }) {
   const { menu, currency, settings, branding } = data
   const pageCount = Math.max(1, Math.min(Math.ceil(menu.length / PER_PAGE), Math.floor(seconds / MIN_PAGE_SECONDS) || 1))
@@ -52,12 +60,15 @@ export function ShishaFlavoursView({
   }, [pageCount, seconds])
 
   const shown = menu.slice((page % pageCount) * perPage, (page % pageCount) * perPage + perPage)
-  const cols = shown.length <= 4 ? 2 : shown.length <= 12 ? 3 : 4
+  const cols = columnCount(shown.length)
   const rows = Math.ceil(shown.length / cols)
+  // Flavours run down each column in turn (A-Z reads top to bottom, like a printed menu).
+  const columns = Array.from({ length: cols }, (_, c) => shown.slice(c * rows, c * rows + rows)).filter((c) => c.length > 0)
   const showPrices = settings.showFlavourPrices
+  const clock = mounted ? new Date(nowMs) : null
 
   return (
-    <div className="stage" style={{ ...stage, "--fcols": cols, "--frows": rows } as CSSProperties}>
+    <div className="stage" style={{ ...stage, "--fcols": columns.length, "--frows": rows } as CSSProperties}>
       <header className="head">
         <div className="brand">
           {branding.logoUrl ? (
@@ -74,10 +85,15 @@ export function ShishaFlavoursView({
             <h1>{brandName}</h1>
           </div>
         </div>
-        <span className={`pill ${online ? "on" : "off"}`}>
-          <span className="pill-dot" aria-hidden="true" />
-          {online ? label("live") : label("offline")}
-        </span>
+        <div className="head-right">
+          {settings.showClock && (
+            <span className="clock">{clock ? clock.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }) : "--:--"}</span>
+          )}
+          <span className={`pill ${online ? "on" : "off"}`}>
+            <span className="pill-dot" aria-hidden="true" />
+            {online ? label("live") : label("offline")}
+          </span>
+        </div>
       </header>
 
       {blocked ? (
@@ -88,14 +104,18 @@ export function ShishaFlavoursView({
             <h2>{label("flavoursTitle")}</h2>
             <p>{label("flavoursSubtitle")}</p>
           </div>
-          <ul className="grid">
-            {shown.map((m) => (
-              <li key={m.id} className="item">
-                <span className="name">{m.name}</span>
-                {showPrices && <span className="price">{formatPrice(m.price, currency)}</span>}
-              </li>
+          <div className="cols">
+            {columns.map((col, ci) => (
+              <ul key={ci} className="col">
+                {col.map((m) => (
+                  <li key={m.id} className="item">
+                    <span className="name">{m.name}</span>
+                    {showPrices && <span className="price">{formatPrice(m.price, currency)}</span>}
+                  </li>
+                ))}
+              </ul>
             ))}
-          </ul>
+          </div>
           {pageCount > 1 && (
             <div className="dots" aria-hidden="true">
               {Array.from({ length: pageCount }, (_, i) => (
@@ -112,8 +132,8 @@ export function ShishaFlavoursView({
           inset: 0;
           display: flex;
           flex-direction: column;
-          padding: 4vh 4vw;
-          gap: 3vh;
+          padding: 4.5vh 5vw;
+          gap: 3.5vh;
           background: var(--bg);
           color: var(--fg);
           font-family: Inter, -apple-system, sans-serif;
@@ -123,6 +143,7 @@ export function ShishaFlavoursView({
           display: flex;
           align-items: center;
           justify-content: space-between;
+          gap: 2vw;
           flex: none;
         }
         .brand {
@@ -163,6 +184,18 @@ export function ShishaFlavoursView({
           overflow: hidden;
           text-overflow: ellipsis;
         }
+        .head-right {
+          flex: none;
+          display: flex;
+          align-items: center;
+          gap: 2vw;
+        }
+        .clock {
+          font-size: clamp(1.4rem, 3vw, 3.2rem);
+          font-weight: 300;
+          font-variant-numeric: tabular-nums;
+          color: var(--fg-70);
+        }
         .pill {
           display: inline-flex;
           align-items: center;
@@ -188,61 +221,73 @@ export function ShishaFlavoursView({
           min-height: 0;
           display: flex;
           flex-direction: column;
-          gap: 3vh;
+          gap: 4vh;
         }
         .titles {
-          text-align: center;
           flex: none;
         }
         .titles h2 {
           margin: 0;
           font-family: "Bricolage Grotesque", sans-serif;
-          font-size: clamp(2.2rem, 5vw, 4.6rem);
+          font-size: clamp(2.4rem, 5.4vw, 5.6rem);
           font-weight: 700;
+          line-height: 1;
           color: var(--accent);
         }
         .titles p {
-          margin: 0.8vh 0 0;
-          font-size: clamp(1rem, 1.8vw, 1.7rem);
+          margin: 1.2vh 0 0;
+          font-size: clamp(1rem, 1.8vw, 1.9rem);
+          letter-spacing: 0.04em;
           color: var(--fg-70);
         }
-        .grid {
+        .cols {
           flex: 1;
           min-height: 0;
+          display: grid;
+          grid-template-columns: repeat(var(--fcols), minmax(0, 1fr));
+          gap: 0 4.5vw;
+          align-content: start;
+          /* One column reads better narrow than stretched across a wide TV. */
+          max-width: calc(var(--fcols) * 44vw + (var(--fcols) - 1) * 4.5vw);
+          width: 100%;
+        }
+        .col {
           list-style: none;
           margin: 0;
           padding: 0;
+          min-width: 0;
+          border-top: 3px solid var(--accent);
           display: grid;
-          grid-template-columns: repeat(var(--fcols), 1fr);
-          grid-template-rows: repeat(var(--frows), 1fr);
-          gap: 1.6vh 1.6vw;
-          max-height: 68vh;
+          grid-template-rows: repeat(var(--frows), minmax(0, min(12vh, calc(56vh / var(--frows)))));
         }
         .item {
           display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          gap: 0.6vh;
-          padding: 1vh 1vw;
-          border-radius: 1.6vh;
-          background: var(--card);
-          border: 1px solid var(--fg-28);
-          text-align: center;
+          align-items: baseline;
+          justify-content: space-between;
+          gap: 2vw;
           min-width: 0;
+          align-self: center;
+          height: 100%;
+          border-bottom: 1px solid var(--fg-28);
+          box-sizing: border-box;
         }
         .name {
-          max-width: 100%;
+          align-self: center;
+          min-width: 0;
           font-family: "Bricolage Grotesque", sans-serif;
-          font-size: clamp(1.1rem, 2.4vw, 2.4rem);
+          font-size: clamp(1.3rem, 2.7vw, 3rem);
           font-weight: 600;
+          line-height: 1.1;
           overflow-wrap: anywhere;
         }
         .price {
-          font-size: clamp(0.9rem, 1.6vw, 1.6rem);
+          flex: none;
+          align-self: center;
+          font-size: clamp(1.1rem, 2.2vw, 2.4rem);
           font-weight: 600;
           font-variant-numeric: tabular-nums;
-          color: var(--secondary);
+          color: var(--accent);
+          white-space: nowrap;
         }
         .dots {
           display: flex;
