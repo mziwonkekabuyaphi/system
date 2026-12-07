@@ -211,6 +211,8 @@ export const MODULE_KEYS = {
   removePoweredBy: "remove_powered_by",
   bookingTicket: "booking_ticket",
   shisha: "shisha",
+  /** Lounge: membership lounge (the big sister of Shisha). Its own product switch, no plan gate. */
+  lounge: "lounge",
   shifts: "shifts",
   wallet: "wallet",
   /** Run more than one branch (tenant_locations). Included in the Business plan via plan_modules. */
