@@ -16,6 +16,9 @@ import { isModuleEnabled } from "@/lib/tenant/modules"
 import { renderEventTicketPreview, renderTablePassPreview } from "@/lib/whatsapp/ticket-image"
 import {
   HEX,
+  boxOfficeSettingsFromRow,
+  boxOfficeSettingsToRow,
+  validateBoxOfficeSettings,
   salesRulesFromRow,
   salesRulesToRow,
   scannerSettingsFromRow,
@@ -31,6 +34,7 @@ import {
   vvipPassSettingsToRow,
   vvipTableSettingsFromRow,
   vvipTableSettingsToRow,
+  type BoxOfficeSettings,
   type EventSalesRules,
   type EventScannerSettings,
   type EventTicketSettings,
@@ -50,6 +54,10 @@ export interface EventSettingsConfig {
   ticket: EventTicketSettings
   /** Which gate scanner the tenant uses, and how it behaves. */
   scanner: EventScannerSettings
+  /** Box Office add-on on? The Box Office card only shows then. */
+  boxOfficeEnabled: boolean
+  /** How the till behaves after a counter sale. */
+  boxOffice: BoxOfficeSettings
   /** The tenant's slug: the scanner lives at /scan/<slug>. */
   scannerSlug: string | null
   /** Brand colours the ticket falls back to, for the colour pickers. */
@@ -77,7 +85,7 @@ export async function getEventSettings(): Promise<Result<{ config: EventSettings
     if (!s.ok) return { success: false, error: s.error }
     const { supabase, tenantId } = s
 
-    const [rulesRes, ticketRes, bookingRes, brandingRes, passRes, scannerRes, tenantRes] = await Promise.all([
+    const [rulesRes, ticketRes, bookingRes, brandingRes, passRes, scannerRes, tenantRes, boxRes, boxOfficeEnabled] = await Promise.all([
       supabase.from("tenant_event_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
       supabase.from("tenant_event_ticket_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
       supabase.from("tenant_booking_ticket_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
@@ -85,6 +93,8 @@ export async function getEventSettings(): Promise<Result<{ config: EventSettings
       supabase.from("tenant_vvip_ticket_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
       supabase.from("tenant_event_scanner_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
       supabase.from("tenants").select("slug").eq("id", tenantId).maybeSingle(),
+      supabase.from("tenant_event_box_office_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
+      isModuleEnabled(tenantId, "box_office"),
     ])
     if (rulesRes.error || ticketRes.error) return { success: false, error: GENERIC }
 
@@ -108,6 +118,9 @@ export async function getEventSettings(): Promise<Result<{ config: EventSettings
         ticket: ticketSettingsFromRow(ticketRow, enabled, sendQr),
         // A database without the scanner migration yet reads as the defaults (classic scanner).
         scanner: scannerSettingsFromRow(scannerRes.error ? null : scannerRes.data),
+        boxOfficeEnabled,
+        // A database without the Box Office table yet reads as the defaults (ask, admit on).
+        boxOffice: boxOfficeSettingsFromRow(boxRes.error ? null : boxRes.data),
         scannerSlug: typeof tenantRes.data?.slug === "string" ? tenantRes.data.slug : null,
         brandHeader,
         brandAccent,
@@ -264,6 +277,30 @@ export async function updateEventScannerSettings(input: EventScannerSettings): P
     return { success: true }
   } catch (err) {
     console.error("[event-settings] save scanner failed", err)
+    return { success: false, error: GENERIC }
+  }
+}
+
+/** Box Office: print mode and "admit at the door". Read by the till on its next load, and enforced again on every sale. */
+export async function updateBoxOfficeSettings(input: BoxOfficeSettings): Promise<Result> {
+  try {
+    const invalid = validateBoxOfficeSettings(input ?? ({} as BoxOfficeSettings))
+    if (invalid) return { success: false, error: invalid }
+    const s = await scope()
+    if (!s.ok) return { success: false, error: s.error }
+    if (!(await isModuleEnabled(s.tenantId, "box_office"))) return { success: false, error: "Box office isn't switched on for your business." }
+
+    const { error } = await s.supabase
+      .from("tenant_event_box_office_settings")
+      .upsert({ tenant_id: s.tenantId, ...boxOfficeSettingsToRow(input), updated_at: new Date().toISOString() }, { onConflict: "tenant_id" })
+    if (error) {
+      console.error("[event-settings] save box office failed", error.message)
+      return { success: false, error: GENERIC }
+    }
+    revalidatePath("/admin")
+    return { success: true }
+  } catch (err) {
+    console.error("[event-settings] save box office failed", err)
     return { success: false, error: GENERIC }
   }
 }
