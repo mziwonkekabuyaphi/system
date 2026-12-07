@@ -439,7 +439,7 @@ export function BoxOffice({
               </div>
               <input type="number" min={0} inputMode="decimal" aria-label="Other cash amount" placeholder="Other amount" value={cashIn ?? ""} onChange={(e) => setCashIn(e.target.value === "" ? null : Number(e.target.value))} className={`h-11 w-full rounded-lg border border-[#8b8f98] bg-white px-3 text-sm ${RING}`} />
               <div className="flex justify-between text-lg">
-                <span>{cashShort ? "Still owing" : "Change"}</span>
+                <span className={cashShort ? "" : "font-bold"}>{cashShort ? "Still owing" : "Change"}</span>
                 <strong className={cashShort ? "text-[#b42318]" : ""}>{formatMoney(Math.abs(received - total), currency)}</strong>
               </div>
             </div>
