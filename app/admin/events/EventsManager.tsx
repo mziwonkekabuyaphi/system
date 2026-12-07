@@ -10,7 +10,8 @@
 // ShishaManager serves its six pages.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { cancelTicket, deleteEvent, loadEventOrders, loadEvents, setEventStatus } from "./actions"
+import { cancelTicket, deleteEvent, loadBoxOfficeSettings, loadEventOrders, loadEvents, setEventStatus } from "./actions"
+import { DEFAULT_BOX_OFFICE_SETTINGS, type BoxOfficeSettings } from "@/lib/services/event-settings"
 import { AnalyticsPanel } from "./AnalyticsPanel"
 import { BoxOffice } from "./BoxOffice"
 import { EventFormDialog } from "./EventFormDialog"
@@ -104,6 +105,17 @@ export function EventsManager({ section, onSectionChange, permissions, timezone,
   }, [])
   useEffect(() => { void refresh() }, [refresh])
 
+  // Till settings (Settings > Event settings > Box Office). Until they load, or if they can't, the till behaves as before: ask, admit on.
+  const [boxOfficeSettings, setBoxOfficeSettings] = useState<BoxOfficeSettings>(DEFAULT_BOX_OFFICE_SETTINGS)
+  useEffect(() => {
+    if (section !== "boxoffice" || !boxOfficeEnabled) return
+    let cancelled = false
+    void loadBoxOfficeSettings().then((res) => {
+      if (!cancelled && res.ok) setBoxOfficeSettings(res.data)
+    })
+    return () => { cancelled = true }
+  }, [section, boxOfficeEnabled])
+
   // Land on something useful: the first event on sale, else the first event.
   useEffect(() => {
     if (!events || events.length === 0) return
@@ -149,6 +161,7 @@ export function EventsManager({ section, onSectionChange, permissions, timezone,
           canRefund={permissions.ticketsManage}
           timezone={tz}
           currency={currency}
+          settings={boxOfficeSettings}
           onSold={refresh}
           onGoToEvents={() => onSectionChange("events")}
         />

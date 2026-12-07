@@ -25,6 +25,7 @@ import { createSessionClient } from "@/lib/supabase/session-server"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { requireTenantPermission, type PermissionKey } from "@/lib/tenant/require-tenant-permission"
 import { isModuleEnabled } from "@/lib/tenant/modules"
+import { loadBoxOfficeSettings as readBoxOfficeSettings, type BoxOfficeSettings } from "@/lib/services/event-settings"
 import { dateKey } from "./format"
 import type {
   CheckInResult,
@@ -590,6 +591,14 @@ export async function loadReprint(orderId: string): Promise<ActionResult<Reprint
   }
 }
 
+/** The till's settings. Needs only tickets.issue, so cashiers without Event-manage rights can load them. */
+export async function loadBoxOfficeSettings(): Promise<ActionResult<BoxOfficeSettings>> {
+  const c = await scoped("tickets.issue")
+  if (!c.ok) return c
+  if (!(await isModuleEnabled(c.tenantId, "box_office"))) return fail("Box office isn't switched on for your business.")
+  return { ok: true, data: await readBoxOfficeSettings(c.read, c.tenantId) }
+}
+
 export async function sellTickets(input: SellTicketsInput): Promise<ActionResult<SaleReceipt>> {
   const c = await scoped("tickets.issue")
   if (!c.ok) return c
@@ -603,6 +612,10 @@ export async function sellTickets(input: SellTicketsInput): Promise<ActionResult
   if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 50) return fail("Sell between 1 and 50 tickets at a time.")
   if (!SELLABLE_METHODS.includes(input.paymentMethod)) return fail("Choose how the customer is paying.")
 
+  // "Admit at the door now" is the business's setting, not the cashier's: it is read here, so a changed
+  // request from the browser can't override it.
+  const boxOffice = await readBoxOfficeSettings(c.read, c.tenantId)
+
   const write = await sessionDb()
   const { data, error } = await write.rpc("event_issue_box_office_tickets", {
     p_event_id: input.eventId,
@@ -611,7 +624,7 @@ export async function sellTickets(input: SellTicketsInput): Promise<ActionResult
     p_payment_method: input.paymentMethod,
     p_customer_id: input.customerId,
     p_customer_phone: input.phone?.trim().slice(0, 32) || null,
-    p_admit: Boolean(input.admit),
+    p_admit: boxOffice.admitAtDoor,
     p_gate: input.gate?.trim().slice(0, 40) || null,
     p_idempotency_key: key,
   })

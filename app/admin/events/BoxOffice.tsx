@@ -5,11 +5,13 @@
 // Counter sales: pick a tier and quantity, choose how the customer pays, and
 // sell. Cash, card and EFT are recorded; a Passport sale is charged to the
 // customer's Passport (wallet) in the same step; complimentary tickets are for event
-// managers only. "Admit now" marks the tickets as already inside, which is how
-// door sales work (the buyer walks straight in).
+// managers only. Whether the tickets are marked as already inside ("admit at the door") and whether
+// they print automatically, on request or not at all are the business's choice, set in
+// Settings > Event settings > Box Office and passed in as `settings`.
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { printEventTickets, type EventPrintJob } from "@/lib/kiosk/printTicket"
+import { DEFAULT_BOX_OFFICE_SETTINGS, type BoxOfficeSettings } from "@/lib/services/event-settings"
 import { loadPassportBalance, searchCustomers, sellTickets } from "./actions"
 import { formatEventDate, formatMoney } from "./format"
 import { RecentSales } from "./RecentSales"
@@ -42,6 +44,7 @@ export function BoxOffice({
   canRefund,
   timezone,
   currency,
+  settings = DEFAULT_BOX_OFFICE_SETTINGS,
   onSold,
   onGoToEvents,
 }: {
@@ -57,6 +60,8 @@ export function BoxOffice({
   canRefund: boolean
   timezone: string
   currency: string
+  /** Settings > Event settings > Box Office. */
+  settings?: BoxOfficeSettings
   onSold: () => Promise<void>
   onGoToEvents: () => void
 }) {
@@ -66,7 +71,6 @@ export function BoxOffice({
   const [tierId, setTierId] = useState<string | null>(null)
   const [qty, setQty] = useState(1)
   const [method, setMethod] = useState<PaymentMethod>("cash")
-  const [admit, setAdmit] = useState(true)
   const [customer, setCustomer] = useState<CustomerHit | null>(null)
   const [phone, setPhone] = useState("")
   const [query, setQuery] = useState("")
@@ -100,7 +104,7 @@ export function BoxOffice({
   // A different cart is a different sale: new key.
   useEffect(() => {
     keyRef.current = crypto.randomUUID()
-  }, [event?.id, tierId, qty, method, customer?.id, admit])
+  }, [event?.id, tierId, qty, method, customer?.id])
 
   useEffect(() => {
     setCashIn(null)
@@ -168,7 +172,7 @@ export function BoxOffice({
       paymentMethod: method,
       customerId: customer?.id ?? null,
       phone: customer ? null : phone,
-      admit,
+      admit: settings.admitAtDoor,
       gate: "box_office",
       idempotencyKey: keyRef.current,
     })
@@ -182,7 +186,7 @@ export function BoxOffice({
       cash: s.cash + (paidCash ? res.data.total : 0),
     }))
     setPrintState("idle")
-    setPrintJob({
+    const job: EventPrintJob = {
       jobId: crypto.randomUUID(),
       shopName: res.data.shopName,
       location: event.location ?? "",
@@ -195,19 +199,22 @@ export function BoxOffice({
       priceLabel: res.data.total === 0 ? "No charge" : formatMoney(res.data.total / res.data.tickets.length, currency),
       entriesAllowed: tier.entriesAllowed,
       tickets: res.data.tickets.map((t) => ({ ticketNumber: t.ticketNumber, qrToken: t.qrToken, admitted: t.status === "used" })),
-    })
+    }
+    setPrintJob(job)
     setReceipt(res.data)
     keyRef.current = crypto.randomUUID()
+    // "Print automatically": the slips go out as soon as the sale is through. The receipt shows how it went.
+    if (settings.printMode === "auto") void print(job)
     await onSold()
   }
 
-  async function print() {
-    if (!printJob) return
+  async function print(jobToPrint: EventPrintJob | null = printJob) {
+    if (!jobToPrint) return
     setPrintState("printing")
-    const ok = await printEventTickets(printJob)
+    const ok = await printEventTickets(jobToPrint)
     // After a successful print, "Print again" is a new job. After a failure the id is kept,
     // so a slow first attempt can't come out twice.
-    if (ok) setPrintJob((job) => (job?.jobId === printJob.jobId ? { ...job, jobId: crypto.randomUUID() } : job))
+    if (ok) setPrintJob((job) => (job?.jobId === jobToPrint.jobId ? { ...job, jobId: crypto.randomUUID() } : job))
     setPrintState(ok ? "sent" : "failed")
   }
 
@@ -266,13 +273,17 @@ export function BoxOffice({
               </li>
             ))}
           </ul>
-          <button type="button" disabled={!printJob || printState === "printing"} className={`mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-xl border-2 border-[#16181d] bg-white text-base font-bold disabled:opacity-50 ${RING}`} onClick={print}>
-            <Icon name="print" /> {printState === "printing" ? "Printing…" : printState === "idle" ? "Print tickets" : "Print again"}
-          </button>
-          <p aria-live="polite" className={`mt-2 text-center text-sm ${printState === "failed" ? "text-[#b42318]" : "text-[#4a4f59]"}`}>
-            {printState === "sent" ? "Sent to the printer." : printState === "failed" ? "Couldn't print. Check that the print agent is running on this PC, then try again." : ""}
-          </p>
-          <button type="button" disabled={printState === "printing"} className={`mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#16181d] text-base font-bold text-white ${RING}`} onClick={another}>
+          {settings.printMode !== "off" && (
+            <>
+              <button type="button" disabled={!printJob || printState === "printing"} className={`mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-xl border-2 border-[#16181d] bg-white text-base font-bold disabled:opacity-50 ${RING}`} onClick={() => void print()}>
+                <Icon name="print" /> {printState === "printing" ? "Printing…" : printState === "idle" ? "Print tickets" : "Print again"}
+              </button>
+              <p aria-live="polite" className={`mt-2 text-center text-sm ${printState === "failed" ? "text-[#b42318]" : "text-[#4a4f59]"}`}>
+                {printState === "sent" ? "Sent to the printer." : printState === "failed" ? "Couldn't print. Check that the print agent is running on this PC, then try again." : ""}
+              </p>
+            </>
+          )}
+          <button type="button" disabled={printState === "printing"} className={`${settings.printMode === "off" ? "mt-6" : "mt-3"} flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#16181d] text-base font-bold text-white ${RING}`} onClick={another}>
             <Icon name="plus" /> Next customer
           </button>
         </div>
@@ -452,14 +463,6 @@ export function BoxOffice({
               )}
             </div>
           )}
-
-          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#d5d0c4] p-3 text-sm">
-            <input type="checkbox" className="mt-0.5 h-5 w-5 accent-[var(--sb-accent,var(--color-admin-accent))]" checked={admit} onChange={(e) => setAdmit(e.target.checked)} />
-            <span>
-              <span className="font-semibold">Admit at the door now</span>
-              <span className="block text-xs text-[#4a4f59]">Marks the tickets as already inside. Turn off to hand them over for later.</span>
-            </span>
-          </label>
 
           {error && <p role="alert" className="rounded-lg bg-[#fde4e1] px-3 py-2 text-sm text-[#912018]">{error}</p>}
 
