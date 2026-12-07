@@ -12,6 +12,7 @@ import { SettingsSwitch } from "@/components/admin/SettingsSwitch"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { loadShishaDisplaySettings, updateShishaDisplaySettings } from "./display-actions"
+import { ShishaScreensToShow } from "./ShishaScreensToShow"
 import {
   displayLabelMax,
   DISPLAY_TICKER_DEFAULT,
@@ -20,41 +21,23 @@ import {
   DISPLAY_TITLE_MAX,
   SHISHA_DISPLAY_LABELS,
   isHex6,
+  shishaScreensError,
   normalizeShishaDisplaySettings,
-  type ShishaDisplayLayout,
   type ShishaDisplaySettings,
   type ShishaDisplaySort,
   type ShishaDisplayTheme,
 } from "./shisha-display-types"
 
-type Tab = "look" | "show" | "wording" | "alerts"
+type Tab = "screens" | "look" | "show" | "wording" | "alerts"
 type Message = { kind: "success" | "error"; text: string }
-type Loaded = { tenantSlug: string; canCustomizeBranding: boolean }
+type Loaded = { tenantSlug: string; canCustomizeBranding: boolean; products: Array<{ id: string; name: string }> }
 
 const TABS: Array<{ id: Tab; label: string }> = [
+  { id: "screens", label: "Screens" },
   { id: "look", label: "Look" },
   { id: "show", label: "What shows" },
   { id: "wording", label: "Wording" },
   { id: "alerts", label: "Alerts" },
-]
-
-const LAYOUTS: Array<{ value: ShishaDisplayLayout; title: string; description: string }> = [
-  {
-    value: "board",
-    title: "Board",
-    description: "Every hookah as a card with its own coal ring. Best when you want the whole floor on screen at once.",
-  },
-  {
-    value: "lounge",
-    title: "Lounge",
-    description:
-      "The session closest to finishing gets a big glowing ring, with every hookah in a live burn-down list beside it. Uses your brand colours.",
-  },
-  {
-    value: "rotate",
-    title: "Rotate",
-    description: "The screen alternates between Board and Lounge, so people see both. You choose how long each stays up.",
-  },
 ]
 
 const THEMES: Array<{ value: ShishaDisplayTheme; title: string; description: string; swatch: string }> = [
@@ -172,7 +155,7 @@ export function ShishaDisplayDrawer({ open, onClose }: { open: boolean; onClose:
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<Message | null>(null)
-  const [tab, setTab] = useState<Tab>("look")
+  const [tab, setTab] = useState<Tab>("screens")
   const [origin, setOrigin] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
 
@@ -196,7 +179,7 @@ export function ShishaDisplayDrawer({ open, onClose }: { open: boolean; onClose:
       const res = await loadShishaDisplaySettings()
       if (res.ok) {
         const settings = normalizeShishaDisplaySettings(res.settings)
-        setLoaded({ tenantSlug: res.tenantSlug, canCustomizeBranding: res.canCustomizeBranding })
+        setLoaded({ tenantSlug: res.tenantSlug, canCustomizeBranding: res.canCustomizeBranding, products: res.products })
         setBaseline(settings)
         setDraft(settings)
       } else {
@@ -257,10 +240,8 @@ export function ShishaDisplayDrawer({ open, onClose }: { open: boolean; onClose:
     draft !== null &&
     draft.timeUpAlertEnabled &&
     !(Number.isInteger(draft.timeUpAlertSeconds) && draft.timeUpAlertSeconds >= 3 && draft.timeUpAlertSeconds <= 60)
-  const validSeconds = (n: number) => Number.isInteger(n) && n >= 5 && n <= 300
-  const rotateInvalid = draft?.layout === "rotate" && !(validSeconds(draft.rotateBoardSeconds) && validSeconds(draft.rotateLoungeSeconds))
-  const flavoursSecondsInvalid = draft !== null && !validSeconds(draft.flavoursSeconds)
-  const canSave = dirty && !saving && !customColourInvalid && !alertSecondsInvalid && !rotateInvalid && !flavoursSecondsInvalid
+  const screensInvalid = draft !== null && shishaScreensError(draft) !== null
+  const canSave = dirty && !saving && !customColourInvalid && !alertSecondsInvalid && !screensInvalid
 
   async function save() {
     if (!draft || !canSave) return
@@ -405,79 +386,12 @@ export function ShishaDisplayDrawer({ open, onClose }: { open: boolean; onClose:
                 ))}
               </div>
 
+              {tab === "screens" && (
+                <ShishaScreensToShow draft={draft} set={set} saving={saving} products={loaded?.products ?? []} />
+              )}
+
               {tab === "look" && (
                 <div className="space-y-6">
-                  <Group title="Layout" hint="Every layout uses the settings below and the same alerts.">
-                    <div className="space-y-2">
-                      {LAYOUTS.map((o) => (
-                        <OptionCard key={o.value} selected={draft.layout === o.value} disabled={saving} onClick={() => set("layout", o.value)}>
-                          <span className="text-sm font-semibold text-ink">{o.title}</span>
-                          <span className="text-xs text-ink-muted">{o.description}</span>
-                        </OptionCard>
-                      ))}
-                    </div>
-                  </Group>
-
-                  {draft.layout === "rotate" && (
-                    <Group title="Rotation timing" hint="How long each screen stays up before fading to the other. Between 5 and 300 seconds.">
-                      <div className="grid grid-cols-2 gap-3">
-                        <Field label="Board (seconds)" hint={rotateInvalid ? "Whole number, 5 to 300." : undefined}>
-                          <input
-                            type="number"
-                            min={5}
-                            max={300}
-                            className={FIELD}
-                            value={Number.isNaN(draft.rotateBoardSeconds) ? "" : draft.rotateBoardSeconds}
-                            onChange={(e) => set("rotateBoardSeconds", e.target.value === "" ? Number.NaN : Number(e.target.value))}
-                          />
-                        </Field>
-                        <Field label="Lounge (seconds)">
-                          <input
-                            type="number"
-                            min={5}
-                            max={300}
-                            className={FIELD}
-                            value={Number.isNaN(draft.rotateLoungeSeconds) ? "" : draft.rotateLoungeSeconds}
-                            onChange={(e) => set("rotateLoungeSeconds", e.target.value === "" ? Number.NaN : Number(e.target.value))}
-                          />
-                        </Field>
-                      </div>
-                    </Group>
-                  )}
-
-                  <Group
-                    title="Available Flavours screen"
-                    hint="A full screen listing the flavours you can order right now. It joins the rotation with the other screens, and is skipped automatically while no flavours are available. Change its wording under Wording."
-                  >
-                    <div className="divide-y divide-line rounded-lg border border-line bg-card px-4">
-                      <Switch
-                        title="Show Available Flavours"
-                        description="Out-of-stock and archived flavours are left out."
-                        checked={draft.showFlavoursScreen}
-                        disabled={saving}
-                        onChange={(v) => set("showFlavoursScreen", v)}
-                      />
-                      <Switch
-                        title="Show prices"
-                        description="Price next to each flavour on this screen."
-                        checked={draft.showFlavourPrices}
-                        disabled={saving || !draft.showFlavoursScreen}
-                        onChange={(v) => set("showFlavourPrices", v)}
-                      />
-                    </div>
-                    <Field label="Flavours screen (seconds)" hint={flavoursSecondsInvalid ? "Whole number, 5 to 300." : "How long it stays up before moving on. Long lists split across pages within this time."}>
-                      <input
-                        type="number"
-                        min={5}
-                        max={300}
-                        className={FIELD}
-                        disabled={saving || !draft.showFlavoursScreen}
-                        value={Number.isNaN(draft.flavoursSeconds) ? "" : draft.flavoursSeconds}
-                        onChange={(e) => set("flavoursSeconds", e.target.value === "" ? Number.NaN : Number(e.target.value))}
-                      />
-                    </Field>
-                  </Group>
-
                   <Group title="Colour theme" hint="Text colour is chosen for you so it stays readable on any background.">
                     <div className="space-y-2">
                       {THEMES.map((o) => {
@@ -538,7 +452,7 @@ export function ShishaDisplayDrawer({ open, onClose }: { open: boolean; onClose:
                     </Field>
                   </Group>
 
-                  <Group title="Order of hookahs" hint={draft.layout === "lounge" ? "Applies to the list. The big hookah is always the one finishing soonest." : undefined}>
+                  <Group title="Order of hookahs" hint={draft.showLoungeScreen ? "Applies to the list. The big hookah is always the one finishing soonest." : undefined}>
                     <div className="space-y-2">
                       {SORTS.map((o) => (
                         <OptionCard key={o.value} selected={draft.sort === o.value} disabled={saving} onClick={() => set("sort", o.value)}>

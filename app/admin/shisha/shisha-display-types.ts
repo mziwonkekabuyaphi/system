@@ -6,9 +6,13 @@
 
 export type ShishaDisplayTheme = "dark" | "light" | "custom"
 export type ShishaDisplaySort = "code" | "urgency"
-/** "board" = grid of hookah cards; "lounge" = featured hookah + burn-down list;
- *  "rotate" = the TV alternates between the two. */
-export type ShishaDisplayLayout = "board" | "lounge" | "rotate"
+/** The screens the TV can show. Each has its own on/off switch ("Screens to show"), like the
+ *  booking/queue Public Display; the ones that are on take turns on the TV.
+ *  board     = every hookah as a card with a coal ring
+ *  lounge    = the session finishing soonest, big, with a burn-down list
+ *  flavours  = the Menu board (flavours + prices)
+ *  orders    = Live orders + the Featured blend */
+export type ShishaScreenKey = "board" | "lounge" | "flavours" | "orders"
 
 /** Every piece of wording on the TV. null = use `fallback`. */
 export const SHISHA_DISPLAY_LABELS = [
@@ -22,6 +26,12 @@ export const SHISHA_DISPLAY_LABELS = [
   { key: "offline", column: "label_offline", title: "Offline pill", fallback: "Reconnecting…", hint: "Header pill when the connection drops." },
   { key: "timeUp", column: "label_time_up", title: "Time-up alert heading", fallback: "Time's up", hint: "Heading on the full-screen alert." },
   { key: "soonest", column: "label_soonest", title: "Lounge layout: featured heading", fallback: "Finishing soonest", hint: "Heading above the big hookah in the Lounge layout." },
+  { key: "liveOrdersTitle", column: "label_live_orders_title", title: "Live orders: heading", fallback: "Live orders", hint: "Heading above the order list on the Live orders screen.", max: 40 },
+  { key: "featured", column: "label_featured", title: "Featured blend: heading", fallback: "Tonight's featured blend", hint: "Small heading above the featured flavour.", max: 40 },
+  { key: "orderQueued", column: "label_order_queued", title: "Order status: received", fallback: "Queued", hint: "An order waiting for staff (or for payment).", max: 40 },
+  { key: "orderPreparing", column: "label_order_preparing", title: "Order status: preparing", fallback: "Preparing", hint: "An order that is paid and being set up.", max: 40 },
+  { key: "orderServed", column: "label_order_served", title: "Order status: served", fallback: "Served", hint: "A hookah that was just started for the customer.", max: 40 },
+  { key: "ordersEmpty", column: "label_orders_empty", title: "Live orders: nothing open", fallback: "No open orders right now", hint: "Shown when there are no orders to list.", max: 40 },
   { key: "empty", column: "label_empty", title: "No hookahs message", fallback: "No hookahs set up yet.", hint: "Shown when you haven't added any hookahs." },
   { key: "flavoursTitle", column: "label_flavours_title", title: "Flavours screen: heading", fallback: "Available flavours", hint: "Big heading on the Available Flavours screen.", max: 40 },
   { key: "flavoursSubtitle", column: "label_flavours_subtitle", title: "Flavours screen: sub-heading", fallback: "Ask our staff to order yours", hint: "Line under the heading on the Available Flavours screen.", max: 60 },
@@ -44,12 +54,16 @@ export const displayLabelMax = (l: object): number =>
   "max" in l && typeof l.max === "number" ? l.max : DISPLAY_LABEL_MAX
 
 export const FLAVOURS_SECONDS_DEFAULT = 15
+export const LIVE_ORDERS_SECONDS_DEFAULT = 20
+export const FEATURED_NOTE_MAX = 120
 
 export interface ShishaDisplaySettings {
   /** Owner's on/off switch for the TV address. */
   isEnabled: boolean
-  layout: ShishaDisplayLayout
-  /** Rotate layout only: seconds the Board / Lounge stays up. 5-300. */
+  /** Screens to show. A screen that is off never appears; a screen with nothing to show is skipped. */
+  showBoardScreen: boolean
+  showLoungeScreen: boolean
+  /** Seconds the Board / Lounge stays up when more than one screen is on. 5-300. */
   rotateBoardSeconds: number
   rotateLoungeSeconds: number
   theme: ShishaDisplayTheme
@@ -70,12 +84,20 @@ export interface ShishaDisplaySettings {
   showMenu: boolean
   /** null = DISPLAY_TICKER_DEFAULT. */
   tickerText: string | null
-  /** Owner's on/off switch for the full "Available flavours" screen (joins the rotation). */
+  /** Owner's on/off switch for the Menu board (the full flavours + prices screen). */
   showFlavoursScreen: boolean
   /** Seconds the Flavours screen stays up. 5-300. */
   flavoursSeconds: number
-  /** Prices next to each flavour on the Flavours screen. */
+  /** Prices next to each flavour on the Menu board. */
   showFlavourPrices: boolean
+  /** Owner's on/off switch for the Live orders + Featured blend screen. */
+  showLiveOrdersScreen: boolean
+  /** Seconds the Live orders screen stays up. 5-300. */
+  liveOrdersSeconds: number
+  /** The flavour promoted as the Featured blend. null = no featured blend (the screen shows the lounge name instead). */
+  featuredProductId: string | null
+  /** Short line under the featured flavour's name. null = none. */
+  featuredNote: string | null
   timeUpAlertEnabled: boolean
   /** 3-60 */
   timeUpAlertSeconds: number
@@ -84,7 +106,8 @@ export interface ShishaDisplaySettings {
 
 export const DEFAULT_SHISHA_DISPLAY_SETTINGS: ShishaDisplaySettings = {
   isEnabled: true,
-  layout: "board",
+  showBoardScreen: true,
+  showLoungeScreen: false,
   rotateBoardSeconds: 20,
   rotateLoungeSeconds: 20,
   theme: "dark",
@@ -103,6 +126,10 @@ export const DEFAULT_SHISHA_DISPLAY_SETTINGS: ShishaDisplaySettings = {
   showFlavoursScreen: false,
   flavoursSeconds: FLAVOURS_SECONDS_DEFAULT,
   showFlavourPrices: true,
+  showLiveOrdersScreen: false,
+  liveOrdersSeconds: LIVE_ORDERS_SECONDS_DEFAULT,
+  featuredProductId: null,
+  featuredNote: null,
   timeUpAlertEnabled: false,
   timeUpAlertSeconds: 8,
   labels: Object.fromEntries(SHISHA_DISPLAY_LABELS.map((l) => [l.key, null])) as Record<ShishaDisplayLabelKey, null>,
@@ -111,7 +138,8 @@ export const DEFAULT_SHISHA_DISPLAY_SETTINGS: ShishaDisplaySettings = {
 /** Columns read from shisha_display_settings (one place, so reader and writer agree). */
 export const SHISHA_DISPLAY_SELECT = [
   "is_enabled",
-  "layout",
+  "show_board_screen",
+  "show_lounge_screen",
   "rotate_board_seconds",
   "rotate_lounge_seconds",
   "theme",
@@ -130,6 +158,10 @@ export const SHISHA_DISPLAY_SELECT = [
   "show_flavours_screen",
   "flavours_seconds",
   "show_flavour_prices",
+  "show_live_orders_screen",
+  "live_orders_seconds",
+  "featured_product_id",
+  "featured_note",
   "time_up_alert_enabled",
   "time_up_alert_seconds",
   ...SHISHA_DISPLAY_LABELS.map((l) => l.column),
@@ -142,6 +174,8 @@ const rotateSeconds = (v: unknown, fallback: number): number => {
   const n = Number(v)
   return Number.isInteger(n) && n >= 5 && n <= 300 ? n : fallback
 }
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export const isUuid = (v: unknown): v is string => typeof v === "string" && UUID.test(v)
 const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null)
 const flag = (v: unknown, fallback: boolean): boolean => (typeof v === "boolean" ? v : fallback)
 
@@ -154,7 +188,8 @@ export function rowToShishaDisplaySettings(row: Record<string, unknown> | null |
   const seconds = Number(row.time_up_alert_seconds)
   return {
     isEnabled: flag(row.is_enabled, d.isEnabled),
-    layout: row.layout === "lounge" || row.layout === "rotate" ? row.layout : "board",
+    showBoardScreen: flag(row.show_board_screen, d.showBoardScreen),
+    showLoungeScreen: flag(row.show_lounge_screen, d.showLoungeScreen),
     rotateBoardSeconds: rotateSeconds(row.rotate_board_seconds, d.rotateBoardSeconds),
     rotateLoungeSeconds: rotateSeconds(row.rotate_lounge_seconds, d.rotateLoungeSeconds),
     theme: row.theme === "light" || row.theme === "custom" ? row.theme : "dark",
@@ -173,6 +208,10 @@ export function rowToShishaDisplaySettings(row: Record<string, unknown> | null |
     showFlavoursScreen: flag(row.show_flavours_screen, d.showFlavoursScreen),
     flavoursSeconds: rotateSeconds(row.flavours_seconds, d.flavoursSeconds),
     showFlavourPrices: flag(row.show_flavour_prices, d.showFlavourPrices),
+    showLiveOrdersScreen: flag(row.show_live_orders_screen, d.showLiveOrdersScreen),
+    liveOrdersSeconds: rotateSeconds(row.live_orders_seconds, d.liveOrdersSeconds),
+    featuredProductId: isUuid(row.featured_product_id) ? row.featured_product_id : null,
+    featuredNote: text(row.featured_note),
     timeUpAlertEnabled: flag(row.time_up_alert_enabled, d.timeUpAlertEnabled),
     timeUpAlertSeconds: Number.isInteger(seconds) && seconds >= 3 && seconds <= 60 ? seconds : d.timeUpAlertSeconds,
     labels,
@@ -183,7 +222,8 @@ export function rowToShishaDisplaySettings(row: Record<string, unknown> | null |
 export function shishaDisplaySettingsToRow(s: ShishaDisplaySettings): Record<string, unknown> {
   const row: Record<string, unknown> = {
     is_enabled: s.isEnabled,
-    layout: s.layout,
+    show_board_screen: s.showBoardScreen,
+    show_lounge_screen: s.showLoungeScreen,
     rotate_board_seconds: s.rotateBoardSeconds,
     rotate_lounge_seconds: s.rotateLoungeSeconds,
     theme: s.theme,
@@ -202,6 +242,10 @@ export function shishaDisplaySettingsToRow(s: ShishaDisplaySettings): Record<str
     show_flavours_screen: s.showFlavoursScreen,
     flavours_seconds: s.flavoursSeconds,
     show_flavour_prices: s.showFlavourPrices,
+    show_live_orders_screen: s.showLiveOrdersScreen,
+    live_orders_seconds: s.liveOrdersSeconds,
+    featured_product_id: s.featuredProductId,
+    featured_note: s.featuredNote,
     time_up_alert_enabled: s.timeUpAlertEnabled,
     time_up_alert_seconds: s.timeUpAlertSeconds,
   }
@@ -223,6 +267,30 @@ export function normalizeShishaDisplaySettings(s: ShishaDisplaySettings): Shisha
     backgroundColor: isHex6(s.backgroundColor) ? s.backgroundColor.toUpperCase() : null,
     title: clean(s.title),
     tickerText: clean(s.tickerText),
+    featuredProductId: isUuid(s.featuredProductId) ? s.featuredProductId : null,
+    featuredNote: clean(s.featuredNote),
     labels,
   }
+}
+
+/** The screens that are switched on, in the order they take turns on the TV. */
+export function enabledShishaScreens(s: ShishaDisplaySettings): ShishaScreenKey[] {
+  const list: ShishaScreenKey[] = []
+  if (s.showBoardScreen) list.push("board")
+  if (s.showLoungeScreen) list.push("lounge")
+  if (s.showFlavoursScreen) list.push("flavours")
+  if (s.showLiveOrdersScreen) list.push("orders")
+  return list
+}
+
+/** Why these screen settings can't be saved, or null if they can. Shared by the admin UI and the server action. */
+export function shishaScreensError(s: ShishaDisplaySettings): string | null {
+  const on = enabledShishaScreens(s)
+  if (on.length === 0) return "Switch at least one screen on, or the TV would have nothing to show."
+  const ok = (n: number) => Number.isInteger(n) && n >= 5 && n <= 300
+  const bad = (key: ShishaScreenKey, n: number) => on.includes(key) && !ok(n)
+  if (bad("board", s.rotateBoardSeconds) || bad("lounge", s.rotateLoungeSeconds) || bad("flavours", s.flavoursSeconds) || bad("orders", s.liveOrdersSeconds)) {
+    return "Screen timing must be a whole number between 5 and 300 seconds."
+  }
+  return null
 }
