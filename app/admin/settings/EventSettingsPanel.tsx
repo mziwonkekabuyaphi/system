@@ -9,6 +9,7 @@
 //   VVIP tables -> whether customers pick their own table on WhatsApp
 //   Ticket      -> the WhatsApp ticket image (with a live preview of the unsaved values)
 //   Scanner     -> which gate scanner staff use (Classic or Express) and how it behaves
+//   Box Office  -> printing after a counter sale, and "admit at the door" (only while the Box Office add-on is on)
 // Events have no public page, so the ticket image on WhatsApp is what customers see.
 // Data and saving go through the same server actions as before (../events/event-settings-actions),
 // which re-check events.manage and the module switch on every call.
@@ -18,12 +19,13 @@ import { LayoutPicker } from "./LayoutPicker"
 import { useEffect, useRef, useState, useTransition } from "react"
 
 import { BRAND_SELECTED, BRAND_TEXT } from "@/components/admin/brand"
-import type { EventSalesRules, EventScannerSettings, EventTicketHeaderStyle, EventTicketSettings, ScannerStyle, VvipPassSettings, VvipTableSettings } from "@/lib/services/event-settings"
+import type { BoxOfficePrintMode, BoxOfficeSettings, EventSalesRules, EventScannerSettings, EventTicketHeaderStyle, EventTicketSettings, ScannerStyle, VvipPassSettings, VvipTableSettings } from "@/lib/services/event-settings"
 
 import {
   getEventSettings,
   previewEventTicket,
   previewTablePass,
+  updateBoxOfficeSettings,
   updateEventSalesRules,
   updateEventScannerSettings,
   updateEventTicketSettings,
@@ -75,6 +77,7 @@ export function EventSettingsPanel() {
       <TablePassCard config={config} />
       <TicketCard config={config} />
       <ScannerCard config={config} />
+      {config.boxOfficeEnabled && <BoxOfficeCard initial={config.boxOffice} />}
     </div>
   )
 }
@@ -683,6 +686,85 @@ function ScannerWire({ style, active }: { style: ScannerStyle; active: boolean }
       </div>
       <div className="h-3.5 bg-black" />
     </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Box Office (the counter-sales till)
+// ---------------------------------------------------------------------------
+
+const PRINT_CHOICES: Array<{ value: BoxOfficePrintMode; title: string; description: string }> = [
+  { value: "auto", title: "Print automatically", description: "Tickets print as soon as the sale goes through." },
+  { value: "ask", title: "Ask me", description: "After a sale the cashier sees a Print button and taps it when a printout is wanted." },
+  { value: "off", title: "Don't print", description: "No Print button after a sale. Use this if customers only need the QR code on their phone. Reprint in Recent sales stays available." },
+]
+
+function BoxOfficeCard({ initial }: { initial: BoxOfficeSettings }) {
+  const [saved, setSaved] = useState(initial)
+  const [draft, setDraft] = useState(initial)
+  const [isPending, startTransition] = useTransition()
+  const [message, setMessage] = useState<Message>(null)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
+
+  function save() {
+    setMessage(null)
+    startTransition(async () => {
+      const res = await updateBoxOfficeSettings(draft)
+      if (res.success) {
+        setSaved(draft)
+        setMessage({ ok: true, text: "Saved. The till picks it up the next time it is opened or refreshed." })
+      } else {
+        setMessage({ ok: false, text: res.error })
+      }
+    })
+  }
+
+  return (
+    <SettingsCard
+      title="Box Office"
+      description="How the till behaves after a counter sale. Cashiers can't change these while selling."
+      footer={
+        <CardSaveRow
+          dirty={dirty}
+          isPending={isPending}
+          onSave={save}
+          onDiscard={() => {
+            setDraft(saved)
+            setMessage(null)
+          }}
+          message={message}
+        />
+      }
+    >
+      <div className="space-y-4">
+        <SubSection title="Print tickets after a sale">
+          <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Print tickets after a sale">
+            {PRINT_CHOICES.map((c) => {
+              const selected = draft.printMode === c.value
+              return (
+                <button
+                  key={c.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setDraft((d) => ({ ...d, printMode: c.value }))}
+                  className={`flex flex-col gap-1 rounded-xl border p-3 text-left transition-colors ${selected ? `${BRAND_SELECTED} bg-card` : "border-stone-300 bg-stone-50 hover:bg-stone-100"}`}
+                >
+                  <span className={`text-sm font-semibold ${selected ? BRAND_TEXT : "text-stone-800"}`}>{c.title}</span>
+                  <span className="text-xs text-stone-500">{c.description}</span>
+                </button>
+              )
+            })}
+          </div>
+        </SubSection>
+        <ToggleRow
+          title="Admit at the door now"
+          description="Marks the tickets as already inside when they are sold. Turn off to hand them over for later."
+          checked={draft.admitAtDoor}
+          onChange={(v) => setDraft((d) => ({ ...d, admitAtDoor: v }))}
+        />
+      </div>
+    </SettingsCard>
   )
 }
 
