@@ -1,0 +1,422 @@
+// app/admin/lounge/lounge-types.ts
+//
+// Types, defaults and pure helpers for the Lounge module (members-only lounge).
+// No "use server": client components and server actions both import this.
+//
+// Storage: a few real columns on lounge_settings (age, capacity, retention, rules) and
+// jsonb groups (labels, hours, door, pass, messages) that are merged over these defaults
+// on read, so a new setting never needs a migration and old rows keep working.
+
+export const LOUNGE_TERMS_VERSION = 1
+/** Shown to the owner once, before the module can be used. Their structure, their responsibility. */
+export const LOUNGE_TERMS_TEXT =
+  "I run this lounge for adults only and I am responsible for how it is set up and operated, including " +
+  "membership fees, who may enter, and compliance with all laws that apply to me. I will not use this " +
+  "system to sell or advertise cannabis or to take payments for it. I will keep member records private."
+
+// ---- shapes -----------------------------------------------------------------
+
+export type CheckMode = "required" | "warn" | "off"
+
+export interface LoungeLabels {
+  member: string
+  members: string
+  pod: string
+  zone: string
+}
+
+export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun"
+export const WEEKDAYS: readonly Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+export interface DayHours { open: string; close: string }
+export type LoungeHours = Record<Weekday, DayHours | null>
+
+export interface LoungeDoor {
+  /** Membership active (not expired / suspended). */
+  membership: CheckMode
+  /** House rules signed at the current version. */
+  rules: CheckMode
+  /** Ban / hold list. Never "off". */
+  bans: "required" | "warn"
+  guestsAllowed: boolean
+  guestNeedsId: boolean
+  guestMustArriveWithMember: boolean
+  entryQr: boolean
+  entryPhone: boolean
+  entryWalkin: boolean
+  /** Minutes a member can re-enter without a new check-in. 0 = off. */
+  reentryMinutes: number
+  /** Show "Renew soon" this many days before expiry. */
+  renewWarnDays: number
+  /** Staff may override a failed check, with a reason that is logged. */
+  allowOverride: boolean
+  refusalReasons: string[]
+  checkInLabel: string
+  refuseLabel: string
+}
+
+export type PassLayout = "classic" | "modern"
+export type PassHeader = "gradient" | "solid" | "light"
+export type QrMode = "static" | "refresh"
+export type IdVerification = "in_person" | "pre_approval"
+
+export interface LoungePass {
+  memberIdTicket: boolean
+  dayPassTicket: boolean
+  guestPassTicket: boolean
+  layout: PassLayout
+  headerStyle: PassHeader
+  /** #rrggbb or null = shop brand colour. */
+  brandColour: string | null
+  eyebrow: string
+  footer: string
+  showTier: boolean
+  showMemberSince: boolean
+  showVisits: boolean
+  qrMode: QrMode
+  idVerification: IdVerification
+  /** WhatsApp menu actions the member sees. */
+  waMyId: boolean
+  waRenew: boolean
+  waInviteGuest: boolean
+  waLeave: boolean
+}
+
+export interface LoungeMessages {
+  welcome: string
+  pending: string
+  approved: string
+  renewalDue: string
+  expired: string
+}
+
+export interface LoungeSettings {
+  termsAcceptedAt: string | null
+  minAge: number
+  capacity: number | null
+  blockAtCapacity: boolean
+  /** "HH:MM" or null. */
+  lastCall: string | null
+  retentionDays: number
+  rulesText: string
+  rulesVersion: number
+  labels: LoungeLabels
+  hours: LoungeHours
+  door: LoungeDoor
+  pass: LoungePass
+  messages: LoungeMessages
+}
+
+// ---- defaults (kept neutral on purpose: these are sent over WhatsApp) -------------
+
+export const DEFAULT_LABELS: LoungeLabels = { member: "Member", members: "Members", pod: "Pod", zone: "Zone" }
+
+const OPEN_EVENINGS: DayHours = { open: "18:00", close: "00:00" }
+export const DEFAULT_HOURS: LoungeHours = {
+  mon: null, tue: OPEN_EVENINGS, wed: OPEN_EVENINGS, thu: OPEN_EVENINGS, fri: OPEN_EVENINGS, sat: OPEN_EVENINGS, sun: null,
+}
+
+export const DEFAULT_REFUSAL_REASONS = ["No valid ID", "Membership not active", "House rules not signed", "Lounge full", "Other"]
+
+export const DEFAULT_DOOR: LoungeDoor = {
+  membership: "required",
+  rules: "required",
+  bans: "required",
+  guestsAllowed: true,
+  guestNeedsId: true,
+  guestMustArriveWithMember: true,
+  entryQr: true,
+  entryPhone: true,
+  entryWalkin: true,
+  reentryMinutes: 30,
+  renewWarnDays: 14,
+  allowOverride: true,
+  refusalReasons: DEFAULT_REFUSAL_REASONS,
+  checkInLabel: "Check in",
+  refuseLabel: "Refuse entry",
+}
+
+export const DEFAULT_PASS: LoungePass = {
+  memberIdTicket: true,
+  dayPassTicket: false,
+  guestPassTicket: false,
+  layout: "modern",
+  headerStyle: "gradient",
+  brandColour: null,
+  eyebrow: "Member ID",
+  footer: "Show this at the door. Adults only.",
+  showTier: true,
+  showMemberSince: true,
+  showVisits: false,
+  qrMode: "static",
+  idVerification: "in_person",
+  waMyId: true,
+  waRenew: true,
+  waInviteGuest: false,
+  waLeave: true,
+}
+
+export const DEFAULT_MESSAGES: LoungeMessages = {
+  welcome: "Welcome! Reply with your full name to start your membership.",
+  pending: "Thanks. Your Member ID is ready. Please bring your ID on your first visit so we can activate it.",
+  approved: "You're all set. Your Member ID is active.",
+  renewalDue: "Your membership ends soon. Reply RENEW to keep your Member ID active.",
+  expired: "Your membership has ended. Reply RENEW to start again.",
+}
+
+export const DEFAULT_LOUNGE_SETTINGS: LoungeSettings = {
+  termsAcceptedAt: null,
+  minAge: 18,
+  capacity: null,
+  blockAtCapacity: true,
+  lastCall: null,
+  retentionDays: 90,
+  rulesText: "",
+  rulesVersion: 1,
+  labels: DEFAULT_LABELS,
+  hours: DEFAULT_HOURS,
+  door: DEFAULT_DOOR,
+  pass: DEFAULT_PASS,
+  messages: DEFAULT_MESSAGES,
+}
+
+// ---- limits -----------------------------------------------------------------
+
+export const LABEL_MAX = 20
+export const EYEBROW_MAX = 30
+export const FOOTER_MAX = 120
+export const MESSAGE_MAX = 300
+export const RULES_MAX = 4000
+export const REASON_MAX = 40
+export const REASONS_MAX_COUNT = 10
+export const BUTTON_LABEL_MAX = 24
+const HEX = /^#[0-9a-fA-F]{6}$/
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
+
+// ---- tolerant readers (DB json -> typed, falling back to defaults) -----------------
+
+type Json = Record<string, unknown>
+const obj = (v: unknown): Json => (v && typeof v === "object" && !Array.isArray(v) ? (v as Json) : {})
+const str = (v: unknown, d: string, max: number): string => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : d)
+const bool = (v: unknown, d: boolean): boolean => (typeof v === "boolean" ? v : d)
+const int = (v: unknown, d: number, min: number, max: number): number =>
+  typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : d
+const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(v as T) ? (v as T) : d)
+
+export function readLabels(raw: unknown): LoungeLabels {
+  const o = obj(raw)
+  return {
+    member: str(o.member, DEFAULT_LABELS.member, LABEL_MAX),
+    members: str(o.members, DEFAULT_LABELS.members, LABEL_MAX),
+    pod: str(o.pod, DEFAULT_LABELS.pod, LABEL_MAX),
+    zone: str(o.zone, DEFAULT_LABELS.zone, LABEL_MAX),
+  }
+}
+
+export function readHours(raw: unknown): LoungeHours {
+  const o = obj(raw)
+  const out = { ...DEFAULT_HOURS }
+  for (const d of WEEKDAYS) {
+    if (!(d in o)) continue
+    const v = o[d]
+    if (v === null) { out[d] = null; continue }
+    const day = obj(v)
+    if (typeof day.open === "string" && HHMM.test(day.open) && typeof day.close === "string" && HHMM.test(day.close)) {
+      out[d] = { open: day.open, close: day.close }
+    }
+  }
+  return out
+}
+
+export function readDoor(raw: unknown): LoungeDoor {
+  const o = obj(raw)
+  const d = DEFAULT_DOOR
+  const reasons = Array.isArray(o.refusalReasons)
+    ? o.refusalReasons.filter((r): r is string => typeof r === "string" && r.trim().length > 0 && r.length <= REASON_MAX).slice(0, REASONS_MAX_COUNT)
+    : []
+  return {
+    membership: pick(o.membership, ["required", "warn", "off"], d.membership),
+    rules: pick(o.rules, ["required", "warn", "off"], d.rules),
+    bans: pick(o.bans, ["required", "warn"], d.bans),
+    guestsAllowed: bool(o.guestsAllowed, d.guestsAllowed),
+    guestNeedsId: bool(o.guestNeedsId, d.guestNeedsId),
+    guestMustArriveWithMember: bool(o.guestMustArriveWithMember, d.guestMustArriveWithMember),
+    entryQr: bool(o.entryQr, d.entryQr),
+    entryPhone: bool(o.entryPhone, d.entryPhone),
+    entryWalkin: bool(o.entryWalkin, d.entryWalkin),
+    reentryMinutes: int(o.reentryMinutes, d.reentryMinutes, 0, 240),
+    renewWarnDays: int(o.renewWarnDays, d.renewWarnDays, 0, 60),
+    allowOverride: bool(o.allowOverride, d.allowOverride),
+    refusalReasons: reasons.length > 0 ? reasons : d.refusalReasons,
+    checkInLabel: str(o.checkInLabel, d.checkInLabel, BUTTON_LABEL_MAX),
+    refuseLabel: str(o.refuseLabel, d.refuseLabel, BUTTON_LABEL_MAX),
+  }
+}
+
+export function readPass(raw: unknown): LoungePass {
+  const o = obj(raw)
+  const d = DEFAULT_PASS
+  return {
+    memberIdTicket: bool(o.memberIdTicket, d.memberIdTicket),
+    dayPassTicket: bool(o.dayPassTicket, d.dayPassTicket),
+    guestPassTicket: bool(o.guestPassTicket, d.guestPassTicket),
+    layout: pick(o.layout, ["classic", "modern"], d.layout),
+    headerStyle: pick(o.headerStyle, ["gradient", "solid", "light"], d.headerStyle),
+    brandColour: typeof o.brandColour === "string" && HEX.test(o.brandColour) ? o.brandColour : null,
+    eyebrow: str(o.eyebrow, d.eyebrow, EYEBROW_MAX),
+    footer: typeof o.footer === "string" && o.footer.length <= FOOTER_MAX ? o.footer : d.footer,
+    showTier: bool(o.showTier, d.showTier),
+    showMemberSince: bool(o.showMemberSince, d.showMemberSince),
+    showVisits: bool(o.showVisits, d.showVisits),
+    qrMode: pick(o.qrMode, ["static", "refresh"], d.qrMode),
+    idVerification: pick(o.idVerification, ["in_person", "pre_approval"], d.idVerification),
+    waMyId: bool(o.waMyId, d.waMyId),
+    waRenew: bool(o.waRenew, d.waRenew),
+    waInviteGuest: bool(o.waInviteGuest, d.waInviteGuest),
+    waLeave: bool(o.waLeave, d.waLeave),
+  }
+}
+
+export function readMessages(raw: unknown): LoungeMessages {
+  const o = obj(raw)
+  const d = DEFAULT_MESSAGES
+  return {
+    welcome: str(o.welcome, d.welcome, MESSAGE_MAX),
+    pending: str(o.pending, d.pending, MESSAGE_MAX),
+    approved: str(o.approved, d.approved, MESSAGE_MAX),
+    renewalDue: str(o.renewalDue, d.renewalDue, MESSAGE_MAX),
+    expired: str(o.expired, d.expired, MESSAGE_MAX),
+  }
+}
+
+/** lounge_settings row -> LoungeSettings. A missing row gives the defaults. */
+export function rowToLoungeSettings(row: Json | null | undefined): LoungeSettings {
+  if (!row) return structuredClone(DEFAULT_LOUNGE_SETTINGS)
+  const d = DEFAULT_LOUNGE_SETTINGS
+  const cap = row.capacity
+  const lastCall = typeof row.last_call === "string" ? row.last_call.slice(0, 5) : null
+  return {
+    termsAcceptedAt: typeof row.terms_accepted_at === "string" ? row.terms_accepted_at : null,
+    minAge: int(row.min_age, d.minAge, 18, 99),
+    capacity: typeof cap === "number" && Number.isInteger(cap) && cap >= 1 && cap <= 5000 ? cap : null,
+    blockAtCapacity: bool(row.block_at_capacity, d.blockAtCapacity),
+    lastCall: lastCall && HHMM.test(lastCall) ? lastCall : null,
+    retentionDays: int(row.retention_days, d.retentionDays, 7, 3650),
+    rulesText: typeof row.rules_text === "string" ? row.rules_text : "",
+    rulesVersion: int(row.rules_version, 1, 1, 1_000_000),
+    labels: readLabels(row.labels),
+    hours: readHours(row.hours),
+    door: readDoor(row.door),
+    pass: readPass(row.pass),
+    messages: readMessages(row.messages),
+  }
+}
+
+/** Server-side check of what the client sends. Returns the first problem, or null. */
+export function validateLoungeSettings(s: LoungeSettings): string | null {
+  if (!Number.isInteger(s.minAge) || s.minAge < 18 || s.minAge > 99) return "Minimum age must be 18 or more."
+  if (s.capacity !== null && (!Number.isInteger(s.capacity) || s.capacity < 1 || s.capacity > 5000)) return "Capacity must be a whole number from 1 to 5000."
+  if (s.lastCall !== null && !HHMM.test(s.lastCall)) return "Last call must be a time like 23:30."
+  if (!Number.isInteger(s.retentionDays) || s.retentionDays < 7 || s.retentionDays > 3650) return "Keep check-in logs for 7 to 3650 days."
+  if (s.rulesText.length > RULES_MAX) return `House rules can be up to ${RULES_MAX} characters.`
+  for (const [k, v] of Object.entries(s.labels)) if (!v.trim() || v.length > LABEL_MAX) return `"${k}" must be 1 to ${LABEL_MAX} characters.`
+  for (const d of WEEKDAYS) {
+    const h = s.hours[d]
+    if (h && (!HHMM.test(h.open) || !HHMM.test(h.close))) return "Opening hours must be times like 18:00."
+  }
+  const door = s.door
+  if (!["required", "warn"].includes(door.bans)) return "The ban check can't be switched off."
+  if (!Number.isInteger(door.reentryMinutes) || door.reentryMinutes < 0 || door.reentryMinutes > 240) return "Re-entry window is 0 to 240 minutes."
+  if (!Number.isInteger(door.renewWarnDays) || door.renewWarnDays < 0 || door.renewWarnDays > 60) return "Renewal warning is 0 to 60 days."
+  if (door.refusalReasons.length === 0 || door.refusalReasons.length > REASONS_MAX_COUNT) return `Keep 1 to ${REASONS_MAX_COUNT} refusal reasons.`
+  if (door.refusalReasons.some((r) => !r.trim() || r.length > REASON_MAX)) return `Each refusal reason is 1 to ${REASON_MAX} characters.`
+  if (!door.entryQr && !door.entryPhone && !door.entryWalkin) return "Keep at least one way to check people in."
+  if (!door.checkInLabel.trim() || door.checkInLabel.length > BUTTON_LABEL_MAX || !door.refuseLabel.trim() || door.refuseLabel.length > BUTTON_LABEL_MAX) {
+    return `Button wording is 1 to ${BUTTON_LABEL_MAX} characters.`
+  }
+  const p = s.pass
+  if (p.brandColour !== null && !HEX.test(p.brandColour)) return "Pick a colour like #2f7d4f."
+  if (!p.eyebrow.trim() || p.eyebrow.length > EYEBROW_MAX) return `Ticket heading is 1 to ${EYEBROW_MAX} characters.`
+  if (p.footer.length > FOOTER_MAX) return `Ticket footer can be up to ${FOOTER_MAX} characters.`
+  if (!p.memberIdTicket && !p.dayPassTicket && !p.guestPassTicket) return "Keep at least one ticket type switched on."
+  for (const [k, v] of Object.entries(s.messages)) if (!v.trim() || v.length > MESSAGE_MAX) return `Message "${k}" must be 1 to ${MESSAGE_MAX} characters.`
+  return null
+}
+
+/** True when `now` falls inside today's opening hours (handles a close past midnight). */
+export function isOpenAt(hours: LoungeHours, day: Weekday, hhmm: string): boolean {
+  const h = hours[day]
+  if (!h) return false
+  if (h.close > h.open) return hhmm >= h.open && hhmm < h.close
+  return hhmm >= h.open || hhmm < h.close // e.g. 18:00 to 02:00, or to 00:00
+}
+
+// ---- plans ------------------------------------------------------------------
+
+export type PlanPeriod = "day" | "week" | "month" | "year"
+export const PLAN_PERIODS: readonly PlanPeriod[] = ["day", "week", "month", "year"]
+
+export interface LoungePlan {
+  id: string
+  name: string
+  description: string | null
+  price: number
+  period: PlanPeriod
+  guestsAllowed: number
+  isActive: boolean
+}
+
+export type LoungeMemberStatus = "pending" | "active" | "expired" | "suspended" | "banned" | "left"
+
+/** Member ID number as printed on the ticket: M0007. */
+export function formatMemberNo(n: number): string {
+  return `M${String(n).padStart(4, "0")}`
+}
+
+// ---- permissions + members (admin screen) ------------------------------------
+
+export interface LoungePermissions { view: boolean; operate: boolean; manage: boolean }
+export const NO_LOUNGE_PERMISSIONS: LoungePermissions = { view: false, operate: false, manage: false }
+
+/** `from` plus one plan period (month-end safe: Jan 31 + 1 month = Feb 28/29). */
+export function addPeriod(from: Date, period: PlanPeriod): Date {
+  const d = new Date(from.getTime())
+  if (period === "day") d.setDate(d.getDate() + 1)
+  else if (period === "week") d.setDate(d.getDate() + 7)
+  else if (period === "year") {
+    const day = d.getDate()
+    d.setDate(1)
+    d.setFullYear(d.getFullYear() + 1)
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()))
+  } else {
+    const day = d.getDate()
+    d.setDate(1)
+    d.setMonth(d.getMonth() + 1)
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()))
+  }
+  return d
+}
+
+export interface LoungeMemberRow {
+  id: string
+  memberNo: number
+  name: string
+  phone: string | null
+  status: LoungeMemberStatus
+  planId: string | null
+  planName: string | null
+  idVerifiedAt: string | null
+  rulesCurrent: boolean
+  joinedAt: string
+  expiresAt: string | null
+  banReason: string | null
+}
+
+export type MemberStatusAction = "suspend" | "reinstate" | "ban" | "unban" | "leave"
+export const ID_CHECK_KINDS = ["sa_id", "passport", "drivers_licence", "other"] as const
+export type IdCheckKind = (typeof ID_CHECK_KINDS)[number]
+export const ID_CHECK_LABEL: Record<IdCheckKind, string> = {
+  sa_id: "South African ID",
+  passport: "Passport",
+  drivers_licence: "Driver's licence",
+  other: "Other photo ID",
+}
