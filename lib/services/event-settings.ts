@@ -447,6 +447,53 @@ export async function loadEventScannerSettings(supabase: SupabaseClient, tenantI
 }
 
 // ----------------------------------------------------------------------------
+// Box Office (tenant_event_box_office_settings): how the till behaves after a counter sale.
+// ----------------------------------------------------------------------------
+
+/** auto = print as soon as the sale goes through. ask = show the Print button (today's behaviour). off = no printing after a sale. */
+export type BoxOfficePrintMode = "auto" | "ask" | "off"
+export const BOX_OFFICE_PRINT_MODES: readonly BoxOfficePrintMode[] = ["auto", "ask", "off"]
+
+export interface BoxOfficeSettings {
+  printMode: BoxOfficePrintMode
+  /** On = tickets sold at the till are marked as already inside (today's behaviour). Off = handed over for later. */
+  admitAtDoor: boolean
+}
+
+export const DEFAULT_BOX_OFFICE_SETTINGS: BoxOfficeSettings = { printMode: "ask", admitAtDoor: true }
+
+export function boxOfficeSettingsFromRow(row: Row | null | undefined): BoxOfficeSettings {
+  const d = DEFAULT_BOX_OFFICE_SETTINGS
+  if (!row) return d
+  const mode = row.print_mode
+  return {
+    printMode: mode === "auto" || mode === "off" || mode === "ask" ? mode : d.printMode,
+    admitAtDoor: typeof row.admit_at_door === "boolean" ? row.admit_at_door : d.admitAtDoor,
+  }
+}
+
+export function boxOfficeSettingsToRow(s: BoxOfficeSettings) {
+  return { print_mode: s.printMode, admit_at_door: s.admitAtDoor }
+}
+
+export function validateBoxOfficeSettings(s: BoxOfficeSettings): string | null {
+  if (!BOX_OFFICE_PRINT_MODES.includes(s?.printMode)) return "Choose how tickets are printed after a sale."
+  if (typeof s.admitAtDoor !== "boolean") return "Invalid setting."
+  return null
+}
+
+/** The till's settings. Never throws: any read problem (or a database without the table yet) = ask, admit on (today's behaviour). */
+export async function loadBoxOfficeSettings(supabase: SupabaseClient, tenantId: string): Promise<BoxOfficeSettings> {
+  try {
+    const { data, error } = await supabase.from("tenant_event_box_office_settings").select("*").eq("tenant_id", tenantId).maybeSingle()
+    if (error) return DEFAULT_BOX_OFFICE_SETTINGS
+    return boxOfficeSettingsFromRow(data as Row | null)
+  } catch {
+    return DEFAULT_BOX_OFFICE_SETTINGS
+  }
+}
+
+// ----------------------------------------------------------------------------
 // Loaders (service-role client, always filtered by tenant). Never throw: a read problem falls back
 // to the defaults, which are the behaviour before this feature existed.
 // ----------------------------------------------------------------------------
