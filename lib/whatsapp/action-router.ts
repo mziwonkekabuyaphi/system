@@ -78,6 +78,7 @@ import { eventTicketsService } from "@/lib/services/event-tickets"
 import { ordersService, loadTenantContext } from "@/lib/services/orders/orders"
 import { getStaffForPhone, staffBotService, STAFF_ID_PREFIX, STAFF_MAIN_MENU_TAP } from "@/lib/services/staff-bot"
 import { driverBotService } from "@/lib/services/driver-bot"
+import { loungeBotService } from "@/lib/services/lounge-bot"
 import { NAME_STATE, nameGateOrNull, nameStateService, withNameGate } from "@/lib/whatsapp/name-gate"
 import { conciergeService } from "@/lib/ai/concierge"
 import { detectShopFaq } from "@/lib/ai/shop-faq"
@@ -533,6 +534,14 @@ export async function routeAction(
   {
     const driverResult = await driverBotService.route(tenantId, state, message)
     if (driverResult) return driverResult
+  }
+
+  // ── -2c. LOUNGE (module "lounge") ───────────────────────────────────
+  // Join, Member ID, renew and leave are handled by lib/services/lounge-bot.ts, which answers null for everything
+  // that is not Lounge (and costs one cached module check for shops without it), so no other flow is affected.
+  {
+    const loungeResult = await loungeBotService.route(tenantId, state, message)
+    if (loungeResult) return loungeResult
   }
 
   // ── -1. MODULE GATE (shisha) ───────────────────────────────────────
