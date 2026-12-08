@@ -420,3 +420,133 @@ export const ID_CHECK_LABEL: Record<IdCheckKind, string> = {
   drivers_licence: "Driver's licence",
   other: "Other photo ID",
 }
+
+// ---- door: entry checks (pure, used by the server to decide and by the screen to show) -------------
+
+export interface DoorMemberFacts {
+  status: LoungeMemberStatus
+  ageConfirmed: boolean
+  idVerifiedAt: string | null
+  expiresAt: string | null
+  rulesVersionSigned: number | null
+}
+
+export interface DoorIssue {
+  code: "id" | "left" | "ban" | "hold" | "membership" | "rules" | "capacity"
+  text: string
+  /** true = staff may let them in anyway (with a reason, if overrides are on). */
+  overridable: boolean
+}
+
+export interface DoorVerdict {
+  /** Nothing blocks entry. */
+  admit: boolean
+  blockers: DoorIssue[]
+  warnings: string[]
+  checks: Array<{ label: string; state: "ok" | "warn" | "fail" }>
+}
+
+export interface DoorContext {
+  insideNow: number
+  partySize: number
+  now: Date
+  /** Local weekday and "HH:MM" in the lounge's timezone. */
+  localDay: Weekday
+  localHHMM: string
+}
+
+/** The age check, ban list, membership, rules and capacity, applied with the lounge's own door settings. */
+export function evaluateEntry(member: DoorMemberFacts, s: LoungeSettings, ctx: DoorContext): DoorVerdict {
+  const blockers: DoorIssue[] = []
+  const warnings: string[] = []
+  const checks: DoorVerdict["checks"] = []
+  const d = s.door
+
+  const add = (mode: CheckMode | "required" | "warn", failed: boolean, label: string, issue: DoorIssue) => {
+    if (!failed) return checks.push({ label, state: "ok" })
+    if (mode === "off") return checks.push({ label, state: "ok" })
+    if (mode === "warn") {
+      warnings.push(issue.text)
+      return checks.push({ label, state: "warn" })
+    }
+    blockers.push(issue)
+    checks.push({ label, state: "fail" })
+  }
+
+  // Age: ID checked in person. Always on, never overridable.
+  const idOk = member.idVerifiedAt !== null && member.ageConfirmed
+  if (idOk) checks.push({ label: `Age ${s.minAge}+ verified`, state: "ok" })
+  else {
+    blockers.push({ code: "id", text: "ID hasn't been checked yet", overridable: false })
+    checks.push({ label: `Age ${s.minAge}+ verified`, state: "fail" })
+  }
+
+  if (member.status === "left") {
+    blockers.push({ code: "left", text: "Not a member any more", overridable: false })
+    checks.push({ label: "Membership active", state: "fail" })
+  } else {
+    const ended = member.status === "expired" || (member.expiresAt !== null && new Date(member.expiresAt).getTime() < ctx.now.getTime())
+    add(d.membership, ended, "Membership active", { code: "membership", text: "Membership has ended", overridable: true })
+  }
+
+  add(d.bans, member.status === "banned", "Not banned", { code: "ban", text: "Banned", overridable: false })
+  add(d.bans, member.status === "suspended", "Not on hold", { code: "hold", text: "Membership is on hold", overridable: true })
+
+  if (s.rulesText) {
+    const signed = member.rulesVersionSigned !== null && member.rulesVersionSigned >= s.rulesVersion
+    add(d.rules, !signed, "House rules agreed", { code: "rules", text: "Hasn't agreed to the current house rules", overridable: true })
+  }
+
+  if (s.capacity !== null) {
+    const full = ctx.insideNow + ctx.partySize > s.capacity
+    if (full && s.blockAtCapacity) {
+      blockers.push({ code: "capacity", text: `Full (${ctx.insideNow} of ${s.capacity} inside)`, overridable: true })
+      checks.push({ label: "Room for them", state: "fail" })
+    } else if (full) {
+      warnings.push(`Over capacity (${ctx.insideNow} of ${s.capacity} inside)`)
+      checks.push({ label: "Room for them", state: "warn" })
+    } else checks.push({ label: "Room for them", state: "ok" })
+  }
+
+  if (!isOpenAt(s.hours, ctx.localDay, ctx.localHHMM)) warnings.push("Outside today's opening hours")
+  if (s.lastCall && isOpenAt(s.hours, ctx.localDay, ctx.localHHMM) && ctx.localHHMM >= s.lastCall && ctx.localHHMM < "23:59") {
+    // last call only means something before midnight rollover; after that staff already know
+    warnings.push(`Past last call (${s.lastCall})`)
+  }
+  if (member.expiresAt && d.renewWarnDays > 0) {
+    const left = new Date(member.expiresAt).getTime() - ctx.now.getTime()
+    if (left > 0 && left <= d.renewWarnDays * 86_400_000) warnings.push("Membership ends soon, remind them to renew")
+  }
+
+  return { admit: blockers.length === 0, blockers, warnings, checks }
+}
+
+// ---- door: lookup shapes shared by server and screen -------------------------------------
+
+export interface DoorMember {
+  id: string
+  memberNo: number
+  name: string
+  phone: string | null
+  status: LoungeMemberStatus
+  planName: string | null
+  expiresAt: string | null
+  idVerified: boolean
+  /** Already inside right now (an open check-in). */
+  insideSince: string | null
+}
+
+export interface DoorLookupOne { kind: "one"; member: DoorMember; verdict: DoorVerdict }
+export interface DoorLookupMany { kind: "many"; options: Array<{ id: string; memberNo: number; name: string; phone: string | null }> }
+export type DoorLookup = DoorLookupOne | DoorLookupMany | { kind: "none" }
+
+export interface DoorInside { checkinId: string; memberId: string | null; name: string; memberNo: number | null; since: string }
+export interface DoorState {
+  insideCount: number
+  capacity: number | null
+  inside: DoorInside[]
+  refusedToday: number
+  admittedToday: number
+}
+
+export const INSIDE_WINDOW_HOURS = 16

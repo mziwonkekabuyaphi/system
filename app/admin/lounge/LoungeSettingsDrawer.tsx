@@ -321,7 +321,7 @@ export function LoungeSettingsDrawer({
               <ToggleRow title="Show my Member ID" checked={d.pass.waMyId} onChange={(v) => setIn("pass", "waMyId", v)} />
               <ToggleRow title="Renew membership" checked={d.pass.waRenew} onChange={(v) => setIn("pass", "waRenew", v)} />
               <ToggleRow title="Invite a guest" checked={d.pass.waInviteGuest} onChange={(v) => setIn("pass", "waInviteGuest", v)} />
-              <ToggleRow title="Leave and delete my details" checked={d.pass.waLeave} onChange={(v) => setIn("pass", "waLeave", v)} />
+              <ToggleRow title="Leave the lounge (ends their membership)" checked={d.pass.waLeave} onChange={(v) => setIn("pass", "waLeave", v)} />
             </ToggleRows>
           </Group>
         </>

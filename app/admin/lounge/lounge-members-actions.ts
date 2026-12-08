@@ -11,6 +11,7 @@
  */
 
 import { fail, scoped, scopedAccepted, UUID_RE, type LoungeActionResult } from "./lounge-scope"
+import { notifyMemberActivated } from "@/lib/services/lounge-bot"
 import {
   ID_CHECK_KINDS,
   addPeriod,
@@ -144,6 +145,8 @@ export async function verifyMemberId(input: { memberId: string; kind: IdCheckKin
     .eq("id", m.id)
     .eq("tenant_id", s.tenantId)
   if (error) return fail(error.message)
+  // Tell them on WhatsApp (best-effort; never blocks the door).
+  if (m.status !== "active") await notifyMemberActivated(s.tenantId, m.id)
   return { ok: true }
 }
 
