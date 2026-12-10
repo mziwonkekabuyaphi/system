@@ -322,6 +322,25 @@ async function findStaleConversations(
 }
 
 // ---------------------------------------------------------------------------
+// Answer parsing
+// ---------------------------------------------------------------------------
+export type YesNo = "yes" | "no"
+
+const YES_WORDS = new Set(["yes", "y", "yeah", "yep", "yup", "sure", "ok", "okay"])
+const NO_WORDS = new Set(["no", "n", "nope", "nah"])
+
+/**
+ * Parses a normalized (lowercase, single-spaced) answer into "yes" | "no".
+ * Returns null when the answer isn't recognised, so callers can re-prompt.
+ */
+export function parseYesNo(answer: string): YesNo | null {
+  const a = answer.trim().toLowerCase()
+  if (YES_WORDS.has(a)) return "yes"
+  if (NO_WORDS.has(a)) return "no"
+  return null
+}
+
+// ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
 export const stateService = {
