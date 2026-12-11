@@ -10,7 +10,7 @@
 // Settings > Event settings > Box Office and passed in as `settings`.
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { printEventTickets, type EventPrintJob } from "@/lib/kiosk/printTicket"
+import { printEventTickets, printEventWristbands, type EventPrintJob } from "@/lib/kiosk/printTicket"
 import { DEFAULT_BOX_OFFICE_SETTINGS, type BoxOfficeSettings } from "@/lib/services/event-settings"
 import { loadPassportBalance, searchCustomers, sellTickets } from "./actions"
 import { formatEventDate, formatMoney } from "./format"
@@ -208,10 +208,13 @@ export function BoxOffice({
     await onSold()
   }
 
+  // Wristbands replace tickets (never both) and only apply while "Admit at the door now" is on.
+  const wristbands = settings.output === "wristbands" && settings.admitAtDoor
+
   async function print(jobToPrint: EventPrintJob | null = printJob) {
     if (!jobToPrint) return
     setPrintState("printing")
-    const ok = await printEventTickets(jobToPrint)
+    const ok = wristbands ? await printEventWristbands(jobToPrint) : await printEventTickets(jobToPrint)
     // After a successful print, "Print again" is a new job. After a failure the id is kept,
     // so a slow first attempt can't come out twice.
     if (ok) setPrintJob((job) => (job?.jobId === jobToPrint.jobId ? { ...job, jobId: crypto.randomUUID() } : job))
@@ -276,7 +279,7 @@ export function BoxOffice({
           {settings.printMode !== "off" && (
             <>
               <button type="button" disabled={!printJob || printState === "printing"} className={`mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-xl border-2 border-[#16181d] bg-white text-base font-bold disabled:opacity-50 ${RING}`} onClick={() => void print()}>
-                <Icon name="print" /> {printState === "printing" ? "Printing…" : printState === "idle" ? "Print tickets" : "Print again"}
+                <Icon name="print" /> {printState === "printing" ? "Printing…" : printState === "idle" ? (wristbands ? "Print wristbands" : "Print tickets") : "Print again"}
               </button>
               <p aria-live="polite" className={`mt-2 text-center text-sm ${printState === "failed" ? "text-[#b42318]" : "text-[#4a4f59]"}`}>
                 {printState === "sent" ? "Sent to the printer." : printState === "failed" ? "Couldn't print. Check that the print agent is running on this PC, then try again." : ""}
