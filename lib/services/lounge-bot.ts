@@ -33,7 +33,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import type { IncomingMessage } from "@/lib/whatsapp/parse-webhook"
 import type { ActionResult } from "@/lib/types/action"
-import { parseYesNo, type ConversationState } from "@/lib/services/state"
+import type { ConversationState } from "@/lib/services/state"
 import { ensureCustomer, updateCustomer } from "@/lib/services/tenant-customer"
 import { sendWhatsAppTextMessage } from "@/lib/whatsapp/send-message"
 import { scheduleMemberIdImage } from "@/lib/whatsapp/lounge-ticket-image"
@@ -48,6 +48,17 @@ const S_LEAVE = "lounge_leave"
 const TRIGGER = /^(member|members|membership|member id|my member id|my id|become a member|join us|join the lounge|join lounge|join club|renew|renew membership|leave|leave the lounge)$/
 const RESET_WORDS = new Set(["menu", "main menu", "start over", "restart", "stop", "cancel", "back"])
 const BUTTON_BODY_MAX = 900
+
+/**
+ * Yes / no from a typed or tapped answer. Local on purpose (not state.ts): the button titles here are
+ * "Yes, I'm 18+", "No", "No thanks", "Yes, end it", so a prefix match is needed, and "not sure" is not a "no".
+ */
+function parseYesNo(answer: string): "yes" | "no" | null {
+  const a = answer.trim().toLowerCase()
+  if (/^(yes|y|yeah|yep|yup|sure|ok|okay|ja|ewe|yebo)\b/.test(a)) return "yes"
+  if (/^(no|n|nope|nah|nee|cha)\b/.test(a)) return "no"
+  return null
+}
 
 type Supa = NonNullable<ReturnType<typeof getSupabaseServerClient>>
 
