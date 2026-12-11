@@ -63,6 +63,28 @@ export async function printKioskTicket(ticket: Ticket, shopName: string): Promis
   }
 }
 
+/** Prints box office wristbands (ZPL, Zebra) through the same agent (its /print-wristband route). No QR is sent: these people are already admitted. */
+export async function printEventWristbands(job: EventPrintJob): Promise<boolean> {
+  try {
+    const res = await fetch(new URL("/print-wristband", PRINT_AGENT_URL), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jobId: job.jobId,
+        eventName: job.eventName,
+        eventDate: job.eventDate,
+        tierName: job.tierName,
+        tickets: job.tickets.map((t) => ({ ticketNumber: t.ticketNumber })),
+      }),
+      signal: AbortSignal.timeout(90000),
+    })
+    return res.ok
+  } catch (error) {
+    console.warn("[box office] Wristband print failed", error)
+    return false
+  }
+}
+
 /** Prints box office tickets through the same agent (its /print-event-tickets route). */
 export async function printEventTickets(job: EventPrintJob): Promise<boolean> {
   try {
