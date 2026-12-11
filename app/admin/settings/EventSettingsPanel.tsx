@@ -19,7 +19,7 @@ import { LayoutPicker } from "./LayoutPicker"
 import { useEffect, useRef, useState, useTransition } from "react"
 
 import { BRAND_SELECTED, BRAND_TEXT } from "@/components/admin/brand"
-import type { BoxOfficePrintMode, BoxOfficeSettings, EventSalesRules, EventScannerSettings, EventTicketHeaderStyle, EventTicketSettings, ScannerStyle, VvipPassSettings, VvipTableSettings } from "@/lib/services/event-settings"
+import type { BoxOfficeOutput, BoxOfficePrintMode, BoxOfficeSettings, EventSalesRules, EventScannerSettings, EventTicketHeaderStyle, EventTicketSettings, ScannerStyle, VvipPassSettings, VvipTableSettings } from "@/lib/services/event-settings"
 
 import {
   getEventSettings,
@@ -699,6 +699,11 @@ const PRINT_CHOICES: Array<{ value: BoxOfficePrintMode; title: string; descripti
   { value: "off", title: "Don't print", description: "No Print button after a sale. Use this if customers only need the QR code on their phone. Reprint in Recent sales stays available." },
 ]
 
+const OUTPUT_CHOICES: Array<{ value: BoxOfficeOutput; title: string; description: string }> = [
+  { value: "tickets", title: "Tickets", description: "A QR ticket on the receipt printer, as today." },
+  { value: "wristbands", title: "Wristbands", description: "One wristband per person on your wristband printer (for example a Zebra ZD510). They are already admitted, so there is no QR to scan." },
+]
+
 function BoxOfficeCard({ initial }: { initial: BoxOfficeSettings }) {
   const [saved, setSaved] = useState(initial)
   const [draft, setDraft] = useState(initial)
@@ -737,8 +742,8 @@ function BoxOfficeCard({ initial }: { initial: BoxOfficeSettings }) {
       }
     >
       <div className="space-y-4">
-        <SubSection title="Print tickets after a sale">
-          <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Print tickets after a sale">
+        <SubSection title={draft.output === "wristbands" ? "Print wristbands after a sale" : "Print tickets after a sale"}>
+          <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Print after a sale">
             {PRINT_CHOICES.map((c) => {
               const selected = draft.printMode === c.value
               return (
@@ -761,8 +766,30 @@ function BoxOfficeCard({ initial }: { initial: BoxOfficeSettings }) {
           title="Admit at the door now"
           description="Marks the tickets as already inside when they are sold. Turn off to hand them over for later."
           checked={draft.admitAtDoor}
-          onChange={(v) => setDraft((d) => ({ ...d, admitAtDoor: v }))}
+          onChange={(v) => setDraft((d) => ({ ...d, admitAtDoor: v, output: v ? d.output : "tickets" }))}
         />
+        {draft.admitAtDoor && (
+          <SubSection title="What to print" hint="Wristbands replace tickets: the till prints one or the other, never both.">
+            <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="What to print">
+              {OUTPUT_CHOICES.map((c) => {
+                const selected = draft.output === c.value
+                return (
+                  <button
+                    key={c.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setDraft((d) => ({ ...d, output: c.value }))}
+                    className={`flex flex-col gap-1 rounded-xl border p-3 text-left transition-colors ${selected ? `${BRAND_SELECTED} bg-card` : "border-stone-300 bg-stone-50 hover:bg-stone-100"}`}
+                  >
+                    <span className={`text-sm font-semibold ${selected ? BRAND_TEXT : "text-stone-800"}`}>{c.title}</span>
+                    <span className="text-xs text-stone-500">{c.description}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </SubSection>
+        )}
       </div>
     </SettingsCard>
   )
