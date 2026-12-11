@@ -110,6 +110,7 @@ export async function saveLoungeSettings(input: LoungeSettings): Promise<LoungeA
         door: input.door,
         pass: input.pass,
         messages: input.messages,
+        floor: input.floor,
       },
     ],
     { onConflict: "tenant_id" },

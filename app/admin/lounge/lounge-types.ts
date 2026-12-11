@@ -89,6 +89,28 @@ export interface LoungeMessages {
   expired: string
 }
 
+export interface LoungeFloor {
+  /** Length of a new session, minutes. */
+  defaultMinutes: number
+  /** One "extend" adds this many minutes. */
+  extendStepMinutes: number
+  maxExtensions: number
+  /** Sessions one visit (door check-in) may have. */
+  maxSessionsPerVisit: number
+  /** The pod flashes when this many minutes are left. 0 = no warning. */
+  warnMinutes: number
+  /** Staff prompt to check on the guests every this many hours. 0 = off. */
+  timeCheckHours: number
+  /** A pod must be sanitised before the next guest. */
+  requireSanitise: boolean
+  /** All checklist items must be ticked to mark a pod sanitised. */
+  requireAllChecklistItems: boolean
+  cleaningChecklist: string[]
+  /** false shows initials only on the floor screen. */
+  showNames: boolean
+  sortBy: "code" | "urgency"
+}
+
 export interface LoungeSettings {
   termsAcceptedAt: string | null
   minAge: number
@@ -104,6 +126,7 @@ export interface LoungeSettings {
   door: LoungeDoor
   pass: LoungePass
   messages: LoungeMessages
+  floor: LoungeFloor
 }
 
 // ---- defaults (kept neutral on purpose: these are sent over WhatsApp) -------------
@@ -163,6 +186,22 @@ export const DEFAULT_MESSAGES: LoungeMessages = {
   expired: "Your membership has ended. Reply RENEW to start again.",
 }
 
+export const DEFAULT_CLEANING_CHECKLIST = ["Wipe surfaces", "Fresh mouthpiece", "Equipment cleaned and dried", "Bin emptied"]
+
+export const DEFAULT_FLOOR: LoungeFloor = {
+  defaultMinutes: 120,
+  extendStepMinutes: 30,
+  maxExtensions: 2,
+  maxSessionsPerVisit: 2,
+  warnMinutes: 15,
+  timeCheckHours: 2,
+  requireSanitise: true,
+  requireAllChecklistItems: true,
+  cleaningChecklist: DEFAULT_CLEANING_CHECKLIST,
+  showNames: true,
+  sortBy: "code",
+}
+
 export const DEFAULT_LOUNGE_SETTINGS: LoungeSettings = {
   termsAcceptedAt: null,
   minAge: 18,
@@ -177,6 +216,7 @@ export const DEFAULT_LOUNGE_SETTINGS: LoungeSettings = {
   door: DEFAULT_DOOR,
   pass: DEFAULT_PASS,
   messages: DEFAULT_MESSAGES,
+  floor: DEFAULT_FLOOR,
 }
 
 // ---- limits -----------------------------------------------------------------
@@ -288,6 +328,30 @@ export function readMessages(raw: unknown): LoungeMessages {
   }
 }
 
+export const CHECKLIST_ITEM_MAX = 40
+export const CHECKLIST_MAX_COUNT = 10
+
+export function readFloor(raw: unknown): LoungeFloor {
+  const o = obj(raw)
+  const d = DEFAULT_FLOOR
+  const items = Array.isArray(o.cleaningChecklist)
+    ? o.cleaningChecklist.filter((r): r is string => typeof r === "string" && r.trim().length > 0 && r.length <= CHECKLIST_ITEM_MAX).slice(0, CHECKLIST_MAX_COUNT)
+    : []
+  return {
+    defaultMinutes: int(o.defaultMinutes, d.defaultMinutes, 15, 600),
+    extendStepMinutes: int(o.extendStepMinutes, d.extendStepMinutes, 5, 240),
+    maxExtensions: int(o.maxExtensions, d.maxExtensions, 0, 20),
+    maxSessionsPerVisit: int(o.maxSessionsPerVisit, d.maxSessionsPerVisit, 1, 20),
+    warnMinutes: int(o.warnMinutes, d.warnMinutes, 0, 120),
+    timeCheckHours: int(o.timeCheckHours, d.timeCheckHours, 0, 12),
+    requireSanitise: bool(o.requireSanitise, d.requireSanitise),
+    requireAllChecklistItems: bool(o.requireAllChecklistItems, d.requireAllChecklistItems),
+    cleaningChecklist: items.length > 0 ? items : d.cleaningChecklist,
+    showNames: bool(o.showNames, d.showNames),
+    sortBy: pick(o.sortBy, ["code", "urgency"], d.sortBy),
+  }
+}
+
 /** lounge_settings row -> LoungeSettings. A missing row gives the defaults. */
 export function rowToLoungeSettings(row: Json | null | undefined): LoungeSettings {
   if (!row) return structuredClone(DEFAULT_LOUNGE_SETTINGS)
@@ -308,6 +372,7 @@ export function rowToLoungeSettings(row: Json | null | undefined): LoungeSetting
     door: readDoor(row.door),
     pass: readPass(row.pass),
     messages: readMessages(row.messages),
+    floor: readFloor(row.floor),
   }
 }
 
@@ -339,6 +404,16 @@ export function validateLoungeSettings(s: LoungeSettings): string | null {
   if (p.footer.length > FOOTER_MAX) return `Ticket footer can be up to ${FOOTER_MAX} characters.`
   if (!p.memberIdTicket && !p.dayPassTicket && !p.guestPassTicket) return "Keep at least one ticket type switched on."
   for (const [k, v] of Object.entries(s.messages)) if (!v.trim() || v.length > MESSAGE_MAX) return `Message "${k}" must be 1 to ${MESSAGE_MAX} characters.`
+  const f = s.floor
+  const within = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max
+  if (!within(f.defaultMinutes, 15, 600)) return "Session length is 15 to 600 minutes."
+  if (!within(f.extendStepMinutes, 5, 240)) return "Extend step is 5 to 240 minutes."
+  if (!within(f.maxExtensions, 0, 20)) return "Extensions allowed is 0 to 20."
+  if (!within(f.maxSessionsPerVisit, 1, 20)) return "Sessions per visit is 1 to 20."
+  if (!within(f.warnMinutes, 0, 120)) return "Warn-at time is 0 to 120 minutes."
+  if (!within(f.timeCheckHours, 0, 12)) return "Time check is 0 to 12 hours."
+  if (f.cleaningChecklist.length === 0 || f.cleaningChecklist.length > CHECKLIST_MAX_COUNT) return `Keep 1 to ${CHECKLIST_MAX_COUNT} cleaning checklist items.`
+  if (f.cleaningChecklist.some((c) => !c.trim() || c.length > CHECKLIST_ITEM_MAX)) return `Each checklist item is 1 to ${CHECKLIST_ITEM_MAX} characters.`
   return null
 }
 
@@ -550,3 +625,68 @@ export interface DoorState {
 }
 
 export const INSIDE_WINDOW_HOURS = 16
+
+
+// ---- floor: shapes shared by server and screen -------------------------------------------
+
+export type PodStatus = "free" | "cleaning" | "out_of_service"
+export type HireBilling = "per_session" | "flat"
+export const HIRE_BILLINGS: readonly HireBilling[] = ["per_session", "flat"]
+
+export interface FloorZone { id: string; name: string; smoking: boolean; sessionLimit: number | null; isActive: boolean }
+export interface FloorHireItem { id: string; name: string; price: number; billing: HireBilling; isActive: boolean }
+
+export interface FloorSessionItem { id: string; name: string; unitPrice: number; qty: number }
+
+export interface FloorSession {
+  id: string
+  memberId: string | null
+  memberName: string
+  memberNo: number | null
+  partySize: number
+  startedAt: string
+  endsAt: string
+  plannedMinutes: number
+  extensions: number
+  lastTimeCheckAt: string | null
+  settledAt: string | null
+  items: FloorSessionItem[]
+  /** Sum of the items on the session. */
+  total: number
+}
+
+export interface FloorPod {
+  id: string
+  code: string
+  zoneId: string | null
+  seats: number
+  status: PodStatus
+  statusNote: string | null
+  isActive: boolean
+  /** The running session, if any. */
+  session: FloorSession | null
+  /** Ended but not yet marked paid (so the bill isn't lost when the pod goes to cleaning). */
+  unsettled: FloorSession | null
+}
+
+export interface FloorInsideMember { memberId: string; checkinId: string; name: string; memberNo: number; sessionsThisVisit: number; seated: boolean }
+
+export interface FloorState {
+  zones: FloorZone[]
+  pods: FloorPod[]
+  items: FloorHireItem[]
+  inside: FloorInsideMember[]
+  serverNow: string
+}
+
+/** Money for a session's items. */
+export function sessionTotal(items: FloorSessionItem[]): number {
+  return Math.round(items.reduce((n, i) => n + i.unitPrice * i.qty, 0) * 100) / 100
+}
+
+/** "1h 05m" / "12m" / "0m". */
+export function minutesText(ms: number): string {
+  const m = Math.max(0, Math.floor(ms / 60_000))
+  const h = Math.floor(m / 60)
+  return h > 0 ? `${h}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`
+}

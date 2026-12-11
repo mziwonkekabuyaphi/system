@@ -22,13 +22,14 @@ import {
 } from "./lounge-types"
 import { BTN, BTN_PRIMARY, FIELD, Field, Group, SidePanel, ToggleRow, ToggleRows } from "./lounge-ui"
 
-export type LoungeSettingsSection = "general" | "door" | "pass" | "wording"
+export type LoungeSettingsSection = "general" | "door" | "pass" | "wording" | "floor"
 
 const TITLES: Record<LoungeSettingsSection, { title: string; subtitle: string }> = {
   general: { title: "General", subtitle: "Age, capacity, how long records are kept and your house rules." },
   door: { title: "Door rules", subtitle: "What staff check before letting someone in." },
   pass: { title: "Member pass", subtitle: "The Member ID ticket members get on WhatsApp, and what they can do there." },
   wording: { title: "Wording and hours", subtitle: "Names, opening hours and the messages members receive." },
+  floor: { title: "Floor rules", subtitle: "Session lengths, the cleaning gate and what staff see on the floor." },
 }
 
 const DAY_LABEL: Record<(typeof WEEKDAYS)[number], string> = {
@@ -59,6 +60,7 @@ export function LoungeSettingsDrawer({
 }) {
   const [draft, setDraft] = useState<LoungeSettings>(settings)
   const [reasonsText, setReasonsText] = useState(settings.door.refusalReasons.join("\n"))
+  const [checklistText, setChecklistText] = useState(settings.floor.cleaningChecklist.join("\n"))
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ kind: "success" | "error"; text: string } | null>(null)
 
@@ -67,6 +69,7 @@ export function LoungeSettingsDrawer({
     if (!open) return
     setDraft(structuredClone(settings))
     setReasonsText(settings.door.refusalReasons.join("\n"))
+    setChecklistText(settings.floor.cleaningChecklist.join("\n"))
   }, [open, settings])
 
   useEffect(() => {
@@ -78,8 +81,9 @@ export function LoungeSettingsDrawer({
       ...draft,
       rulesText: draft.rulesText.trim(),
       door: { ...draft.door, refusalReasons: reasonsText.split("\n").map((r) => r.trim()).filter(Boolean) },
+      floor: { ...draft.floor, cleaningChecklist: checklistText.split("\n").map((r) => r.trim()).filter(Boolean) },
     }),
-    [draft, reasonsText],
+    [draft, reasonsText, checklistText],
   )
   const problem = validateLoungeSettings(effective)
   const dirty = JSON.stringify(effective) !== JSON.stringify({ ...settings, rulesText: settings.rulesText.trim() })
@@ -91,7 +95,7 @@ export function LoungeSettingsDrawer({
   }, [dirty, saving, onClose])
 
   const setTop = <K extends keyof LoungeSettings>(key: K, value: LoungeSettings[K]) => setDraft((d) => ({ ...d, [key]: value }))
-  const setIn = <G extends "labels" | "door" | "pass" | "messages", K extends keyof LoungeSettings[G]>(group: G, key: K, value: LoungeSettings[G][K]) =>
+  const setIn = <G extends "labels" | "door" | "pass" | "messages" | "floor", K extends keyof LoungeSettings[G]>(group: G, key: K, value: LoungeSettings[G][K]) =>
     setDraft((d) => ({ ...d, [group]: { ...d[group], [key]: value } }))
 
   async function save() {
@@ -323,6 +327,56 @@ export function LoungeSettingsDrawer({
               <ToggleRow title="Invite a guest" checked={d.pass.waInviteGuest} onChange={(v) => setIn("pass", "waInviteGuest", v)} />
               <ToggleRow title="Leave the lounge (ends their membership)" checked={d.pass.waLeave} onChange={(v) => setIn("pass", "waLeave", v)} />
             </ToggleRows>
+          </Group>
+        </>
+      )}
+
+
+      {section === "floor" && (
+        <>
+          <Group title="Sessions" hint="A session is one timed stay in a pod.">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Session length (minutes)">
+                <input type="number" min={15} max={600} className={FIELD} value={shown(d.floor.defaultMinutes)} onChange={(e) => setIn("floor", "defaultMinutes", numOrNaN(e.target.value))} />
+              </Field>
+              <Field label="Each extension adds (minutes)">
+                <input type="number" min={5} max={240} className={FIELD} value={shown(d.floor.extendStepMinutes)} onChange={(e) => setIn("floor", "extendStepMinutes", numOrNaN(e.target.value))} />
+              </Field>
+              <Field label="Extensions allowed" hint="0 = no extensions.">
+                <input type="number" min={0} max={20} className={FIELD} value={shown(d.floor.maxExtensions)} onChange={(e) => setIn("floor", "maxExtensions", numOrNaN(e.target.value))} />
+              </Field>
+              <Field label="Sessions per visit" hint="Per door check-in.">
+                <input type="number" min={1} max={20} className={FIELD} value={shown(d.floor.maxSessionsPerVisit)} onChange={(e) => setIn("floor", "maxSessionsPerVisit", numOrNaN(e.target.value))} />
+              </Field>
+              <Field label="Warn when minutes left" hint="0 = no warning.">
+                <input type="number" min={0} max={120} className={FIELD} value={shown(d.floor.warnMinutes)} onChange={(e) => setIn("floor", "warnMinutes", numOrNaN(e.target.value))} />
+              </Field>
+              <Field label="Check on guests every (hours)" hint="0 = off. Staff get a prompt to offer water.">
+                <input type="number" min={0} max={12} className={FIELD} value={shown(d.floor.timeCheckHours)} onChange={(e) => setIn("floor", "timeCheckHours", numOrNaN(e.target.value))} />
+              </Field>
+            </div>
+          </Group>
+
+          <Group title="Cleaning gate" hint="After a session the pod stays blocked until it has been sanitised.">
+            <ToggleRows>
+              <ToggleRow title="Pod must be sanitised before the next guest" checked={d.floor.requireSanitise} onChange={(v) => setIn("floor", "requireSanitise", v)} />
+              <ToggleRow title="Every checklist item must be ticked" checked={d.floor.requireAllChecklistItems} disabled={!d.floor.requireSanitise} onChange={(v) => setIn("floor", "requireAllChecklistItems", v)} />
+            </ToggleRows>
+            <Field label="Cleaning checklist" hint="One item per line, up to 10.">
+              <textarea className={FIELD} rows={5} value={checklistText} onChange={(e) => setChecklistText(e.target.value)} />
+            </Field>
+          </Group>
+
+          <Group title="Floor screen">
+            <ToggleRows>
+              <ToggleRow title="Show full names" description="Off shows initials only, handy if the screen faces guests." checked={d.floor.showNames} onChange={(v) => setIn("floor", "showNames", v)} />
+            </ToggleRows>
+            <Field label="Order pods by">
+              <select className={FIELD} value={d.floor.sortBy} onChange={(e) => setIn("floor", "sortBy", e.target.value as "code" | "urgency")}>
+                <option value="code">Pod code</option>
+                <option value="urgency">Least time left first</option>
+              </select>
+            </Field>
           </Group>
         </>
       )}

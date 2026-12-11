@@ -186,6 +186,7 @@ export function LoungeManager({ permissions, timezone, currency }: { permissions
         {canManage && accepted && (
           <div className="flex flex-wrap gap-2">
             <button type="button" className={BTN} onClick={() => setDrawer("door")}>Door rules</button>
+            <button type="button" className={BTN} onClick={() => setDrawer("floor")}>Floor rules</button>
             <button type="button" className={BTN} onClick={() => setDrawer("pass")}>Member pass</button>
             <button type="button" className={BTN} onClick={() => setDrawer("wording")}>Wording and hours</button>
             <button type="button" className={BTN} onClick={() => setDrawer("general")}>General</button>
