@@ -454,31 +454,42 @@ export async function loadEventScannerSettings(supabase: SupabaseClient, tenantI
 export type BoxOfficePrintMode = "auto" | "ask" | "off"
 export const BOX_OFFICE_PRINT_MODES: readonly BoxOfficePrintMode[] = ["auto", "ask", "off"]
 
+/** What the till prints: QR tickets on the receipt printer, or wristbands on a wristband printer (e.g. Zebra ZD510). Never both. */
+export type BoxOfficeOutput = "tickets" | "wristbands"
+export const BOX_OFFICE_OUTPUTS: readonly BoxOfficeOutput[] = ["tickets", "wristbands"]
+
 export interface BoxOfficeSettings {
   printMode: BoxOfficePrintMode
+  /** Wristbands only make sense with "Admit at the door now" on (the person is already inside, so no QR is needed). */
+  output: BoxOfficeOutput
   /** On = tickets sold at the till are marked as already inside (today's behaviour). Off = handed over for later. */
   admitAtDoor: boolean
 }
 
-export const DEFAULT_BOX_OFFICE_SETTINGS: BoxOfficeSettings = { printMode: "ask", admitAtDoor: true }
+export const DEFAULT_BOX_OFFICE_SETTINGS: BoxOfficeSettings = { printMode: "ask", output: "tickets", admitAtDoor: true }
 
 export function boxOfficeSettingsFromRow(row: Row | null | undefined): BoxOfficeSettings {
   const d = DEFAULT_BOX_OFFICE_SETTINGS
   if (!row) return d
   const mode = row.print_mode
+  const admitAtDoor = typeof row.admit_at_door === "boolean" ? row.admit_at_door : d.admitAtDoor
   return {
     printMode: mode === "auto" || mode === "off" || mode === "ask" ? mode : d.printMode,
-    admitAtDoor: typeof row.admit_at_door === "boolean" ? row.admit_at_door : d.admitAtDoor,
+    // Wristbands need admit on; otherwise fall back to tickets whatever is stored.
+    output: row.output_mode === "wristbands" && admitAtDoor ? "wristbands" : "tickets",
+    admitAtDoor,
   }
 }
 
 export function boxOfficeSettingsToRow(s: BoxOfficeSettings) {
-  return { print_mode: s.printMode, admit_at_door: s.admitAtDoor }
+  return { print_mode: s.printMode, output_mode: s.admitAtDoor ? s.output : "tickets", admit_at_door: s.admitAtDoor }
 }
 
 export function validateBoxOfficeSettings(s: BoxOfficeSettings): string | null {
   if (!BOX_OFFICE_PRINT_MODES.includes(s?.printMode)) return "Choose how tickets are printed after a sale."
   if (typeof s.admitAtDoor !== "boolean") return "Invalid setting."
+  if (!BOX_OFFICE_OUTPUTS.includes(s.output)) return "Choose tickets or wristbands."
+  if (s.output === "wristbands" && !s.admitAtDoor) return "Wristbands need \"Admit at the door now\" to be on."
   return null
 }
 
