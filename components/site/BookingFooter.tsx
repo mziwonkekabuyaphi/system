@@ -11,7 +11,7 @@ import type { ReactNode } from "react"
 
 import type { PublishedSite } from "@/lib/site/load-site"
 import { PALETTES } from "./shared-sections"
-import { SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref } from "./parts"
+import { WHATSAPP_GREEN, WHATSAPP_INK, mapsHref } from "./parts"
 import { WebLink } from "./WebLink"
 
 type Palette = (typeof PALETTES)[keyof typeof PALETTES]
@@ -82,12 +82,25 @@ function Row({ icon, label, value, href, tint }: { icon: "mail" | "phone" | "pin
   )
 }
 
+/** "More than" wording: round DOWN to a friendly milestone so the claim is always true. Too small to brag about = null. */
+function milestone(n: number | null | undefined): string | null {
+  if (!n || n < 10) return null
+  const step = n < 100 ? 10 : n < 1000 ? 100 : n < 10000 ? 500 : 1000
+  return (Math.floor(n / step) * step).toLocaleString("en-US")
+}
+
 export function BookingFooter({ site, p, accent, on, display, heading, bookLabel, queueLabel, contactLabel, wa, links, showHours, email, phone }: Props) {
   const c = site.content
   const canAct = site.canBook || site.canQueue
   const year = new Date().getFullYear()
   const name = site.name.trim() || "Shop"
   const hasContact = Boolean(email || phone || wa)
+  const bookedCount = site.canBook ? milestone(site.stats?.bookings) : null
+  const queuedCount = site.canQueue ? milestone(site.stats?.queue) : null
+  const counters = [
+    bookedCount && { n: bookedCount, label: "people booked with us" },
+    queuedCount && { n: queuedCount, label: "people served through the queue" },
+  ].filter((x): x is { n: string; label: string } => Boolean(x))
 
   const sub =
     site.canBook && site.canQueue
@@ -164,14 +177,18 @@ export function BookingFooter({ site, p, accent, on, display, heading, bookLabel
         </div>
 
         {/* Shop, links, address, contact */}
-        <div className="grid gap-12 border-t py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.8fr_1fr_1.1fr]" style={{ borderColor: line }}>
-          <div className="flex flex-col items-start text-left">
-            <span className={`${display} flex items-center gap-3 text-2xl font-semibold`}>
-              <SiteLogo site={site} />
-              {name}
-            </span>
-            {c.about && <p className="mt-4 max-w-xs text-[15px] leading-relaxed line-clamp-4" style={{ opacity: 0.7 }}>{c.about}</p>}
-          </div>
+        <div className="grid gap-12 border-t py-14 sm:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr" style={{ borderColor: line }}>
+          {counters.length > 0 && (
+            <div className="flex flex-col items-start gap-8 text-left">
+              {counters.map((x) => (
+                <div key={x.label}>
+                  <p className="text-sm" style={{ opacity: 0.6 }}>More than</p>
+                  <p className={`${display} text-5xl font-semibold leading-none tracking-tight sm:text-6xl`}>{x.n}</p>
+                  <p className="mt-2 text-[15px]" style={{ opacity: 0.75 }}>{x.label}</p>
+                </div>
+              ))}
+            </div>
+          )}
 
           {links.length > 0 && (
             <nav aria-label="Explore" className="text-left">
