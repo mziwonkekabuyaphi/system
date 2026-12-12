@@ -49,6 +49,16 @@ export const ORDERS_PALETTE: Palette = { bg: "#F7F8FA", ink: "#16181D", muted: "
 
 type Common = { c: SiteContent; p: Palette; accent: string; display: string }
 
+// `wide` is switched on by templates whose sections run edge to edge (Booking & Queue). Without it nothing changes, so the
+// Events, Orders and Shisha pages (which keep a narrower column) look exactly as before.
+const mt = (wide: boolean) => (wide ? "mt-14 lg:mt-24" : "mt-14")
+/** Grid columns for a list of n cards: one stays one; wide pages spread 3 to 4 across on desktop. */
+function cols(n: number, wide: boolean): string {
+  if (n <= 1) return ""
+  if (!wide || n === 2) return "sm:grid-cols-2"
+  return n === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-2 lg:grid-cols-3"
+}
+
 export function SectionHeading({ id, kicker, children, p, display }: { id: string; kicker?: string; children: ReactNode; p: Palette; display: string }) {
   return (
     <div className="mb-6">
@@ -98,14 +108,14 @@ export function OfferBar({ c, accent, timezone, preview }: { c: SiteContent; acc
   )
 }
 
-export function Highlights({ c, p, display, kicker = "Why choose us", heading = "Done properly, every time" }: Omit<Common, "accent"> & { kicker?: string; heading?: string }) {
+export function Highlights({ c, p, display, kicker = "Why choose us", heading = "Done properly, every time", wide = false }: Omit<Common, "accent"> & { kicker?: string; heading?: string; wide?: boolean }) {
   if (!c.show.highlights || c.highlights.length === 0) return null
   return (
-    <section className="mt-14" aria-labelledby="why-h">
+    <section className={mt(wide)} aria-labelledby="why-h">
       <SectionHeading id="why-h" kicker={kicker} p={p} display={display}>{heading}</SectionHeading>
-      <ul className={`grid gap-4 ${c.highlights.length === 1 ? "" : "sm:grid-cols-2"}`}>
+      <ul className={`grid gap-4 ${cols(c.highlights.length, wide)}`}>
         {c.highlights.map((h, i) => (
-          <li key={i} className="flex gap-4 rounded-2xl border p-5" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
+          <li key={i} className={`flex gap-4 rounded-2xl border p-5 ${wide ? "lg:p-7" : ""}`} style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold" style={{ background: p.soft, color: p.ink }} aria-hidden>
               {i + 1}
             </span>
@@ -120,7 +130,7 @@ export function Highlights({ c, p, display, kicker = "Why choose us", heading = 
   )
 }
 
-export function HowItWorks({ c, p, accent, display, canBook, canQueue, heading = "How it works" }: Common & { canBook: boolean; canQueue: boolean; heading?: string }) {
+export function HowItWorks({ c, p, accent, display, canBook, canQueue, heading = "How it works", wide = false }: Common & { canBook: boolean; canQueue: boolean; heading?: string; wide?: boolean }) {
   if (!c.show.howItWorks || !(canBook || canQueue)) return null
   const steps = [
     canBook ? { t: "Pick a service", d: "Choose what you need and a time that suits you." } : { t: "Join the queue", d: "Add your name from your phone, no app needed." },
@@ -129,11 +139,11 @@ export function HowItWorks({ c, p, accent, display, canBook, canQueue, heading =
   ]
   const on = onColor(accent, "#1A1410")
   return (
-    <section className="mt-14" aria-labelledby="how-h">
+    <section className={mt(wide)} aria-labelledby="how-h">
       <SectionHeading id="how-h" kicker="Simple" p={p} display={display}>{heading}</SectionHeading>
       <ol className="grid gap-4 sm:grid-cols-3">
         {steps.map((s, i) => (
-          <li key={i} className="rounded-2xl border p-5" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
+          <li key={i} className={`rounded-2xl border p-5 ${wide ? "lg:p-8" : ""}`} style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
             <span className="mb-3 grid h-9 w-9 place-items-center rounded-full text-sm font-extrabold" style={{ background: accent, color: on }} aria-hidden>
               {i + 1}
             </span>
@@ -146,12 +156,12 @@ export function HowItWorks({ c, p, accent, display, canBook, canQueue, heading =
   )
 }
 
-export function Team({ c, p, accent, display, kicker = "The people", heading = "Meet the team", cta }: Common & { kicker?: string; heading?: string; /** An optional button under a person ("Book with Thandi"). Return null for people who have none. */ cta?: (member: SiteContent["team"][number]) => ReactNode }) {
+export function Team({ c, p, accent, display, kicker = "The people", heading = "Meet the team", cta, wide = false }: Common & { kicker?: string; heading?: string; wide?: boolean; /** An optional button under a person ("Book with Thandi"). Return null for people who have none. */ cta?: (member: SiteContent["team"][number]) => ReactNode }) {
   if (!c.show.team || c.team.length === 0) return null
   return (
-    <section className="mt-14 scroll-mt-6" id="team" aria-labelledby="team-h">
+    <section className={`${mt(wide)} scroll-mt-6`} id="team" aria-labelledby="team-h">
       <SectionHeading id="team-h" kicker={kicker} p={p} display={display}>{heading}</SectionHeading>
-      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+      <ul className={`grid grid-cols-2 gap-4 sm:grid-cols-3 ${wide ? "lg:grid-cols-4 lg:gap-6 xl:grid-cols-5" : ""}`}>
         {c.team.map((m, i) => (
           <li key={i} className="overflow-hidden rounded-2xl border text-center" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
             <div className="relative aspect-square w-full" style={{ background: `linear-gradient(135deg, ${accent}, ${p.soft})` }}>
@@ -176,14 +186,14 @@ export function Team({ c, p, accent, display, kicker = "The people", heading = "
   )
 }
 
-export function Testimonials({ c, p, accent, display, kicker = "Kind words", heading = "What customers say" }: Common & { kicker?: string; heading?: string }) {
+export function Testimonials({ c, p, accent, display, kicker = "Kind words", heading = "What customers say", wide = false }: Common & { kicker?: string; heading?: string; wide?: boolean }) {
   if (!c.show.testimonials || c.testimonials.length === 0) return null
   return (
-    <section className="mt-14 scroll-mt-6" id="reviews" aria-labelledby="reviews-h">
+    <section className={`${mt(wide)} scroll-mt-6`} id="reviews" aria-labelledby="reviews-h">
       <SectionHeading id="reviews-h" kicker={kicker} p={p} display={display}>{heading}</SectionHeading>
-      <ul className={`grid gap-4 ${c.testimonials.length === 1 ? "" : "sm:grid-cols-2"}`}>
+      <ul className={`grid gap-4 ${cols(c.testimonials.length, wide)}`}>
         {c.testimonials.map((t, i) => (
-          <li key={i} className="rounded-2xl border p-6" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
+          <li key={i} className={`rounded-2xl border p-6 ${wide ? "lg:p-8" : ""}`} style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
             <p className="text-lg tracking-widest" style={{ color: accent }} role="img" aria-label={`${t.rating} out of 5 stars`}>
               {"★".repeat(t.rating)}
               <span style={{ color: p.line }}>{"★".repeat(5 - t.rating)}</span>
@@ -197,12 +207,14 @@ export function Testimonials({ c, p, accent, display, kicker = "Kind words", hea
   )
 }
 
-export function Faqs({ c, p, display, heading = "Questions, answered" }: Omit<Common, "accent"> & { heading?: string }) {
+export function Faqs({ c, p, display, heading = "Questions, answered", wide = false }: Omit<Common, "accent"> & { heading?: string; wide?: boolean }) {
   const answered = c.faqs.filter((f) => f.q && f.a)
   if (!c.show.faqs || answered.length === 0) return null
   return (
-    <section className="mt-14 scroll-mt-6" id="faq" aria-labelledby="faq-h">
-      <SectionHeading id="faq-h" kicker="Good to know" p={p} display={display}>{heading}</SectionHeading>
+    <section className={`${mt(wide)} scroll-mt-6 ${wide ? "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16" : ""}`} id="faq" aria-labelledby="faq-h">
+      <div className={wide ? "lg:sticky lg:top-8 lg:self-start" : ""}>
+        <SectionHeading id="faq-h" kicker="Good to know" p={p} display={display}>{heading}</SectionHeading>
+      </div>
       <div className="overflow-hidden rounded-2xl border" style={{ background: p.card, borderColor: p.line }}>
         {answered.map((f, i) => (
           <details key={i} className="group border-t px-6 py-4 first:border-0" style={{ borderColor: p.line }}>
@@ -224,7 +236,7 @@ export function Faqs({ c, p, display, heading = "Questions, answered" }: Omit<Co
  * optional button. Everything is plain text rendered through React (escaped); the picture and button link are https only
  * (cleaned on the server). A hidden or empty section draws nothing.
  */
-export function CustomSection({ c, p, accent, display, slot, timezone, preview }: Common & { slot: CustomSlot; timezone?: string; preview?: boolean }) {
+export function CustomSection({ c, p, accent, display, slot, timezone, preview, wide = false }: Common & { slot: CustomSlot; timezone?: string; preview?: boolean; wide?: boolean }) {
   const s = c.customSections.find((x) => x.slot === slot)
   if (!s || !s.visible) return null
   const paragraphs = s.text.split(/\n{2,}/).map((t) => t.trim()).filter(Boolean)
@@ -235,7 +247,7 @@ export function CustomSection({ c, p, accent, display, slot, timezone, preview }
 
   const picture = s.imageUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={s.imageUrl} alt={s.imageAlt} loading="lazy" className={`w-full rounded-2xl object-cover ${side ? "h-64 sm:h-80" : "h-56 sm:h-80"}`} />
+    <img src={s.imageUrl} alt={s.imageAlt} loading="lazy" className={`w-full rounded-2xl object-cover ${side ? "h-64 sm:h-80" : "h-56 sm:h-80"} ${wide ? "lg:h-[26rem]" : ""}`} />
   ) : null
   const words = (
     <div>
@@ -253,9 +265,9 @@ export function CustomSection({ c, p, accent, display, slot, timezone, preview }
 
   return (
     <Timed schedule={s.schedule} timezone={timezone} preview={preview} what="section">
-    <section className="mt-14 scroll-mt-6" id={`custom-${slot}`} {...(s.title ? { "aria-labelledby": headingId } : {})}>
+    <section className={`${mt(wide)} scroll-mt-6`} id={`custom-${slot}`} {...(s.title ? { "aria-labelledby": headingId } : {})}>
       {side ? (
-        <div className="grid items-center gap-6 sm:grid-cols-2 sm:gap-10">
+        <div className={`grid items-center gap-6 sm:grid-cols-2 sm:gap-10 ${wide ? "lg:gap-20" : ""}`}>
           {s.imagePosition === "left" ? <>{picture}{words}</> : <>{words}{picture}</>}
         </div>
       ) : (
@@ -326,13 +338,13 @@ export function TrustStrip({ c, p }: { c: SiteContent; p: Palette }) {
 }
 
 /** One YouTube or Vimeo video, embedded from its privacy-friendly address only (never a link the owner typed). */
-export function VideoSection({ c, p, display, heading = "See it for yourself" }: Omit<Common, "accent"> & { heading?: string }) {
+export function VideoSection({ c, p, display, heading = "See it for yourself", wide = false }: Omit<Common, "accent"> & { heading?: string; wide?: boolean }) {
   const src = c.show.video ? videoEmbedSrc(c.video.url) : null
   if (!src) return null
   return (
-    <section className="mt-14 scroll-mt-6" id="video" aria-labelledby="video-h">
+    <section className={`${mt(wide)} scroll-mt-6`} id="video" aria-labelledby="video-h">
       <SectionHeading id="video-h" p={p} display={display}>{heading}</SectionHeading>
-      <div className="aspect-video overflow-hidden rounded-2xl border" style={{ borderColor: p.line, background: p.soft }}>
+      <div className={`aspect-video overflow-hidden rounded-2xl border ${wide ? "max-w-5xl" : ""}`} style={{ borderColor: p.line, background: p.soft }}>
         <iframe
           src={src}
           title={c.video.title || "Video"}
@@ -349,14 +361,14 @@ export function VideoSection({ c, p, display, heading = "See it for yourself" }:
 }
 
 /** "Leave us a Google review" button, plus the rating the owner typed in (we never fetch or verify it). */
-export function GoogleReviews({ c, p, accent, display, heading = "Our Google reviews" }: Common & { heading?: string }) {
+export function GoogleReviews({ c, p, accent, display, heading = "Our Google reviews", wide = false }: Common & { heading?: string; wide?: boolean }) {
   const g = c.googleReviews
   if (!c.show.googleReviews || (!g.url && !g.rating)) return null
   const filled = Math.round(g.rating)
   return (
-    <section className="mt-14 scroll-mt-6" id="rate" aria-labelledby="rate-h">
+    <section className={`${mt(wide)} scroll-mt-6`} id="rate" aria-labelledby="rate-h">
       <SectionHeading id="rate-h" p={p} display={display}>{heading}</SectionHeading>
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-4 rounded-2xl border p-6" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
+      <div className={`flex flex-wrap items-center gap-x-8 gap-y-4 rounded-2xl border p-6 ${wide ? "lg:w-fit lg:gap-x-14 lg:p-8" : ""}`} style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
         {g.rating > 0 && (
           <div>
             <p className="flex items-baseline gap-3">
@@ -379,14 +391,14 @@ export function GoogleReviews({ c, p, accent, display, heading = "Our Google rev
 }
 
 /** A gift-voucher or loyalty card: the owner's words, and a button that opens WhatsApp with their message ready. */
-export function PerkCard({ c, p, accent, display, timezone, preview }: Common & { timezone?: string; preview?: boolean }) {
+export function PerkCard({ c, p, accent, display, timezone, preview, wide = false }: Common & { timezone?: string; preview?: boolean; wide?: boolean }) {
   const k = c.perk
   if (!c.show.perk || !(k.title || k.text)) return null
   const href = waLink(c.whatsappNumber, k.message || `Hi, I'm interested in: ${k.title || "your offer"}`)
   return (
     <Timed schedule={k.schedule} timezone={timezone} preview={preview} what="voucher card">
-      <section className="mt-14 scroll-mt-6" id="perk" {...(k.title ? { "aria-labelledby": "perk-h" } : {})}>
-        <div className="rounded-3xl border p-7 sm:p-9" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
+      <section className={`${mt(wide)} scroll-mt-6`} id="perk" {...(k.title ? { "aria-labelledby": "perk-h" } : {})}>
+        <div className={`rounded-3xl border p-7 sm:p-9 ${wide ? "lg:p-12" : ""}`} style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
           {k.title && <SectionHeading id="perk-h" p={p} display={display}>{k.title}</SectionHeading>}
           {k.text && <p className="max-w-2xl whitespace-pre-line text-[17px] leading-relaxed" style={{ color: p.muted }}>{k.text}</p>}
           {href && (

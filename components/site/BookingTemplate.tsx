@@ -104,22 +104,22 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
   const blocks: Partial<Record<BlockId, ReactNode>> = {
     why: (
       <>
-        <Highlights c={c} p={p} display={display} heading={title("why")} />
+        <Highlights c={c} p={p} display={display} heading={title("why")} wide />
       </>
     ),
     how: (
       <>
-        <HowItWorks c={c} p={p} accent={accent} display={display} canBook={site.canBook} canQueue={site.canQueue} heading={title("how")} />
+        <HowItWorks c={c} p={p} accent={accent} display={display} canBook={site.canBook} canQueue={site.canQueue} heading={title("how")} wide />
       </>
     ),
     services: (
       <>
         {showServices && (
-          <section className="mt-14 scroll-mt-6" id="services" aria-labelledby="services-h">
+          <section className="mt-14 scroll-mt-6 lg:mt-24" id="services" aria-labelledby="services-h">
             <h2 id="services-h" className={h2}>{title("services")}</h2>
-            <ul className="overflow-hidden rounded-2xl border" style={cardStyle}>
+            <ul className="grid gap-x-16 border-b lg:grid-cols-2" style={{ borderColor: p.soft }}>
               {site.services.map((s) => (
-                <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t px-6 py-4 text-lg first:border-0" style={{ borderColor: p.soft }}>
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t py-5 text-lg" style={{ borderColor: p.soft }}>
                   <span className="min-w-0 flex-1">
                     {s.name}
                     {s.durationMinutes > 0 && <span className="ml-2 text-sm" style={{ color: p.muted }}>{s.durationMinutes} min</span>}
@@ -149,18 +149,18 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     ),
     team: (
       <>
-        <Team c={c} p={p} accent={accent} display={display} heading={title("team")} cta={staffCta} />
+        <Team c={c} p={p} accent={accent} display={display} heading={title("team")} cta={staffCta} wide />
       </>
     ),
     gallery: (
       <>
         {showGallery && (
-          <section className="mt-14" aria-labelledby="gallery">
+          <section className="mt-14 lg:mt-24" aria-labelledby="gallery">
             <h2 id="gallery" className={h2}>{title("gallery")}</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
               {c.gallery.map((u) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={u} src={u} alt="" loading="lazy" className="h-36 w-full rounded-xl object-cover sm:h-44" />
+                <img key={u} src={u} alt="" loading="lazy" className="h-36 w-full rounded-xl object-cover sm:h-44 lg:h-56" />
               ))}
             </div>
           </section>
@@ -169,27 +169,27 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     ),
     reviews: (
       <>
-        <Testimonials c={c} p={p} accent={accent} display={display} heading={title("reviews")} />
+        <Testimonials c={c} p={p} accent={accent} display={display} heading={title("reviews")} wide />
       </>
     ),
     faq: (
       <>
-        <Faqs c={c} p={p} display={display} heading={title("faq")} />
+        <Faqs c={c} p={p} display={display} heading={title("faq")} wide />
       </>
     ),
     custom1: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display} slot={1} timezone={site.timezone} preview={preview} />
+        <CustomSection c={c} p={p} accent={accent} display={display} slot={1} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     custom2: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display} slot={2} timezone={site.timezone} preview={preview} />
+        <CustomSection c={c} p={p} accent={accent} display={display} slot={2} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     custom3: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display} slot={3} timezone={site.timezone} preview={preview} />
+        <CustomSection c={c} p={p} accent={accent} display={display} slot={3} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     trust: (
@@ -199,17 +199,17 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     ),
     video: (
       <>
-        <VideoSection c={c} p={p} display={display} heading={title("video")} />
+        <VideoSection c={c} p={p} display={display} heading={title("video")} wide />
       </>
     ),
     rate: (
       <>
-        <GoogleReviews c={c} p={p} accent={accent} display={display} heading={title("rate")} />
+        <GoogleReviews c={c} p={p} accent={accent} display={display} heading={title("rate")} wide />
       </>
     ),
     perk: (
       <>
-        <PerkCard c={c} p={p} accent={accent} display={display} timezone={site.timezone} preview={preview} />
+        <PerkCard c={c} p={p} accent={accent} display={display} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     download: (
@@ -240,8 +240,8 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     visit: (
       <>
         {showVisit && (
-          <section className="mt-14 grid scroll-mt-6 gap-5 sm:grid-cols-2" id="visit" aria-labelledby="visit-h">
-            <h2 id="visit-h" className={`${h2} mb-0 sm:col-span-2`}>{title("visit")}</h2>
+          <section className="mt-14 grid scroll-mt-6 gap-5 sm:grid-cols-2 lg:mt-24 lg:grid-cols-3" id="visit" aria-labelledby="visit-h">
+            <h2 id="visit-h" className={`${h2} mb-0 col-span-full`}>{title("visit")}</h2>
             {showHours && (
               <div className={card} style={cardStyle}>
                 <p className={kicker} style={{ color: p.kicker }}>Opening hours</p>
@@ -279,7 +279,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
       <SiteAnnouncement site={site} preview={preview} />
       <OfferBar c={c} accent={accent} timezone={site.timezone} preview={preview} />
       {/* Same layout as the Events page: menu bar + full-bleed hero fill one screen. Both run to the screen edges;
-          the sections below keep the narrower centred column. */}
+          the sections below now run edge to edge too, with the same side padding. */}
       <div className="relative flex min-h-svh flex-col">
         <nav className="flex w-full items-center justify-between px-5 py-5 sm:px-8 lg:px-12">
           <span className={`${display} flex items-center gap-3 text-xl font-semibold`}>
@@ -331,7 +331,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
         </header>
       </div>
 
-      <div className="relative mx-auto max-w-4xl px-5 pb-16">
+      <div className="relative w-full px-5 pb-20 sm:px-8 lg:px-12 lg:pb-28">
         {c.about && <p className="mt-10 max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
 
         {blockOrder.map((id) => (

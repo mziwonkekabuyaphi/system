@@ -20,9 +20,9 @@ export function BeforeAfterSection({ site, p, display, heading = "Before & after
   if (!c.show.beforeAfter || pairs.length === 0) return null
   const tag = "absolute left-2 top-2 rounded-full bg-black/70 px-2.5 py-0.5 text-xs font-bold text-white"
   return (
-    <section className="mt-14 scroll-mt-6" id="results" aria-labelledby="results-h">
+    <section className="mt-14 scroll-mt-6 lg:mt-24" id="results" aria-labelledby="results-h">
       <SectionHeading id="results-h" p={p} display={display}>{heading}</SectionHeading>
-      <ul className="grid gap-6 sm:grid-cols-2">
+      <ul className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
         {pairs.map((b, i) => (
           <li key={i}>
             <figure>
@@ -59,9 +59,9 @@ export function BookingPolicySection({ site, p, display, heading = "Booking poli
   const notes = [site.bookingPolicy?.refundNote ?? "", c.policyNote].filter(Boolean)
   if (lines.length === 0 && notes.length === 0) return null
   return (
-    <section className="mt-14 scroll-mt-6" id="policy" aria-labelledby="policy-h">
+    <section className="mt-14 scroll-mt-6 lg:mt-24" id="policy" aria-labelledby="policy-h">
       <SectionHeading id="policy-h" p={p} display={display}>{heading}</SectionHeading>
-      <div className="rounded-2xl border p-6" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
+      <div className="max-w-4xl rounded-2xl border p-6 lg:p-8" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
         {lines.length > 0 && (
           <ul className="grid gap-2.5">
             {lines.map((l) => (
@@ -92,9 +92,9 @@ export function BundlesSection({ site, p, accent, display, heading = "Combos & p
   if (items.length === 0) return null
   const on = onColor(accent, "#1A1410")
   return (
-    <section className="mt-14 scroll-mt-6" id="bundles" aria-labelledby="bundles-h">
+    <section className="mt-14 scroll-mt-6 lg:mt-24" id="bundles" aria-labelledby="bundles-h">
       <SectionHeading id="bundles-h" p={p} display={display}>{heading}</SectionHeading>
-      <ul className="grid gap-4 sm:grid-cols-2">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((r) => {
           const ids = r.services.map((s) => s.id)
           const canBook = site.canBook && ids.length <= site.maxServices.booking
