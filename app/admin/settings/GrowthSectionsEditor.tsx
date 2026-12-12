@@ -3,6 +3,7 @@
 
 import { useState } from "react"
 
+import { consentText } from "@/lib/site/signup"
 import { cleanVideoUrl } from "@/lib/site/video"
 import { POPUP_DELAY, TRUST_BADGES, cleanGoogleUrl, type SiteContent, type TrustId } from "@/lib/site/types"
 import { Block, Field } from "./editor-bits"
@@ -17,6 +18,8 @@ import { SettingsCard, inputClass, secondaryButtonClass } from "./ui"
 // ---------------------------------------------------------------------------
 
 type Setter = <K extends keyof SiteContent>(k: K, v: SiteContent[K]) => void
+
+const warn = (text: string) => <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{text}</p>
 
 /** A number box that lets you type "4." on the way to "4.8" (a plain controlled number input fights you). */
 function NumberField({ value, onChange, min, max, placeholder, label }: { value: number; onChange: (n: number) => void; min: number; max: number; placeholder?: string; label: string }) {
@@ -128,6 +131,24 @@ export function GrowthCard({ c, set }: { c: SiteContent; set: Setter }) {
         </div>
         <Field label="Message we send you on WhatsApp (optional)"><input className={inputClass} maxLength={200} placeholder="Leave empty to use your usual WhatsApp message" value={c.bubble.message} onChange={(e) => set("bubble", { ...c.bubble, message: e.target.value })} /></Field>
         {waWarn}
+      </Block>
+
+      <Block
+        title="Newsletter sign-up (WhatsApp list)"
+        hint="A short form where visitors give their WhatsApp number and agree to hear from you. You see and download the list under “Sign-ups” further down this page."
+        on={c.show.newsletter}
+        onChange={(v) => flip("newsletter", v)}
+      >
+        <Field label="Intro (optional)"><input className={inputClass} maxLength={200} placeholder="Get news and offers from us on WhatsApp." value={c.signup.intro} onChange={(e) => set("signup", { ...c.signup, intro: e.target.value })} /></Field>
+        <Field label="Button wording (optional)"><input className={inputClass} maxLength={28} placeholder="Join the list" value={c.signup.buttonLabel} onChange={(e) => set("signup", { ...c.signup, buttonLabel: e.target.value })} /></Field>
+        <div className="grid gap-2 rounded-lg bg-white p-3 text-xs text-ink">
+          <p className="font-semibold">What visitors agree to (this wording can’t be edited, and is saved with each sign-up)</p>
+          <p className="text-ink-muted">“{consentText("your business name")}”</p>
+          <p className="font-semibold">What we keep</p>
+          <p className="text-ink-muted">Their WhatsApp number, their first name if they give it, and that they ticked the box, with the date. Nothing else: no address, no device details.</p>
+        </div>
+        {warn("Your responsibilities: only message people about what they signed up for. Put a way to opt out (“Reply STOP”) in every message and mark anyone who does as opted out. Delete anyone who tells you the number wasn’t theirs. We can’t check that a number belongs to the person who typed it, so start your first message by saying why you’re writing.")}
+        <p className="text-xs text-ink-muted">The list can’t be messaged from inside this app yet: download it and use your own WhatsApp Business tools.</p>
       </Block>
 
       <Block title="Welcome pop-up offer" hint="A small offer that opens a few seconds after someone arrives. Each visitor sees it once a week. Your own preview shows it every time." on={c.show.popup} onChange={(v) => flip("popup", v)}>

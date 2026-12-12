@@ -15,6 +15,8 @@ import { BookingExtrasCard } from "./BookingExtrasEditor"
 import { CustomSectionsCard } from "./CustomSectionsEditor"
 import { EventsExtrasCard } from "./EventsExtrasEditor"
 import { GrowthCard } from "./GrowthSectionsEditor"
+import { OrdersExtrasCard } from "./OrdersExtrasEditor"
+import { SignupsCard } from "./SignupsPanel"
 import { ShishaExtrasCard } from "./ShishaExtrasEditor"
 import { AnnouncementCard, LayoutCard, SeoCard } from "./SiteBasicsPanels"
 import { SettingsCard, inputClass, primaryButtonClass, secondaryButtonClass } from "./ui"
@@ -391,6 +393,7 @@ export function WebsitePanel() {
 
       <CustomSectionsCard c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />
       <GrowthCard c={c} set={set} />
+      {template === "orders" && <OrdersExtrasCard c={c} set={set} facts={state.orders} />}
       {template === "events" && <EventsExtrasCard c={c} set={set} facts={state.events} uploadPhoto={uploadOne} busy={uploading || pending} />}
       {template === "shisha" && <ShishaExtrasCard c={c} set={set} facts={state.shisha} />}
       {template === "booking" && <BookingExtrasCard c={c} set={set} facts={state.booking} uploadPhoto={uploadOne} busy={uploading || pending} />}
@@ -401,6 +404,7 @@ export function WebsitePanel() {
       {template === "shisha" && <ShishaSectionsEditor c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />}
       {(template === "events" || template === "orders") && <SharedSectionsEditor c={c} set={set} template={template} uploadPhoto={uploadOne} busy={uploading || pending} />}
       <SeoCard c={c} set={set} shopName={state.name} host={freeHost ?? ""} uploadPhoto={uploadOne} busy={uploading || pending} />
+      <SignupsCard />
 
       {/* Always in view, because the section switches are far below the buttons in the first card. */}
       <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur">
