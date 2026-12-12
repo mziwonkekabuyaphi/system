@@ -32,6 +32,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
   const p = PALETTES[c.theme]
   const display = displayFont.className
   const on = onColor(accent, "#2A1F1A")
+  const hasPhoto = Boolean(c.heroImageUrl)
   const wa = waLink(c.whatsappNumber, c.whatsappMessage || "Hi, I'd like to book.")
   const showServices = c.show.services && site.services.length > 0
   const showServiceButtons = c.show.serviceButtons && (site.canBook || site.canQueue)
@@ -272,8 +273,10 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     <div className={`${body.className} relative min-h-screen overflow-x-hidden scroll-smooth`} style={{ background: p.bg, color: p.ink }}>
       <SiteAnnouncement site={site} preview={preview} />
       <OfferBar c={c} accent={accent} timezone={site.timezone} preview={preview} />
-      <div className="mx-auto max-w-4xl px-5 pb-28 sm:pb-16">
-        <nav className="flex items-center justify-between py-5">
+      {/* Same layout as the Events page: menu bar + full-bleed hero fill one screen. Both run to the screen edges;
+          the sections below keep the narrower centred column. */}
+      <div className="relative flex min-h-svh flex-col">
+        <nav className="flex w-full items-center justify-between px-5 py-5 sm:px-8 lg:px-12">
           <span className={`${display} flex items-center gap-3 text-xl font-semibold`}>
             <SiteLogo site={site} />
             {site.name}
@@ -288,37 +291,43 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
           </span>
         </nav>
 
-        <header className="grid items-center gap-8 py-8 sm:grid-cols-2 sm:gap-12 sm:py-14">
-          <div className="order-2 sm:order-1">
-            <LiveStatus slug={site.slug} p={p} showOpen={c.show.openNow && !preview} showQueue={c.show.queueStatus && site.canQueue && !preview} />
-            <p className={kicker} style={{ color: p.kicker }}>Book · Queue · Walk in</p>
-            <h1 className={`${display} text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl`}>{c.headline}</h1>
-            {c.subheadline && <p className="mb-7 mt-4 text-lg" style={{ color: p.muted }}>{c.subheadline}</p>}
-            <div className="flex flex-wrap gap-3">
+        <header className="relative flex flex-1 flex-col justify-center overflow-hidden">
+          <HeroPhoto url={c.heroImageUrl} alt={site.name} />
+          {hasPhoto ? (
+            // Darkens the photo so white text stays readable on any picture.
+            <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,.82), rgba(0,0,0,.6) 55%, rgba(0,0,0,.35))" }} aria-hidden />
+          ) : (
+            <>
+              <div className="absolute inset-0" style={{ background: accent, opacity: 0.14 }} aria-hidden />
+              <span className={`${display} pointer-events-none absolute right-12 top-1/2 hidden -translate-y-1/2 select-none text-[18rem] font-semibold leading-none sm:block`} style={{ color: accent, opacity: 0.25 }} aria-hidden>
+                {site.name.trim().charAt(0).toUpperCase()}
+              </span>
+            </>
+          )}
+          <div className="relative flex w-full flex-col items-start px-5 py-14 text-left sm:px-8 sm:py-24 lg:px-12" style={hasPhoto ? { color: "#fff" } : undefined}>
+            <div style={{ color: p.ink }}>
+              <LiveStatus slug={site.slug} p={p} showOpen={c.show.openNow && !preview} showQueue={c.show.queueStatus && site.canQueue && !preview} />
+            </div>
+            <p className={kicker} style={{ color: hasPhoto ? "#fff" : p.kicker }}>Book · Queue · Walk in</p>
+            <h1 className={`${display} max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl`}>{c.headline}</h1>
+            {c.subheadline && <p className="mt-4 max-w-xl text-lg" style={hasPhoto ? { opacity: 0.9 } : { color: p.muted }}>{c.subheadline}</p>}
+            <div className="mt-7 flex flex-wrap gap-3">
               {site.canBook && (
                 <WebLink slug={site.slug} className={btn} style={{ background: accent, color: on }}>{label.book}</WebLink>
               )}
               {site.canQueue && (
-                <WebLink slug={site.slug} className={`${btn} border-2`} style={{ borderColor: accent, color: p.ink }}>{label.queue}</WebLink>
+                <WebLink slug={site.slug} className={`${btn} border-2`} style={{ borderColor: accent, color: hasPhoto ? "#fff" : p.ink }}>{label.queue}</WebLink>
               )}
               {!canAct && wa && (
                 <a href={wa} className={btn} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>{label.contact}</a>
               )}
             </div>
           </div>
-          <div className="relative order-1 min-h-[260px] overflow-hidden rounded-3xl sm:order-2 sm:min-h-[380px]" style={{ background: p.line, boxShadow: p.shadow }}>
-            <HeroPhoto url={c.heroImageUrl} alt={site.name} />
-            {!c.heroImageUrl && (
-              <div className="absolute inset-0 grid place-items-center" style={{ background: `linear-gradient(135deg, ${accent}, ${p.line})` }} aria-hidden>
-                <span className={`${display} text-8xl font-semibold`} style={{ color: on, opacity: 0.85 }}>
-                  {site.name.trim().charAt(0).toUpperCase()}
-                </span>
-              </div>
-            )}
-          </div>
         </header>
+      </div>
 
-        {c.about && <p className="max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
+      <div className="relative mx-auto max-w-4xl px-5 pb-28 sm:pb-16">
+        {c.about && <p className="mt-10 max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
 
         {blockOrder.map((id) => (
           <Fragment key={id}>{blocks[id]}</Fragment>

@@ -337,8 +337,9 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
       {/* soft glow behind the hero, tinted with the shop's colour (dark looks only) */}
       {dark && <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] opacity-30" style={{ background: `radial-gradient(60% 60% at 50% 0%, ${accent}, transparent)` }} aria-hidden />}
 
-      <div className="relative mx-auto max-w-4xl px-5 pb-28 sm:pb-16">
-        <nav className="flex items-center justify-between py-5">
+      {/* Same layout as the Events page: menu bar + full-bleed hero fill one screen. The sections below keep the centred column. */}
+      <div className="relative flex min-h-svh flex-col">
+        <nav className="flex w-full items-center justify-between px-5 py-5 sm:px-8 lg:px-12">
           <span className={`${display.className} flex items-center gap-3 text-xl font-semibold`}>
             <SiteLogo site={site} />
             {site.name}
@@ -353,13 +354,13 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
           </span>
         </nav>
 
-        <header className="relative mt-2 flex min-h-[340px] items-end overflow-hidden rounded-3xl border bg-[#1D1713] p-6 text-[#F5EDE3] sm:min-h-[460px] sm:p-10" style={{ borderColor: p.line }}>
+        <header className="relative flex flex-1 flex-col justify-center overflow-hidden bg-[#1D1713] text-[#F5EDE3]">
           <HeroPhoto url={c.heroImageUrl} alt={site.name} />
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/5" aria-hidden />
-          <div className="relative max-w-2xl">
+          <div className="relative w-full px-5 py-14 sm:px-8 sm:py-24 lg:px-12">
             <LiveStatus slug={site.slug} p={HERO_PILLS} showOpen={c.show.openNow && !preview} showQueue={false} showBusy={c.show.busyStatus && !preview} />
             <p className={kicker} style={{ color: accent }}>Shisha lounge</p>
-            <h1 className={`${display.className} text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl`}>{c.headline}</h1>
+            <h1 className={`${display.className} max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl`}>{c.headline}</h1>
             {c.subheadline && <p className="mt-4 max-w-xl text-base text-[#E8DCCB] sm:text-lg">{c.subheadline}</p>}
             <div className="mt-6 flex flex-wrap gap-3">
               {wa && (
@@ -375,7 +376,9 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
             </div>
           </div>
         </header>
+      </div>
 
+      <div className="relative mx-auto max-w-4xl px-5 pb-28 sm:pb-16">
         {showHappy && <HappyHour hh={c.happyHour} timezone={site.timezone} p={p} accent={accent} on={on} display={display.className} />}
 
         {c.about && <p className="mt-10 max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}

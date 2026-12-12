@@ -286,8 +286,9 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     <div className={`${body.className} relative min-h-screen overflow-x-hidden bg-[#F7F8FA] text-[#16181D] scroll-smooth`}>
       <SiteAnnouncement site={site} preview={preview} />
       <OfferBar c={c} accent={accent} timezone={site.timezone} preview={preview} />
-      <div className="mx-auto max-w-3xl px-5 pb-28 sm:pb-16">
-        <nav className="flex items-center justify-between py-5">
+      {/* Same layout as the Events page: menu bar + full-bleed hero fill one screen. The sections below keep the centred column. */}
+      <div className="relative flex min-h-svh flex-col">
+        <nav className="flex w-full items-center justify-between px-5 py-5 sm:px-8 lg:px-12">
           <span className={`${display.className} flex items-center gap-3 text-xl font-bold`}>
             <SiteLogo site={site} />
             {site.name}
@@ -298,17 +299,17 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
           </span>
         </nav>
 
-        <header className="relative overflow-hidden rounded-3xl bg-[#16181D] p-7 text-white sm:p-12">
+        <header className="relative flex flex-1 flex-col justify-center overflow-hidden bg-[#16181D] text-white">
           <HeroPhoto url={c.heroImageUrl} alt={site.name} />
           {c.heroImageUrl ? (
             <div className="absolute inset-0 bg-black/60" aria-hidden />
           ) : (
             <div className="absolute inset-0 opacity-50" style={{ background: `radial-gradient(70% 90% at 100% 0%, ${accent}, transparent)` }} aria-hidden />
           )}
-          <div className="relative">
+          <div className="relative w-full px-5 py-14 sm:px-8 sm:py-24 lg:px-12">
             <LiveStatus slug={site.slug} p={p} showOpen={c.show.openNow && !preview} showQueue={false} />
             <p className={kicker} style={{ color: c.heroImageUrl ? "#fff" : accent }}>Order online</p>
-            <h1 className={`${display.className} max-w-xl text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl`}>{c.headline}</h1>
+            <h1 className={`${display.className} max-w-3xl text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl`}>{c.headline}</h1>
             {c.subheadline && <p className="mt-3 max-w-xl text-base text-[#E4E6EB] sm:text-lg">{c.subheadline}</p>}
             {general && (
               <a href={general} className="mt-6 inline-block rounded-xl px-6 py-3.5 text-base font-bold" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
@@ -324,7 +325,9 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
             )}
           </div>
         </header>
+      </div>
 
+      <div className="mx-auto max-w-3xl px-5 pb-28 sm:pb-16">
         {c.about && <p className="mt-8 text-lg leading-relaxed text-[#444A55]">{c.about}</p>}
 
         {blockOrder.map((id) => (
