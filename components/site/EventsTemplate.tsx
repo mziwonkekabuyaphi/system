@@ -73,7 +73,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
   const displayCls = `${fonts.display.className} ${look.displayExtra}`.trim()
   const hero = look.hero
   const hasPhoto = Boolean(c.heroImageUrl)
-  const center = hero.align === "center"
+  // The hero copy always reads from the left edge, in line with the column below, whatever the look's own alignment says.
   /** Text on the hero: the poster look prints on the accent colour (or on its dark photo overlay); the others use the page ink. */
   const heroInk = hero.kind === "poster" ? (hasPhoto ? hero.onPhoto : on) : undefined
   /** Accent used as TEXT: pale accents vanish on a white card, so the light look prints in ink instead. */
@@ -411,15 +411,15 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
               <div className="absolute -right-4 top-6 h-28 w-28 rounded-full border-2" style={{ borderColor: pal.ink, opacity: 0.25 }} aria-hidden />
             </>
           )}
-          <div className={`relative mx-auto w-full max-w-4xl px-5 py-14 sm:py-24 ${center ? "flex flex-col items-center" : ""}`} style={heroInk ? { color: heroInk } : undefined}>
+          <div className="relative mx-auto flex w-full max-w-4xl flex-col items-start px-5 py-14 text-left sm:py-24" style={heroInk ? { color: heroInk } : undefined}>
             <LiveStatus slug={site.slug} p={look.heroPills} showOpen={c.show.openNow && !preview} showQueue={false} />
             {hero.kind === "frame" && <p className="mb-4 text-lg tracking-[0.6em]" style={{ color: pal.kicker }} aria-hidden>✦</p>}
-            <p className={hero.kicker.className} style={hero.kicker.style(accent, on)}>
+            <p className={`${hero.kicker.className} !text-left`} style={hero.kicker.style(accent, on)}>
               {hero.kickerPrefix}
               {next ? `Next up · ${day(next.startTime)} ${mon(next.startTime)}` : "Events & tables"}
             </p>
-            <h1 className={`${displayCls} ${hero.headline}`}>{c.headline}</h1>
-            {c.subheadline && <p className={`mt-4 max-w-xl text-lg ${center ? "mx-auto" : ""}`} style={heroInk ? { opacity: 0.9 } : { color: pal.muted }}>{c.subheadline}</p>}
+            <h1 className={`${displayCls} ${hero.headline} !text-left`}>{c.headline}</h1>
+            {c.subheadline && <p className="mt-4 max-w-xl text-left text-lg" style={heroInk ? { opacity: 0.9 } : { color: pal.muted }}>{c.subheadline}</p>}
             {generalWa && (
               <a href={generalWa} className={`${btn} mt-7 !px-6 !py-3.5 !text-base`} style={green}>
                 {label.main}
