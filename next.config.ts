@@ -11,6 +11,24 @@ const nextConfig: NextConfig = {
     ]
   },
 
+  // Basic browser protections on every page. Deliberately NOT included: a full Content-Security-Policy and a
+  // Permissions-Policy (they can block the Meta sign-in popup and the camera used by the gate scanner).
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // Other websites can't put your admin or kiosk pages inside a frame (clickjacking). Your own pages can.
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          // The browser must trust the Content-Type we send instead of guessing.
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // Links to other sites get the shop's domain only, never the full page address.
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ]
+  },
+
   typescript: {
     // TODO: remove once type errors are fixed
     ignoreBuildErrors: true,
