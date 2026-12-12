@@ -57,6 +57,7 @@ import {
   startEventCardCheckout,
 } from "@/lib/payments/event-checkout"
 import { loadTablePackages, type TablePackage } from "@/lib/payments/vvip-checkout"
+import { normName, parseTicketMessage, type ParsedCart } from "@/lib/site/ticket-cart"
 import {
   beginTables,
   handleTableState,
@@ -395,6 +396,55 @@ async function buildMyTicketsReply(
     nextState: null,
     ...(media.length > 0 ? { media } : {}),
   }
+}
+
+/**
+ * A ticket cart sent from the tenant's website ("Hi, I'd like to buy tickets for X:" + "2 x VIP" lines; see lib/site/ticket-cart.ts).
+ * Finds the event and ticket types by name and goes straight to payment, so the customer doesn't pick again what they already picked.
+ * One order holds one ticket type, so with several types the first goes to payment now and the rest are listed for next time.
+ * Returns null when anything doesn't line up (event gone, name not found, nothing left): the normal tap flow takes over, which is always correct.
+ */
+async function beginCartPurchase(
+  supabase: SupabaseClient,
+  tenantId: string,
+  phone: string,
+  customerId: string,
+  cart: ParsedCart,
+): Promise<ActionResult | null> {
+  const events = await readOnSaleEvents(supabase, tenantId)
+  const want = normName(cart.eventName)
+  const event = events.find((e) => normName(e.name) === want) ?? events.find((e) => normName(e.name).includes(want) || want.includes(normName(e.name)))
+  if (!event) return null
+
+  const tiers = await readSellableTiers(supabase, tenantId, event.id)
+  const rules = await loadEventSalesRules(supabase, tenantId)
+  const remaining = await remainingForCustomer(supabase, tenantId, event.id, customerId, rules.maxPerCustomer)
+
+  const found: { tier: TierRow; qty: number }[] = []
+  const unmatched: string[] = []
+  for (const line of cart.lines) {
+    const tier = tiers.find((t) => normName(t.name) === normName(line.name))
+    if (tier) found.push({ tier, qty: line.qty })
+    else unmatched.push(`${line.qty} × ${line.name}`)
+  }
+  if (found.length === 0) return null
+
+  const first = found[0]
+  const left = Math.max(first.tier.capacity - first.tier.sold, 0)
+  const max = Math.min(rules.maxPerPurchase, left, remaining ?? Number.POSITIVE_INFINITY)
+  if (max < 1) return null
+  const qty = Math.min(first.qty, max)
+
+  const notes: string[] = []
+  if (qty < first.qty) notes.push(`Only ${qty} × *${first.tier.name}* can be bought in one go, so I've set it to ${qty}.`)
+  const rest = [...found.slice(1).map((f) => `${f.qty} × ${f.tier.name}`), ...unmatched]
+  if (rest.length > 0) {
+    notes.push(
+      `You asked for more than one ticket type. I'm doing *${qty} × ${first.tier.name}* first.`,
+      `Still to buy: ${rest.join(", ")}. Reply *buy tickets* after this one to do the next.`,
+    )
+  }
+  return await proceedToPayment(supabase, tenantId, phone, customerId, first.tier.id, qty, notes.length > 0 ? notes.join("\n") : undefined)
 }
 
 // ============================================================================
@@ -862,6 +912,15 @@ async function handle(tenantId: string, _intent: RoutedIntent, message: Incoming
     }
 
     const customer = await getCustomer(tenantId, message.from)
+
+    // A ticket cart from the tenant's website. Before the table check below: a ticket type called "VIP" is a ticket, not a table.
+    if (customer) {
+      const cart = parseTicketMessage(message.text ?? message.contentSummary ?? "")
+      if (cart) {
+        const purchase = await beginCartPurchase(supabase, tenantId, message.from, customer.id, cart)
+        if (purchase) return purchase
+      }
+    }
 
     // "tables" / "book a table" / "vip tables": straight to the tables (module and stock are checked inside).
     if (TABLE_PATTERN.test(typed) && customer) {
