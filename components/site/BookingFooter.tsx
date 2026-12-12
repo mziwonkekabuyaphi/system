@@ -34,7 +34,6 @@ type Props = {
   wa?: string | null
   /** Anchor links to the sections the page really has, in the owner's order. */
   links: FooterLink[]
-  showHours: boolean
   email: string
   phone: string
 }
@@ -89,7 +88,7 @@ function milestone(n: number | null | undefined): string | null {
   return (Math.floor(n / step) * step).toLocaleString("en-US")
 }
 
-export function BookingFooter({ site, p, accent, on, display, heading, bookLabel, queueLabel, contactLabel, wa, links, showHours, email, phone }: Props) {
+export function BookingFooter({ site, p, accent, on, display, heading, bookLabel, queueLabel, contactLabel, wa, links, email, phone }: Props) {
   const c = site.content
   const canAct = site.canBook || site.canQueue
   const year = new Date().getFullYear()
@@ -161,35 +160,21 @@ export function BookingFooter({ site, p, accent, on, display, heading, bookLabel
             </div>
           </div>
 
-          {showHours && (
-            <div className="w-full max-w-md text-left lg:justify-self-end">
-              <p className={colHead} style={{ opacity: 0.6 }}>Opening hours</p>
-              <div className="border-t" style={{ borderColor: line }}>
-                {site.businessHours.map((h, i) => (
-                  <div key={i} className="flex justify-between gap-6 border-b py-3 text-[15px]" style={{ borderColor: line }}>
-                    <span style={{ opacity: 0.7 }}>{h.label}</span>
-                    <span className="text-right font-semibold">{h.value}</span>
-                  </div>
-                ))}
-              </div>
+          {counters.length > 0 && (
+            <div className="flex flex-wrap items-end gap-x-14 gap-y-8 text-left lg:justify-self-end">
+              {counters.map((x) => (
+                <div key={x.label}>
+                  <p className="text-sm" style={{ opacity: 0.6 }}>More than</p>
+                  <p className={`${display} text-6xl font-semibold leading-none tracking-tight sm:text-7xl`}>{x.n}</p>
+                  <p className="mt-3 max-w-[14rem] text-[15px] leading-snug" style={{ opacity: 0.75 }}>{x.label}</p>
+                </div>
+              ))}
             </div>
           )}
         </div>
 
         {/* Shop, links, address, contact */}
         <div className="grid gap-12 border-t py-14 sm:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr" style={{ borderColor: line }}>
-          {counters.length > 0 && (
-            <div className="flex flex-col items-start gap-8 text-left">
-              {counters.map((x) => (
-                <div key={x.label}>
-                  <p className="text-sm" style={{ opacity: 0.6 }}>More than</p>
-                  <p className={`${display} text-5xl font-semibold leading-none tracking-tight sm:text-6xl`}>{x.n}</p>
-                  <p className="mt-2 text-[15px]" style={{ opacity: 0.75 }}>{x.label}</p>
-                </div>
-              ))}
-            </div>
-          )}
-
           {links.length > 0 && (
             <nav aria-label="Explore" className="text-left">
               <p className={colHead} style={{ opacity: 0.6 }}>Explore</p>

@@ -355,7 +355,6 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
         contactLabel={label.contact}
         wa={wa}
         links={footerLinks}
-        showHours={showHours}
         email={bizEmail}
         phone={bizPhone}
       />
