@@ -258,7 +258,7 @@ async function home(supabase: Supa, tenantId: string, message: IncomingMessage, 
   }
   scheduleMemberIdImage(tenantId, member.id, message.from)
   const until = member.expires_at ? ` It's valid until ${dateText(member.expires_at, cfg.timeZone)}.` : ""
-  return say(`${hi}Here is your Member ID (${formatMemberNo(member.member_no)}).${until}`)
+  return say(`${hi}Here is your Member ID (${formatMemberNo(member.member_no, cfg.settings.idPrefix)}).${until}`)
 }
 
 async function leaveAsk(supabase: Supa, tenantId: string, message: IncomingMessage, cfg: Config): Promise<ActionResult> {
