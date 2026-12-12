@@ -4,6 +4,7 @@ import { z } from "zod"
 
 import { getAiModelName } from "@/lib/ai/openai"
 import { detectShopFaq } from "@/lib/ai/shop-faq"
+import { TICKET_CART_HINT } from "@/lib/site/ticket-cart"
 
 /**
  * Intent router — the "brain" layer of the QLess WhatsApp assistant for
@@ -488,6 +489,12 @@ function checkCancelOrStatusFastPath(normalized: string): RoutedIntent | null {
 }
 
 function checkIntentFastPath(text: string): RoutedIntent | null {
+  // A ticket cart sent from a tenant's website ("Hi, I'd like to buy tickets for X:" then "2 x VIP ..." lines).
+  // First, and on the raw text (the lines break normalization): a tier called "Shisha Night" or "VIP" must not read as another request.
+  if (TICKET_CART_HINT.test(text)) {
+    return { intent: "events", confidence: 0.95, reasoning: "Fast-path: ticket cart from the website" }
+  }
+
   const normalized = normalizeForFastPath(text)
 
   // Orders first, so "cancel my order" / "track my order" never fall into the booking flows below.
