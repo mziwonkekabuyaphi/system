@@ -23,6 +23,7 @@ import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layo
 import { LiveStatus } from "./LiveStatus"
 import { SignupSection } from "./signup-section"
 import { WebLink } from "./WebLink"
+import { BookingFooter, type FooterLink } from "./BookingFooter"
 
 const displayFont = Playfair_Display({ subsets: ["latin"], display: "swap" })
 const body = DM_Sans({ subsets: ["latin"], display: "swap" })
@@ -52,7 +53,6 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
   // Business contact details captured when the shop was created (lib/site/load-site.ts).
   const bizEmail = site.email?.trim() || ""
   const bizPhone = site.phone?.trim() || ""
-  const hasFooterContact = Boolean(bizEmail || bizPhone || c.address || wa)
 
   const btn = "inline-block rounded-xl px-6 py-3.5 text-[15px] font-bold"
   const card = "rounded-2xl border p-6"
@@ -72,6 +72,16 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     faq: showFaqs && <a href="#faq">FAQ</a>,
     visit: showVisit && <a href="#visit">Visit</a>,
   }
+
+  // Same sections as the menu bar, in the same order, for the footer's Explore column.
+  const footerAnchors: Partial<Record<BlockId, FooterLink | false>> = {
+    services: showServices && { href: "#services", label: "Services" },
+    team: showTeam && { href: "#team", label: "Team" },
+    reviews: showReviews && { href: "#reviews", label: "Reviews" },
+    faq: showFaqs && { href: "#faq", label: "FAQ" },
+    visit: showVisit && { href: "#visit", label: "Visit" },
+  }
+  const footerLinks = navOrder.map((id) => footerAnchors[id]).filter((l): l is FooterLink => Boolean(l))
 
   // "Book with Thandi": only for team members linked to a real, active staff member, only while the shop lets customers choose
   // (site.staff is empty otherwise), and only on WhatsApp, where the bot understands the sentence. It uses the staff member's
@@ -265,7 +275,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
   }
 
   return (
-    <div className={`${body.className} relative min-h-screen overflow-x-hidden scroll-smooth`} style={{ background: p.bg, color: p.ink }}>
+    <div id="top" className={`${body.className} relative min-h-screen overflow-x-hidden scroll-smooth`} style={{ background: p.bg, color: p.ink }}>
       <SiteAnnouncement site={site} preview={preview} />
       <OfferBar c={c} accent={accent} timezone={site.timezone} preview={preview} />
       {/* Same layout as the Events page: menu bar + full-bleed hero fill one screen. Both run to the screen edges;
@@ -333,59 +343,22 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
         <SiteOfferPopup site={site} p={p} accent={accent} preview={preview} />
       </div>
 
-      {/* Full-width footer: same edge-to-edge, left-aligned layout as the hero. Holds the call to action, the shop's
-          contact details and the copyright / powered-by line. */}
-      <footer className="w-full" style={{ background: p.band, color: p.onBand, borderTop: c.theme === "dark" ? `1px solid ${p.line}` : undefined }}>
-        <div className="grid w-full gap-12 px-5 py-14 text-left sm:px-8 sm:py-20 lg:grid-cols-[1.4fr_1fr] lg:px-12">
-          <div className="flex flex-col items-start">
-            <h2 className={`${display} max-w-xl text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl`}>
-              {canAct ? title("cta") : site.name}
-            </h2>
-            {canAct && (
-              <WebLink slug={site.slug} className={`${btn} mt-7`} style={{ background: accent, color: on }}>
-                {primaryLabel}
-              </WebLink>
-            )}
-          </div>
-
-          {hasFooterContact && (
-            <div className="flex flex-col items-start gap-5 text-[15px]">
-              <p className={`${kicker} !mb-0`} style={{ opacity: 0.7 }}>Contact</p>
-              {bizEmail && (
-                <div>
-                  <p className="text-xs uppercase tracking-[0.15em]" style={{ opacity: 0.6 }}>Email</p>
-                  <a className="underline-offset-4 hover:underline" href={`mailto:${bizEmail}`}>{bizEmail}</a>
-                </div>
-              )}
-              {bizPhone && (
-                <div>
-                  <p className="text-xs uppercase tracking-[0.15em]" style={{ opacity: 0.6 }}>Phone</p>
-                  <a className="underline-offset-4 hover:underline" href={`tel:${bizPhone.replace(/[^\d+]/g, "")}`}>{bizPhone}</a>
-                </div>
-              )}
-              {c.address && (
-                <div>
-                  <p className="text-xs uppercase tracking-[0.15em]" style={{ opacity: 0.6 }}>Address</p>
-                  <p className="leading-relaxed">{c.address}</p>
-                  <a className="text-sm underline underline-offset-4" href={mapsHref(site.name, c.address)}>Open in Maps</a>
-                </div>
-              )}
-              {wa && (
-                <a href={wa} className={btn} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>{label.contact}</a>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* pb-28 on mobile keeps this row clear of the fixed Book button */}
-        <div
-          className="flex w-full flex-col items-start justify-between gap-1 px-5 pb-28 pt-6 text-sm sm:flex-row sm:items-center sm:px-8 sm:pb-6 lg:px-12"
-          style={{ borderTop: "1px solid color-mix(in srgb, currentColor 18%, transparent)" }}
-        >
-          <span style={{ opacity: 0.75 }}>© {new Date().getFullYear()} {site.name}</span>
-          <span style={{ opacity: 0.75 }}>Powered by ZozoQueue</span>
-        </div>
-      </footer>
+      <BookingFooter
+        site={site}
+        p={p}
+        accent={accent}
+        on={on}
+        display={display}
+        heading={canAct ? title("cta") : site.name}
+        bookLabel={label.book}
+        queueLabel={label.queue}
+        contactLabel={label.contact}
+        wa={wa}
+        links={footerLinks}
+        showHours={showHours}
+        email={bizEmail}
+        phone={bizPhone}
+      />
 
       {canAct && (
         <WebLink
