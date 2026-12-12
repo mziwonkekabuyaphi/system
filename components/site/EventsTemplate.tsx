@@ -14,7 +14,7 @@ import { waLink } from "@/lib/site/types"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { CalendarLinks, CountdownSection, LineupSection, PastEventsSection, VenueSection } from "./events-extras"
 import { LiveStatus } from "./LiveStatus"
-import { SignupSection } from "./signup-section"
+import { TicketCart } from "./TicketCart"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 import { CustomSection, EVENTS_PALETTE, Faqs, Highlights, MapEmbed, OfferBar, SiteAnnouncement, SocialLinks, Team, Testimonials, type Palette, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
 
@@ -115,7 +115,17 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
                         <CalendarLinks site={site} event={e} />
                       </div>
                       {link && onSale.length > 0 ? (
-                        <a href={link} className={btn} style={{ background: accent, color: on }}>{label.tickets}</a>
+                        <TicketCart
+                          eventName={e.name}
+                          tickets={e.tickets}
+                          currency={site.currency}
+                          waNumber={c.whatsappNumber}
+                          accent={accent}
+                          on={on}
+                          openLabel={label.tickets}
+                          sendLabel={label.ticketSend}
+                          fallbackHref={link}
+                        />
                       ) : (
                         e.tickets.length > 0 && onSale.length === 0 && (
                           <span className="flex flex-col items-end gap-2">
@@ -270,11 +280,6 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     venue: (
       <>
         <VenueSection site={site} accent={accent} display={display.className} heading={title("venue")} />
-      </>
-    ),
-    signup: (
-      <>
-        <SignupSection site={site} p={pal} accent={accent} display={display.className} dark={true} preview={preview} heading={title("signup")} />
       </>
     ),
     visit: (
