@@ -2,7 +2,7 @@
 //
 // Full-width footer for the Booking & Queue template. Same edge-to-edge, left-aligned layout as the hero (never a centred
 // strip). Top: the "Ready when you are" call to action with the real buttons and opening hours. Middle: shop, links, address
-// and contact. Bottom: an oversized wordmark and the copyright / powered-by line.
+// and contact. Bottom: the copyright / powered-by line. The shop name is an oversized wordmark behind all of it.
 //
 // Everything is read from the shop's own data. Any piece the shop has not filled in is left out (no empty headings), and all
 // colours come from the theme band + accent, so it works on every look the owner can pick. Server component.
@@ -109,7 +109,17 @@ export function BookingFooter({ site, p, accent, on, display, heading, bookLabel
       {/* One accent line across the top is the only decoration; the brand colour does the rest. */}
       <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: accent }} aria-hidden />
 
-      <div className="relative w-full px-5 sm:px-8 lg:px-12">
+      {/* The one big gesture: the shop's name, huge, as the footer's background. It sits behind everything (z-0), pinned to the
+          bottom-left, and runs off the right edge for long names. Low opacity keeps the text on top readable on every theme. */}
+      <div
+        className={`${display} pointer-events-none absolute bottom-0 left-0 select-none whitespace-nowrap px-5 font-semibold leading-[0.8] tracking-tight sm:px-8 lg:px-12`}
+        style={{ fontSize: `${wordmarkVw}vw`, color: accent, opacity: 0.16, transform: "translateY(12%)" }}
+        aria-hidden
+      >
+        {name}
+      </div>
+
+      <div className="relative z-10 w-full px-5 sm:px-8 lg:px-12">
         {/* Call to action */}
         <div className="grid gap-12 pb-16 pt-16 sm:pb-20 sm:pt-24 lg:grid-cols-[1.5fr_1fr] lg:items-end lg:gap-20">
           <div className="flex flex-col items-start text-left">
@@ -196,17 +206,8 @@ export function BookingFooter({ site, p, accent, on, display, heading, bookLabel
         </div>
       </div>
 
-      {/* The one big gesture: the shop's name, huge, running off the edge. */}
-      <div
-        className={`${display} pointer-events-none select-none whitespace-nowrap px-5 font-semibold leading-[0.82] tracking-tight sm:px-8 lg:px-12`}
-        style={{ fontSize: `${wordmarkVw}vw`, color: accent, opacity: 0.22, marginBottom: "-0.14em" }}
-        aria-hidden
-      >
-        {name}
-      </div>
-
-      {/* The mobile Book button is fixed to the bottom of the screen, so this row gets extra bottom padding there. */}
-      <div className="relative w-full border-t px-5 pb-28 pt-6 sm:px-8 sm:pb-6 lg:px-12" style={{ borderColor: line, background: p.band }}>
+      {/* Sits over the wordmark, so no background of its own. The mobile Book button is fixed to the bottom of the screen, so this row gets extra bottom padding there. */}
+      <div className="relative z-10 w-full border-t px-5 pb-28 pt-6 sm:px-8 sm:pb-6 lg:px-12" style={{ borderColor: line }}>
         <div className="flex flex-col items-start justify-between gap-3 text-sm sm:flex-row sm:items-center" style={{ opacity: 0.8 }}>
           <span>© {year} {name}. All rights reserved.</span>
           <span className="flex items-center gap-6">
