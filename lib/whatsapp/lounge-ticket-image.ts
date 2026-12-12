@@ -163,7 +163,7 @@ async function buildLook(card: MemberCard): Promise<{ style: ResolvedTicketStyle
   return {
     style,
     renderable: {
-      memberNo: formatMemberNo(m.member_no),
+      memberNo: formatMemberNo(m.member_no, card.settings.idPrefix),
       name: m.name ?? "Member",
       planName: m.planName,
       statusLabel: active ? "Active" : m.status === "pending" ? "ID to be checked" : m.status === "expired" ? "Expired" : "Not active",
