@@ -128,6 +128,8 @@ export interface PublishedSite {
   /** The shop's business email and phone from the tenants row (set when the shop is created). Null when not set or unreadable. */
   email?: string | null
   phone?: string | null
+  /** booking: lifetime totals for the footer counters (people booked / people through the queue). Null when unreadable. */
+  stats?: { bookings: number | null; queue: number | null }
   /** Hide the "Powered by ZozoQueue" footer: the owner turned it off in Branding AND the plan still includes remove_powered_by. */
   removePoweredBy: boolean
   /** orders: live catalogue grouped by category (active, available, in stock). */
@@ -516,13 +518,42 @@ async function loadContact(db: Db, tenantId: string): Promise<{ email: string | 
   }
 }
 
+/**
+ * Lifetime totals for the footer counters. Totals only ever grow, so the page cache can't make them misleading (unlike a live
+ * "people waiting" number). Each read is tolerant: a missing table or column gives null and the footer hides that counter.
+ * TODO: confirm the real table names; the lists below are guesses tried in order. Cancelled rows are skipped when a `status`
+ * column exists.
+ */
+const BOOKING_TABLES = ["bookings"]
+const QUEUE_TABLES = ["queue_entries", "queue_tickets", "queue"]
+
+async function countRows(db: Db, tables: string[], tenantId: string): Promise<number | null> {
+  for (const table of tables) {
+    try {
+      const filtered = await db.from(table).select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).neq("status", "cancelled")
+      if (!filtered.error && typeof filtered.count === "number") return filtered.count
+      const all = await db.from(table).select("id", { count: "exact", head: true }).eq("tenant_id", tenantId)
+      if (!all.error && typeof all.count === "number") return all.count
+    } catch {
+      // try the next candidate table
+    }
+  }
+  return null
+}
+
+async function loadStats(db: Db, tenantId: string): Promise<{ bookings: number | null; queue: number | null }> {
+  const [bookings, queue] = await Promise.all([countRows(db, BOOKING_TABLES, tenantId), countRows(db, QUEUE_TABLES, tenantId)])
+  return { bookings, queue }
+}
+
 /** Everything a template needs, for a known tenant, template and content. Shared by the live page and the draft preview. */
 async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawContent: unknown): Promise<PublishedSite> {
   const tenantId = tenant.id
-  const [brandingRes, settingsRes, contact] = await Promise.all([
+  const [brandingRes, settingsRes, contact, stats] = await Promise.all([
     db.from("tenant_branding").select("display_name, logo_url, primary_color, remove_powered_by").eq("tenant_id", tenantId).maybeSingle(),
     db.from("tenant_settings").select("currency, timezone").eq("tenant_id", tenantId).maybeSingle(),
     loadContact(db, tenantId),
+    template === "booking" ? loadStats(db, tenantId) : Promise.resolve(undefined),
   ])
 
   const name = (brandingRes.data?.display_name as string | null)?.trim() || tenant.name
@@ -568,6 +599,7 @@ async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawC
     removePoweredBy,
     email: contact.email,
     phone: contact.phone,
+    stats,
     ...shisha,
     ...ev,
     businessHours: [],
