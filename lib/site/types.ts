@@ -8,8 +8,6 @@
 import { cleanButtons, type ButtonLabels } from "./buttons"
 import { cleanVideoUrl } from "./video"
 import { BUNDLE_MAX_SERVICES, MAX_BUNDLES, type SiteBundle } from "./bundles"
-import { MAX_MEALS, MEAL_MAX_LINES, MEAL_MAX_QTY, type SiteMealDeal } from "./meals"
-import { MAX_MENU_TAGS, isAllergenId, isBadgeId, isDietId, type AllergenId, type DietId, type SiteMenuTag } from "./menu-tags"
 import { emptySchedule, type SiteSchedule } from "./schedule"
 import { BLOCK_IDS, CUSTOM_SLOTS, TITLE_MAX, isBlockId, isCustomBlock, type CustomSlot, type SiteLayout } from "./layout"
 
@@ -40,6 +38,21 @@ export const SHISHA_THEMES: { id: SiteTheme; label: string; hint: string }[] = [
   { id: "dark", label: "Midnight", hint: "Cool black, club feel" },
   { id: "light", label: "Clean white", hint: "Bright and modern" },
 ]
+
+/**
+ * Looks offered on the Events page. A separate setting from `theme` (which the other templates use), so nothing that already
+ * reads `theme` can ever meet one of these. "night" is the original violet club look and the default, so pages published
+ * before looks existed are unchanged. How each one is drawn lives in components/site/events-looks.ts.
+ */
+export type EventsLookId = "night" | "gold" | "festival" | "warehouse" | "aurora"
+export const EVENTS_LOOKS: { id: EventsLookId; label: string; hint: string }[] = [
+  { id: "night", label: "Neon night", hint: "Deep violet and glow. The classic club look" },
+  { id: "gold", label: "Black & gold", hint: "Champagne gala. Serif type, gold hairlines" },
+  { id: "festival", label: "Sunset poster", hint: "Bright, loud and fun. Chunky type, hard shadows" },
+  { id: "warehouse", label: "Warehouse", hint: "Raw techno. Mono type, grid lines, ticket stubs" },
+  { id: "aurora", label: "Aurora glass", hint: "Soft northern lights behind frosted glass" },
+]
+export const isEventsLook = (v: unknown): v is EventsLookId => EVENTS_LOOKS.some((l) => l.id === v)
 
 export interface SiteOffer { title: string; text: string; code: string; /** Optional dates / weekdays it shows on (see ./schedule). */ schedule: SiteSchedule }
 
@@ -118,9 +131,6 @@ export const MAX_LINEUP = 12
 /** Events: a photo from a past night. */
 export interface SiteEventPhoto { url: string; caption: string }
 export const MAX_EVENT_PHOTOS = 12
-
-/** The words on the "Join our list" form. Blank = the standard wording. The consent sentence is NOT editable (see ./signup). */
-export interface SiteSignupCopy { intro: string; buttonLabel: string }
 
 /** Booking & Queue: a result picture pair. */
 export interface SiteBeforeAfter { before: string; after: string; caption: string }
@@ -208,8 +218,6 @@ export const SHOW_KEYS = [
   "staffPicker", "beforeAfter", "bookingPolicy", "serviceEstimates", "bundles",
   "specials", "soldOutBadge", "pairings", "stampCard", "busyStatus", "groupBooking",
   "countdown", "lineup", "calendar", "waitlist", "venue", "pastEvents",
-  "menuBadges", "dietFilter", "feeChecker", "reorder", "mealDeals", "preorder",
-  "newsletter",
 ] as const
 export type ShowKey = (typeof SHOW_KEYS)[number]
 
@@ -229,14 +237,13 @@ export interface SiteContent {
   gallery: string[]
   /** Booking & Queue page only. */
   theme: SiteTheme
+  /** Events page only: which of EVENTS_LOOKS it is drawn in. */
+  eventsLook: EventsLookId
   offer: SiteOffer
   highlights: SiteHighlight[]
   team: SiteTeamMember[]
   beforeAfter: SiteBeforeAfter[]
   bundles: SiteBundle[]
-  signup: SiteSignupCopy
-  menuTags: SiteMenuTag[]
-  mealDeals: SiteMealDeal[]
   lineup: SiteLineupEntry[]
   eventPhotos: SiteEventPhoto[]
   /** Events: how to get to the venue (parking, drop-off, landmarks). */
@@ -297,14 +304,12 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
     ],
     gallery: [],
     theme: template === "shisha" ? "smoke" : "warm",
+    eventsLook: "night",
     offer: { title: "", text: "", code: "", schedule: emptySchedule() },
     highlights: [],
     team: [],
     beforeAfter: [],
     bundles: [],
-    signup: { intro: "", buttonLabel: "" },
-    menuTags: [],
-    mealDeals: [],
     lineup: [],
     eventPhotos: [],
     directions: "",
@@ -339,8 +344,6 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
       staffPicker: false, beforeAfter: false, bookingPolicy: false, serviceEstimates: false, bundles: false,
       specials: false, soldOutBadge: false, pairings: false, stampCard: false, busyStatus: false, groupBooking: false,
       countdown: false, lineup: false, calendar: false, waitlist: false, venue: false, pastEvents: false,
-      menuBadges: false, dietFilter: false, feeChecker: false, reorder: false, mealDeals: false, preorder: false,
-      newsletter: false,
     },
   }
 }
@@ -400,56 +403,6 @@ export function cleanGoogleUrl(v: unknown): string {
   } catch {
     return ""
   }
-}
-
-/** Orders: per-product badge, dietary tags and allergens the owner wrote. Entries with nothing in them are dropped; one entry per product. */
-function cleanMenuTags(v: unknown): SiteMenuTag[] {
-  const out: SiteMenuTag[] = []
-  if (!Array.isArray(v)) return out
-  const seen = new Set<string>()
-  for (const item of v.slice(0, MAX_MENU_TAGS)) {
-    const it = (item && typeof item === "object" ? item : {}) as Record<string, unknown>
-    const productId = cleanId(it.productId)
-    if (!productId || seen.has(productId)) continue
-    const diet: DietId[] = []
-    if (Array.isArray(it.diet)) for (const d of it.diet.slice(0, 10)) if (isDietId(d) && !diet.includes(d)) diet.push(d)
-    // null (not listed) stays null; only a real list means "the owner has listed this dish's allergens"
-    let allergens: AllergenId[] | null = null
-    if (Array.isArray(it.allergens)) {
-      allergens = []
-      for (const a of it.allergens.slice(0, 20)) if (isAllergenId(a) && !allergens.includes(a)) allergens.push(a)
-    }
-    const badge = isBadgeId(it.badge) ? it.badge : ""
-    if (!badge && diet.length === 0 && allergens === null) continue
-    seen.add(productId)
-    out.push({ productId, badge, diet, allergens })
-  }
-  return out
-}
-
-/** Meal deals: up to MAX_MEALS, each in its own slot, each with 2 to 6 lines of one to 5 of a product. Half-written ones are kept (the owner may be mid-edit). */
-function cleanMealDeals(v: unknown): SiteMealDeal[] {
-  const out: SiteMealDeal[] = []
-  if (!Array.isArray(v)) return out
-  for (const item of v.slice(0, MAX_MEALS * 2)) {
-    if (out.length >= MAX_MEALS) break
-    const it = (item && typeof item === "object" ? item : {}) as Record<string, unknown>
-    const want = Number(it.slot)
-    const free = Array.from({ length: MAX_MEALS }, (_, i) => i + 1)
-    const slot = Number.isInteger(want) && want >= 1 && want <= MAX_MEALS && !out.some((m) => m.slot === want) ? want : free.find((n) => !out.some((m) => m.slot === n))
-    if (!slot) break
-    const items: SiteMealDeal["items"] = []
-    if (Array.isArray(it.items)) {
-      for (const line of it.items.slice(0, 20)) {
-        const l = (line && typeof line === "object" ? line : {}) as Record<string, unknown>
-        const productId = cleanId(l.productId)
-        const qty = Math.round(Number(l.qty))
-        if (productId && !items.some((x) => x.productId === productId)) items.push({ productId, qty: qty >= 1 && qty <= MEAL_MAX_QTY ? qty : 1 })
-      }
-    }
-    out.push({ slot, name: text(it.name, 60), description: text(it.description, 160), items: items.slice(0, MEAL_MAX_LINES) })
-  }
-  return out.sort((a, b) => a.slot - b.slot)
 }
 
 /** Specials: up to MAX_SPECIALS, each in its own slot. Half-written ones are kept (the owner may be mid-edit). */
@@ -626,6 +579,7 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
     hours,
     gallery,
     theme,
+    eventsLook: isEventsLook(r.eventsLook) ? r.eventsLook : base.eventsLook,
     offer: { title: text(offer.title, 60), text: text(offer.text, 160), code: text(offer.code, 20), schedule: cleanSchedule(offer.schedule) },
     highlights: rows(r.highlights, MAX_HIGHLIGHTS, base.highlights, (h) => {
       const title = text(h.title, 40)
@@ -657,12 +611,6 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
       return before || after ? { before, after, caption: text(b.caption, 80) } : null
     }),
     bundles: cleanBundles(r.bundles),
-    signup: {
-      intro: text(obj(r.signup).intro, 200),
-      buttonLabel: cleanButtons({ main: obj(r.signup).buttonLabel }).main ?? "",
-    },
-    menuTags: cleanMenuTags(r.menuTags),
-    mealDeals: cleanMealDeals(r.mealDeals),
     lineup: rows(r.lineup, MAX_LINEUP, base.lineup, (a) => {
       const name = text(a.name, 40)
       return name ? { name, role: text(a.role, 40), photoUrl: cleanUrl(a.photoUrl), eventId: cleanId(a.eventId) } : null
