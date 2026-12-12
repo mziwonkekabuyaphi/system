@@ -21,6 +21,8 @@ import {
   type IdCheckKind,
   type LoungePermissions,
   type LoungeSettings,
+  type LoungeTab,
+  SEAT_HANDOFF_KEY,
 } from "./lounge-types"
 import { BTN, BTN_PRIMARY, BTN_SMALL, FIELD, Field, dateText } from "./lounge-ui"
 import { startCamera, preloadQrLibrary, type CameraHandle } from "@/app/scan/[slug]/camera"
@@ -32,7 +34,7 @@ const CHECK_MARK = { ok: "✓", warn: "!", fail: "✕" } as const
 const CHECK_CLASS = { ok: "text-success", warn: "text-accent", fail: "text-danger" } as const
 const HOST_ID = "lounge-scan-host"
 
-export function LoungeDoor({ permissions, timezone }: { permissions: LoungePermissions; timezone: string }) {
+export function LoungeDoor({ permissions, timezone, onNavigate }: { permissions: LoungePermissions; timezone: string; onNavigate?: (tab: LoungeTab) => void }) {
   const canOperate = permissions.operate || permissions.manage
   const [settings, setSettings] = useState<LoungeSettings>(DEFAULT_LOUNGE_SETTINGS)
   const [state, setState] = useState<DoorState | null>(null)
@@ -56,6 +58,7 @@ export function LoungeDoor({ permissions, timezone }: { permissions: LoungePermi
   const [overrideReason, setOverrideReason] = useState("")
   const [verifyKind, setVerifyKind] = useState<IdCheckKind>("sa_id")
   const [walkIn, setWalkIn] = useState<{ name: string; phone: string; rulesAgreed: boolean } | null>(null)
+  const [justIn, setJustIn] = useState<{ id: string; name: string } | null>(null)
 
   const refreshState = useCallback(async () => {
     try {
@@ -112,6 +115,7 @@ export function LoungeDoor({ permissions, timezone }: { permissions: LoungePermi
     busyRef.current = true
     setBusy(true)
     setBanner(null)
+    setJustIn(null)
     setMethod(m)
     try {
       const res = await doorLookup({ query: q })
@@ -202,6 +206,27 @@ export function LoungeDoor({ permissions, timezone }: { permissions: LoungePermi
         >
           {banner.text}
         </p>
+      )}
+
+      {justIn && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-success/40 bg-success/10 px-4 py-3">
+          <p className="text-sm font-medium text-ink">{justIn.name} is in. Next: give them a pod.</p>
+          <div className="flex gap-2">
+            {onNavigate && (
+              <button
+                type="button"
+                className={BTN_PRIMARY}
+                onClick={() => {
+                  try { window.sessionStorage.setItem(SEAT_HANDOFF_KEY, JSON.stringify(justIn)) } catch { /* the Floor still lists them */ }
+                  void stopCamera().then(() => onNavigate("loungeFloor"))
+                }}
+              >
+                Seat them at the Floor
+              </button>
+            )}
+            <button type="button" className={BTN_SMALL} onClick={() => setJustIn(null)}>Not now</button>
+          </div>
+        </div>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
@@ -350,14 +375,14 @@ export function LoungeDoor({ permissions, timezone }: { permissions: LoungePermi
                     <input className={FIELD} maxLength={200} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} />
                   </Field>
                   <div className="flex gap-2">
-                    <button type="button" className={BTN_PRIMARY} disabled={busy || !overrideReason.trim()} onClick={() => void act(() => doorAdmit({ memberId: one.member.id, method, override: true, overrideReason }), `${one.member.name} is in (override logged).`)}>Let them in</button>
+                    <button type="button" className={BTN_PRIMARY} disabled={busy || !overrideReason.trim()} onClick={() => void act(async () => { const r = await doorAdmit({ memberId: one.member.id, method, override: true, overrideReason }); if (r.ok) setJustIn({ id: one.member.id, name: one.member.name }); return r }, `${one.member.name} is in (override logged).`)}>Let them in</button>
                     <button type="button" className={BTN} onClick={() => setOverriding(false)}>Back</button>
                   </div>
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {v.admit && !one.member.insideSince && (
-                    <button type="button" className={`${BTN_PRIMARY} !px-6 !py-3 text-base`} disabled={busy} onClick={() => void act(() => doorAdmit({ memberId: one.member.id, method }), `Welcome, ${one.member.name.split(" ")[0]}.`)}>
+                    <button type="button" className={`${BTN_PRIMARY} !px-6 !py-3 text-base`} disabled={busy} onClick={() => void act(async () => { const r = await doorAdmit({ memberId: one.member.id, method }); if (r.ok) setJustIn({ id: one.member.id, name: one.member.name }); return r }, `Welcome, ${one.member.name.split(" ")[0]}.`)}>
                       {d.checkInLabel}
                     </button>
                   )}

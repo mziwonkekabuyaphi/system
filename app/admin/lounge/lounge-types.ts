@@ -727,3 +727,18 @@ export interface ClosingInfo {
   unpaidSessions: number
   lastClosedAt: string | null
 }
+
+// ---- getting started + moving between Lounge pages ----------------------------------------
+
+/** The Lounge pages a button can jump to (AdminView passes its tab setter). */
+export type LoungeTab = "loungeMembers" | "loungeDoor" | "loungeFloor"
+
+export interface SetupProgress {
+  pods: number
+  members: number
+  checkins: number
+  sessions: number
+}
+
+/** Door -> Floor hand-off: the member just checked in, so the Floor can offer them first. */
+export const SEAT_HANDOFF_KEY = "zozoq.lounge.seat"

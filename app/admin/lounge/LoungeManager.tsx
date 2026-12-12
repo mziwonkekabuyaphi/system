@@ -9,6 +9,8 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { acceptLoungeTerms, addLoungePlan, archiveLoungePlan, loadLoungeSettings, updateLoungePlan, type PlanInput } from "./lounge-actions"
 import { listLoungeMembers, setMemberPlan, setMemberStatus, verifyMemberId } from "./lounge-members-actions"
+import { LoungeGettingStarted, type GettingStartedStep } from "./LoungeGettingStarted"
+import { loadSetupProgress } from "./lounge-progress-actions"
 import { LoungeSettingsDrawer, type LoungeSettingsSection } from "./LoungeSettingsDrawer"
 import {
   DEFAULT_LOUNGE_SETTINGS,
@@ -20,6 +22,8 @@ import {
   type LoungeMemberRow,
   type LoungeMemberStatus,
   type LoungePermissions,
+  type LoungeTab,
+  type SetupProgress,
   type LoungePlan,
   type LoungeSettings,
   type MemberStatusAction,
@@ -45,7 +49,7 @@ const DAY_MS = 86_400_000
 
 const EMPTY_PLAN: PlanInput = { name: "", description: null, price: 0, period: "month", guestsAllowed: 1, isActive: true }
 
-export function LoungeManager({ permissions, timezone, currency }: { permissions: LoungePermissions; timezone: string; currency: string }) {
+export function LoungeManager({ permissions, timezone, currency, onNavigate }: { permissions: LoungePermissions; timezone: string; currency: string; onNavigate?: (tab: LoungeTab) => void }) {
   const canOperate = permissions.operate || permissions.manage
   const canManage = permissions.manage
 
@@ -56,6 +60,7 @@ export function LoungeManager({ permissions, timezone, currency }: { permissions
   const [members, setMembers] = useState<LoungeMemberRow[]>([])
   const [truncated, setTruncated] = useState(false)
   const [terms, setTerms] = useState<string>("")
+  const [progress, setProgress] = useState<SetupProgress | null>(null)
 
   const [tab, setTab] = useState<Tab>("members")
   const [drawer, setDrawer] = useState<LoungeSettingsSection | null>(null)
@@ -73,7 +78,12 @@ export function LoungeManager({ permissions, timezone, currency }: { permissions
   const load = useCallback(async () => {
     setLoadError(null)
     try {
-      const [s, m] = await Promise.all([loadLoungeSettings(), canOperate ? listLoungeMembers() : Promise.resolve(null)])
+      const [s, m, pr] = await Promise.all([
+        loadLoungeSettings(),
+        canOperate ? listLoungeMembers() : Promise.resolve(null),
+        canManage ? loadSetupProgress().catch(() => null) : Promise.resolve(null),
+      ])
+      if (pr && pr.ok) setProgress(pr.progress)
       if (!s.ok) {
         setLoadError(s.error)
         return
@@ -93,7 +103,7 @@ export function LoungeManager({ permissions, timezone, currency }: { permissions
     } finally {
       setLoading(false)
     }
-  }, [canOperate])
+  }, [canOperate, canManage])
 
   useEffect(() => {
     void load()
@@ -167,6 +177,16 @@ export function LoungeManager({ permissions, timezone, currency }: { permissions
     void run(() => setMemberStatus({ memberId: m.id, action, reason }), done)
   }
 
+  const steps: GettingStartedStep[] = [
+    { id: "terms", title: "Accept the lounge terms", hint: "Read and accept the statement below. Nothing else works until you do.", done: accepted },
+    { id: "plan", title: "Add a membership plan", hint: "A plan gives members an end date and a price.", done: plans.length > 0, action: { label: "Add a plan", run: () => setTab("plans") } },
+    { id: "rules", title: "Write your house rules", hint: "Members agree to these when they join on WhatsApp.", done: settings.rulesText.trim().length > 0, action: { label: "Open General", run: () => setDrawer("general") } },
+    { id: "pods", title: `Add your ${settings.labels.pod.toLowerCase()}s`, hint: `Floor > Floor setup. Add a ${settings.labels.zone.toLowerCase()} and the ${settings.labels.pod.toLowerCase()}s guests sit in.`, done: (progress?.pods ?? 0) > 0, action: onNavigate ? { label: "Go to Floor", run: () => onNavigate("loungeFloor") } : undefined },
+    { id: "member", title: `Get your first ${settings.labels.member.toLowerCase()}`, hint: 'Message "member id" to your WhatsApp number from a phone. You get a Member ID card back.', done: members.length > 0 || (progress?.members ?? 0) > 0 },
+    { id: "door", title: "Check someone in at the Door", hint: "Check their ID, scan the QR on the Member ID, press Check in.", done: (progress?.checkins ?? 0) > 0, action: onNavigate ? { label: "Go to Door", run: () => onNavigate("loungeDoor") } : undefined },
+    { id: "session", title: "Start your first session", hint: `On the Floor, press Start session on a free ${settings.labels.pod.toLowerCase()} and pick who is sitting there.`, done: (progress?.sessions ?? 0) > 0, action: onNavigate ? { label: "Go to Floor", run: () => onNavigate("loungeFloor") } : undefined },
+  ]
+
   const FILTERS: Array<[Filter, string]> = [
     ["all", "All"], ["pending", "ID to check"], ["active", "Active"], ["expiring", "Ending soon"], ["expired", "Expired"], ["blocked", "Suspended or banned"],
   ]
@@ -200,6 +220,8 @@ export function LoungeManager({ permissions, timezone, currency }: { permissions
         </p>
       )}
       {loadError && <p className="text-sm text-accent">{loadError}</p>}
+
+      {canManage && <LoungeGettingStarted steps={steps} />}
 
       {!accepted ? (
         <div className="space-y-3 rounded-lg border border-line bg-card p-5">

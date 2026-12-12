@@ -15,7 +15,7 @@ import {
 import { LoungeClosePanel } from "./LoungeClosePanel"
 import { LoungeFloorSetup } from "./LoungeFloorSetup"
 import {
-  DEFAULT_LOUNGE_SETTINGS, minutesText, type FloorPod, type FloorState, type LoungePermissions, type LoungeSettings,
+  DEFAULT_LOUNGE_SETTINGS, SEAT_HANDOFF_KEY, minutesText, type FloorPod, type FloorState, type LoungePermissions, type LoungeSettings,
 } from "./lounge-types"
 import { BTN, BTN_PRIMARY, BTN_SMALL, FIELD, Field, money } from "./lounge-ui"
 
@@ -36,6 +36,19 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
   const [openPod, setOpenPod] = useState<{ id: string; mode: Mode } | null>(null)
   const [setupOpen, setSetupOpen] = useState(false)
   const [closeOpen, setCloseOpen] = useState(false)
+  // Sent over from the Door right after a check-in: "seat this person first".
+  const [seating, setSeating] = useState<{ id: string; name: string } | null>(null)
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(SEAT_HANDOFF_KEY)
+      if (!raw) return
+      window.sessionStorage.removeItem(SEAT_HANDOFF_KEY)
+      const v = JSON.parse(raw) as { id?: unknown; name?: unknown }
+      if (typeof v.id === "string" && typeof v.name === "string") setSeating({ id: v.id, name: v.name })
+    } catch {
+      // nothing to hand over
+    }
+  }, [])
 
   // inline forms
   const [memberId, setMemberId] = useState("")
@@ -87,6 +100,7 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
       if (r.ok) {
         setMsg({ kind: "ok", text: done })
         if (close) setOpenPod(null)
+        if (seating && memberId === seating.id) setSeating(null)
         await refresh()
         setTimeout(() => setMsg((m) => (m?.kind === "ok" ? null : m)), 3500)
       } else setMsg({ kind: "bad", text: r.error })
@@ -100,7 +114,7 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
   function open(pod: FloorPod, mode: Mode) {
     setMsg(null)
     setOpenPod({ id: pod.id, mode })
-    setMemberId("")
+    setMemberId(mode === "start" && seating && state?.inside.some((m) => m.memberId === seating.id && !m.seated) ? seating.id : "")
     setMinutes(String(floor.defaultMinutes))
     setItemId("")
     setQty("1")
@@ -142,6 +156,12 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
         </div>
       </div>
 
+      {seating && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-sm text-ink">
+          <span>Seating <strong>{floor.showNames ? seating.name : initials(seating.name)}</strong>: press <strong>Start session</strong> on a free {labels.pod.toLowerCase()}.</span>
+          <button type="button" className={BTN_SMALL} onClick={() => setSeating(null)}>Dismiss</button>
+        </div>
+      )}
       {error && <p className="text-sm text-accent">{error}</p>}
       {msg && <p role="status" className={`rounded-md border border-line bg-card px-3 py-2 text-sm ${msg.kind === "ok" ? "text-success" : "text-accent"}`}>{msg.text}</p>}
 
