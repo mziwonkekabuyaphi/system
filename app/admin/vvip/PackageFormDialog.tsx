@@ -8,9 +8,10 @@
 // identity (and its booking), and a swap of two names is safe. Saving is one call; the image is
 // uploaded afterwards, and a failed upload never undoes a saved package.
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { formatEventDate } from "../events/format"
 import { BTN_GHOST, BTN_PRIMARY, FOCUS, INPUT, LABEL, Icon, Modal, WELL } from "../events/ui"
+import { ImagePicker } from "@/components/admin/ImagePicker"
 import { savePackage, uploadPackageImage } from "./actions"
 import type { PackageStatus, VvipEventOption, VvipPackage } from "./types"
 
@@ -66,12 +67,12 @@ export function PackageFormDialog({
   const [benefits, setBenefits] = useState<string[]>(pkg?.benefits ?? [])
   const [benefitDraft, setBenefitDraft] = useState("")
   const [file, setFile] = useState<File | null>(null)
+  const [thumb, setThumb] = useState<File | null>(null)
+  /** A crop is open but not confirmed yet. */
+  const [cropping, setCropping] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
-  const image = preview ?? pkg?.imageUrl ?? null
 
   function changeCount(value: string) {
     setCountText(value)
@@ -97,6 +98,7 @@ export function PackageFormDialog({
 
   async function submit() {
     setError(null)
+    if (cropping) return setError("Finish the image first: choose Use this crop, or Cancel.")
     if (!name.trim()) return setError("Give the package a name.")
     if (!eventId) return setError("Choose the event this package is for.")
     if (price.trim() === "") return setError("Set a price. Use 0 for a free table.")
@@ -131,6 +133,7 @@ export function PackageFormDialog({
     if (file) {
       const body = new FormData()
       body.set("file", file)
+      if (thumb) body.set("thumb", thumb)
       const up = await uploadPackageImage(res.data.id, body)
       // The package itself is saved; a failed image shouldn't undo that.
       if (!up.ok) message = `${message} The image didn't upload: ${up.error}`
@@ -246,18 +249,15 @@ export function PackageFormDialog({
           </select>
         </div>
 
-        <div>
-          <span className={LABEL}>Image</span>
-          <label className={`flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-stone-300 px-4 py-3 text-sm text-stone-600 hover:bg-stone-500/5 ${FOCUS} focus-within:ring-2`}>
-            <Icon name="cloud-arrow-up" className="text-stone-400" />
-            <span className="flex-1 truncate">{file ? file.name : image ? "Replace image" : "Upload an image (PNG, JPG or WebP, up to 3 MB)"}</span>
-            <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          </label>
-          {image && (
-            // eslint-disable-next-line @next/next/no-img-element -- Storage URL or local preview, not a static asset
-            <img src={image} alt="Package image preview" className="mt-2 h-32 w-full rounded-xl border border-stone-200 object-cover" />
-          )}
-        </div>
+        <ImagePicker
+          id="pk-image"
+          label="Image"
+          noun="image"
+          current={pkg?.imageUrl ?? null}
+          onChange={(f, t) => { setFile(f); setThumb(t) }}
+          onPendingChange={setCropping}
+          hint="PNG, JPG or WebP, any size. We crop it to 16:9, the shape it has on your website, and shrink it for you. Leave it empty to show the event's banner."
+        />
 
         <div>
           <label className={LABEL} htmlFor="pk-benefit">Benefits</label>

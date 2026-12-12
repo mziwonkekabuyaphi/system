@@ -6,6 +6,7 @@
 // table chips, benefits) plus the Archive / Delete dialog. Tables are derived data: a table is booked
 // while it has a live booking, and the table count is simply the number of table rows.
 
+import { thumbUrl } from "@/lib/images/variants"
 import { useMemo, useState } from "react"
 import { formatEventDate, formatMoney } from "../events/format"
 import { ACCENT_TEXT, BTN_DANGER, BTN_GHOST, BTN_PRIMARY, BTN_SUCCESS, EmptyState, Icon, Modal, WELL } from "../events/ui"
@@ -156,7 +157,7 @@ function PackageCard({
       <div className="relative h-44 bg-stone-500/10">
         {pkg.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- Storage URL, not a static asset
-          <img src={pkg.imageUrl} alt="" className="h-full w-full object-cover" />
+          <img src={thumbUrl(pkg.imageUrl) ?? pkg.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full items-center justify-center text-stone-400/60">
             <Icon name="crown" className="text-5xl" />

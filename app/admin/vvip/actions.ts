@@ -24,6 +24,7 @@ import { createSessionClient } from "@/lib/supabase/session-server"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { requireTenantPermission, type PermissionKey } from "@/lib/tenant/require-tenant-permission"
 import { isModuleEnabled } from "@/lib/tenant/modules"
+import { checkImage, checkThumb, removeImageByUrl, removeStoredImage, uploadTenantImage } from "@/lib/storage/upload-image"
 import type { CustomerHit, PassportBalance } from "../events/types"
 import {
   isLiveStatus,
@@ -60,8 +61,6 @@ const NOT_FOUND_PACKAGE = "Package not found."
 const NOT_FOUND_BOOKING = "Booking not found."
 
 const IMAGE_BUCKET = "vvip-images"
-const IMAGE_MAX_BYTES = 3 * 1024 * 1024
-const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" }
 const PAGE = 1000
 const MAX_MONEY = 1_000_000
 const MAX_TABLES = 200
@@ -450,36 +449,28 @@ export async function uploadPackageImage(packageId: string, formData: FormData):
   const { read, tenantId } = c
   if (!isUuid(packageId)) return fail(NOT_FOUND_PACKAGE)
 
-  const file = formData.get("file")
-  if (!(file instanceof File) || file.size === 0) return fail("Choose an image to upload.")
-  const ext = IMAGE_TYPES[file.type]
-  if (!ext) return fail("Use a PNG, JPG or WebP image.")
-  if (file.size > IMAGE_MAX_BYTES) return fail("The image must be under 3 MB.")
+  const image = await checkImage(formData.get("file"))
+  if (!image.ok) return fail(image.error)
+  const thumb = await checkThumb(formData.get("thumb"), image)
+  if (!thumb.ok) return fail(thumb.error)
 
   const { data: pkg } = await read.from("vvip_packages").select("id,image_url").eq("id", packageId).eq("tenant_id", tenantId).maybeSingle()
   if (!pkg) return fail(NOT_FOUND_PACKAGE)
 
-  // Path convention required by the bucket policy: {tenant_id}/{package_id}/{file}
+  // Path convention required by the bucket policy: {tenant_id}/{package_id}/{file} (see lib/storage/upload-image.ts)
   const write = await sessionDb()
-  const path = `${tenantId}/${packageId}/${crypto.randomUUID()}.${ext}`
-  const { error: uploadError } = await write.storage.from(IMAGE_BUCKET).upload(path, file, { contentType: file.type, upsert: false })
-  if (uploadError) return fail(friendly(uploadError))
+  const up = await uploadTenantImage(write, { bucket: IMAGE_BUCKET, tenantId, ownerId: packageId, image, thumb: thumb.thumb })
+  if (!up.ok) return fail(up.storage ? friendly(up.storage) : up.error)
 
-  const url = write.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl
-  const { error: saveError } = await write.rpc("vvip_set_package_image", { p_package_id: packageId, p_image_url: url })
+  const { error: saveError } = await write.rpc("vvip_set_package_image", { p_package_id: packageId, p_image_url: up.url })
   if (saveError) {
-    await write.storage.from(IMAGE_BUCKET).remove([path])
+    await removeStoredImage(write, IMAGE_BUCKET, up.path)
     return fail(friendly(saveError))
   }
 
   // Tidy up the image this replaces (best effort).
-  const old = typeof pkg.image_url === "string" ? pkg.image_url : null
-  const marker = `/${IMAGE_BUCKET}/`
-  if (old && old.includes(marker)) {
-    const oldPath = decodeURIComponent(old.split(marker)[1] ?? "")
-    if (oldPath.startsWith(`${tenantId}/`)) await write.storage.from(IMAGE_BUCKET).remove([oldPath])
-  }
-  return { ok: true, data: { url } }
+  await removeImageByUrl(write, { bucket: IMAGE_BUCKET, tenantId, url: pkg.image_url })
+  return { ok: true, data: { url: up.url } }
 }
 
 export async function setPackageStatus(packageId: string, status: PackageStatus): Promise<ActionResult> {
