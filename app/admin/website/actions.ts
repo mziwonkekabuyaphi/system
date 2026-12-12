@@ -15,7 +15,7 @@ import { revalidatePath } from "next/cache"
 
 import { AiUnavailableError } from "@/lib/ai/gateway"
 import { COPY_LANGUAGES, COPY_TONES, writeWebsiteCopy, type CopyLanguage, type CopyTone, type WebsiteCopy } from "@/lib/site/copy"
-import { loadSiteFacts, loadBookingEditorFacts, loadShishaEditorFacts, loadEventsEditorFacts, type BookingEditorFacts, type ShishaEditorFacts, type EventsEditorFacts } from "@/lib/site/load-site"
+import { loadSiteFacts, loadBookingEditorFacts, loadShishaEditorFacts, loadEventsEditorFacts, loadOrdersEditorFacts, type BookingEditorFacts, type ShishaEditorFacts, type EventsEditorFacts, type OrdersEditorFacts } from "@/lib/site/load-site"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
@@ -59,6 +59,8 @@ export interface WebsiteState {
   shisha: ShishaEditorFacts | null
   /** Events extras: upcoming events and past-night count, or null without the Events module. */
   events: EventsEditorFacts | null
+  /** Orders extras: the real menu and the settings the page depends on, or null without the Orders module. */
+  orders: OrdersEditorFacts | null
 }
 
 async function availableTemplates(tenantId: string): Promise<SiteTemplate[]> {
@@ -92,6 +94,7 @@ async function readState(s: Extract<Scope, { ok: true }>): Promise<WebsiteState>
     booking: await loadBookingEditorFacts(s.db, s.tenantId),
     shisha: await loadShishaEditorFacts(s.db, s.tenantId),
     events: await loadEventsEditorFacts(s.db, s.tenantId),
+    orders: await loadOrdersEditorFacts(s.db, s.tenantId),
   }
 }
 
