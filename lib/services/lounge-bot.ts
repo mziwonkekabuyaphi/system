@@ -45,7 +45,7 @@ const S_RULES = "lounge_rules"
 const S_PLAN = "lounge_plan"
 const S_LEAVE = "lounge_leave"
 
-const TRIGGER = /^(member|members|membership|member id|my member id|my id|become a member|join us|join the lounge|join lounge|join club|renew|renew membership|leave|leave the lounge)$/
+const TRIGGER = /^(member|members|membership|member id|my member id|my id|become a member|join us|join the lounge|join lounge|join club|renew|renew membership|leave|leave the lounge|time left|my time|how long)$/
 const RESET_WORDS = new Set(["menu", "main menu", "start over", "restart", "stop", "cancel", "back"])
 const BUTTON_BODY_MAX = 900
 
@@ -269,6 +269,25 @@ async function leaveAsk(supabase: Supa, tenantId: string, message: IncomingMessa
   return { reply: "Do you want to end your membership? Your Member ID will stop working.", buttons: ["Yes, end it", "No"], nextState: { state: S_LEAVE } }
 }
 
+/** "time left": how long the member's running session has. Inbound, so it always reaches them. */
+async function timeLeft(supabase: Supa, tenantId: string, message: IncomingMessage): Promise<ActionResult> {
+  const customer = await ensureCustomer(tenantId, message.from)
+  const member = await getMember(supabase, tenantId, customer.id)
+  if (!member) return say("You don't have a session running right now.")
+  const { data } = await supabase
+    .from("lounge_sessions")
+    .select("ends_at")
+    .eq("tenant_id", tenantId)
+    .eq("member_id", member.id)
+    .eq("status", "active")
+    .maybeSingle()
+  const endsAt = (data as { ends_at?: string } | null)?.ends_at
+  if (!endsAt) return say("You don't have a session running right now.")
+  const left = Math.round((new Date(endsAt).getTime() - Date.now()) / 60_000)
+  if (left <= 0) return say("Your session time is up. Ask a team member if you'd like more time.")
+  return say(`You have about ${left} ${left === 1 ? "minute" : "minutes"} left.`)
+}
+
 function renewReply(cfg: Config): ActionResult {
   if (!cfg.settings.pass.waRenew) return say("To renew, please speak to the team at the lounge.")
   return say("To renew, please see the team at the lounge. Your Member ID stays the same.")
@@ -353,6 +372,7 @@ async function route(tenantId: string, state: ConversationState | null, message:
     if (!cfg.settings.termsAcceptedAt) return say("Sorry, this isn't available right now.")
 
     if (inLounge && state) return await handleState(supabase, tenantId, state, message, cfg)
+    if (text === "time left" || text === "my time" || text === "how long") return await timeLeft(supabase, tenantId, message)
     if (text === "renew" || text === "renew membership") return renewReply(cfg)
     if (text === "leave" || text === "leave the lounge") return await leaveAsk(supabase, tenantId, message, cfg)
     return await home(supabase, tenantId, message, cfg)
