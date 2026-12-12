@@ -1,10 +1,29 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
+/**
+ * Where to send the user after sign-in. Only a path on THIS site is allowed. Before, `next` was glued
+ * straight onto the origin, so a crafted link such as ?next=.evil.com or ?next=@evil.com could send a
+ * freshly signed-in user to another website. Anything that isn't a plain same-site path becomes /app.
+ */
+function safeNext(raw: string | null, origin: string): string {
+  const fallback = "/app";
+  if (!raw || raw.length > 500) return fallback;
+  // Must start with exactly one "/" and contain no backslash or control characters.
+  if (!raw.startsWith("/") || raw.startsWith("//") || /[\\\u0000-\u001f]/.test(raw)) return fallback;
+  try {
+    const url = new URL(raw, origin);
+    if (url.origin !== origin) return fallback;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/app";
+  const next = safeNext(searchParams.get("next"), origin);
   const errorCode = searchParams.get("error_code");
   const errorDescription = searchParams.get("error_description");
 
