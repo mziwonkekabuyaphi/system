@@ -12,7 +12,7 @@ import type { SiteTemplate } from "./types"
 
 export const BUTTON_KEYS = [
   "main", "nav", "contact", "item", "tickets", "reserve", "book", "queue", "serviceBook", "serviceQueue",
-  "mix", "send", "reserveSend", "staffBook", "bundleBook", "bundleQueue", "specialAsk", "groupSend", "waitlist", "reorder", "mealOrder", "laterSend",
+  "mix", "send", "reserveSend", "staffBook", "bundleBook", "bundleQueue", "specialAsk", "groupSend", "waitlist", "ticketSend",
 ] as const
 export type ButtonKey = (typeof BUTTON_KEYS)[number]
 export type ButtonLabels = Partial<Record<ButtonKey, string>>
@@ -44,14 +44,12 @@ export const BUTTON_FIELDS: Record<SiteTemplate, ButtonField[]> = {
     { key: "main", label: "Main order button", where: "Top of the page and the bar at the bottom of phones", fallback: "Order on WhatsApp" },
     { key: "nav", label: "Menu bar button", where: "The small button in the top menu", fallback: "Order now" },
     { key: "item", label: "Item button", where: "The button next to each item on your menu", fallback: "Order" },
-    { key: "reorder", label: "Order again button", where: "In the “Ordered before?” card. Opens WhatsApp and asks to repeat the last order", fallback: "Order again" },
-    { key: "mealOrder", label: "Meal deal button", where: "On each meal deal. Opens WhatsApp with the items filled in", fallback: "Order this deal" },
-    { key: "laterSend", label: "Order-for-later button", where: "Under the “Order for later” form. Opens WhatsApp with your chosen time", fallback: "Ask for this time" },
   ],
   events: [
     { key: "main", label: "Main button", where: "Top of the page and the bar at the bottom of phones", fallback: "Book on WhatsApp" },
     { key: "nav", label: "Menu bar button", where: "The small button in the top menu", fallback: "Book on WhatsApp" },
-    { key: "tickets", label: "Event ticket button", where: "On each event", fallback: "Buy tickets" },
+    { key: "tickets", label: "Event ticket button", where: "On each event. Opens the ticket picker", fallback: "Buy tickets" },
+    { key: "ticketSend", label: "Send tickets button", where: "Under the ticket picker, once a customer has chosen tickets. Opens WhatsApp with their choice", fallback: "Send on WhatsApp" },
     { key: "waitlist", label: "Waitlist button", where: "On an event that has sold out, when “Waitlist” is switched on. Opens WhatsApp", fallback: "Join the waitlist" },
     { key: "reserve", label: "Table package button", where: "On each table package", fallback: "Reserve" },
     { key: "contact", label: "Find us card button", where: "The WhatsApp button in the Find us card", fallback: "Chat on WhatsApp" },
