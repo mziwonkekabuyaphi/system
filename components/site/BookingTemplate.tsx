@@ -18,7 +18,7 @@ import { waLink } from "@/lib/site/types"
 import { CustomSection, Faqs, Highlights, HowItWorks, MapEmbed, OfferBar, SiteAnnouncement, PALETTES, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
 import { BeforeAfterSection, BookingPolicySection, BundlesSection } from "./booking-extras"
 import { ServiceEstimate } from "./ServiceEstimate"
-import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
+import { HeroPhoto, JsonLd, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { LiveStatus } from "./LiveStatus"
 import { SignupSection } from "./signup-section"
@@ -48,6 +48,11 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
   const canAct = site.canBook || site.canQueue
   const label = buttonLabels(c.buttons, "booking")
   const primaryLabel = site.canBook ? label.book : label.queue
+
+  // Business contact details captured when the shop was created (lib/site/load-site.ts).
+  const bizEmail = site.email?.trim() || ""
+  const bizPhone = site.phone?.trim() || ""
+  const hasFooterContact = Boolean(bizEmail || bizPhone || c.address || wa)
 
   const btn = "inline-block rounded-xl px-6 py-3.5 text-[15px] font-bold"
   const card = "rounded-2xl border p-6"
@@ -255,18 +260,8 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
         )}
       </>
     ),
-    cta: (
-      <>
-        {canAct && (
-          <section className="mt-14 rounded-3xl p-10 text-center" style={{ background: p.band, color: p.onBand, border: c.theme === "dark" ? `1px solid ${p.line}` : undefined }}>
-            <h2 className={`${display} mb-5 text-3xl font-semibold`}>{title("cta")}</h2>
-            <WebLink slug={site.slug} className={btn} style={{ background: accent, color: on }}>
-              {primaryLabel}
-            </WebLink>
-          </section>
-        )}
-      </>
-    ),
+    // The "Ready when you are" call to action now lives inside the full-width footer below.
+    cta: <></>,
   }
 
   return (
@@ -326,7 +321,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
         </header>
       </div>
 
-      <div className="relative mx-auto max-w-4xl px-5 pb-28 sm:pb-16">
+      <div className="relative mx-auto max-w-4xl px-5 pb-16">
         {c.about && <p className="mt-10 max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
 
         {blockOrder.map((id) => (
@@ -334,10 +329,63 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
         ))}
 
         <SocialLinks c={c} p={p} />
-        <div style={{ color: p.muted }}><SiteFooter site={site} /></div>
         <WhatsAppBubble c={c} />
         <SiteOfferPopup site={site} p={p} accent={accent} preview={preview} />
       </div>
+
+      {/* Full-width footer: same edge-to-edge, left-aligned layout as the hero. Holds the call to action, the shop's
+          contact details and the copyright / powered-by line. */}
+      <footer className="w-full" style={{ background: p.band, color: p.onBand, borderTop: c.theme === "dark" ? `1px solid ${p.line}` : undefined }}>
+        <div className="grid w-full gap-12 px-5 py-14 text-left sm:px-8 sm:py-20 lg:grid-cols-[1.4fr_1fr] lg:px-12">
+          <div className="flex flex-col items-start">
+            <h2 className={`${display} max-w-xl text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl`}>
+              {canAct ? title("cta") : site.name}
+            </h2>
+            {canAct && (
+              <WebLink slug={site.slug} className={`${btn} mt-7`} style={{ background: accent, color: on }}>
+                {primaryLabel}
+              </WebLink>
+            )}
+          </div>
+
+          {hasFooterContact && (
+            <div className="flex flex-col items-start gap-5 text-[15px]">
+              <p className={`${kicker} !mb-0`} style={{ opacity: 0.7 }}>Contact</p>
+              {bizEmail && (
+                <div>
+                  <p className="text-xs uppercase tracking-[0.15em]" style={{ opacity: 0.6 }}>Email</p>
+                  <a className="underline-offset-4 hover:underline" href={`mailto:${bizEmail}`}>{bizEmail}</a>
+                </div>
+              )}
+              {bizPhone && (
+                <div>
+                  <p className="text-xs uppercase tracking-[0.15em]" style={{ opacity: 0.6 }}>Phone</p>
+                  <a className="underline-offset-4 hover:underline" href={`tel:${bizPhone.replace(/[^\d+]/g, "")}`}>{bizPhone}</a>
+                </div>
+              )}
+              {c.address && (
+                <div>
+                  <p className="text-xs uppercase tracking-[0.15em]" style={{ opacity: 0.6 }}>Address</p>
+                  <p className="leading-relaxed">{c.address}</p>
+                  <a className="text-sm underline underline-offset-4" href={mapsHref(site.name, c.address)}>Open in Maps</a>
+                </div>
+              )}
+              {wa && (
+                <a href={wa} className={btn} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>{label.contact}</a>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* pb-28 on mobile keeps this row clear of the fixed Book button */}
+        <div
+          className="flex w-full flex-col items-start justify-between gap-1 px-5 pb-28 pt-6 text-sm sm:flex-row sm:items-center sm:px-8 sm:pb-6 lg:px-12"
+          style={{ borderTop: "1px solid color-mix(in srgb, currentColor 18%, transparent)" }}
+        >
+          <span style={{ opacity: 0.75 }}>© {new Date().getFullYear()} {site.name}</span>
+          <span style={{ opacity: 0.75 }}>Powered by ZozoQueue</span>
+        </div>
+      </footer>
 
       {canAct && (
         <WebLink
