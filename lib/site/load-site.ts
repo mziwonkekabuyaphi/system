@@ -125,6 +125,9 @@ export interface PublishedSite {
   canQueue: boolean
   /** The one address search engines should index: the shop's own domain if it has one, else its free address. */
   canonicalHost: string | null
+  /** The shop's business email and phone from the tenants row (set when the shop is created). Null when not set or unreadable. */
+  email?: string | null
+  phone?: string | null
   /** Hide the "Powered by ZozoQueue" footer: the owner turned it off in Branding AND the plan still includes remove_powered_by. */
   removePoweredBy: boolean
   /** orders: live catalogue grouped by category (active, available, in stock). */
@@ -487,12 +490,39 @@ async function loadBooking(db: Db, tenantId: string) {
 
 type TenantRef = { id: string; name: string; slug: string }
 
+/**
+ * The shop's business email and phone for the website footer. Read in its own query and NEVER allowed to break the page:
+ * if the read fails, or the columns have other names, the footer simply shows no email / phone. select("*") is deliberate,
+ * so a wrong column name can't make the whole query fail. Only the two values below ever leave this function.
+ * TODO: replace the candidate lists with the real column names once confirmed.
+ */
+const EMAIL_KEYS = ["email", "business_email", "contact_email", "owner_email"]
+const PHONE_KEYS = ["phone", "business_phone", "contact_phone", "phone_number", "business_number", "contact_number"]
+
+async function loadContact(db: Db, tenantId: string): Promise<{ email: string | null; phone: string | null }> {
+  try {
+    const { data } = await db.from("tenants").select("*").eq("id", tenantId).maybeSingle()
+    const row = (data ?? {}) as Record<string, unknown>
+    const pick = (keys: string[]) => {
+      for (const k of keys) {
+        const v = row[k]
+        if (typeof v === "string" && v.trim()) return v.trim()
+      }
+      return null
+    }
+    return { email: pick(EMAIL_KEYS), phone: pick(PHONE_KEYS) }
+  } catch {
+    return { email: null, phone: null }
+  }
+}
+
 /** Everything a template needs, for a known tenant, template and content. Shared by the live page and the draft preview. */
 async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawContent: unknown): Promise<PublishedSite> {
   const tenantId = tenant.id
-  const [brandingRes, settingsRes] = await Promise.all([
+  const [brandingRes, settingsRes, contact] = await Promise.all([
     db.from("tenant_branding").select("display_name, logo_url, primary_color, remove_powered_by").eq("tenant_id", tenantId).maybeSingle(),
     db.from("tenant_settings").select("currency, timezone").eq("tenant_id", tenantId).maybeSingle(),
+    loadContact(db, tenantId),
   ])
 
   const name = (brandingRes.data?.display_name as string | null)?.trim() || tenant.name
@@ -536,6 +566,8 @@ async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawC
     content: sanitizeContent(rawContent, name, template),
     canonicalHost: null,
     removePoweredBy,
+    email: contact.email,
+    phone: contact.phone,
     ...shisha,
     ...ev,
     businessHours: [],
