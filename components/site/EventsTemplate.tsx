@@ -380,9 +380,9 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
       <OfferBar c={c} accent={accent} timezone={site.timezone} preview={preview} />
       <div className="pointer-events-none absolute inset-x-0 top-0" style={look.backdrop(accent)} aria-hidden />
 
-      {/* Menu bar + full-bleed hero fill one screen: the hero stretches to both screen edges and takes whatever height the menu bar leaves. */}
+      {/* Menu bar + full-bleed hero fill one screen: the hero stretches to both screen edges and takes whatever height the menu bar leaves. The menu bar and hero copy hug the real screen edges (shop name far left, links far right); the sections below keep the narrower column. */}
       <div className="relative flex min-h-svh flex-col">
-        <div className="relative mx-auto w-full max-w-4xl px-5">
+        <div className="relative w-full px-5 sm:px-8 lg:px-12">
         <nav className="flex items-center justify-between py-5">
           <span className={`flex items-center gap-3 text-lg font-bold ${look.dateDisplay ? displayCls : ""}`}>
             <SiteLogo site={site} />
@@ -411,7 +411,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
               <div className="absolute -right-4 top-6 h-28 w-28 rounded-full border-2" style={{ borderColor: pal.ink, opacity: 0.25 }} aria-hidden />
             </>
           )}
-          <div className="relative mx-auto flex w-full max-w-4xl flex-col items-start px-5 py-14 text-left sm:py-24" style={heroInk ? { color: heroInk } : undefined}>
+          <div className="relative flex w-full flex-col items-start px-5 py-14 text-left sm:px-8 sm:py-24 lg:px-12" style={heroInk ? { color: heroInk } : undefined}>
             <LiveStatus slug={site.slug} p={look.heroPills} showOpen={c.show.openNow && !preview} showQueue={false} />
             {hero.kind === "frame" && <p className="mb-4 text-lg tracking-[0.6em]" style={{ color: pal.kicker }} aria-hidden>✦</p>}
             <p className={`${hero.kicker.className} !text-left`} style={hero.kicker.style(accent, on)}>
