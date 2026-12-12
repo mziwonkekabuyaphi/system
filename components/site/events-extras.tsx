@@ -6,18 +6,19 @@
 
 import { googleCalendarUrl } from "@/lib/site/ics"
 import type { PublishedSite, SiteEvent } from "@/lib/site/load-site"
+import { responsiveImage } from "@/lib/images/variants"
 import { directionsUrl, mapEmbedUrl, sameVenue } from "@/lib/site/maps"
 import { Countdown } from "./Countdown"
 import { onColor } from "./parts"
-import { EVENTS_PALETTE, SectionHeading } from "./shared-sections"
+import { EVENTS_PALETTE, SectionHeading, type Palette } from "./shared-sections"
 
-const p = EVENTS_PALETTE
-type Look = { accent: string; display: string }
+/** Every section takes the palette of the look the page is drawn in; the original Events look is the default. */
+type Look = { accent: string; display: string; p?: Palette }
 
 const fmt = (iso: string, timezone: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-ZA", { ...o, timeZone: timezone }).format(new Date(iso))
 
 /** The "next up" card with a live timer (see ./Countdown). Needs an upcoming event. */
-export function CountdownSection({ site, accent }: Omit<Look, "display"> & { site: PublishedSite }) {
+export function CountdownSection({ site, accent, p = EVENTS_PALETTE }: Omit<Look, "display"> & { site: PublishedSite }) {
   const next = site.events[0]
   if (!site.content.show.countdown || !next) return null
   const start = Date.parse(next.startTime)
@@ -41,7 +42,7 @@ export function CountdownSection({ site, accent }: Omit<Look, "display"> & { sit
  * The line-up for the NEXT event: acts the owner tied to that event, plus acts with no event chosen (residents, every-night acts).
  * Acts tied to a later event appear when that event becomes the next one.
  */
-export function LineupSection({ site, accent, display, heading = "Line-up" }: Look & { site: PublishedSite; heading?: string }) {
+export function LineupSection({ site, accent, display, p = EVENTS_PALETTE, heading = "Line-up" }: Look & { site: PublishedSite; heading?: string }) {
   const c = site.content
   const next = site.events[0]
   const acts = c.lineup.filter((a) => a.eventId === "" || (next && a.eventId === next.id))
@@ -72,15 +73,15 @@ export function LineupSection({ site, accent, display, heading = "Line-up" }: Lo
 }
 
 /** "Add to calendar" (a .ics file the browser hands to the phone's calendar) and a Google Calendar link, under an event. */
-export function CalendarLinks({ site, event }: { site: PublishedSite; event: SiteEvent }) {
+export function CalendarLinks({ site, event, p = EVENTS_PALETTE }: { site: PublishedSite; event: SiteEvent; p?: Palette }) {
   if (!site.content.show.calendar) return null
   const start = new Date(event.startTime)
   if (Number.isNaN(start.getTime())) return null
   const end = event.endTime ? new Date(event.endTime) : null
   const google = googleCalendarUrl({ id: event.id, name: event.name, description: event.description, location: event.location, start, end: end && !Number.isNaN(end.getTime()) ? end : null })
-  const link = "underline underline-offset-4 hover:text-white"
+  const link = "underline underline-offset-4 hover:opacity-70"
   return (
-    <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#C9C2E6]">
+    <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm" style={{ color: p.muted }}>
       <a href={`/api/site/ics?slug=${encodeURIComponent(site.slug)}&event=${encodeURIComponent(event.id)}`} className={link}>
         Add to calendar<span className="sr-only"> ({event.name})</span>
       </a>
@@ -95,7 +96,7 @@ export function CalendarLinks({ site, event }: { site: PublishedSite; event: Sit
  * Where the next event is and how to get there: its real location from the event, a Get directions button, a map (unless the
  * "Find us" map already shows the very same place), and the owner's own words about parking, drop-off and landmarks.
  */
-export function VenueSection({ site, accent, display, heading = "Getting there" }: Look & { site: PublishedSite; heading?: string }) {
+export function VenueSection({ site, accent, display, p = EVENTS_PALETTE, heading = "Getting there" }: Look & { site: PublishedSite; heading?: string }) {
   const c = site.content
   if (!c.show.venue) return null
   const next = site.events[0]
@@ -128,7 +129,7 @@ export function VenueSection({ site, accent, display, heading = "Getting there" 
 }
 
 /** Nights that already happened: flyers pulled live from the shop's finished events, plus photos the owner uploaded. */
-export function PastEventsSection({ site, display, heading = "Past events" }: Omit<Look, "accent"> & { site: PublishedSite; heading?: string }) {
+export function PastEventsSection({ site, display, p = EVENTS_PALETTE, heading = "Past events" }: Omit<Look, "accent"> & { site: PublishedSite; heading?: string }) {
   const c = site.content
   if (!c.show.pastEvents) return null
   const nights = site.pastEvents
@@ -138,12 +139,12 @@ export function PastEventsSection({ site, display, heading = "Past events" }: Om
     <section className="mt-14 scroll-mt-6" id="past" aria-labelledby="past-h">
       <SectionHeading id="past-h" p={p} display={display}>{heading}</SectionHeading>
       {nights.length > 0 && (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <ul className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3">
           {nights.map((n) => (
             <li key={n.id}>
               <figure>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={n.imageUrl} alt={`Flyer: ${n.name}`} loading="lazy" className="aspect-square w-full rounded-xl object-cover" />
+                <img {...responsiveImage(n.imageUrl)} alt={`Flyer: ${n.name}`} sizes="(min-width: 1024px) 18rem, (min-width: 480px) 50vw, 100vw" loading="lazy" className="aspect-video w-full rounded-xl object-cover" />
                 <figcaption className="mt-2 text-sm">
                   <b className="block">{n.name}</b>
                   <span style={{ color: p.muted }}>{fmt(n.startTime, site.timezone, { month: "long", year: "numeric" })}</span>
