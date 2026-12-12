@@ -8,6 +8,8 @@
 import { cleanButtons, type ButtonLabels } from "./buttons"
 import { cleanVideoUrl } from "./video"
 import { BUNDLE_MAX_SERVICES, MAX_BUNDLES, type SiteBundle } from "./bundles"
+import { MAX_MEALS, MEAL_MAX_LINES, MEAL_MAX_QTY, type SiteMealDeal } from "./meals"
+import { MAX_MENU_TAGS, isAllergenId, isBadgeId, isDietId, type AllergenId, type DietId, type SiteMenuTag } from "./menu-tags"
 import { emptySchedule, type SiteSchedule } from "./schedule"
 import { BLOCK_IDS, CUSTOM_SLOTS, TITLE_MAX, isBlockId, isCustomBlock, type CustomSlot, type SiteLayout } from "./layout"
 
@@ -132,6 +134,9 @@ export const MAX_LINEUP = 12
 export interface SiteEventPhoto { url: string; caption: string }
 export const MAX_EVENT_PHOTOS = 12
 
+/** The words on the "Join our list" form. Blank = the standard wording. The consent sentence is NOT editable (see ./signup). */
+export interface SiteSignupCopy { intro: string; buttonLabel: string }
+
 /** Booking & Queue: a result picture pair. */
 export interface SiteBeforeAfter { before: string; after: string; caption: string }
 export const MAX_BEFORE_AFTER = 6
@@ -218,6 +223,8 @@ export const SHOW_KEYS = [
   "staffPicker", "beforeAfter", "bookingPolicy", "serviceEstimates", "bundles",
   "specials", "soldOutBadge", "pairings", "stampCard", "busyStatus", "groupBooking",
   "countdown", "lineup", "calendar", "waitlist", "venue", "pastEvents",
+  "menuBadges", "dietFilter", "feeChecker", "reorder", "mealDeals", "preorder",
+  "newsletter",
 ] as const
 export type ShowKey = (typeof SHOW_KEYS)[number]
 
@@ -244,6 +251,9 @@ export interface SiteContent {
   team: SiteTeamMember[]
   beforeAfter: SiteBeforeAfter[]
   bundles: SiteBundle[]
+  signup: SiteSignupCopy
+  menuTags: SiteMenuTag[]
+  mealDeals: SiteMealDeal[]
   lineup: SiteLineupEntry[]
   eventPhotos: SiteEventPhoto[]
   /** Events: how to get to the venue (parking, drop-off, landmarks). */
@@ -310,6 +320,9 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
     team: [],
     beforeAfter: [],
     bundles: [],
+    signup: { intro: "", buttonLabel: "" },
+    menuTags: [],
+    mealDeals: [],
     lineup: [],
     eventPhotos: [],
     directions: "",
@@ -344,6 +357,8 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
       staffPicker: false, beforeAfter: false, bookingPolicy: false, serviceEstimates: false, bundles: false,
       specials: false, soldOutBadge: false, pairings: false, stampCard: false, busyStatus: false, groupBooking: false,
       countdown: false, lineup: false, calendar: false, waitlist: false, venue: false, pastEvents: false,
+      menuBadges: false, dietFilter: false, feeChecker: false, reorder: false, mealDeals: false, preorder: false,
+      newsletter: false,
     },
   }
 }
@@ -403,6 +418,56 @@ export function cleanGoogleUrl(v: unknown): string {
   } catch {
     return ""
   }
+}
+
+/** Orders: per-product badge, dietary tags and allergens the owner wrote. Entries with nothing in them are dropped; one entry per product. */
+function cleanMenuTags(v: unknown): SiteMenuTag[] {
+  const out: SiteMenuTag[] = []
+  if (!Array.isArray(v)) return out
+  const seen = new Set<string>()
+  for (const item of v.slice(0, MAX_MENU_TAGS)) {
+    const it = (item && typeof item === "object" ? item : {}) as Record<string, unknown>
+    const productId = cleanId(it.productId)
+    if (!productId || seen.has(productId)) continue
+    const diet: DietId[] = []
+    if (Array.isArray(it.diet)) for (const d of it.diet.slice(0, 10)) if (isDietId(d) && !diet.includes(d)) diet.push(d)
+    // null (not listed) stays null; only a real list means "the owner has listed this dish's allergens"
+    let allergens: AllergenId[] | null = null
+    if (Array.isArray(it.allergens)) {
+      allergens = []
+      for (const a of it.allergens.slice(0, 20)) if (isAllergenId(a) && !allergens.includes(a)) allergens.push(a)
+    }
+    const badge = isBadgeId(it.badge) ? it.badge : ""
+    if (!badge && diet.length === 0 && allergens === null) continue
+    seen.add(productId)
+    out.push({ productId, badge, diet, allergens })
+  }
+  return out
+}
+
+/** Meal deals: up to MAX_MEALS, each in its own slot, each with 2 to 6 lines of one to 5 of a product. Half-written ones are kept (the owner may be mid-edit). */
+function cleanMealDeals(v: unknown): SiteMealDeal[] {
+  const out: SiteMealDeal[] = []
+  if (!Array.isArray(v)) return out
+  for (const item of v.slice(0, MAX_MEALS * 2)) {
+    if (out.length >= MAX_MEALS) break
+    const it = (item && typeof item === "object" ? item : {}) as Record<string, unknown>
+    const want = Number(it.slot)
+    const free = Array.from({ length: MAX_MEALS }, (_, i) => i + 1)
+    const slot = Number.isInteger(want) && want >= 1 && want <= MAX_MEALS && !out.some((m) => m.slot === want) ? want : free.find((n) => !out.some((m) => m.slot === n))
+    if (!slot) break
+    const items: SiteMealDeal["items"] = []
+    if (Array.isArray(it.items)) {
+      for (const line of it.items.slice(0, 20)) {
+        const l = (line && typeof line === "object" ? line : {}) as Record<string, unknown>
+        const productId = cleanId(l.productId)
+        const qty = Math.round(Number(l.qty))
+        if (productId && !items.some((x) => x.productId === productId)) items.push({ productId, qty: qty >= 1 && qty <= MEAL_MAX_QTY ? qty : 1 })
+      }
+    }
+    out.push({ slot, name: text(it.name, 60), description: text(it.description, 160), items: items.slice(0, MEAL_MAX_LINES) })
+  }
+  return out.sort((a, b) => a.slot - b.slot)
 }
 
 /** Specials: up to MAX_SPECIALS, each in its own slot. Half-written ones are kept (the owner may be mid-edit). */
@@ -611,6 +676,12 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
       return before || after ? { before, after, caption: text(b.caption, 80) } : null
     }),
     bundles: cleanBundles(r.bundles),
+    signup: {
+      intro: text(obj(r.signup).intro, 200),
+      buttonLabel: cleanButtons({ main: obj(r.signup).buttonLabel }).main ?? "",
+    },
+    menuTags: cleanMenuTags(r.menuTags),
+    mealDeals: cleanMealDeals(r.mealDeals),
     lineup: rows(r.lineup, MAX_LINEUP, base.lineup, (a) => {
       const name = text(a.name, 40)
       return name ? { name, role: text(a.role, 40), photoUrl: cleanUrl(a.photoUrl), eventId: cleanId(a.eventId) } : null

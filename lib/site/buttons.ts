@@ -13,6 +13,7 @@ import type { SiteTemplate } from "./types"
 export const BUTTON_KEYS = [
   "main", "nav", "contact", "item", "tickets", "reserve", "book", "queue", "serviceBook", "serviceQueue",
   "mix", "send", "reserveSend", "staffBook", "bundleBook", "bundleQueue", "specialAsk", "groupSend", "waitlist", "ticketSend",
+  "reorder", "mealOrder", "laterSend",
 ] as const
 export type ButtonKey = (typeof BUTTON_KEYS)[number]
 export type ButtonLabels = Partial<Record<ButtonKey, string>>
@@ -44,6 +45,9 @@ export const BUTTON_FIELDS: Record<SiteTemplate, ButtonField[]> = {
     { key: "main", label: "Main order button", where: "Top of the page and the bar at the bottom of phones", fallback: "Order on WhatsApp" },
     { key: "nav", label: "Menu bar button", where: "The small button in the top menu", fallback: "Order now" },
     { key: "item", label: "Item button", where: "The button next to each item on your menu", fallback: "Order" },
+    { key: "reorder", label: "Order again button", where: "The “Ordered before?” card. Needs “Order again button” switched on", fallback: "Order again" },
+    { key: "mealOrder", label: "Meal deal button", where: "On each meal deal. The deal name is added after it for screen readers", fallback: "Order this deal" },
+    { key: "laterSend", label: "Order for later button", where: "Under the “Order for later” form. Opens WhatsApp", fallback: "Send on WhatsApp" },
   ],
   events: [
     { key: "main", label: "Main button", where: "Top of the page and the bar at the bottom of phones", fallback: "Book on WhatsApp" },
