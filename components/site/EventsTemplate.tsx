@@ -20,13 +20,24 @@ import { TicketCart } from "./TicketCart"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 import { CustomSection, Faqs, Highlights, MapEmbed, OfferBar, SiteAnnouncement, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
 
-// One pair of fonts per look. The original look's fonts load with the page; the others are only fetched when a page uses them (preload: false).
-const night = { display: Unbounded({ subsets: ["latin"], display: "swap" }), body: Space_Grotesk({ subsets: ["latin"], display: "swap" }) }
-const gold = { display: Playfair_Display({ subsets: ["latin"], display: "swap", preload: false }), body: Jost({ subsets: ["latin"], display: "swap", preload: false }) }
-const festival = { display: Bricolage_Grotesque({ subsets: ["latin"], display: "swap", preload: false }), body: Archivo({ subsets: ["latin"], display: "swap", preload: false }) }
-const warehouse = { display: Space_Mono({ subsets: ["latin"], weight: ["400", "700"], display: "swap", preload: false }), body: night.body }
-const aurora = { display: Sora({ subsets: ["latin"], display: "swap", preload: false }), body: DM_Sans({ subsets: ["latin"], display: "swap", preload: false }) }
-const FONTS: Record<EventsFont, { display: { className: string }; body: { className: string } }> = { night, gold, festival, warehouse, aurora }
+// One pair of fonts per look. Next requires every font loader call to be assigned to its own module-level const, so they are
+// listed one by one. The original look's fonts load with the page; the others are only fetched when a page uses them (preload: false).
+const nightDisplay = Unbounded({ subsets: ["latin"], display: "swap" })
+const nightBody = Space_Grotesk({ subsets: ["latin"], display: "swap" })
+const goldDisplay = Playfair_Display({ subsets: ["latin"], display: "swap", preload: false })
+const goldBody = Jost({ subsets: ["latin"], display: "swap", preload: false })
+const festivalDisplay = Bricolage_Grotesque({ subsets: ["latin"], display: "swap", preload: false })
+const festivalBody = Archivo({ subsets: ["latin"], display: "swap", preload: false })
+const warehouseDisplay = Space_Mono({ subsets: ["latin"], weight: ["400", "700"], display: "swap", preload: false })
+const auroraDisplay = Sora({ subsets: ["latin"], display: "swap", preload: false })
+const auroraBody = DM_Sans({ subsets: ["latin"], display: "swap", preload: false })
+const FONTS: Record<EventsFont, { display: { className: string }; body: { className: string } }> = {
+  night: { display: nightDisplay, body: nightBody },
+  gold: { display: goldDisplay, body: goldBody },
+  festival: { display: festivalDisplay, body: festivalBody },
+  warehouse: { display: warehouseDisplay, body: nightBody },
+  aurora: { display: auroraDisplay, body: auroraBody },
+}
 
 /** A tier is "almost gone" at this many tickets or fewer. Only shown when the owner switches "Tickets left" on. */
 const LOW_STOCK = 10
