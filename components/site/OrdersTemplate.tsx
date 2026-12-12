@@ -12,7 +12,11 @@ import type { PublishedSite } from "@/lib/site/load-site"
 import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
+import { encodeFacts } from "@/lib/site/menu-tags"
 import { LiveStatus } from "./LiveStatus"
+import { SignupSection } from "./signup-section"
+import { MenuFilterBar } from "./MenuFilterBar"
+import { AgainSection, FeeCheckerSection, ItemBadge, ItemMeta, MealDealsSection, PreorderSection } from "./orders-extras"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 import { CustomSection, Faqs, Highlights, MapEmbed, ORDERS_PALETTE, OfferBar, SiteAnnouncement, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
 
@@ -38,6 +42,11 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
   const answeredFaqs = c.faqs.filter((f) => f.q && f.a)
   const showFaqs = c.show.faqs && answeredFaqs.length > 0
   const p = ORDERS_PALETTE
+
+  // Badges, dietary tags and allergens the owner wrote for each dish (the products table has no column for them).
+  const tagFor = new Map(c.menuTags.map((t) => [t.productId, t]))
+  const showBadges = c.show.menuBadges
+  const showFilter = c.show.dietFilter && site.catalogue.some((g) => g.items.some((i) => tagFor.has(i.id)))
 
   const ways: string[] = []
   if (info?.collection) ways.push(info.prepMinutes > 0 ? `Collection · ready in about ${info.prepMinutes} min` : "Collection")
@@ -67,6 +76,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
         {showMenu && (
           <section className="mt-14 scroll-mt-6" id="menu" aria-labelledby="menu-h">
             <h2 id="menu-h" className={h2}>{title("menu")}</h2>
+            {showFilter && <MenuFilterBar p={p} accent={accent} on={on} />}
             {site.catalogue.length > 1 && (
               <nav aria-label="Categories" className="mb-6 flex flex-wrap gap-2">
                 {site.catalogue.map((g) => (
@@ -77,7 +87,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
               </nav>
             )}
             {site.catalogue.map((g) => (
-              <div key={g.key} id={`cat-${g.key}`} className="mb-8 scroll-mt-4">
+              <div key={g.key} id={`cat-${g.key}`} data-cat={showFilter ? "" : undefined} className="mb-8 scroll-mt-4">
                 <h3 className="mb-2 flex items-center text-lg font-bold">
                   {g.label}
                   {g.ageRestricted && <span className="ml-2 rounded bg-[#16181D] px-1.5 py-0.5 text-xs font-semibold text-white">18+</span>}
@@ -85,15 +95,18 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
                 <ul className="overflow-hidden rounded-2xl border border-[#E4E6EB] bg-white">
                   {g.items.map((it) => {
                     const link = waLink(c.whatsappNumber, `Hi, I'd like to order: ${it.name}.`)
+                    const tag = tagFor.get(it.id)
+                    const facts = showFilter ? encodeFacts({ diet: tag?.diet ?? [], allergens: tag ? tag.allergens : null }) : null
                     return (
-                      <li key={it.id} className="flex items-center justify-between gap-4 border-t border-[#EEF0F3] px-5 py-3.5 first:border-0">
+                      <li key={it.id} data-diet={facts?.diet} data-allergens={facts?.allergens} className="flex items-center justify-between gap-4 border-t border-[#EEF0F3] px-5 py-3.5 first:border-0">
                         {it.imageUrl && (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={it.imageUrl} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
                         )}
                         <div className="min-w-0 flex-1">
-                          <p className="font-medium">{it.name}</p>
+                          <p className="font-medium">{it.name}{showBadges && tag?.badge ? <ItemBadge id={tag.badge} accent={accent} on={on} /> : null}</p>
                           {it.description && <p className="mt-0.5 text-sm text-[#5C6370]">{it.description}</p>}
+                          {showFilter && tag ? <ItemMeta tag={tag} /> : null}
                         </div>
                         <div className="flex shrink-0 items-center gap-3">
                           <b>{m(it.price)}</b>
@@ -207,6 +220,31 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     download: (
       <>
         <DownloadCard c={c} p={p} accent={accent} />
+      </>
+    ),
+    again: (
+      <>
+        <AgainSection site={site} accent={accent} on={on} display={display.className} heading={title("again")} label={label.reorder} />
+      </>
+    ),
+    deals: (
+      <>
+        <MealDealsSection site={site} accent={accent} on={on} display={display.className} heading={title("deals")} orderLabel={label.mealOrder} />
+      </>
+    ),
+    fees: (
+      <>
+        <FeeCheckerSection site={site} accent={accent} on={on} display={display.className} heading={title("fees")} />
+      </>
+    ),
+    later: (
+      <>
+        <PreorderSection site={site} accent={accent} on={on} display={display.className} heading={title("later")} submitLabel={label.laterSend} />
+      </>
+    ),
+    signup: (
+      <>
+        <SignupSection site={site} p={p} accent={accent} display={display.className} dark={false} preview={preview} heading={title("signup")} />
       </>
     ),
     visit: (

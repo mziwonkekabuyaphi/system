@@ -20,6 +20,7 @@ import { CustomSection, Faqs, Highlights, MapEmbed, OfferBar, SiteAnnouncement, 
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { LiveStatus } from "./LiveStatus"
+import { SignupSection } from "./signup-section"
 import { FlavourMenu, HappyHour, ReserveForm } from "./ShishaInteractive"
 import { GroupBookingSection, PairingsSection, SpecialsSection, StampCardSection } from "./shisha-extras"
 
@@ -277,6 +278,11 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
     group: (
       <>
         <GroupBookingSection site={site} p={p} accent={accent} display={display.className} on={on} dark={dark} heading={title("group")} submitLabel={label.groupSend} />
+      </>
+    ),
+    signup: (
+      <>
+        <SignupSection site={site} p={p} accent={accent} display={display.className} dark={dark} preview={preview} heading={title("signup")} />
       </>
     ),
     visit: (

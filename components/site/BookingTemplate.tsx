@@ -21,6 +21,7 @@ import { ServiceEstimate } from "./ServiceEstimate"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { LiveStatus } from "./LiveStatus"
+import { SignupSection } from "./signup-section"
 import { WebLink } from "./WebLink"
 
 const displayFont = Playfair_Display({ subsets: ["latin"], display: "swap" })
@@ -213,6 +214,11 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     policy: (
       <>
         <BookingPolicySection site={site} p={p} display={display} heading={title("policy")} />
+      </>
+    ),
+    signup: (
+      <>
+        <SignupSection site={site} p={p} accent={accent} display={display} dark={false} preview={preview} heading={title("signup")} />
       </>
     ),
     visit: (

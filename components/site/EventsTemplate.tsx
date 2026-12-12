@@ -14,6 +14,7 @@ import { waLink } from "@/lib/site/types"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { CalendarLinks, CountdownSection, LineupSection, PastEventsSection, VenueSection } from "./events-extras"
 import { LiveStatus } from "./LiveStatus"
+import { SignupSection } from "./signup-section"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 import { CustomSection, EVENTS_PALETTE, Faqs, Highlights, MapEmbed, OfferBar, SiteAnnouncement, SocialLinks, Team, Testimonials, type Palette, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
 
@@ -269,6 +270,11 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     venue: (
       <>
         <VenueSection site={site} accent={accent} display={display.className} heading={title("venue")} />
+      </>
+    ),
+    signup: (
+      <>
+        <SignupSection site={site} p={pal} accent={accent} display={display.className} dark={true} preview={preview} heading={title("signup")} />
       </>
     ),
     visit: (
