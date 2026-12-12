@@ -8,7 +8,7 @@ cat > "$TMP/tsconfig.json" <<JSON
 { "compilerOptions": { "jsx": "react-jsx", "module": "commonjs", "target": "es2020", "moduleResolution": "node", "esModuleInterop": true,
   "baseUrl": "$ROOT", "paths": { "@/*": ["./*"] }, "skipLibCheck": true }, "include": ["$ROOT/**/*"] }
 JSON
-for t in test-layout test-custom test-extras test-booking test-shisha test-events; do
+for t in test-layout test-custom test-extras test-booking test-shisha test-events test-ticket-cart; do
   NODE_OPTIONS="--require $ROOT/tools/site-render-check/stub.cjs" npx tsx --tsconfig "$TMP/tsconfig.json" tools/site-render-check/$t.tsx
 done
 # the calendar-file endpoint (a plain .ts file)
