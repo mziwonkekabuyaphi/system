@@ -15,7 +15,7 @@ import {
 import { LoungeClosePanel } from "./LoungeClosePanel"
 import { LoungeFloorSetup } from "./LoungeFloorSetup"
 import {
-  DEFAULT_LOUNGE_SETTINGS, SEAT_HANDOFF_KEY, minutesText, type FloorPod, type FloorState, type LoungePermissions, type LoungeSettings,
+  DEFAULT_LOUNGE_SETTINGS, SEAT_HANDOFF_KEY, formatMemberNo, minutesText, type FloorPod, type FloorState, type LoungePermissions, type LoungeSettings,
 } from "./lounge-types"
 import { BTN, BTN_PRIMARY, BTN_SMALL, FIELD, Field, money } from "./lounge-ui"
 
@@ -196,7 +196,7 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
 
                   {s && (
                     <div className="space-y-1">
-                      <p className="text-sm text-ink">{nameOf(s.memberName)}{s.memberNo !== null && <span className="text-ink-muted"> · M{String(s.memberNo).padStart(4, "0")}</span>}</p>
+                      <p className="text-sm text-ink">{nameOf(s.memberName)}{s.memberNo !== null && <span className="text-ink-muted"> · {formatMemberNo(s.memberNo, settings.idPrefix)}</span>}</p>
                       <p className={`text-2xl font-semibold tabular-nums ${over ? "text-danger" : "text-ink"}`}>{over ? `Over by ${minutesText(-msLeft)}` : `${minutesText(msLeft)} left`}</p>
                       <p className="text-xs text-ink-muted">Started {minutesText(serverNow - Date.parse(s.startedAt))} ago{s.extensions > 0 ? ` · extended ${s.extensions}×` : ""}</p>
                       {checkDue && <p className="text-xs font-medium text-accent">Time to check on the guests (offer water)</p>}
@@ -237,7 +237,7 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
                           <Field label="Who is sitting here?">
                             <select className={FIELD} value={memberId} onChange={(e) => setMemberId(e.target.value)}>
                               <option value="">Pick…</option>
-                              {seatable.map((m) => <option key={m.memberId} value={m.memberId}>{nameOf(m.name)} (M{String(m.memberNo).padStart(4, "0")})</option>)}
+                              {seatable.map((m) => <option key={m.memberId} value={m.memberId}>{nameOf(m.name)} ({formatMemberNo(m.memberNo, settings.idPrefix)})</option>)}
                             </select>
                           </Field>
                           <Field label="Minutes"><input type="number" min={15} max={600} className={FIELD} value={minutes} onChange={(e) => setMinutes(e.target.value)} /></Field>

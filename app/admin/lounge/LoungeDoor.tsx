@@ -254,7 +254,7 @@ export function LoungeDoor({ permissions, timezone, onNavigate }: { permissions:
                         void stopCamera().then(() => look(query, "phone"))
                       }}
                     >
-                      <input className={FIELD} placeholder="Name, phone or member number (M0007)" value={query} onChange={(e) => setQuery(e.target.value)} />
+                      <input className={FIELD} placeholder={`Name, phone or member number (${formatMemberNo(7, settings.idPrefix)})`} value={query} onChange={(e) => setQuery(e.target.value)} />
                       <button type="submit" className={BTN} disabled={busy || !query.trim()}>Find</button>
                     </form>
                   )}
@@ -274,7 +274,7 @@ export function LoungeDoor({ permissions, timezone, onNavigate }: { permissions:
               <ul className="divide-y divide-line">
                 {result.options.map((o) => (
                   <li key={o.id} className="flex items-center justify-between py-2 text-sm">
-                    <span className="text-ink">{o.name} <span className="text-ink-muted">{formatMemberNo(o.memberNo)}{o.phone ? ` · ${o.phone}` : ""}</span></span>
+                    <span className="text-ink">{o.name} <span className="text-ink-muted">{formatMemberNo(o.memberNo, settings.idPrefix)}{o.phone ? ` · ${o.phone}` : ""}</span></span>
                     <button type="button" className={BTN_SMALL} disabled={busy} onClick={async () => {
                       const r = await doorPick({ memberId: o.id })
                       if (r.ok) setResult(r.result); else setBanner({ kind: "bad", text: r.error })
@@ -328,7 +328,7 @@ export function LoungeDoor({ permissions, timezone, onNavigate }: { permissions:
                 <div>
                   <h2 className="text-xl font-semibold text-ink">{one.member.name}</h2>
                   <p className="text-sm text-ink-muted">
-                    {[formatMemberNo(one.member.memberNo), one.member.planName, one.member.expiresAt ? `Ends ${dateText(one.member.expiresAt, timezone)}` : null].filter(Boolean).join(" · ")}
+                    {[formatMemberNo(one.member.memberNo, settings.idPrefix), one.member.planName, one.member.expiresAt ? `Ends ${dateText(one.member.expiresAt, timezone)}` : null].filter(Boolean).join(" · ")}
                   </p>
                 </div>
                 {one.member.insideSince && <span className="rounded-full bg-tint px-3 py-1 text-xs font-medium text-ink">Already inside</span>}
@@ -418,7 +418,7 @@ export function LoungeDoor({ permissions, timezone, onNavigate }: { permissions:
               <ul className="divide-y divide-line">
                 {state.inside.map((p: DoorInside) => (
                   <li key={p.checkinId} className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
-                    <span className="min-w-0 truncate text-ink">{p.name} {p.memberNo !== null && <span className="text-ink-muted">{formatMemberNo(p.memberNo)}</span>}</span>
+                    <span className="min-w-0 truncate text-ink">{p.name} {p.memberNo !== null && <span className="text-ink-muted">{formatMemberNo(p.memberNo, settings.idPrefix)}</span>}</span>
                     <button type="button" className={BTN_SMALL} disabled={busy} onClick={() => void act(() => doorCheckOut({ checkinId: p.checkinId }), `${p.name} checked out.`, "stay")}>Check out</button>
                   </li>
                 ))}

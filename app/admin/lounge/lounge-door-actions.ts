@@ -16,6 +16,7 @@ import {
   INSIDE_WINDOW_HOURS,
   WEEKDAYS,
   evaluateEntry,
+  parseMemberNo,
   rowToLoungeSettings,
   type DoorContext,
   type DoorInside,
@@ -121,7 +122,7 @@ async function memberById(s: S, id: string): Promise<MemberJoin | null> {
 
 // ---- lookup ----------------------------------------------------------------------------
 
-/** `query` can be a scanned QR value, a member number (M0007 / 7), a phone number, or part of a name. */
+/** `query` can be a scanned QR value, a member number (e.g. M0007 or 7; the lounge's own prefix), a phone number, or part of a name. */
 export async function doorLookup(input: { query: string }): Promise<{ ok: true; result: DoorLookup } | { ok: false; error: string }> {
   const s = await scopedAccepted("lounge.operate")
   if (!s.ok) return s
@@ -136,8 +137,8 @@ export async function doorLookup(input: { query: string }): Promise<{ ok: true; 
     if (!d.entryQr) return fail("QR check-in is switched off.")
     const { data } = await s.supabase.from("lounge_members").select(MEMBER_SELECT).eq("tenant_id", s.tenantId).eq("qr_token", bare.toLowerCase()).limit(1)
     rows = (data ?? []) as unknown as MemberJoin[]
-  } else if (/^m?\d{1,6}$/i.test(q) && (q.toLowerCase().startsWith("m") || q.length <= 4)) {
-    const n = Number(q.replace(/\D/g, ""))
+  } else if (parseMemberNo(q, settings.idPrefix) !== null) {
+    const n = parseMemberNo(q, settings.idPrefix) as number
     const { data } = await s.supabase.from("lounge_members").select(MEMBER_SELECT).eq("tenant_id", s.tenantId).eq("member_no", n).limit(1)
     rows = (data ?? []) as unknown as MemberJoin[]
   } else {

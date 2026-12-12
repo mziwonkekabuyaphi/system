@@ -103,6 +103,7 @@ export async function saveLoungeSettings(input: LoungeSettings): Promise<LoungeA
         block_at_capacity: input.blockAtCapacity,
         last_call: input.lastCall,
         retention_days: input.retentionDays,
+        id_prefix: input.idPrefix.trim().toUpperCase(),
         rules_text: rulesText || null,
         rules_version: rulesVersion,
         labels: input.labels,

@@ -18,6 +18,7 @@ import {
   ID_CHECK_LABEL,
   PLAN_PERIODS,
   formatMemberNo,
+  parseMemberNo,
   type IdCheckKind,
   type LoungeMemberRow,
   type LoungeMemberStatus,
@@ -158,12 +159,12 @@ export function LoungeManager({ permissions, timezone, currency, onNavigate }: {
       if (!q) return true
       return (
         m.name.toLowerCase().includes(q) ||
-        formatMemberNo(m.memberNo).toLowerCase() === q ||
+        parseMemberNo(q, settings.idPrefix) === m.memberNo ||
         (digits.length >= 3 && (m.phone ?? "").replace(/\D/g, "").includes(digits))
       )
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- soon() reads settings.door.renewWarnDays
-  }, [members, filter, query, settings.door.renewWarnDays])
+  }, [members, filter, query, settings.door.renewWarnDays, settings.idPrefix])
 
   function statusAction(m: LoungeMemberRow, action: MemberStatusAction, done: string) {
     let reason: string | undefined
@@ -269,7 +270,7 @@ export function LoungeManager({ permissions, timezone, currency, onNavigate }: {
                     ))}
                     <input
                       className={`${FIELD} ml-auto !w-56`}
-                      placeholder="Search name, phone or M0007"
+                      placeholder={`Search name, phone or ${formatMemberNo(7, settings.idPrefix)}`}
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                     />
@@ -288,7 +289,7 @@ export function LoungeManager({ permissions, timezone, currency, onNavigate }: {
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="min-w-0">
                               <p className="text-sm font-medium text-ink">
-                                {m.name} <span className="font-normal text-ink-muted">{formatMemberNo(m.memberNo)}</span>
+                                {m.name} <span className="font-normal text-ink-muted">{formatMemberNo(m.memberNo, settings.idPrefix)}</span>
                               </p>
                               <p className="text-xs text-ink-muted">
                                 {[m.phone, m.planName, m.expiresAt ? `Ends ${dateText(m.expiresAt, timezone)}` : null].filter(Boolean).join(" · ") || "No plan yet"}

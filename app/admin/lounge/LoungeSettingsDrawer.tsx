@@ -16,6 +16,7 @@ import {
   MESSAGE_MAX,
   RULES_MAX,
   WEEKDAYS,
+  formatMemberNo,
   validateLoungeSettings,
   type CheckMode,
   type LoungeSettings,
@@ -170,6 +171,14 @@ export function LoungeSettingsDrawer({
               </Field>
               <Field label="Last call" hint="Empty = none.">
                 <input type="time" className={FIELD} value={d.lastCall ?? ""} onChange={(e) => setTop("lastCall", e.target.value || null)} />
+              </Field>
+              <Field label="Member ID prefix" hint={`Members will look like ${formatMemberNo(7, d.idPrefix.trim().toUpperCase() || "M")}. Changing it re-labels every member; their QR codes keep working.`}>
+                <input
+                  className={FIELD}
+                  maxLength={5}
+                  value={d.idPrefix}
+                  onChange={(e) => setTop("idPrefix", e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ""))}
+                />
               </Field>
               <Field label="Keep check-in logs (days)" hint="Older logs are removed.">
                 <input type="number" min={7} max={3650} className={FIELD} value={shown(d.retentionDays)} onChange={(e) => setTop("retentionDays", numOrNaN(e.target.value))} />

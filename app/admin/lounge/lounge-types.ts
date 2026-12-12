@@ -127,6 +127,8 @@ export interface LoungeSettings {
   /** "HH:MM" or null. */
   lastCall: string | null
   retentionDays: number
+  /** How Member IDs start, e.g. "M" gives M0007. 1-5 letters, digits or dashes, stored in capitals. */
+  idPrefix: string
   rulesText: string
   rulesVersion: number
   labels: LoungeLabels
@@ -223,6 +225,7 @@ export const DEFAULT_LOUNGE_SETTINGS: LoungeSettings = {
   blockAtCapacity: true,
   lastCall: null,
   retentionDays: 90,
+  idPrefix: "M",
   rulesText: "",
   rulesVersion: 1,
   labels: DEFAULT_LABELS,
@@ -386,6 +389,7 @@ export function rowToLoungeSettings(row: Json | null | undefined): LoungeSetting
     blockAtCapacity: bool(row.block_at_capacity, d.blockAtCapacity),
     lastCall: lastCall && HHMM.test(lastCall) ? lastCall : null,
     retentionDays: int(row.retention_days, d.retentionDays, 7, 3650),
+    idPrefix: readIdPrefix(row.id_prefix),
     rulesText: typeof row.rules_text === "string" ? row.rules_text : "",
     rulesVersion: int(row.rules_version, 1, 1, 1_000_000),
     labels: readLabels(row.labels),
@@ -403,6 +407,7 @@ export function validateLoungeSettings(s: LoungeSettings): string | null {
   if (s.capacity !== null && (!Number.isInteger(s.capacity) || s.capacity < 1 || s.capacity > 5000)) return "Capacity must be a whole number from 1 to 5000."
   if (s.lastCall !== null && !HHMM.test(s.lastCall)) return "Last call must be a time like 23:30."
   if (!Number.isInteger(s.retentionDays) || s.retentionDays < 7 || s.retentionDays > 3650) return "Keep check-in logs for 7 to 3650 days."
+  if (typeof s.idPrefix !== "string" || !ID_PREFIX_RE.test(s.idPrefix.trim().toUpperCase())) return "Member ID prefix must be 1 to 5 letters, numbers or dashes (for example M or ZZ-)."
   if (s.rulesText.length > RULES_MAX) return `House rules can be up to ${RULES_MAX} characters.`
   for (const [k, v] of Object.entries(s.labels)) if (!v.trim() || v.length > LABEL_MAX) return `"${k}" must be 1 to ${LABEL_MAX} characters.`
   for (const d of WEEKDAYS) {
@@ -466,9 +471,32 @@ export interface LoungePlan {
 
 export type LoungeMemberStatus = "pending" | "active" | "expired" | "suspended" | "banned" | "left"
 
-/** Member ID number as printed on the ticket: M0007. */
-export function formatMemberNo(n: number): string {
-  return `M${String(n).padStart(4, "0")}`
+export const ID_PREFIX_RE = /^[A-Z0-9-]{1,5}$/
+
+/** Reads the saved prefix; anything missing or invalid falls back to "M". */
+export function readIdPrefix(v: unknown): string {
+  const p = typeof v === "string" ? v.trim().toUpperCase() : ""
+  return ID_PREFIX_RE.test(p) ? p : "M"
+}
+
+/** Member ID as printed on the ticket: prefix + 4-digit number, e.g. M0007 or ZZ-0007. */
+export function formatMemberNo(n: number, prefix: string = "M"): string {
+  return `${readIdPrefix(prefix)}${String(n).padStart(4, "0")}`
+}
+
+/**
+ * Turns what staff typed or scanned into a member number, or null if it isn't one.
+ * Accepts "7", "0007", "M0007", "m7", "ZZ-0007" (the lounge's own prefix, any case).
+ */
+export function parseMemberNo(query: string, prefix: string = "M"): number | null {
+  const q = query.trim().toUpperCase()
+  const p = readIdPrefix(prefix)
+  const rest = q.startsWith(p) ? q.slice(p.length) : q
+  if (!/^\d{1,6}$/.test(rest)) return null
+  // Bare digits only count as a member number when short (longer is more likely a phone number).
+  if (rest === q && q.length > 4) return null
+  const n = Number(rest)
+  return n >= 1 ? n : null
 }
 
 // ---- permissions + members (admin screen) ------------------------------------
