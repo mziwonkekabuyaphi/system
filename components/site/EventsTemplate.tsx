@@ -380,7 +380,9 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
       <OfferBar c={c} accent={accent} timezone={site.timezone} preview={preview} />
       <div className="pointer-events-none absolute inset-x-0 top-0" style={look.backdrop(accent)} aria-hidden />
 
-      <div className="relative mx-auto max-w-4xl px-5 pb-28 sm:pb-16">
+      {/* Menu bar + full-bleed hero fill one screen: the hero stretches to both screen edges and takes whatever height the menu bar leaves. */}
+      <div className="relative flex min-h-svh flex-col">
+        <div className="relative mx-auto w-full max-w-4xl px-5">
         <nav className="flex items-center justify-between py-5">
           <span className={`flex items-center gap-3 text-lg font-bold ${look.dateDisplay ? displayCls : ""}`}>
             <SiteLogo site={site} />
@@ -391,8 +393,10 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
             {generalWa && <a href={generalWa} className={`${btn} !px-4 !py-2`} style={btnStyle}>{label.nav}</a>}
           </span>
         </nav>
+        </div>
 
-        <header className={`relative mt-2 overflow-hidden ${hero.box.className}`} style={hero.box.style(accent, on)}>
+        {/* The look's own colours, photo shading and decorations are kept; only its card shape (rounding, border, shadow) is dropped so it can run edge to edge. */}
+        <header className={`relative flex flex-1 flex-col justify-center overflow-hidden ${hero.box.className} !m-0 !rounded-none !border-0 !shadow-none`} style={hero.box.style(accent, on)}>
           <HeroPhoto url={c.heroImageUrl} alt={site.name} />
           {hasPhoto && <div className="absolute inset-0" style={{ background: `linear-gradient(to top, ${hero.fade}, ${hero.fade}99 55%, transparent)` }} aria-hidden />}
           {hero.kind === "grid" && (
@@ -407,7 +411,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
               <div className="absolute -right-4 top-6 h-28 w-28 rounded-full border-2" style={{ borderColor: pal.ink, opacity: 0.25 }} aria-hidden />
             </>
           )}
-          <div className={`relative px-6 py-14 sm:px-10 sm:py-24 ${center ? "flex flex-col items-center" : ""}`} style={heroInk ? { color: heroInk } : undefined}>
+          <div className={`relative mx-auto w-full max-w-4xl px-5 py-14 sm:py-24 ${center ? "flex flex-col items-center" : ""}`} style={heroInk ? { color: heroInk } : undefined}>
             <LiveStatus slug={site.slug} p={look.heroPills} showOpen={c.show.openNow && !preview} showQueue={false} />
             {hero.kind === "frame" && <p className="mb-4 text-lg tracking-[0.6em]" style={{ color: pal.kicker }} aria-hidden>✦</p>}
             <p className={hero.kicker.className} style={hero.kicker.style(accent, on)}>
@@ -423,7 +427,9 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
             )}
           </div>
         </header>
+      </div>
 
+      <div className="relative mx-auto max-w-4xl px-5 pb-28 sm:pb-16">
         {c.about && <p className="mt-10 max-w-2xl text-lg leading-relaxed" style={{ color: look.text2 }}>{c.about}</p>}
 
         {blockOrder.map((id) => (
