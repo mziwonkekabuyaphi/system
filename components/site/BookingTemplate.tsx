@@ -281,7 +281,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
       {/* Same layout as the Events page: menu bar + full-bleed hero fill one screen. Both run to the screen edges;
           the sections below now run edge to edge too, with the same side padding. */}
       <div className="relative flex min-h-svh flex-col">
-        <nav className="flex w-full items-center justify-between px-5 py-5 sm:px-8 lg:px-12">
+        <nav className="flex w-full items-center justify-between px-6 py-5 sm:px-12 lg:px-20 xl:px-28">
           <span className={`${display} flex items-center gap-3 text-xl font-semibold`}>
             <SiteLogo site={site} />
             {site.name}
@@ -309,7 +309,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
               </span>
             </>
           )}
-          <div className="relative flex w-full flex-col items-start px-5 py-14 text-left sm:px-8 sm:py-24 lg:px-12" style={hasPhoto ? { color: "#fff" } : undefined}>
+          <div className="relative flex w-full flex-col items-start px-6 py-14 text-left sm:px-12 sm:py-24 lg:px-20 xl:px-28" style={hasPhoto ? { color: "#fff" } : undefined}>
             <div style={{ color: p.ink }}>
               <LiveStatus slug={site.slug} p={p} showOpen={c.show.openNow && !preview} showQueue={c.show.queueStatus && site.canQueue && !preview} />
             </div>
@@ -331,7 +331,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
         </header>
       </div>
 
-      <div className="relative w-full px-5 pb-20 sm:px-8 lg:px-12 lg:pb-28">
+      <div className="relative w-full px-6 pb-20 sm:px-12 lg:px-20 xl:px-28 lg:pb-28">
         {c.about && <p className="mt-10 max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
 
         {blockOrder.map((id) => (
