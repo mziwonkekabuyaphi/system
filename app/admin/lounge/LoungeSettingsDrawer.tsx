@@ -61,6 +61,7 @@ export function LoungeSettingsDrawer({
   const [draft, setDraft] = useState<LoungeSettings>(settings)
   const [reasonsText, setReasonsText] = useState(settings.door.refusalReasons.join("\n"))
   const [checklistText, setChecklistText] = useState(settings.floor.cleaningChecklist.join("\n"))
+  const [closingText, setClosingText] = useState(settings.floor.closingChecklist.join("\n"))
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ kind: "success" | "error"; text: string } | null>(null)
 
@@ -70,6 +71,7 @@ export function LoungeSettingsDrawer({
     setDraft(structuredClone(settings))
     setReasonsText(settings.door.refusalReasons.join("\n"))
     setChecklistText(settings.floor.cleaningChecklist.join("\n"))
+    setClosingText(settings.floor.closingChecklist.join("\n"))
   }, [open, settings])
 
   useEffect(() => {
@@ -81,9 +83,13 @@ export function LoungeSettingsDrawer({
       ...draft,
       rulesText: draft.rulesText.trim(),
       door: { ...draft.door, refusalReasons: reasonsText.split("\n").map((r) => r.trim()).filter(Boolean) },
-      floor: { ...draft.floor, cleaningChecklist: checklistText.split("\n").map((r) => r.trim()).filter(Boolean) },
+      floor: {
+        ...draft.floor,
+        cleaningChecklist: checklistText.split("\n").map((r) => r.trim()).filter(Boolean),
+        closingChecklist: closingText.split("\n").map((r) => r.trim()).filter(Boolean),
+      },
     }),
-    [draft, reasonsText, checklistText],
+    [draft, reasonsText, checklistText, closingText],
   )
   const problem = validateLoungeSettings(effective)
   const dirty = JSON.stringify(effective) !== JSON.stringify({ ...settings, rulesText: settings.rulesText.trim() })
@@ -367,6 +373,27 @@ export function LoungeSettingsDrawer({
             </Field>
           </Group>
 
+          <Group title="Reminders" hint="A WhatsApp message to the member when their session is nearly over (at the warn time above). The message wording is under Wording and hours.">
+            <ToggleRows>
+              <ToggleRow
+                title="Message members when time is nearly up"
+                description="Only reaches people who have messaged your number in the last 24 hours (a WhatsApp rule). Members can always type &quot;time left&quot; to ask."
+                checked={d.floor.reminderEnabled}
+                disabled={d.floor.warnMinutes === 0}
+                onChange={(v) => setIn("floor", "reminderEnabled", v)}
+              />
+            </ToggleRows>
+          </Group>
+
+          <Group title="Closing for the night" hint="What staff go through before closing the lounge.">
+            <ToggleRows>
+              <ToggleRow title="Every closing item must be ticked" checked={d.floor.requireAllClosingItems} onChange={(v) => setIn("floor", "requireAllClosingItems", v)} />
+            </ToggleRows>
+            <Field label="Closing checklist" hint="One item per line, up to 10.">
+              <textarea className={FIELD} rows={5} value={closingText} onChange={(e) => setClosingText(e.target.value)} />
+            </Field>
+          </Group>
+
           <Group title="Floor screen">
             <ToggleRows>
               <ToggleRow title="Show full names" description="Off shows initials only, handy if the screen faces guests." checked={d.floor.showNames} onChange={(v) => setIn("floor", "showNames", v)} />
@@ -429,6 +456,7 @@ export function LoungeSettingsDrawer({
                 ["approved", "Membership is now active"],
                 ["renewalDue", "Membership ends soon"],
                 ["expired", "Membership has ended"],
+                ["timeNearlyUp", "Session nearly over (keep {minutes} in the text)"],
               ] as const
             ).map(([key, label]) => (
               <Field key={key} label={label}>

@@ -12,6 +12,7 @@ import { loadLoungeSettings } from "./lounge-actions"
 import {
   addSessionItem, endSession, extendSession, loadFloor, logTimeCheck, markPodSanitised, removeSessionItem, setPodService, settleSession, startSession,
 } from "./lounge-floor-actions"
+import { LoungeClosePanel } from "./LoungeClosePanel"
 import { LoungeFloorSetup } from "./LoungeFloorSetup"
 import {
   DEFAULT_LOUNGE_SETTINGS, minutesText, type FloorPod, type FloorState, type LoungePermissions, type LoungeSettings,
@@ -34,6 +35,7 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
   const [msg, setMsg] = useState<{ kind: "ok" | "bad"; text: string } | null>(null)
   const [openPod, setOpenPod] = useState<{ id: string; mode: Mode } | null>(null)
   const [setupOpen, setSetupOpen] = useState(false)
+  const [closeOpen, setCloseOpen] = useState(false)
 
   // inline forms
   const [memberId, setMemberId] = useState("")
@@ -136,6 +138,7 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
         <div className="flex gap-2">
           <button type="button" className={BTN} onClick={() => void refresh()}>Refresh</button>
           {canManage && <button type="button" className={BTN} onClick={() => setSetupOpen(true)}>Floor setup</button>}
+          <button type="button" className={BTN} onClick={() => setCloseOpen(true)}>Close for the night</button>
         </div>
       </div>
 
@@ -300,6 +303,16 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
           <p className="mt-1 text-sm text-ink">{state.inside.filter((m) => !m.seated).map((m) => nameOf(m.name)).join(", ")}</p>
         </section>
       )}
+
+      <LoungeClosePanel
+        open={closeOpen}
+        floor={floor}
+        onClose={() => setCloseOpen(false)}
+        onClosed={() => {
+          setMsg({ kind: "ok", text: "The lounge is closed for the night." })
+          void refresh()
+        }}
+      />
 
       {canManage && (
         <LoungeFloorSetup

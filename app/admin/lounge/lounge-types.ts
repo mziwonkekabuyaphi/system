@@ -87,6 +87,8 @@ export interface LoungeMessages {
   approved: string
   renewalDue: string
   expired: string
+  /** Sent when a session is nearly over. {minutes} is replaced with the minutes left. */
+  timeNearlyUp: string
 }
 
 export interface LoungeFloor {
@@ -109,6 +111,12 @@ export interface LoungeFloor {
   /** false shows initials only on the floor screen. */
   showNames: boolean
   sortBy: "code" | "urgency"
+  /** Send the member a WhatsApp message when the "warn" time is reached. */
+  reminderEnabled: boolean
+  /** What staff go through when closing the lounge for the night. */
+  closingChecklist: string[]
+  /** All closing items must be ticked to close. */
+  requireAllClosingItems: boolean
 }
 
 export interface LoungeSettings {
@@ -184,9 +192,12 @@ export const DEFAULT_MESSAGES: LoungeMessages = {
   approved: "You're all set. Your Member ID is active.",
   renewalDue: "Your membership ends soon. Reply RENEW to keep your Member ID active.",
   expired: "Your membership has ended. Reply RENEW to start again.",
+  timeNearlyUp: "Your session ends in about {minutes} minutes. Ask a team member if you'd like more time.",
 }
 
 export const DEFAULT_CLEANING_CHECKLIST = ["Wipe surfaces", "Fresh mouthpiece", "Equipment cleaned and dried", "Bin emptied"]
+
+export const DEFAULT_CLOSING_CHECKLIST = ["Everyone has left", "Equipment cleaned and stored", "Bins emptied", "Takings counted and secured", "Doors locked and alarm set"]
 
 export const DEFAULT_FLOOR: LoungeFloor = {
   defaultMinutes: 120,
@@ -200,6 +211,9 @@ export const DEFAULT_FLOOR: LoungeFloor = {
   cleaningChecklist: DEFAULT_CLEANING_CHECKLIST,
   showNames: true,
   sortBy: "code",
+  reminderEnabled: true,
+  closingChecklist: DEFAULT_CLOSING_CHECKLIST,
+  requireAllClosingItems: true,
 }
 
 export const DEFAULT_LOUNGE_SETTINGS: LoungeSettings = {
@@ -325,6 +339,7 @@ export function readMessages(raw: unknown): LoungeMessages {
     approved: str(o.approved, d.approved, MESSAGE_MAX),
     renewalDue: str(o.renewalDue, d.renewalDue, MESSAGE_MAX),
     expired: str(o.expired, d.expired, MESSAGE_MAX),
+    timeNearlyUp: str(o.timeNearlyUp, d.timeNearlyUp, MESSAGE_MAX),
   }
 }
 
@@ -336,6 +351,9 @@ export function readFloor(raw: unknown): LoungeFloor {
   const d = DEFAULT_FLOOR
   const items = Array.isArray(o.cleaningChecklist)
     ? o.cleaningChecklist.filter((r): r is string => typeof r === "string" && r.trim().length > 0 && r.length <= CHECKLIST_ITEM_MAX).slice(0, CHECKLIST_MAX_COUNT)
+    : []
+  const closing = Array.isArray(o.closingChecklist)
+    ? o.closingChecklist.filter((r): r is string => typeof r === "string" && r.trim().length > 0 && r.length <= CHECKLIST_ITEM_MAX).slice(0, CHECKLIST_MAX_COUNT)
     : []
   return {
     defaultMinutes: int(o.defaultMinutes, d.defaultMinutes, 15, 600),
@@ -349,6 +367,9 @@ export function readFloor(raw: unknown): LoungeFloor {
     cleaningChecklist: items.length > 0 ? items : d.cleaningChecklist,
     showNames: bool(o.showNames, d.showNames),
     sortBy: pick(o.sortBy, ["code", "urgency"], d.sortBy),
+    reminderEnabled: bool(o.reminderEnabled, d.reminderEnabled),
+    closingChecklist: closing.length > 0 ? closing : d.closingChecklist,
+    requireAllClosingItems: bool(o.requireAllClosingItems, d.requireAllClosingItems),
   }
 }
 
@@ -414,6 +435,9 @@ export function validateLoungeSettings(s: LoungeSettings): string | null {
   if (!within(f.timeCheckHours, 0, 12)) return "Time check is 0 to 12 hours."
   if (f.cleaningChecklist.length === 0 || f.cleaningChecklist.length > CHECKLIST_MAX_COUNT) return `Keep 1 to ${CHECKLIST_MAX_COUNT} cleaning checklist items.`
   if (f.cleaningChecklist.some((c) => !c.trim() || c.length > CHECKLIST_ITEM_MAX)) return `Each checklist item is 1 to ${CHECKLIST_ITEM_MAX} characters.`
+  if (f.closingChecklist.length === 0 || f.closingChecklist.length > CHECKLIST_MAX_COUNT) return `Keep 1 to ${CHECKLIST_MAX_COUNT} closing checklist items.`
+  if (f.closingChecklist.some((c) => !c.trim() || c.length > CHECKLIST_ITEM_MAX)) return `Each closing item is 1 to ${CHECKLIST_ITEM_MAX} characters.`
+  if (!s.messages.timeNearlyUp.includes("{minutes}")) return 'The "session nearly over" message must include {minutes}.'
   return null
 }
 
@@ -689,4 +713,17 @@ export function minutesText(ms: number): string {
   const m = Math.max(0, Math.floor(ms / 60_000))
   const h = Math.floor(m / 60)
   return h > 0 ? `${h}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`
+}
+
+
+// ---- closing the lounge ---------------------------------------------------------------------
+
+export interface ClosingInfo {
+  insideCount: number
+  activeSessions: number
+  /** Pod codes still waiting to be sanitised. */
+  uncleanPods: string[]
+  /** Ended sessions with a bill nobody has marked paid. */
+  unpaidSessions: number
+  lastClosedAt: string | null
 }

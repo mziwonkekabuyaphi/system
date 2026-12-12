@@ -190,7 +190,7 @@ export async function extendSession(input: { sessionId: string }): Promise<Loung
   const base = Math.max(Date.now(), new Date(sess.ends_at).getTime())
   const { data, error } = await s.supabase
     .from("lounge_sessions")
-    .update({ extended_minutes: sess.extended_minutes + floor.extendStepMinutes, extensions: sess.extensions + 1, ends_at: new Date(base + floor.extendStepMinutes * 60_000).toISOString() })
+    .update({ extended_minutes: sess.extended_minutes + floor.extendStepMinutes, extensions: sess.extensions + 1, ends_at: new Date(base + floor.extendStepMinutes * 60_000).toISOString(), reminder_sent_at: null, reminder_status: null })
     .eq("id", sess.id).eq("tenant_id", s.tenantId).eq("status", "active").eq("extensions", sess.extensions)
     .select("id")
   if (error) return fail(error.message)
