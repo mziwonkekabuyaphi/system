@@ -10,6 +10,7 @@
 
 import { safeTimezone } from "@/app/admin/tz"
 import type { SiteBookingPolicy } from "./policy"
+import type { HourRow } from "./open-now"
 import { freeSiteHost } from "@/lib/domains/sites-domain"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
@@ -52,7 +53,7 @@ export interface SiteCatalogueGroup {
   key: string
   label: string
   ageRestricted: boolean
-  items: { id: string; name: string; description: string | null; price: number }[]
+  items: { id: string; name: string; description: string | null; price: number; /** The product's photo (https only), or null. */ imageUrl: string | null }[]
 }
 export interface SiteDeliveryArea { id: string; name: string; fee: number; freeOver: number | null }
 export interface SiteOrderInfo {
@@ -126,6 +127,10 @@ export interface PublishedSite {
   removePoweredBy: boolean
   /** orders: live catalogue grouped by category (active, available, in stock). */
   catalogue: SiteCatalogueGroup[]
+  /** orders: may customers choose a time for later today, and the minimum notice (order_settings). */
+  scheduling: { allow: boolean; leadMinutes: number }
+  /** orders: the raw opening-hours rows, so the page can work out which times today are still open. */
+  hourRows: HourRow[]
   /** orders: active delivery areas with fees, only when delivery is on. */
   deliveryAreas: SiteDeliveryArea[]
   orderInfo: SiteOrderInfo | null
@@ -260,8 +265,14 @@ function groupHours(rows: Row[]): { label: string; value: string }[] {
 }
 
 async function loadOrders(db: Db, tenantId: string) {
+  // Scheduling is read on its own so that a problem with these two columns can never take the delivery and collection info down with it.
+  const schedulingRes = await db.from("order_settings").select("allow_scheduling, schedule_min_lead_minutes").eq("tenant_id", tenantId).maybeSingle()
+  const scheduling = {
+    allow: !schedulingRes.error && schedulingRes.data?.allow_scheduling === true,
+    leadMinutes: Math.max(0, Number(schedulingRes.data?.schedule_min_lead_minutes) || 0),
+  }
   const [products, cats, settings, areas, hours] = await Promise.all([
-    db.from("products").select("id, name, short_description, description, price, category, track_inventory, stock_quantity")
+    db.from("products").select("id, name, short_description, description, price, category, track_inventory, stock_quantity, image_url")
       .eq("tenant_id", tenantId).eq("status", "active").eq("is_available", true).order("name", { ascending: true }).limit(300),
     db.from("product_categories").select("key, label, age_restricted, sort_order").eq("tenant_id", tenantId).eq("is_active", true).order("sort_order", { ascending: true }),
     db.from("order_settings").select("collection_enabled, delivery_enabled, dine_in_enabled, collection_instructions, prep_time_minutes, delivery_time_minutes, min_order_value").eq("tenant_id", tenantId).maybeSingle(),
@@ -282,6 +293,7 @@ async function loadOrders(db: Db, tenantId: string) {
       name: String(p.name),
       description: ((p.short_description ?? p.description) as string | null) || null,
       price: Number(p.price) || 0,
+      imageUrl: typeof p.image_url === "string" && p.image_url.startsWith("https://") ? p.image_url : null,
     })
   }
 
@@ -304,6 +316,8 @@ async function loadOrders(db: Db, tenantId: string) {
         }
       : null,
     businessHours: groupHours((hours.data ?? []) as Row[]),
+    scheduling,
+    hourRows: ((hours.data ?? []) as Row[]).map((h) => ({ day_of_week: Number(h.day_of_week), is_closed: h.is_closed === null ? null : Boolean(h.is_closed), open_time: (h.open_time as string | null) ?? null, close_time: (h.close_time as string | null) ?? null })),
   }
 }
 
@@ -350,6 +364,34 @@ export async function loadBookingFacts(db: Db, tenantId: string): Promise<Bookin
     }
   } catch {
     return none
+  }
+}
+
+/** What the owner's editor needs to build the Orders extras: the menu (so badges, tags and meal deals can point at real dishes) and the two settings the page depends on. */
+export interface OrdersEditorFacts {
+  products: { id: string; name: string; price: number; category: string | null }[]
+  /** order_settings.allow_scheduling: "Let customers schedule an order". "Order for later" needs it. */
+  allowScheduling: boolean
+  /** The shop has at least one active delivery area. */
+  hasDelivery: boolean
+}
+
+/** null when the shop doesn't have the Orders module. Never throws. */
+export async function loadOrdersEditorFacts(db: Db, tenantId: string): Promise<OrdersEditorFacts | null> {
+  try {
+    if (!(await isModuleEnabled(tenantId, "orders"))) return null
+    const [products, scheduling, areas] = await Promise.all([
+      db.from("products").select("id, name, price, category").eq("tenant_id", tenantId).eq("status", "active").order("name", { ascending: true }).limit(300),
+      db.from("order_settings").select("allow_scheduling").eq("tenant_id", tenantId).maybeSingle(),
+      db.from("order_delivery_areas").select("id").eq("tenant_id", tenantId).eq("is_active", true).limit(1),
+    ])
+    return {
+      products: ((products.data ?? []) as Row[]).map((p) => ({ id: String(p.id), name: String(p.name), price: Number(p.price) || 0, category: (p.category as string | null) ?? null })),
+      allowScheduling: !scheduling.error && scheduling.data?.allow_scheduling === true,
+      hasDelivery: !areas.error && (areas.data ?? []).length > 0,
+    }
+  } catch {
+    return null
   }
 }
 
@@ -476,7 +518,7 @@ async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawC
   const orders =
     template === "orders"
       ? await loadOrders(db, tenantId)
-      : { catalogue: [] as SiteCatalogueGroup[], deliveryAreas: [] as SiteDeliveryArea[], orderInfo: null as SiteOrderInfo | null }
+      : { catalogue: [] as SiteCatalogueGroup[], deliveryAreas: [] as SiteDeliveryArea[], orderInfo: null as SiteOrderInfo | null, scheduling: { allow: false, leadMinutes: 30 }, hourRows: [] as HourRow[] }
 
   return {
     template,

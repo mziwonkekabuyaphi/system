@@ -18,6 +18,8 @@ export const BLOCK_IDS = [
   "results", "policy", "bundles",
   "specials", "pairings", "stamps", "group",
   "countdown", "lineup", "venue", "past",
+  "again", "deals", "fees", "later",
+  "signup",
 ] as const
 export type BlockId = (typeof BLOCK_IDS)[number]
 export const isBlockId = (v: unknown): v is BlockId => typeof v === "string" && (BLOCK_IDS as readonly string[]).includes(v)
@@ -59,6 +61,13 @@ const TRUST: BlockDef = { id: "trust", label: "Trust badges", title: "", showKey
 const VIDEO: BlockDef = { id: "video", label: "Video", title: "See it for yourself", showKeys: ["video"] }
 const RATE: BlockDef = { id: "rate", label: "Google reviews", title: "Our Google reviews", showKeys: ["googleReviews"] }
 const PERK: BlockDef = { id: "perk", label: "Gift voucher / loyalty card", title: "", showKeys: ["perk"], note: "Write its title in “Gift voucher or loyalty card” above." }
+/** Every template: the "Join our list" form. */
+const SIGNUP: BlockDef = { id: "signup", label: "Join our list (WhatsApp)", title: "Stay in the loop", showKeys: ["newsletter"] }
+/** Orders only. */
+const AGAIN: BlockDef = { id: "again", label: "Order again", title: "Ordered before?", showKeys: ["reorder"] }
+const DEALS: BlockDef = { id: "deals", label: "Meal deals", title: "Meal deals", showKeys: ["mealDeals"] }
+const FEES: BlockDef = { id: "fees", label: "Delivery fee checker", title: "Check your delivery fee", showKeys: ["feeChecker"] }
+const LATER: BlockDef = { id: "later", label: "Order for later", title: "Order for later", showKeys: ["preorder"] }
 /** Events only. */
 const COUNTDOWN: BlockDef = { id: "countdown", label: "Countdown to the next event", title: "", showKeys: ["countdown"], note: "No heading, just the countdown." }
 const LINEUP: BlockDef = { id: "lineup", label: "Line-up", title: "Line-up", showKeys: ["lineup"] }
@@ -97,6 +106,7 @@ export const BLOCKS: Record<SiteTemplate, BlockDef[]> = {
     ...CUSTOM,
     PERK,
     DOWNLOAD,
+    SIGNUP,
     { ...VISIT, title: "Visit us" },
     { id: "cta", label: "Book / join queue strip", title: "Ready when you are", showKeys: null },
   ],
@@ -121,6 +131,7 @@ export const BLOCKS: Record<SiteTemplate, BlockDef[]> = {
     ...CUSTOM,
     PERK,
     DOWNLOAD,
+    SIGNUP,
     { ...VISIT, title: "Visit us" },
   ],
   events: [
@@ -140,14 +151,19 @@ export const BLOCKS: Record<SiteTemplate, BlockDef[]> = {
     ...CUSTOM,
     PERK,
     DOWNLOAD,
+    SIGNUP,
     VENUE,
     { ...VISIT, title: "Find us" },
   ],
   orders: [
     TRUST,
     VIDEO,
+    AGAIN,
+    DEALS,
     { id: "menu", label: "Menu", title: "Menu", showKeys: ["menu"] },
     { id: "delivery", label: "Delivery areas", title: "Delivery areas", showKeys: ["areas"] },
+    FEES,
+    LATER,
     { ...WHY, title: "Why order from us" },
     { ...TEAM, title: "Meet the team" },
     { ...GALLERY, title: "Gallery" },
@@ -157,6 +173,7 @@ export const BLOCKS: Record<SiteTemplate, BlockDef[]> = {
     ...CUSTOM,
     PERK,
     DOWNLOAD,
+    SIGNUP,
     { ...VISIT, title: "Find us" },
   ],
 }
