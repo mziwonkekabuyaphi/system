@@ -9,6 +9,7 @@
 // Gate) so the event list stays loaded when you move between them, the same way
 // ShishaManager serves its six pages.
 
+import { thumbUrl } from "@/lib/images/variants"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { cancelTicket, deleteEvent, loadBoxOfficeSettings, loadEventOrders, loadEvents, setEventStatus } from "./actions"
 import { DEFAULT_BOX_OFFICE_SETTINGS, type BoxOfficeSettings } from "@/lib/services/event-settings"
@@ -335,7 +336,7 @@ function EventCard({ event, tz, selected, onSelect }: { event: EventSummary; tz:
       <div className="relative h-44 bg-stone-500/10">
         {event.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- Storage URL, not a static asset
-          <img src={event.imageUrl} alt="" className="h-full w-full object-cover" />
+          <img src={thumbUrl(event.imageUrl) ?? event.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full items-center justify-center text-stone-400/60">
             <Icon name="ticket" className="text-5xl" />

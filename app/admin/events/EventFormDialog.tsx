@@ -7,7 +7,8 @@
 // you can add to and remove from instead of three fixed ones; Early bird,
 // General admission and VIP are one-tap presets that fill a row.
 
-import { useEffect, useMemo, useState } from "react"
+import { useState } from "react"
+import { ImagePicker } from "@/components/admin/ImagePicker"
 import { saveEvent, uploadEventBanner } from "./actions"
 import { isoToLocalInput, localInputToIso } from "./format"
 import type { EventSummary } from "./types"
@@ -78,11 +79,12 @@ export function EventFormDialog({
       : [newRow()],
   )
   const [file, setFile] = useState<File | null>(null)
+  const [thumb, setThumb] = useState<File | null>(null)
+  /** A crop is open but not confirmed yet. */
+  const [cropping, setCropping] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
 
   function patchTier(key: string, patch: Partial<TierRow>) {
     setTiers((rows) => rows.map((r) => (r.key === key ? { ...r, ...patch } : r)))
@@ -99,6 +101,7 @@ export function EventFormDialog({
 
   async function submit() {
     setError(null)
+    if (cropping) return setError("Finish the banner first: choose Use this crop, or Cancel.")
     const startIso = localInputToIso(start, timezone)
     if (!startIso) return setError("Choose a start date and time.")
     const endIso = end ? localInputToIso(end, timezone) : null
@@ -133,6 +136,7 @@ export function EventFormDialog({
     if (file) {
       const body = new FormData()
       body.set("file", file)
+      if (thumb) body.set("thumb", thumb)
       const up = await uploadEventBanner(res.data.id, body)
       // The event itself is saved; a failed banner shouldn't undo that.
       if (!up.ok) message = `${message} The banner didn't upload: ${up.error}`
@@ -140,8 +144,6 @@ export function EventFormDialog({
     setBusy(false)
     onSaved(res.data.id, message)
   }
-
-  const banner = preview ?? event?.imageUrl ?? null
 
   return (
     <Modal
@@ -186,23 +188,15 @@ export function EventFormDialog({
           <textarea id="ev-desc" rows={2} className={INPUT} value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
 
-        <div>
-          <span className={LABEL}>Banner</span>
-          <label className={`flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-stone-300 px-4 py-3 text-sm text-stone-600 hover:bg-stone-500/5 ${FOCUS} focus-within:ring-2`}>
-            <Icon name="cloud-arrow-up" className="text-stone-400" />
-            <span className="flex-1 truncate">{file ? file.name : banner ? "Replace banner" : "Upload a banner (PNG, JPG or WebP, up to 3 MB)"}</span>
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="sr-only"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
-          {banner && (
-            // eslint-disable-next-line @next/next/no-img-element -- Storage URL or local preview, not a static asset
-            <img src={banner} alt="Banner preview" className="mt-2 h-32 w-full rounded-xl border border-stone-200 object-cover" />
-          )}
-        </div>
+        <ImagePicker
+          id="ev-banner"
+          label="Banner"
+          noun="banner"
+          current={event?.imageUrl ?? null}
+          onChange={(f, t) => { setFile(f); setThumb(t) }}
+          onPendingChange={setCropping}
+          hint="PNG, JPG or WebP, any size. We crop it to 16:9, the shape it has on your website, and shrink it for you."
+        />
 
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

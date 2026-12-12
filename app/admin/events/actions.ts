@@ -26,6 +26,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { requireTenantPermission, type PermissionKey } from "@/lib/tenant/require-tenant-permission"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import { loadBoxOfficeSettings as readBoxOfficeSettings, type BoxOfficeSettings } from "@/lib/services/event-settings"
+import { checkImage, checkThumb, removeImageByUrl, removeStoredImage, uploadTenantImage } from "@/lib/storage/upload-image"
 import { dateKey } from "./format"
 import type {
   CheckInResult,
@@ -59,8 +60,6 @@ const GENERIC_ERROR = "Something went wrong. Please try again."
 const NOT_FOUND = "Event not found."
 
 const BANNER_BUCKET = "event-banners"
-const BANNER_MAX_BYTES = 3 * 1024 * 1024
-const BANNER_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" }
 const SELLABLE_METHODS: PaymentMethod[] = ["cash", "card", "eft", "wallet", "complimentary"]
 const PAGE = 1000
 
@@ -346,36 +345,28 @@ export async function uploadEventBanner(eventId: string, formData: FormData): Pr
   const { read, tenantId } = c
   if (!isUuid(eventId)) return fail(NOT_FOUND)
 
-  const file = formData.get("file")
-  if (!(file instanceof File) || file.size === 0) return fail("Choose an image to upload.")
-  const ext = BANNER_TYPES[file.type]
-  if (!ext) return fail("Use a PNG, JPG or WebP image.")
-  if (file.size > BANNER_MAX_BYTES) return fail("The image must be under 3 MB.")
+  const image = await checkImage(formData.get("file"))
+  if (!image.ok) return fail(image.error)
+  const thumb = await checkThumb(formData.get("thumb"), image)
+  if (!thumb.ok) return fail(thumb.error)
 
   const { data: event } = await read.from("events").select("id,image_url").eq("id", eventId).eq("tenant_id", tenantId).maybeSingle()
   if (!event) return fail(NOT_FOUND)
 
-  // Path convention required by the bucket policy: {tenant_id}/{event_id}/{file}
+  // Path convention required by the bucket policy: {tenant_id}/{event_id}/{file} (see lib/storage/upload-image.ts)
   const write = await sessionDb()
-  const path = `${tenantId}/${eventId}/${crypto.randomUUID()}.${ext}`
-  const { error: uploadError } = await write.storage.from(BANNER_BUCKET).upload(path, file, { contentType: file.type, upsert: false })
-  if (uploadError) return fail(friendly(uploadError))
+  const up = await uploadTenantImage(write, { bucket: BANNER_BUCKET, tenantId, ownerId: eventId, image, thumb: thumb.thumb })
+  if (!up.ok) return fail(up.storage ? friendly(up.storage) : up.error)
 
-  const url = write.storage.from(BANNER_BUCKET).getPublicUrl(path).data.publicUrl
-  const { error: saveError } = await write.from("events").update({ image_url: url }).eq("id", eventId).eq("tenant_id", tenantId)
+  const { error: saveError } = await write.from("events").update({ image_url: up.url }).eq("id", eventId).eq("tenant_id", tenantId)
   if (saveError) {
-    await write.storage.from(BANNER_BUCKET).remove([path])
+    await removeStoredImage(write, BANNER_BUCKET, up.path)
     return fail(friendly(saveError))
   }
 
   // Tidy up the banner this replaces (best effort).
-  const old = typeof event.image_url === "string" ? event.image_url : null
-  const marker = `/${BANNER_BUCKET}/`
-  if (old && old.includes(marker)) {
-    const oldPath = decodeURIComponent(old.split(marker)[1] ?? "")
-    if (oldPath.startsWith(`${tenantId}/`)) await write.storage.from(BANNER_BUCKET).remove([oldPath])
-  }
-  return { ok: true, data: { url } }
+  await removeImageByUrl(write, { bucket: BANNER_BUCKET, tenantId, url: event.image_url })
+  return { ok: true, data: { url: up.url } }
 }
 
 export async function setEventStatus(eventId: string, status: "draft" | "active" | "ended" | "cancelled"): Promise<ActionResult> {
