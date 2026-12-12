@@ -9,6 +9,7 @@ import { AnalyticsDashboard } from "./analytics/AnalyticsDashboard"
 import { InboxManager } from "./InboxManager"
 import { PassportManager, type PassportSection } from "./passport/PassportManager"
 import { QueueManager } from "./queue/QueueManager"
+import { MonitorView } from "./monitor/MonitorView"
 import { ShishaManager, type ShishaSection } from "./shisha/ShishaManager"
 import { LoungeManager } from "./lounge/LoungeManager"
 import { LoungeDoor } from "./lounge/LoungeDoor"
@@ -48,6 +49,7 @@ import type {
 type Tab =
   | "today"
   | "queue"
+  | "monitor"
   | "shishaCounter"
   | "shishaFloor"
   | "shishaSessions"
@@ -301,6 +303,16 @@ function PassportRefundsIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+function MonitorIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <rect x="3" y="4" width="18" height="12.5" rx="2" />
+      <path d="M8 20h8M12 16.5V20" />
+      <path d="M6.5 11.5 9 9l2.5 2.5L15 8l2.5 2" />
+    </svg>
+  )
+}
+
 function EventsIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" {...props}>
@@ -405,6 +417,7 @@ function ChevronIcon(props: SVGProps<SVGSVGElement>) {
 const TABS: Array<{ id: Tab; label: string; icon: (props: SVGProps<SVGSVGElement>) => JSX.Element }> = [
   { id: "today", label: "Appointments", icon: CalendarIcon },
   { id: "queue", label: "Live Queue", icon: TicketIcon },
+  { id: "monitor", label: "Monitor", icon: MonitorIcon },
   { id: "shishaCounter", label: "Counter", icon: ShishaCounterIcon },
   { id: "shishaFloor", label: "Floor POS", icon: ShishaFloorIcon },
   { id: "shishaSessions", label: "Sessions", icon: ShishaSessionsIcon },
@@ -433,7 +446,7 @@ const TABS: Array<{ id: Tab; label: string; icon: (props: SVGProps<SVGSVGElement
 
 // Sidebar sections, in the same spirit as Rands: day-to-day work, then analytics on its own, then system.
 const NAV_GROUPS: Array<{ label: string; ids: Tab[] }> = [
-  { label: "Control Centre", ids: ["today", "queue", "inbox"] },
+  { label: "Control Centre", ids: ["today", "queue", "monitor", "inbox"] },
   // Shown only while Shisha is switched on. Each entry is one page of the Shisha area.
   { label: "Shisha", ids: ["shishaCounter", "shishaFloor", "shishaSessions", "shishaFlavours", "shishaHookahs", "shishaStations"] },
   // Shown only while Lounge is switched on (and the caller has lounge.view).
@@ -472,6 +485,7 @@ export function AdminView({
   staffPermissions,
   bookingEnabled,
   queueEnabled,
+  tenantMonitorEnabled = false,
   shishaEnabled,
   shiftsEnabled,
   eventsEnabled,
@@ -516,6 +530,8 @@ export function AdminView({
    *  fails closed and also skips the data load for a product that's off. */
   bookingEnabled: boolean
   queueEnabled: boolean
+  /** At least one module this shop runs has a monitor section the caller may see (see page.tsx). */
+  tenantMonitorEnabled?: boolean
   shishaEnabled: boolean
   /** Shifts module on the tenant's plan AND the caller has shifts.view (computed in page.tsx). */
   shiftsEnabled: boolean
@@ -587,6 +603,11 @@ export function AdminView({
         return queueEnabled
       case "settings":
         return staffPermissions.settingsManage
+      // Monitor: shown when at least one module the shop runs has a monitor this caller may see.
+      // page.tsx works that out from the same module + permission rules; loadMonitor() re-checks every
+      // section server-side, so this flag only decides whether the tab exists.
+      case "monitor":
+        return tenantMonitorEnabled
       // Module switched on + shisha.view. The actions re-check both server-side.
       case "shishaSessions":
       case "shishaFlavours":
@@ -1035,6 +1056,7 @@ export function AdminView({
               queueEnabled={queueEnabled}
             />
           )}
+          {tab === "monitor" && isTabVisible("monitor") && <MonitorView />}
           {tab === "queue" && queueEnabled && (
             <QueueManager
               initialQueue={initialQueue}

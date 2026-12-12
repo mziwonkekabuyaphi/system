@@ -828,6 +828,9 @@ export default async function AdminPage() {
     "payroll.manage",
     "settings.manage",
     "services.manage",
+    // Only used to decide whether the Monitor tab has a Booking / Queue section to show.
+    "bookings.view",
+    "queue.view",
     "analytics.view",
     "shisha.view",
     "shisha.operate",
@@ -874,8 +877,10 @@ export default async function AdminPage() {
   let loungePermissions: LoungePermissions = NO_LOUNGE_PERMISSIONS
 
   let permissions: AdminStaffPermissions
+  let monitorGranted = new Set<PermissionKey>()
   try {
     const { granted } = await getTenantPermissions(ADMIN_PERMISSION_KEYS)
+    monitorGranted = granted
     permissions = {
       staffView: granted.has("staff.view"),
       staffManage: granted.has("staff.manage"),
@@ -1032,6 +1037,18 @@ export default async function AdminPage() {
   // WhatsApp staff notifications: only offered when the shop has the WhatsApp module on.
   const whatsappEnabled = mods.on("whatsapp")
 
+  // Monitor tab: exists only when at least one module the shop runs has a monitor section this caller may see.
+  // Same rules as loadMonitor() in ./monitor/monitor-actions.ts (module effectively ON + that module's view
+  // permission); that action re-checks every section, so this only decides whether the tab is shown.
+  const tenantMonitorEnabled =
+    (eventsEnabled && eventsPermissions.eventsView) ||
+    (vvipEnabled && vvipPermissions.view && eventsPermissions.eventsView) ||
+    (shishaEnabled && permissions.shishaView) ||
+    (ordersEnabled && ordersPermissions.view) ||
+    (walletOn && permissions.walletView) ||
+    (products.booking && monitorGranted.has("bookings.view")) ||
+    (products.queue && monitorGranted.has("queue.view"))
+
   const adminBranding: AdminBranding = brandingEntitled
     ? settingsData.branding
     : { ...settingsData.branding, sidebarColor: null, sidebarTextColor: null, accentColor: null }
@@ -1047,6 +1064,7 @@ export default async function AdminPage() {
       staffPermissions={permissions}
       bookingEnabled={products.booking}
       queueEnabled={products.queue}
+      tenantMonitorEnabled={tenantMonitorEnabled}
       shishaEnabled={shishaEnabled}
       shiftsEnabled={shiftsEnabled}
       eventsEnabled={eventsEnabled}
