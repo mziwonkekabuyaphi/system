@@ -22,7 +22,7 @@ import { cleanVideoUrl, videoEmbedSrc } from "../lib/site/video"
 import { BLOCKS, BLOCK_IDS, isDefaultLayout, navOrderOf, resolveOrder, titleOf } from "../lib/site/layout"
 import { SECTION_REGISTRY, registryProblems, sectionsFor, supports } from "../lib/site/sections"
 import { resolveSeo } from "../lib/site/seo"
-import { SHOW_KEYS, TEMPLATES, contentImages, defaultContent, sanitizeContent } from "../lib/site/types"
+import { SHOW_KEYS, TEMPLATES, TRUST_BADGES, TRUST_GROUPS, contentImages, defaultContent, sanitizeContent } from "../lib/site/types"
 
 let failed = 0
 function check(name: string, fn: () => void) {
@@ -224,6 +224,38 @@ check("extras: Google link allow-list, rating bounds, trust ids, bubble, popup d
     const d = sanitizeContent({ headline: "Hi" }, "S", t)
     for (const k of ["trust", "video", "googleReviews", "whatsappBubble", "perk", "download", "popup"] as const) assert.equal(d.show[k], false, k)
   }
+})
+
+check("trust badges: bigger catalogue, ids unique, old ids and order kept, nothing past the cap is lost", () => {
+  const ids = TRUST_BADGES.map((b) => b.id)
+  assert.equal(new Set(ids).size, ids.length, "badge ids must be unique")
+  assert.equal(new Set(TRUST_BADGES.map((b) => b.label.toLowerCase())).size, ids.length, "badge labels must be unique")
+  assert.deepEqual(ids.slice(0, 9), ["halaal", "wheelchair", "wifi", "card", "loadshedding", "parking", "outdoor", "kids", "pets"])
+  assert.ok(TRUST_BADGES.every((b) => TRUST_GROUPS.some((g) => g.id === b.group)), "every badge sits in a known group")
+  assert.ok(ids.length > 20, "catalogue is bigger than the old 20-id cap")
+  assert.deepEqual(sanitizeContent({ trust: ids }, "S", "booking").trust, ids) // every badge ticked at once survives
+})
+check("trust badges: custom ones are plain text, capped, de-duplicated, icon from a fixed set", () => {
+  const c = sanitizeContent({
+    trustCustom: [
+      { label: "  Est.   2009  ", icon: "★" },
+      { label: "<b>Free chai</b>", icon: "<script>" },
+      { label: "est. 2009", icon: "♥" },            // repeat of the first (any case)
+      { label: "Halaal", icon: "✓" },                // repeats a ready-made badge
+      { label: "   ", icon: "✓" },                   // blank
+      { label: "x".repeat(99), icon: "🔒" },
+      null, 7, "nope",
+      { label: "Four" }, { label: "Five" }, { label: "Six" }, { label: "Seven" },
+    ],
+  }, "S", "events")
+  assert.deepEqual(c.trustCustom.map((b) => b.label).slice(0, 2), ["Est. 2009", "<b>Free chai</b>"]) // kept as text; React escapes it on the page
+  assert.deepEqual(c.trustCustom.map((b) => b.icon).slice(0, 2), ["★", "✓"])                          // unknown icon falls back
+  assert.equal(c.trustCustom[2].label.length, 32)
+  assert.ok(c.trustCustom.length <= 6)
+  assert.ok(!c.trustCustom.some((b) => b.label === "Halaal"))
+  assert.deepEqual(sanitizeContent({}, "S", "orders").trustCustom, [])
+  assert.deepEqual(sanitizeContent({ trustCustom: "nope" }, "S", "orders").trustCustom, [])
+  for (const t of ids) assert.deepEqual(sanitizeContent({ headline: "Hi" }, "S", t).trustCustom, []) // old pages: nothing new
 })
 
 check("booking policy: sentences follow the payment screen's wording", () => {
