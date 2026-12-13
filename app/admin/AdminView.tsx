@@ -11,6 +11,7 @@ import { PassportManager, type PassportSection } from "./passport/PassportManage
 import { QueueManager } from "./queue/QueueManager"
 import { MonitorView } from "./monitor/MonitorView"
 import { ShishaManager, type ShishaSection } from "./shisha/ShishaManager"
+import { BookingGettingStarted, QueueGettingStarted, type GettingStartedNav } from "./GettingStarted"
 import { LoungeManager } from "./lounge/LoungeManager"
 import { LoungeDoor } from "./lounge/LoungeDoor"
 import { LoungeFloor } from "./lounge/LoungeFloor"
@@ -681,6 +682,18 @@ export function AdminView({
   // Which Settings page to open on, set by a shortcut from another area (the Events page's gear).
   // Cleared as soon as Settings is left, so opening Settings from the sidebar starts at Shop details.
   const [settingsStart, setSettingsStart] = useState<SettingsSubTab | null>(null)
+  // Where the "Getting started" checklists on Appointments and Live Queue send people. Buttons are left
+  // out for anyone who can't open the target page.
+  const gettingStartedNav: GettingStartedNav = {
+    openSettings: staffPermissions.settingsManage
+      ? (page) => {
+          setSettingsStart(page)
+          setTab("settings")
+        }
+      : undefined,
+    openStaff: staffEnabled && staffPermissions.staffView ? () => setTab("staff") : undefined,
+    whatsappEnabled,
+  }
   useEffect(() => {
     if (tab !== "settings") setSettingsStart(null)
   }, [tab])
@@ -1051,6 +1064,7 @@ export function AdminView({
         </header>
 
         <main className={tab === "inbox" ? "" : "px-6 pb-24 pt-2"}>
+          {tab === "today" && bookingEnabled && staffPermissions.settingsManage && <BookingGettingStarted nav={gettingStartedNav} />}
           {tab === "today" && bookingEnabled && (
             <TodayBookings
               initialBookings={initialBookings}
@@ -1061,6 +1075,7 @@ export function AdminView({
             />
           )}
           {tab === "monitor" && isTabVisible("monitor") && <MonitorView />}
+          {tab === "queue" && queueEnabled && staffPermissions.settingsManage && <QueueGettingStarted nav={gettingStartedNav} />}
           {tab === "queue" && queueEnabled && (
             <QueueManager
               initialQueue={initialQueue}
