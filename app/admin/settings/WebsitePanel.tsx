@@ -396,7 +396,7 @@ export function WebsitePanel() {
       <CustomSectionsCard c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />
       <GrowthCard c={c} set={set} />
       {template === "events" && <EventsLookCard c={c} set={set} />}
-      {template === "orders" && <OrdersLookCard c={c} set={set} />}
+      {template === "orders" && <OrdersLookCard c={c} set={set} brandColor={state.brandColor} />}
       {template === "orders" && <OrdersExtrasCard c={c} set={set} facts={state.orders} />}
       {template === "events" && <EventsExtrasCard c={c} set={set} facts={state.events} uploadPhoto={uploadOne} busy={uploading || pending} />}
       {template === "shisha" && <ShishaExtrasCard c={c} set={set} facts={state.shisha} />}

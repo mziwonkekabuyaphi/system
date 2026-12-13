@@ -1,8 +1,8 @@
 // app/admin/settings/OrdersLookEditor.tsx
 "use client"
 
-import { ORDERS_LOOK_DATA } from "@/components/site/orders-looks"
-import { ORDERS_LOOKS, type SiteContent } from "@/lib/site/types"
+import { ordersLookFor } from "@/components/site/orders-looks"
+import { DEFAULT_ACCENT, ORDERS_LOOKS, type SiteContent } from "@/lib/site/types"
 import { SettingsCard } from "./ui"
 
 // Landing Page > "Look" (WhatsApp Orders only). Each tile is a tiny drawing made from the same data the shop page uses
@@ -10,12 +10,12 @@ import { SettingsCard } from "./ui"
 
 type Setter = <K extends keyof SiteContent>(k: K, v: SiteContent[K]) => void
 
-export function OrdersLookCard({ c, set }: { c: SiteContent; set: Setter }) {
+export function OrdersLookCard({ c, set, brandColor }: { c: SiteContent; set: Setter; brandColor: string | null }) {
   return (
     <SettingsCard title="Look" description="Pick the feel of your shop. Every look has the same menu, cart and checkout.">
       <div role="radiogroup" aria-label="Shop look" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {ORDERS_LOOKS.map((l) => {
-          const look = ORDERS_LOOK_DATA[l.id]
+          const look = ordersLookFor(l.id, brandColor ?? DEFAULT_ACCENT)
           const selected = c.ordersLook === l.id
           return (
             <button
