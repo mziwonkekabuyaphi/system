@@ -31,12 +31,13 @@ export default async function TenantsPage() {
   const memberCount = new Map<string, number>()
   for (const m of members.data ?? []) memberCount.set(m.tenant_id, (memberCount.get(m.tenant_id) ?? 0) + 1)
 
-  const rows = ((tenants.data ?? []) as Array<{ id: string; name: string; slug: string; status: string; created_at?: string }>)
+  const rows = ((tenants.data ?? []) as Array<{ id: string; name: string; slug: string; status: string; plan?: string | null; created_at?: string }>)
     .map((t) => ({
       id: t.id,
       name: t.name,
       slug: t.slug,
       status: t.status,
+      plan: t.plan ?? null,
       createdAt: t.created_at ?? null,
       members: memberCount.get(t.id) ?? 0,
       referredBy: referredBy.get(t.id) ?? null,
@@ -44,7 +45,7 @@ export default async function TenantsPage() {
     .sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")))
 
   type TenantRow = {
-    id: string; name: string; slug: string; status: string; created_at?: string
+    id: string; name: string; slug: string; status: string; plan?: string | null; created_at?: string
     requested_modules?: string[] | null; pending_modules?: string[] | null; industry?: string | null
   }
   const all = (tenants.data ?? []) as TenantRow[]

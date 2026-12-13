@@ -1,6 +1,11 @@
 // app/platform/tenants/Tenants.tsx
+//
+// LAYOUT: header with a "New shop" button (opens the create panel), then anything waiting for a decision
+// (new shops, module requests), then search + status filter and the list of shops. Each row links to that shop's
+// switches on /platform/modules and has the owner-invite button.
 "use client"
 
+import Link from "next/link"
 import { useState, useTransition } from "react"
 
 import { ModulePicker } from "@/components/platform/ModulePicker"
@@ -10,76 +15,150 @@ import { approveModuleRequests, approveShop, createOwnerInvite, createShop, decl
 
 type Pending = { id: string; name: string; slug: string; createdAt: string | null; requested: string[]; industry: string | null; ownerName: string | null; ownerEmail: string | null }
 type ModuleOption = { key: string; name: string }
-type Row ={ id: string; name: string; slug: string; status: string; createdAt: string | null; members: number; referredBy: string | null }
+type Row = { id: string; name: string; slug: string; status: string; plan: string | null; createdAt: string | null; members: number; referredBy: string | null }
 
 const date = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-ZA") : "—")
-const card = "rounded-2xl border border-stone-200 bg-white p-4 shadow-sm"
-const input = "rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm"
-const btn = "rounded-lg bg-stone-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-const btn2 = "rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 disabled:opacity-50"
+const card = "rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+const input = "h-10 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-900 placeholder:text-stone-500"
+const btn = "h-10 rounded-lg bg-stone-900 px-4 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
+const btn2 = "h-10 rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-stone-800 hover:bg-stone-50 disabled:opacity-50"
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40)
+
+const STATUS_CHIP: Record<string, string> = {
+  active: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  pending: "bg-amber-50 text-amber-900 ring-amber-200",
+}
+function StatusChip({ status }: { status: string }) {
+  return (
+    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ring-1 ring-inset ${STATUS_CHIP[status] ?? "bg-stone-100 text-stone-700 ring-stone-200"}`}>
+      {status}
+    </span>
+  )
+}
 
 export function Tenants({ rows, pending, requests, moduleOptions }: { rows: Row[]; pending: Pending[]; requests: Pending[]; moduleOptions: ModuleOption[] }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [invite, setInvite] = useState<{ shop: string; code: string } | null>(null)
   const [busy, start] = useTransition()
   const [query, setQuery] = useState("")
+  const [filter, setFilter] = useState<string>("all")
+  const [creating, setCreating] = useState(false)
 
-  const shown = rows.filter((r) => `${r.name} ${r.slug}`.toLowerCase().includes(query.trim().toLowerCase()))
+  // Filter tabs come from the statuses that really exist (active, pending, inactive, ...), with counts.
+  const statuses = Array.from(new Set(rows.map((r) => r.status))).sort((a, b) => (a === "active" ? -1 : b === "active" ? 1 : a.localeCompare(b)))
+  const countOf = (s: string) => rows.filter((r) => r.status === s).length
+  const needle = query.trim().toLowerCase()
+  const shown = rows.filter((r) => (filter === "all" || r.status === filter) && `${r.name} ${r.slug}`.toLowerCase().includes(needle))
 
   return (
     <main className="space-y-6">
-      <PageHeader title="Shops" count={rows.length} description="Approve new shops, create one, or invite an owner." />
-      {msg && <p className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{msg.text}</p>}
+      <PageHeader
+        title="Shops"
+        count={rows.length}
+        description="Approve new shops, create one, or invite an owner."
+        actions={
+          <button type="button" aria-expanded={creating} onClick={() => setCreating((v) => !v)} className="h-11 rounded-xl bg-stone-900 px-4 text-sm font-medium text-white hover:bg-stone-700">
+            {creating ? "Close" : "New shop"}
+          </button>
+        }
+      />
+      {msg && <p role="status" className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{msg.text}</p>}
       {invite && <InviteBox shop={invite.shop} code={invite.code} onClose={() => setInvite(null)} />}
 
       {pending.length > 0 && <WaitingForApproval pending={pending} moduleOptions={moduleOptions} busy={busy} start={start} setMsg={setMsg} />}
       {requests.length > 0 && <ModuleRequests requests={requests} moduleOptions={moduleOptions} busy={busy} start={start} setMsg={setMsg} />}
 
-      <NewShop busy={busy} start={start} setMsg={setMsg} setInvite={setInvite} />
+      {creating && (
+        <NewShop
+          busy={busy}
+          start={start}
+          setMsg={setMsg}
+          setInvite={(i) => {
+            setInvite(i)
+            if (i) setCreating(false)
+          }}
+        />
+      )}
 
-      <div className={card}>
-        <input className={`${input} mb-3 w-full sm:w-72`} placeholder="Search by name or web address" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs uppercase text-stone-400">
-            <tr><th className="py-2">Shop</th><th>Web address</th><th>Status</th><th className="text-right">People</th><th>Referred by</th><th>Created</th><th /></tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100">
-            {shown.map((r) => (
-              <tr key={r.id}>
-                <td className="py-2 text-stone-900">{r.name}</td>
-                <td className="font-mono text-xs">{r.slug}</td>
-                <td>
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ring-1 ring-inset ${r.status === "active" ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : r.status === "pending" ? "bg-amber-50 text-amber-800 ring-amber-200" : "bg-stone-100 text-stone-600 ring-stone-200"}`}>
-                    {r.status}
-                  </span>
-                </td>
-                <td className="text-right tabular-nums">{r.members}</td>
-                <td>{r.referredBy ?? "—"}</td>
-                <td>{date(r.createdAt)}</td>
-                <td className="text-right">
-                  <button
-                    className={btn2}
-                    disabled={busy}
-                    onClick={() => {
-                      setMsg(null)
-                      start(async () => {
-                        const res = await createOwnerInvite({ tenantId: r.id, ownerEmail: "" })
-                        if (res.success) setInvite({ shop: r.name, code: res.inviteCode })
-                        else setMsg({ ok: false, text: res.error })
-                      })
-                    }}
-                  >
-                    Owner invite
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {shown.length === 0 && <p className="py-3 text-sm text-stone-500">No shops found.</p>}
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          type="search"
+          className={`${input} h-11 w-full rounded-xl sm:w-80`}
+          placeholder="Search by name or web address"
+          aria-label="Search shops"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-1 rounded-xl bg-stone-200/70 p-1">
+          {[{ key: "all", label: "All", n: rows.length }, ...statuses.map((s) => ({ key: s, label: s.charAt(0).toUpperCase() + s.slice(1), n: countOf(s) }))].map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              aria-pressed={filter === f.key}
+              onClick={() => setFilter(f.key)}
+              className={`min-h-9 rounded-lg px-3.5 text-sm font-medium ${filter === f.key ? "bg-white text-stone-900 shadow-sm" : "text-stone-700 hover:text-stone-900"}`}
+            >
+              {f.label} <span className="tabular-nums text-stone-500">{f.n}</span>
+            </button>
+          ))}
+        </div>
       </div>
+
+      <section aria-label="All shops" className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+        <div className="hidden grid-cols-[minmax(0,2.2fr)_6.5rem_6.5rem_4.5rem_minmax(0,1fr)_7rem_13rem] items-center gap-4 bg-stone-50 px-5 py-3 text-[11.5px] font-bold uppercase tracking-wider text-stone-600 lg:grid">
+          <span>Shop</span>
+          <span>Status</span>
+          <span>Plan</span>
+          <span className="text-right">People</span>
+          <span>Referred by</span>
+          <span>Created</span>
+          <span />
+        </div>
+        <ul className="divide-y divide-stone-100">
+          {shown.map((r) => (
+            <li key={r.id} className="grid items-center gap-x-4 gap-y-2 px-5 py-3.5 lg:grid-cols-[minmax(0,2.2fr)_6.5rem_6.5rem_4.5rem_minmax(0,1fr)_7rem_13rem]">
+              <div className="flex min-w-0 items-center gap-3">
+                <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-sm font-bold text-emerald-800">
+                  {r.name.charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-stone-900">{r.name}</p>
+                  <p className="truncate text-xs text-stone-500">/{r.slug}</p>
+                </div>
+              </div>
+              <div><StatusChip status={r.status} /></div>
+              <p className="text-sm capitalize text-stone-800">{r.plan ?? "—"}</p>
+              <p className="text-sm tabular-nums text-stone-800 lg:text-right">
+                {r.members}<span className="text-stone-500 lg:hidden"> people</span>
+              </p>
+              <p className="truncate text-sm text-stone-600">{r.referredBy ?? "—"}</p>
+              <p className="text-sm text-stone-600">{date(r.createdAt)}</p>
+              <div className="flex items-center gap-2 lg:justify-end">
+                <Link href={`/platform/modules?shop=${encodeURIComponent(r.slug)}`} className="inline-flex h-9 items-center rounded-lg px-2.5 text-sm font-medium text-emerald-800 hover:bg-emerald-50">
+                  Modules
+                </Link>
+                <button
+                  type="button"
+                  className="h-9 rounded-lg border border-stone-300 bg-white px-3 text-sm font-medium text-stone-800 hover:bg-stone-50 disabled:opacity-50"
+                  disabled={busy}
+                  onClick={() => {
+                    setMsg(null)
+                    start(async () => {
+                      const res = await createOwnerInvite({ tenantId: r.id, ownerEmail: "" })
+                      if (res.success) setInvite({ shop: r.name, code: res.inviteCode })
+                      else setMsg({ ok: false, text: res.error })
+                    })
+                  }}
+                >
+                  Owner invite
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {shown.length === 0 && <p className="px-5 py-6 text-sm text-stone-500">No shops found.</p>}
+      </section>
     </main>
   )
 }
@@ -123,7 +202,7 @@ function WaitingForApproval({ pending, moduleOptions, busy, start, setMsg }: {
                 {p.requested.length === 0 && " · didn't ask for anything specific"}
               </p>
               <div>
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400">Switch on when approved</p>
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-500">Switch on when approved</p>
                 <ModuleChecklist
                   options={moduleOptions}
                   value={chosen}
@@ -209,7 +288,7 @@ function ModuleRequests({ requests, moduleOptions, busy, start, setMsg }: {
   const [picked, setPicked] = useState<Record<string, string[]>>({})
   const current = (r: Pending) => picked[r.id] ?? r.requested
   const nameOf = (k: string) => moduleOptions.find((m) => m.key === k)?.name ?? k
-  const label = "mb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400"
+  const label = "mb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-500"
 
   return (
     <section className="overflow-hidden rounded-2xl border border-sky-200 bg-white shadow-sm">
@@ -296,7 +375,7 @@ function NewShop({ busy, start, setMsg, setInvite }: {
         <input className={input} type="email" placeholder="Owner email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
       <div>
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400">Switched on from day one</p>
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-500">Switched on from day one</p>
         <ModulePicker value={modules} onChange={setModules} disabled={busy} />
       </div>
       <div>
