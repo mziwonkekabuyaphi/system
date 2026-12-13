@@ -21,6 +21,7 @@ import { printRequestSlip, slipProblem, toPlain, type RequestSlip } from "./shis
 import { ShishaCounter, StationTag } from "./ShishaCounter"
 import { CoalControl } from "./CoalControl"
 import { ShishaDisplayDrawer } from "./ShishaDisplayDrawer"
+import { ShishaGettingStarted } from "./ShishaGettingStarted"
 import { ShishaFloorPos } from "./ShishaFloorPos"
 import { deleteDevice, deleteFlavour, deleteStation } from "./delete-actions"
 import {
@@ -185,6 +186,7 @@ export function ShishaManager({
   posEnabled,
   section,
   onSectionChange,
+  onOpenSettings,
 }: {
   timezone: string
   canOperate: boolean
@@ -195,6 +197,8 @@ export function ShishaManager({
   /** Page to show, picked from the sidebar. */
   section: ShishaSection
   onSectionChange: (section: ShishaSection) => void
+  /** Opens Settings on a page (used by the Getting started checklist). Omitted when the person can't change settings. */
+  onOpenSettings?: (page: "payments") => void
 }) {
   const [snap, setSnap] = useState<ShishaSnapshot | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -512,6 +516,15 @@ export function ShishaManager({
             Review
           </button>
         </div>
+      )}
+
+      {canManage && snap && section !== "floor" && (
+        <ShishaGettingStarted
+          canOperate={canOperate}
+          refreshToken={`${snap.flavours.length}-${snap.devices.length}-${snap.stations.length}-${snap.sessions.length}-${snap.requests.length}-${snap.onlinePayment ? 1 : 0}`}
+          onGo={onSectionChange}
+          onOpenSettings={onOpenSettings}
+        />
       )}
 
       {!snap ? (
