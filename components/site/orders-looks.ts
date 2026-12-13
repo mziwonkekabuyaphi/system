@@ -2,7 +2,7 @@
 //
 // The looks of the WhatsApp Orders shop, as data. OrdersTemplate and the cart read these colours and shapes, so a new look
 // is one entry here (plus its id in lib/site/types.ts and its fonts in OrdersTemplate). Looks never change what the page
-// says or does.
+// says or does. Every look has its own colours except "white", which takes the shop's Branding colour (ordersLookFor).
 
 import type { OrdersLookId } from "@/lib/site/types"
 import type { Palette } from "./shared-sections"
@@ -30,6 +30,29 @@ export interface OrdersLook {
 const pal = (bg: string, ink: string, muted: string, line: string, card: string, soft: string): Palette => ({
   bg, ink, muted, line, card, soft, kicker: muted, band: ink, onBand: bg, shadow: "none",
 })
+
+/** Black or white, whichever has the higher contrast on this colour, so any brand colour stays readable (WCAG AA). */
+function inkOn(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+  return (lum + 0.05) / 0.05 >= 1.05 / (lum + 0.05) ? "#000000" : "#FFFFFF"
+}
+
+function cleanWhite(brand: string): OrdersLook {
+  const hex = brand.length === 4 ? `#${[...brand.slice(1)].map((c) => c + c).join("")}` : brand
+  const tint = (pct: number) => `color-mix(in srgb, ${hex} ${pct}%, #FFFFFF)`
+  return {
+    pal: pal("#FFFFFF", "#111827", "#4B5563", "#E5E7EB", "#F9FAFB", "#F3F4F6"), dark: false,
+    header: "#FFFFFF", onHeader: "#111827", headerMuted: "#4B5563",
+    accent: hex, onAccent: inkOn(hex), button: hex, onButton: inkOn(hex),
+    tints: [tint(14), tint(9), tint(18), tint(6)], radius: 16, pill: 12,
+  }
+}
+
+/** The look to draw with. `brand` is the shop's Branding colour, a #RGB or #RRGGBB hex. */
+export function ordersLookFor(id: OrdersLookId, brand: string): OrdersLook {
+  return id === "white" ? cleanWhite(brand) : ORDERS_LOOK_DATA[id]
+}
 
 export const ORDERS_LOOK_DATA: Record<OrdersLookId, OrdersLook> = {
   fresh: {
@@ -62,4 +85,6 @@ export const ORDERS_LOOK_DATA: Record<OrdersLookId, OrdersLook> = {
     accent: "#FFFFFF", onAccent: "#141414", button: "#141414", onButton: "#FFFFFF",
     tints: ["#F4F1EA", "#EEF1EC", "#F2EEF1", "#ECF0F2"], radius: 2, pill: 2,
   },
+  // The same whites as the booking page's "Clean white". The brand colour here is only the stand-in until ordersLookFor swaps it.
+  white: cleanWhite("#F59E0B"),
 }

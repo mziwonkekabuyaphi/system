@@ -19,7 +19,7 @@ import { LiveStatus } from "./LiveStatus"
 import { SignupSection } from "./signup-section"
 import { MenuFilterBar } from "./MenuFilterBar"
 import { AgainSection, FeeCheckerSection, ItemBadge, ItemMeta, PreorderSection } from "./orders-extras"
-import { ORDERS_LOOK_DATA } from "./orders-looks"
+import { ordersLookFor } from "./orders-looks"
 import { ShopArt, artFor } from "./ShopArt"
 import { AddManyToCart, AddToCart, CartButton, ShopProvider, type ShopOptions } from "./ShopCart"
 import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, mapsHref, money } from "./parts"
@@ -41,14 +41,15 @@ const FONTS: Record<OrdersLookId, { display: string; body: string }> = {
   market: { display: archivo.className, body: work.className },
   sorbet: { display: fredoka.className, body: nunito.className },
   minimal: { display: playfair.className, body: inter.className },
+  white: { display: inter.className, body: inter.className },
 }
 
 export function OrdersTemplate({ site, preview = false }: { site: PublishedSite; preview?: boolean }) {
   const { content: c, orderInfo: info } = site
-  const look = ORDERS_LOOK_DATA[c.ordersLook]
+  const look = ordersLookFor(c.ordersLook, site.accent)
   const display = { className: FONTS[c.ordersLook].display }
   const p = look.pal
-  // Each look has its own colours, so the sections below use the look's button colour, not the Branding accent.
+  // The look decides the colours (only "Clean white" takes the Branding one), so the sections below use its button colour.
   const accent = look.button
   const on = look.onButton
   const m = (n: number) => money(n, site.currency)
@@ -358,7 +359,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
       <SiteAnnouncement site={site} preview={preview} />
       <OfferBar c={c} accent={look.accent} timezone={site.timezone} preview={preview} />
 
-      <header className="relative overflow-hidden" style={{ background: look.header, color: look.onHeader }}>
+      <header className="relative overflow-hidden" style={{ background: look.header, color: look.onHeader, borderBottom: look.header === p.bg ? `1px solid ${p.line}` : undefined }}>
         <HeroPhoto url={c.heroImageUrl} alt={site.name} />
         {c.heroImageUrl && <div className="absolute inset-0" style={{ background: look.header, opacity: 0.82 }} aria-hidden />}
         <div className="relative mx-auto max-w-5xl px-4">
