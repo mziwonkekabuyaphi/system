@@ -13,8 +13,9 @@
 // An add-on is linked to its product in the database (public.module_requires). "On, hidden" = switched on but the
 // product it needs is off; switching the product back on brings it back. See lib/tenant/effective-modules.ts.
 //
-// LAYOUT: an overview of how many shops use each module, then a shop picker (left) next to the selected shop's
-// switches (right). The selected shop lives in the URL (?shop=<slug>) so a switch click keeps you on the same shop.
+// LAYOUT: a shop switcher in the header (a no-JS <details> dropdown), a summary strip for the selected shop, then the
+// product families in two columns with a side column for adoption across shops and plan-only modules.
+// The selected shop lives in the URL (?shop=<slug>) so a switch click keeps you on the same shop.
 import Link from "next/link"
 import { redirect } from "next/navigation"
 
@@ -180,32 +181,15 @@ export default async function PlatformModules({ searchParams }: { searchParams: 
   const familyOn = (t: Tenant, f: Family) => f.products.some((k) => { const s = SPEC_BY_KEY.get(k); return s ? stateOf(t, s) === "on" : false })
   const onCount = (t: Tenant) => SPECS.filter((s) => stateOf(t, s) === "on").length
 
+  const familyAdoption = (f: Family) => allTenants.filter((t) => familyOn(t, f)).length
+
   return (
     <main className="space-y-6">
       <PageHeader
         title="Modules & add-ons"
         count={allTenants.length}
-        description="Choose which products each shop runs and the add-ons that build on them, plus how many staff it can have. Add-ons sit under the product they belong to. The plan only sets the billing tier and the plan-only extras listed at the bottom."
-        actions={
-          <form method="get" className="flex items-center gap-2">
-            <input
-              type="search"
-              name="q"
-              defaultValue={q ?? ""}
-              placeholder="Find a shop…"
-              aria-label="Find a shop"
-              className="w-48 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm placeholder:text-stone-400 focus:border-stone-500 focus:outline-none"
-            />
-            <button type="submit" className="rounded-lg bg-stone-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-stone-700">
-              Search
-            </button>
-            {needle && (
-              <Link href="/platform/modules" className="text-sm text-stone-500 underline-offset-2 hover:underline">
-                Clear
-              </Link>
-            )}
-          </form>
-        }
+        description="Choose which products each shop runs and the add-ons that build on them, plus how many staff it can have. The plan only sets the billing tier and the plan-only extras listed on the right."
+        actions={<ShopSwitcher tenants={tenants} allCount={allTenants.length} selected={selected} q={q ?? ""} needle={needle} shopHref={shopHref} familyOn={familyOn} />}
       />
 
       {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
@@ -215,189 +199,224 @@ export default async function PlatformModules({ searchParams }: { searchParams: 
         </p>
       )}
 
-      {/* ── Overview: how many shops use each module, family by family ───────── */}
-      <section aria-label="Adoption across all shops" className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-sm font-semibold text-stone-800">In use across {allTenants.length} shops</h2>
-          <p className="text-xs text-stone-400">Shops with the module switched on and not hidden</p>
-        </div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {FAMILIES.map((f) => (
-            <div key={f.id} className={`${PLATFORM_CARD} p-4`}>
-              <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-stone-800">
-                <span aria-hidden="true">{f.icon}</span>
-                {f.title}
-              </p>
-              <AdoptionList specs={specsOf(f.products)} adoption={adoption} total={allTenants.length} bar={f.bar} />
-              {f.addons.length > 0 && (
-                <>
-                  <p className="mb-1.5 mt-3 text-[10px] font-semibold uppercase tracking-wider text-stone-400">Add-ons</p>
-                  <AdoptionList specs={specsOf(f.addons)} adoption={adoption} total={allTenants.length} bar="bg-stone-400" />
-                </>
-              )}
-            </div>
-          ))}
-          <div className={`${PLATFORM_CARD} p-4`}>
-            <p className="mb-3 text-sm font-semibold text-stone-800">Standalone</p>
-            <AdoptionList specs={specsOf(STANDALONE)} adoption={adoption} total={allTenants.length} bar="bg-stone-500" />
-          </div>
-        </div>
-      </section>
-
-      {tenants.length === 0 ? (
+      {tenants.length === 0 && (
         <p className={`${PLATFORM_CARD} p-6 text-sm text-stone-500`}>{needle ? `No shops match “${q}”.` : "No shops yet."}</p>
-      ) : (
-        <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
-          {/* ── Shop picker ───────────────────────────────────────────────────── */}
-          <aside aria-label="Shops" className="lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start">
-            <div className={`${PLATFORM_CARD} flex max-h-72 flex-col overflow-hidden lg:max-h-[calc(100vh-2rem)]`}>
-              <p className="border-b border-stone-100 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-stone-400">
-                {needle ? `${tenants.length} of ${allTenants.length} shops` : `${tenants.length} shops`}
-              </p>
-              <nav className="flex-1 space-y-1 overflow-y-auto p-2">
-                {tenants.map((t) => {
-                  const active = selected?.id === t.id
-                  return (
-                    <Link
-                      key={t.id}
-                      href={shopHref(t.slug)}
-                      aria-current={active ? "page" : undefined}
-                      className={`block rounded-xl px-3 py-2.5 transition-colors ${active ? "bg-stone-900 text-white" : "text-stone-800 hover:bg-stone-100"}`}
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="truncate text-sm font-medium">{t.name}</span>
-                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium capitalize ${active ? "bg-white/15 text-white" : "bg-stone-100 text-stone-600"}`}>
-                          {t.plan}
-                        </span>
-                      </span>
-                      <span className="mt-1.5 flex items-center gap-1" aria-hidden="true">
-                        {FAMILIES.map((f) => {
-                          const on = familyOn(t, f)
-                          const dot = on ? "bg-emerald-500" : active ? "bg-white/25" : "bg-stone-200"
-                          return <span key={f.id} title={`${f.title}: ${on ? "on" : "off"}`} className={`h-1.5 w-4 rounded-full ${dot}`} />
-                        })}
-                      </span>
-                    </Link>
-                  )
-                })}
-              </nav>
-            </div>
-          </aside>
-
-          {/* ── Selected shop ─────────────────────────────────────────────────── */}
-          {selected && (
-            <section aria-label={`Modules for ${selected.name}`} className="min-w-0 space-y-6">
-              <div className={`${PLATFORM_CARD} overflow-hidden`}>
-                <header className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-br from-stone-900 to-stone-700 px-6 py-5 text-white">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-xl font-semibold">{selected.name}</h2>
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ring-1 ring-inset ${STATUS_STYLE[selected.status] ?? "bg-stone-100 text-stone-600 ring-stone-200"}`}>
-                        {selected.status}
-                      </span>
-                      <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium capitalize text-white">{selected.plan}</span>
-                    </div>
-                    <p className="mt-1 text-xs text-stone-300">/{selected.slug}</p>
-                  </div>
-
-                  <form action={setStaffLimitAction} className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2">
-                    <input type="hidden" name="tenantId" value={selected.id} />
-                    <label className="text-xs text-stone-200" htmlFor={`cap-${selected.id}`}>
-                      Staff cap
-                      <span className="ml-1 text-stone-400">({activeStaff.get(selected.id) ?? 0} active)</span>
-                    </label>
-                    <input
-                      id={`cap-${selected.id}`}
-                      type="number"
-                      name="staffLimit"
-                      min={1}
-                      defaultValue={selected.staff_limit ?? ""}
-                      placeholder="No cap"
-                      className="w-24 rounded-lg border border-stone-500 bg-white px-2 py-1.5 text-sm text-stone-900"
-                    />
-                    <button type="submit" className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-stone-900 hover:bg-stone-100">
-                      Save
-                    </button>
-                  </form>
-                </header>
-
-                <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-stone-100 px-6 py-3 text-xs text-stone-500">
-                  <span>
-                    <span className="font-semibold tabular-nums text-stone-900">{onCount(selected)}</span> of {SPECS.length} modules on
-                  </span>
-                  <Legend />
-                </div>
-              </div>
-
-              {FAMILIES.map((f) => (
-                <FamilyCard key={f.id} family={f} tenantId={selected.id} specs={SPEC_BY_KEY} stateOf={(s) => stateOf(selected, s)} needsText={needsText} />
-              ))}
-
-              <div className={`${PLATFORM_CARD} overflow-hidden`}>
-                <div className="border-b border-stone-100 px-5 py-3">
-                  <h3 className="text-sm font-semibold text-stone-800">Standalone</h3>
-                  <p className="text-xs text-stone-400">Not tied to one product</p>
-                </div>
-                <ul className="grid gap-3 p-4 sm:grid-cols-2">
-                  {specsOf(STANDALONE).map((spec) => (
-                    <li key={spec.key}>
-                      <ModuleRow tenantId={selected.id} spec={spec} state={stateOf(selected, spec)} needs={needsText(spec.key)} kind="addon" />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-          )}
-        </div>
       )}
 
-      <section className={`${PLATFORM_CARD} p-5`}>
-        <p className="text-sm font-semibold text-stone-800">Set by plan</p>
-        <p className="mt-0.5 text-sm text-stone-500">To give a shop one of these, change the shop&apos;s plan.</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {planOnly.map((m) => (
-            <div key={m.id} className="rounded-xl border border-stone-200 bg-stone-50/60 p-3">
-              <p className="text-sm font-medium text-stone-900">{m.name}</p>
-              {needsText(m.key) && <p className="text-xs text-stone-400">{needsText(m.key)}</p>}
-              <div className="mt-2 flex flex-wrap gap-1">
-                {plansFor(m.id).length === 0 && <span className="text-xs text-stone-400">No plan</span>}
-                {plansFor(m.id).map((p) => (
-                  <span key={p} className="rounded-full bg-white px-2 py-0.5 text-xs capitalize text-stone-600 ring-1 ring-inset ring-stone-200">{p}</span>
+      {selected && (
+        <>
+          {/* ── Selected shop: status, how much is on, staff cap ─────────────── */}
+          <section aria-label={`Summary for ${selected.name}`} className={`${PLATFORM_CARD} flex flex-wrap items-center gap-x-8 gap-y-4 p-5 sm:p-6`}>
+            <div className="min-w-0">
+              <h2 className="truncate text-xl font-semibold tracking-tight text-stone-900">{selected.name}</h2>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ring-1 ring-inset ${STATUS_STYLE[selected.status] ?? "bg-stone-100 text-stone-600 ring-stone-200"}`}>
+                  {selected.status}
+                </span>
+                <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium capitalize text-stone-700">{selected.plan} plan</span>
+                <span className="text-xs text-stone-500">/{selected.slug}</span>
+              </div>
+            </div>
+
+            <div className="min-w-[16rem] flex-1">
+              <p className="mb-2 text-sm text-stone-500">
+                <span className="text-2xl font-bold tabular-nums tracking-tight text-stone-900">{onCount(selected)}</span> of {SPECS.length} modules on
+              </p>
+              <div className="flex gap-1" aria-hidden="true">
+                {FAMILIES.map((f) => (
+                  <span key={f.id} title={`${f.title}: ${familyOn(selected, f) ? "on" : "off"}`} className={`h-2 flex-1 rounded-full ${familyOn(selected, f) ? f.bar : "bg-stone-200"}`} />
                 ))}
               </div>
             </div>
-          ))}
-        </div>
-      </section>
+
+            <form action={setStaffLimitAction} className="flex items-center gap-2">
+              <input type="hidden" name="tenantId" value={selected.id} />
+              <label className="text-sm text-stone-700" htmlFor={`cap-${selected.id}`}>
+                Staff cap
+                <span className="ml-1 text-stone-500">({activeStaff.get(selected.id) ?? 0} active)</span>
+              </label>
+              <input
+                id={`cap-${selected.id}`}
+                type="number"
+                name="staffLimit"
+                min={1}
+                defaultValue={selected.staff_limit ?? ""}
+                placeholder="No cap"
+                className="h-10 w-24 rounded-lg border border-stone-300 bg-white px-2 text-sm text-stone-900"
+              />
+              <button type="submit" className="h-10 rounded-lg bg-stone-900 px-4 text-sm font-medium text-white hover:bg-stone-700">
+                Save
+              </button>
+            </form>
+          </section>
+
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
+            <div className="min-w-0 space-y-5">
+              <div className="grid gap-5 lg:grid-cols-2">
+                {FAMILIES.map((f) => (
+                  <FamilyCard key={f.id} family={f} tenantId={selected.id} specs={SPEC_BY_KEY} stateOf={(s) => stateOf(selected, s)} needsText={needsText} />
+                ))}
+              </div>
+
+              <section className={`${PLATFORM_CARD} p-5`}>
+                <div className="flex items-center gap-2.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-stone-500" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-stone-900">Standalone</h3>
+                  <span className="text-xs text-stone-500">Not tied to one product</span>
+                </div>
+                <ul className="mt-3 grid gap-3 md:grid-cols-3">
+                  {specsOf(STANDALONE).map((spec) => (
+                    <li key={spec.key}>
+                      <ModuleRow tenantId={selected.id} spec={spec} state={stateOf(selected, spec)} needs={needsText(spec.key)} kind="product" />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+
+            <aside className="min-w-0 space-y-5 xl:sticky xl:top-4">
+              <section aria-label="Adoption across all shops" className={`${PLATFORM_CARD} p-5`}>
+                <h3 className="text-sm font-semibold text-stone-900">In use across all shops</h3>
+                <p className="mb-4 mt-0.5 text-xs text-stone-500">Shops with the product on and not hidden</p>
+                <ul className="space-y-3">
+                  {FAMILIES.map((f) => (
+                    <BarRow key={f.id} label={f.title} n={familyAdoption(f)} total={allTenants.length} bar={f.bar} />
+                  ))}
+                </ul>
+                <p className="mb-2 mt-5 text-[11px] font-semibold uppercase tracking-wider text-stone-500">Standalone</p>
+                <ul className="space-y-3">
+                  {specsOf(STANDALONE).map((s) => (
+                    <BarRow key={s.key} label={s.label} n={adoption.get(s.key) ?? 0} total={allTenants.length} bar="bg-stone-500" />
+                  ))}
+                </ul>
+              </section>
+
+              <section className={`${PLATFORM_CARD} p-5`}>
+                <h3 className="text-sm font-semibold text-stone-900">Set by plan</h3>
+                <p className="mb-3 mt-0.5 text-xs text-stone-500">To give a shop one of these, change the shop&apos;s plan.</p>
+                <ul className="divide-y divide-stone-100">
+                  {planOnly.map((m) => (
+                    <li key={m.id} className="flex items-center justify-between gap-3 py-2.5">
+                      <span className="min-w-0 text-sm text-stone-800">
+                        {m.name}
+                        {needsText(m.key) && <span className="block text-xs text-stone-500">{needsText(m.key)}</span>}
+                      </span>
+                      <span className="flex shrink-0 flex-wrap justify-end gap-1">
+                        {plansFor(m.id).length === 0 && <span className="text-xs text-stone-500">No plan</span>}
+                        {plansFor(m.id).map((p) => (
+                          <span key={p} className="rounded-full bg-stone-100 px-2 py-0.5 text-xs capitalize text-stone-700">{p}</span>
+                        ))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </aside>
+          </div>
+        </>
+      )}
     </main>
   )
 }
 
-/** Adoption bars for a list of modules (overview). */
-function AdoptionList({ specs, adoption, total, bar }: { specs: Spec[]; adoption: Map<string, number>; total: number; bar: string }) {
+/** Header dropdown: search + list of shops. A <details>, so it works without client JS; picking a shop reloads the page. */
+function ShopSwitcher({
+  tenants,
+  allCount,
+  selected,
+  q,
+  needle,
+  shopHref,
+  familyOn,
+}: {
+  tenants: Tenant[]
+  allCount: number
+  selected: Tenant | null
+  q: string
+  needle: string
+  shopHref: (slug: string) => string
+  familyOn: (t: Tenant, f: Family) => boolean
+}) {
   return (
-    <ul className="space-y-2.5">
-      {specs.map((s) => {
-        const n = adoption.get(s.key) ?? 0
-        const pct = total > 0 ? Math.round((n / total) * 100) : 0
-        return (
-          <li key={s.key}>
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="truncate text-stone-700">
-                <span aria-hidden="true" className="mr-1.5">{s.icon}</span>
-                {s.label}
-              </span>
-              <span className="shrink-0 tabular-nums text-stone-500">
-                <span className="font-semibold text-stone-900">{n}</span> / {total}
-              </span>
-            </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-stone-100" role="presentation">
-              <div className={`h-full rounded-full ${bar}`} style={{ width: `${pct}%` }} />
-            </div>
-          </li>
-        )
-      })}
-    </ul>
+    <details className="group relative">
+      <summary className="flex min-h-11 min-w-[17rem] cursor-pointer list-none items-center gap-3 rounded-xl border border-stone-300 bg-white px-3.5 py-2 shadow-sm hover:border-stone-400 [&::-webkit-details-marker]:hidden">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-sm font-bold text-emerald-800" aria-hidden="true">
+          {(selected?.name ?? "?").charAt(0).toUpperCase()}
+        </span>
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block text-[11px] text-stone-500">Editing shop</span>
+          <span className="block truncate text-sm font-semibold text-stone-900">{selected?.name ?? "No shop"}</span>
+        </span>
+        <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs tabular-nums text-stone-600">{allCount}</span>
+        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-stone-500 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </summary>
+
+      <div className="absolute right-0 z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl">
+        <form method="get" className="flex items-center gap-2 border-b border-stone-100 p-3">
+          <input
+            type="search"
+            name="q"
+            defaultValue={q}
+            placeholder="Find a shop…"
+            aria-label="Find a shop"
+            className="h-10 min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 text-sm placeholder:text-stone-500 focus:border-stone-500 focus:outline-none"
+          />
+          <button type="submit" className="h-10 rounded-lg bg-stone-900 px-3 text-sm font-medium text-white hover:bg-stone-700">
+            Search
+          </button>
+        </form>
+        {needle && (
+          <div className="flex items-center justify-between border-b border-stone-100 px-4 py-2 text-xs text-stone-500">
+            <span>{tenants.length} of {allCount} shops</span>
+            <Link href="/platform/modules" className="underline-offset-2 hover:underline">Clear</Link>
+          </div>
+        )}
+        <nav aria-label="Shops" className="max-h-80 space-y-0.5 overflow-y-auto p-2">
+          {tenants.map((t) => {
+            const active = selected?.id === t.id
+            return (
+              <Link
+                key={t.id}
+                href={shopHref(t.slug)}
+                aria-current={active ? "page" : undefined}
+                className={`block rounded-xl px-3 py-2.5 transition-colors ${active ? "bg-stone-900 text-white" : "text-stone-800 hover:bg-stone-100"}`}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-medium">{t.name}</span>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium capitalize ${active ? "bg-white/15 text-white" : "bg-stone-100 text-stone-600"}`}>{t.plan}</span>
+                </span>
+                <span className="mt-1.5 flex items-center gap-1" aria-hidden="true">
+                  {FAMILIES.map((f) => (
+                    <span key={f.id} className={`h-1.5 w-4 rounded-full ${familyOn(t, f) ? "bg-emerald-500" : active ? "bg-white/25" : "bg-stone-200"}`} />
+                  ))}
+                </span>
+              </Link>
+            )
+          })}
+          {tenants.length === 0 && <p className="px-3 py-4 text-sm text-stone-500">No shops match.</p>}
+        </nav>
+      </div>
+    </details>
+  )
+}
+
+/** One adoption bar: label, "n / total" and a filled track. */
+function BarRow({ label, n, total, bar }: { label: string; n: number; total: number; bar: string }) {
+  const pct = total > 0 ? Math.round((n / total) * 100) : 0
+  return (
+    <li>
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span className="truncate text-stone-800">{label}</span>
+        <span className="shrink-0 tabular-nums text-stone-500">
+          <span className="font-semibold text-stone-900">{n}</span> / {total}
+        </span>
+      </div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-stone-100" role="presentation">
+        <div className={`h-full rounded-full ${bar}`} style={{ width: `${pct}%` }} />
+      </div>
+    </li>
   )
 }
 
@@ -419,94 +438,77 @@ function FamilyCard({
   const addons = family.addons.map((k) => specs.get(k)).filter((s): s is Spec => Boolean(s))
   const productOn = products.some((p) => stateOf(p) === "on")
   const addonsOn = addons.filter((a) => stateOf(a) === "on").length
+  const hidden = addons.filter((a) => stateOf(a) === "blocked").length
 
   return (
-    <div className={`${PLATFORM_CARD} overflow-hidden`}>
-      <div className="flex items-center justify-between gap-3 border-b border-stone-100 px-5 py-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className={`h-8 w-1.5 shrink-0 rounded-full ${family.accent}`} aria-hidden="true" />
-          <div className="min-w-0">
-            <h3 className="truncate text-sm font-semibold text-stone-800">{family.title}</h3>
-            <p className="text-xs text-stone-400">{family.blurb}</p>
-          </div>
+    <section className={`${PLATFORM_CARD} p-5`}>
+      <div className="flex items-center gap-2.5">
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${family.accent}`} aria-hidden="true" />
+        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-900">{family.title}</h3>
+        <span className="shrink-0 text-xs text-stone-500">
+          {addons.length === 0
+            ? "No add-ons yet"
+            : hidden > 0
+              ? `${hidden} add-on${hidden === 1 ? "" : "s"} hidden`
+              : `${addonsOn} of ${addons.length} add-ons`}
+        </span>
+      </div>
+
+      <ul className="mt-3 space-y-2">
+        {products.map((spec) => (
+          <li key={spec.key}>
+            <ModuleRow tenantId={tenantId} spec={spec} state={stateOf(spec)} needs={needsText(spec.key)} kind="product" />
+          </li>
+        ))}
+      </ul>
+
+      {addons.length > 0 && (
+        <div className="ml-3.5 mt-2 border-l-2 border-stone-100 pl-3.5">
+          {!productOn && hidden > 0 && (
+            <p className="my-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">Switch the product on first. Some add-ons are waiting for it.</p>
+          )}
+          <ul className="divide-y divide-stone-100">
+            {addons.map((spec) => (
+              <li key={spec.key}>
+                <ModuleRow tenantId={tenantId} spec={spec} state={stateOf(spec)} needs={needsText(spec.key)} kind="addon" />
+              </li>
+            ))}
+          </ul>
         </div>
-        {addons.length > 0 && (
-          <span className="shrink-0 text-xs text-stone-500">
-            <span className="font-semibold tabular-nums text-stone-900">{addonsOn}</span> of {addons.length} add-ons on
-          </span>
-        )}
-      </div>
-
-      <div className="space-y-4 p-4">
-        <ul className={products.length > 1 ? "grid gap-3 sm:grid-cols-2" : "grid gap-3"}>
-          {products.map((spec) => (
-            <li key={spec.key}>
-              <ModuleRow tenantId={tenantId} spec={spec} state={stateOf(spec)} needs={needsText(spec.key)} kind="product" />
-            </li>
-          ))}
-        </ul>
-
-        {addons.length > 0 && (
-          <div>
-            <p className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-              Add-ons
-              {!productOn && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium normal-case tracking-normal text-amber-800">Switch the product on first</span>}
-            </p>
-            <ul className="grid gap-3 border-l-2 border-stone-200 pl-4 sm:grid-cols-2">
-              {addons.map((spec) => (
-                <li key={spec.key}>
-                  <ModuleRow tenantId={tenantId} spec={spec} state={stateOf(spec)} needs={needsText(spec.key)} kind="addon" />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-    </div>
+      )}
+    </section>
   )
 }
 
-/** One module for the selected shop: icon, name, what it is, its state and the switch. */
+/** One module for the selected shop: name, what it is, its state and the switch.
+ *  Products are a tinted tile; add-ons are a quiet row under their product. */
 function ModuleRow({ tenantId, spec, state, needs, kind }: { tenantId: string; spec: Spec; state: State; needs: string | null; kind: "product" | "addon" }) {
-  const tone =
-    state === "on"
-      ? "border-emerald-200 bg-emerald-50/60"
-      : state === "blocked"
-        ? "border-amber-200 bg-amber-50/60"
-        : "border-stone-200 bg-white"
   const pill =
-    state === "on"
-      ? { text: "On", cls: "bg-emerald-100 text-emerald-800" }
-      : state === "blocked"
-        ? { text: "On, hidden", cls: "bg-amber-100 text-amber-800" }
-        : state === "no_plan"
-          ? { text: "Not in plan", cls: "bg-stone-100 text-stone-500" }
-          : state === "missing"
-            ? { text: "Not registered", cls: "bg-stone-100 text-stone-500" }
-            : { text: "Off", cls: "bg-stone-100 text-stone-500" }
+    state === "blocked"
+      ? { text: "On, hidden", cls: "bg-amber-100 text-amber-900" }
+      : state === "no_plan"
+        ? { text: "Not in plan", cls: "bg-stone-100 text-stone-600" }
+        : state === "missing"
+          ? { text: "Not registered", cls: "bg-stone-100 text-stone-600" }
+          : null
   const note =
     state === "blocked" ? (needs ?? "A required module is off") : state === "no_plan" || state === "missing" ? null : (spec.hint ?? needs)
   const canSwitch = state !== "no_plan" && state !== "missing"
   const big = kind === "product"
-
-  const labelCls = `font-semibold ${state === "on" || state === "blocked" ? "text-stone-900" : "text-stone-700"}`
+  const tile = big
+    ? `rounded-xl p-3.5 ${state === "on" ? "bg-emerald-50" : state === "blocked" ? "bg-amber-50" : "bg-stone-100"}`
+    : "py-2.5"
 
   return (
-    <div className={`flex h-full items-center gap-3 rounded-2xl border transition-colors ${big ? "p-4" : "p-3"} ${tone}`}>
-      <span
-        aria-hidden="true"
-        className={`flex shrink-0 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-stone-200 ${big ? "h-11 w-11 text-2xl" : "h-10 w-10 text-lg"}`}
-      >
-        {spec.icon}
-      </span>
+    <div className={`flex items-center gap-3 ${tile}`}>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className={`${big ? "text-sm" : "text-[13px]"} ${labelCls}`}>{spec.label}</span>
-          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${pill.cls}`}>{pill.text}</span>
-          {spec.soon && <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-700">In development</span>}
+          <span className={`${big ? "text-[15px] font-bold" : "text-sm font-medium"} text-stone-900`}>{spec.label}</span>
+          {pill && <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${pill.cls}`}>{pill.text}</span>}
+          {spec.soon && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-medium text-violet-800">In development</span>}
         </p>
-        <p className="text-xs text-stone-500">{spec.blurb}</p>
-        {note && <p className={`mt-1 text-xs ${state === "blocked" ? "text-amber-700" : "text-stone-400"}`}>{state === "blocked" ? `Hidden · ${note}` : note}</p>}
+        <p className="text-xs text-stone-600">{spec.blurb}</p>
+        {note && <p className={`mt-0.5 text-xs ${state === "blocked" ? "text-amber-800" : "text-stone-500"}`}>{state === "blocked" ? `Hidden · ${note}` : note}</p>}
       </div>
       {canSwitch && <Switch tenantId={tenantId} moduleKey={spec.key} label={spec.label} state={state} />}
     </div>
@@ -516,7 +518,7 @@ function ModuleRow({ tenantId, spec, state, needs, kind }: { tenantId: string; s
 /** One module switch. A form + submit button, so it works without client JS. */
 function Switch({ tenantId, moduleKey, label, state }: { tenantId: string; moduleKey: string; label: string; state: State }) {
   const isOn = state === "on" || state === "blocked"
-  const track = state === "on" ? "bg-emerald-600" : state === "blocked" ? "bg-amber-500" : "bg-stone-300"
+  const track = state === "on" ? "bg-emerald-700" : state === "blocked" ? "bg-amber-600" : "bg-stone-400"
   return (
     <form action={setTenantModuleAction} className="shrink-0">
       <input type="hidden" name="tenantId" value={tenantId} />
@@ -528,21 +530,10 @@ function Switch({ tenantId, moduleKey, label, state }: { tenantId: string; modul
         aria-checked={isOn}
         aria-label={`${isOn ? "Switch off" : "Switch on"} ${label}`}
         title={isOn ? "Switch off" : "Switch on"}
-        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${track}`}
+        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${track}`}
       >
         <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${isOn ? "translate-x-6" : "translate-x-1"}`} />
       </button>
     </form>
-  )
-}
-
-function Legend() {
-  const dot = (c: string) => <span className={`inline-block h-2 w-2 rounded-full ${c}`} />
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500">
-      <span className="inline-flex items-center gap-1.5">{dot("bg-emerald-600")} On</span>
-      <span className="inline-flex items-center gap-1.5">{dot("bg-amber-500")} On, hidden (needs its product)</span>
-      <span className="inline-flex items-center gap-1.5">{dot("bg-stone-300")} Off</span>
-    </div>
   )
 }
