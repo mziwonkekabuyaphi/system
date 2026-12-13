@@ -1,31 +1,56 @@
 // components/site/OrdersTemplate.tsx
 //
-// The WhatsApp Orders landing page (takeaways, bottle stores, bakeries, shops). Server component.
-// The catalogue, delivery areas and fees, order options and opening hours are the shop's real data
-// (lib/site/load-site.ts). Ordering itself stays on WhatsApp where the shop's order flow already runs:
-// every "Order" button is a wa.me link with the item pre-filled. No cart, no checkout, nothing to keep in sync.
+// The WhatsApp Orders shop (takeaways, bottle stores, bakeries, shops). Server component.
+// The catalogue, delivery areas and fees, order options, payment options and opening hours are the shop's real data
+// (lib/site/load-site.ts). Customers fill a cart here (./ShopCart) and send it on WhatsApp, where the shop's ordering
+// assistant places the order and sends the payment link. Its looks are in ./orders-looks.
 
-import { Bricolage_Grotesque, Inter } from "next/font/google"
-import { Fragment, type ReactNode } from "react"
+import { Archivo_Black, DM_Sans, Fredoka, Inter, Nunito, Playfair_Display, Space_Grotesk, Syne, Work_Sans } from "next/font/google"
+import { Fragment, type CSSProperties, type ReactNode } from "react"
 
 import type { PublishedSite } from "@/lib/site/load-site"
 import { buttonLabels } from "@/lib/site/buttons"
-import { waLink } from "@/lib/site/types"
+import { waLink, type OrdersLookId } from "@/lib/site/types"
+import { resolveMeal } from "@/lib/site/meals"
+import type { WebOrderMethod } from "@/lib/site/web-order"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { encodeFacts } from "@/lib/site/menu-tags"
 import { LiveStatus } from "./LiveStatus"
 import { SignupSection } from "./signup-section"
 import { MenuFilterBar } from "./MenuFilterBar"
-import { AgainSection, FeeCheckerSection, ItemBadge, ItemMeta, MealDealsSection, PreorderSection } from "./orders-extras"
-import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
-import { CustomSection, Faqs, Highlights, MapEmbed, ORDERS_PALETTE, OfferBar, SiteAnnouncement, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
+import { AgainSection, FeeCheckerSection, ItemBadge, ItemMeta, PreorderSection } from "./orders-extras"
+import { ORDERS_LOOK_DATA } from "./orders-looks"
+import { ShopArt, artFor } from "./ShopArt"
+import { AddManyToCart, AddToCart, CartButton, ShopProvider, type ShopOptions } from "./ShopCart"
+import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, mapsHref, money } from "./parts"
+import { CustomSection, Faqs, Highlights, MapEmbed, OfferBar, SiteAnnouncement, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
 
-const display = Bricolage_Grotesque({ subsets: ["latin"], display: "swap" })
-const body = Inter({ subsets: ["latin"], display: "swap" })
+const syne = Syne({ subsets: ["latin"], display: "swap" })
+const dmSans = DM_Sans({ subsets: ["latin"], display: "swap" })
+const grotesk = Space_Grotesk({ subsets: ["latin"], display: "swap" })
+const inter = Inter({ subsets: ["latin"], display: "swap" })
+const archivo = Archivo_Black({ subsets: ["latin"], weight: "400", display: "swap" })
+const work = Work_Sans({ subsets: ["latin"], display: "swap" })
+const fredoka = Fredoka({ subsets: ["latin"], display: "swap" })
+const nunito = Nunito({ subsets: ["latin"], display: "swap" })
+const playfair = Playfair_Display({ subsets: ["latin"], display: "swap" })
+
+const FONTS: Record<OrdersLookId, { display: string; body: string }> = {
+  fresh: { display: syne.className, body: dmSans.className },
+  midnight: { display: grotesk.className, body: inter.className },
+  market: { display: archivo.className, body: work.className },
+  sorbet: { display: fredoka.className, body: nunito.className },
+  minimal: { display: playfair.className, body: inter.className },
+}
 
 export function OrdersTemplate({ site, preview = false }: { site: PublishedSite; preview?: boolean }) {
-  const { content: c, accent, orderInfo: info } = site
-  const on = onColor(accent, "#16181D")
+  const { content: c, orderInfo: info } = site
+  const look = ORDERS_LOOK_DATA[c.ordersLook]
+  const display = { className: FONTS[c.ordersLook].display }
+  const p = look.pal
+  // Each look has its own colours, so the sections below use the look's button colour, not the Branding accent.
+  const accent = look.button
+  const on = look.onButton
   const m = (n: number) => money(n, site.currency)
   const label = buttonLabels(c.buttons, "orders")
   const general = waLink(c.whatsappNumber, c.whatsappMessage || "Hi, I'd like to place an order.")
@@ -41,7 +66,6 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
   const showReviews = c.show.testimonials && c.testimonials.length > 0
   const answeredFaqs = c.faqs.filter((f) => f.q && f.a)
   const showFaqs = c.show.faqs && answeredFaqs.length > 0
-  const p = ORDERS_PALETTE
 
   // Badges, dietary tags and allergens the owner wrote for each dish (the products table has no column for them).
   const tagFor = new Map(c.menuTags.map((t) => [t.productId, t]))
@@ -53,9 +77,36 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
   if (info?.delivery && site.deliveryAreas.length > 0) ways.push(info.deliveryMinutes > 0 ? `Delivery · about ${info.deliveryMinutes} min` : "Delivery")
   if (info?.dineIn) ways.push("Dine-in")
 
-  const card = "rounded-2xl border border-[#E4E6EB] bg-white p-5"
+  const card = "border p-5"
+  const cardStyle: CSSProperties = { background: p.card, borderColor: p.line, borderRadius: look.radius }
   const h2 = `${display.className} mb-5 text-3xl font-bold tracking-tight sm:text-4xl`
   const kicker = "mb-2 text-xs font-semibold uppercase tracking-[0.2em]"
+
+  const minAge = info?.minAge ?? 18
+  const canDeliver = Boolean(info?.delivery) && site.deliveryAreas.length > 0
+  const methods: WebOrderMethod[] = []
+  if (info?.collection) methods.push("collection")
+  if (canDeliver) methods.push("delivery")
+  if (info?.dineIn) methods.push("dine_in")
+  // Only what the menu shows can go in the cart: a hidden menu means an empty cart.
+  const shop: ShopOptions = {
+    slug: site.slug,
+    waNumber: c.whatsappNumber,
+    currency: site.currency,
+    items: showMenu ? site.catalogue.flatMap((g) => g.items.map((i) => ({ id: i.id, name: i.name, price: i.price, max: i.max ?? 50, restricted: g.ageRestricted }))) : [],
+    areas: canDeliver ? site.deliveryAreas : [],
+    methods,
+    payMethods: info?.payMethods ?? [],
+    walletLabel: info?.walletLabel ?? "Wallet",
+    minOrder: info?.minOrder ?? null,
+    maxOrder: info?.maxOrder ?? null,
+    minAge,
+    displayClass: display.className,
+  }
+  const addLabel = c.buttons.item || "Add"
+  const deals = c.show.mealDeals && showMenu
+    ? c.mealDeals.map((d) => resolveMeal(d, shop.items)).filter((r): r is NonNullable<typeof r> => r !== null)
+    : []
 
   // Section order and headings come from the owner's layout (lib/site/layout.ts); a blank layout = the order below.
   const blockOrder = resolveOrder("orders", c.layout.order)
@@ -63,58 +114,46 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
   const title = (id: BlockId) => titleOf("orders", c.layout, id)
 
   const navLinks: Partial<Record<BlockId, ReactNode>> = {
-    menu: showMenu && <a href="#menu" className="hover:text-black">Menu</a>,
-    delivery: showAreas && <a href="#delivery" className="hover:text-black">Delivery</a>,
-    reviews: showReviews && <a href="#reviews" className="hover:text-black">Reviews</a>,
-    faq: showFaqs && <a href="#faq" className="hover:text-black">FAQ</a>,
-    visit: showFind && <a href="#find" className="hover:text-black">Find us</a>,
+    menu: showMenu && <a href="#menu" className="hover:underline">Menu</a>,
+    delivery: showAreas && <a href="#delivery" className="hover:underline">Delivery</a>,
+    reviews: showReviews && <a href="#reviews" className="hover:underline">Reviews</a>,
+    faq: showFaqs && <a href="#faq" className="hover:underline">FAQ</a>,
+    visit: showFind && <a href="#find" className="hover:underline">Find us</a>,
   }
 
   const blocks: Partial<Record<BlockId, ReactNode>> = {
     menu: (
       <>
         {showMenu && (
-          <section className="mt-14 lg:mt-24 scroll-mt-6" id="menu" aria-labelledby="menu-h">
+          <section className="mt-12 scroll-mt-20" id="menu" aria-labelledby="menu-h">
             <h2 id="menu-h" className={h2}>{title("menu")}</h2>
             {showFilter && <MenuFilterBar p={p} accent={accent} on={on} />}
-            {site.catalogue.length > 1 && (
-              <nav aria-label="Categories" className="mb-6 flex flex-wrap gap-2">
-                {site.catalogue.map((g) => (
-                  <a key={g.key} href={`#cat-${g.key}`} className="rounded-full border border-[#D5D8DE] bg-white px-4 py-1.5 text-sm font-medium hover:bg-[#EEF0F3]">
-                    {g.label}
-                  </a>
-                ))}
-              </nav>
-            )}
-            {site.catalogue.map((g) => (
-              <div key={g.key} id={`cat-${g.key}`} data-cat={showFilter ? "" : undefined} className="mb-8 scroll-mt-4">
-                <h3 className="mb-2 flex items-center text-lg font-bold">
+            {site.catalogue.map((g, gi) => (
+              <div key={g.key} id={`cat-${g.key}`} data-cat={showFilter ? "" : undefined} className="mb-10 scroll-mt-20">
+                <h3 className={`${display.className} mb-3 flex items-center gap-2 text-2xl font-bold`}>
                   {g.label}
-                  {g.ageRestricted && <span className="ml-2 rounded bg-[#16181D] px-1.5 py-0.5 text-xs font-semibold text-white">18+</span>}
+                  {g.ageRestricted && <span className="px-2 py-0.5 text-xs font-semibold" style={{ background: p.ink, color: p.bg, borderRadius: look.pill }}>{minAge}+</span>}
                 </h3>
-                <ul className="overflow-hidden rounded-2xl border border-[#E4E6EB] bg-white lg:grid lg:grid-cols-2 lg:[&>li:nth-child(2)]:border-t-0">
+                <ul className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr))" }}>
                   {g.items.map((it) => {
-                    const link = waLink(c.whatsappNumber, `Hi, I'd like to order: ${it.name}.`)
                     const tag = tagFor.get(it.id)
                     const facts = showFilter ? encodeFacts({ diet: tag?.diet ?? [], allergens: tag ? tag.allergens : null }) : null
                     return (
-                      <li key={it.id} data-diet={facts?.diet} data-allergens={facts?.allergens} className="flex items-center justify-between gap-4 border-t border-[#EEF0F3] px-5 py-3.5 first:border-0">
-                        {it.imageUrl && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={it.imageUrl} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <p className="font-medium">{it.name}{showBadges && tag?.badge ? <ItemBadge id={tag.badge} accent={accent} on={on} /> : null}</p>
-                          {it.description && <p className="mt-0.5 text-sm text-[#5C6370]">{it.description}</p>}
-                          {showFilter && tag ? <ItemMeta tag={tag} /> : null}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-3">
-                          <b>{m(it.price)}</b>
-                          {link && (
-                            <a href={link} aria-label={`Order ${it.name} on WhatsApp`} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={{ background: accent, color: on }}>
-                              {label.item}
-                            </a>
+                      <li key={it.id} data-diet={facts?.diet} data-allergens={facts?.allergens} className="flex flex-col gap-2 border p-2.5" style={cardStyle}>
+                        <div className="flex h-36 items-center justify-center overflow-hidden" style={{ background: look.tints[gi % look.tints.length], borderRadius: look.radius * 0.7 }}>
+                          {it.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={it.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                          ) : (
+                            <ShopArt kind={artFor(it.name, g.label)} name={it.name} />
                           )}
+                        </div>
+                        <p className="font-bold leading-snug">{it.name}{showBadges && tag?.badge ? <ItemBadge id={tag.badge} accent={accent} on={on} /> : null}</p>
+                        {it.description && <p className="text-[13px] leading-snug" style={{ color: p.muted }}>{it.description}</p>}
+                        {showFilter && tag ? <ItemMeta tag={tag} /> : null}
+                        <div className="mt-auto flex items-center justify-between gap-1.5">
+                          <b className={`${display.className} text-lg`}>{m(it.price)}</b>
+                          <AddToCart id={it.id} name={it.name} max={it.max ?? 50} label={addLabel} />
                         </div>
                       </li>
                     )
@@ -122,7 +161,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
                 </ul>
               </div>
             ))}
-            {info?.minOrder ? <p className="text-sm text-[#5C6370]">Minimum order {m(info.minOrder)}.</p> : null}
+            {info?.minOrder ? <p className="text-sm" style={{ color: p.muted }}>Minimum order {m(info.minOrder)}.</p> : null}
           </section>
         )}
       </>
@@ -130,14 +169,14 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     delivery: (
       <>
         {showAreas && (
-          <section className="mt-14 lg:mt-24 scroll-mt-6" id="delivery" aria-labelledby="delivery-h">
+          <section className="mt-14 scroll-mt-6" id="delivery" aria-labelledby="delivery-h">
             <h2 id="delivery-h" className={h2}>{title("delivery")}</h2>
-            <div className={`${card} max-w-3xl divide-y divide-[#EEF0F3]`}>
+            <div className={card} style={cardStyle}>
               {site.deliveryAreas.map((a) => (
-                <div key={a.id} className="flex justify-between gap-4 py-2.5 text-[15px] first:pt-0 last:pb-0">
+                <div key={a.id} className="flex justify-between gap-4 border-b py-2.5 text-[15px] first:pt-0 last:border-0 last:pb-0" style={{ borderColor: p.line }}>
                   <span>{a.name}</span>
-                  <span className="text-right text-[#444A55]">
-                    <b className="text-[#16181D]">{a.fee === 0 ? "Free" : m(a.fee)}</b>
+                  <span className="text-right" style={{ color: p.muted }}>
+                    <b style={{ color: p.ink }}>{a.fee === 0 ? "Free" : m(a.fee)}</b>
                     {a.fee > 0 && a.freeOver ? ` · free over ${m(a.freeOver)}` : ""}
                   </span>
                 </div>
@@ -149,18 +188,18 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     why: (
       <>
-        <Highlights c={c} p={p} display={display.className} kicker="Why us" heading={title("why")} wide />
+        <Highlights c={c} p={p} display={display.className} kicker="Why us" heading={title("why")} />
       </>
     ),
     team: (
       <>
-        <Team c={c} p={p} accent={accent} display={display.className} heading={title("team")} wide />
+        <Team c={c} p={p} accent={accent} display={display.className} heading={title("team")} />
       </>
     ),
     gallery: (
       <>
         {showGallery && (
-          <section className="mt-14 lg:mt-24" aria-labelledby="gallery">
+          <section className="mt-14" aria-labelledby="gallery">
             <h2 id="gallery" className={h2}>{title("gallery")}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {c.gallery.map((u) => (
@@ -174,27 +213,27 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     reviews: (
       <>
-        <Testimonials c={c} p={p} accent={accent} display={display.className} heading={title("reviews")} wide />
+        <Testimonials c={c} p={p} accent={accent} display={display.className} heading={title("reviews")} />
       </>
     ),
     faq: (
       <>
-        <Faqs c={c} p={p} display={display.className} heading={title("faq")} wide />
+        <Faqs c={c} p={p} display={display.className} heading={title("faq")} />
       </>
     ),
     custom1: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={1} timezone={site.timezone} preview={preview} wide />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={1} timezone={site.timezone} preview={preview} />
       </>
     ),
     custom2: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={2} timezone={site.timezone} preview={preview} wide />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={2} timezone={site.timezone} preview={preview} />
       </>
     ),
     custom3: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={3} timezone={site.timezone} preview={preview} wide />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={3} timezone={site.timezone} preview={preview} />
       </>
     ),
     trust: (
@@ -204,17 +243,17 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     video: (
       <>
-        <VideoSection c={c} p={p} display={display.className} heading={title("video")} wide />
+        <VideoSection c={c} p={p} display={display.className} heading={title("video")} />
       </>
     ),
     rate: (
       <>
-        <GoogleReviews c={c} p={p} accent={accent} display={display.className} heading={title("rate")} wide />
+        <GoogleReviews c={c} p={p} accent={accent} display={display.className} heading={title("rate")} />
       </>
     ),
     perk: (
       <>
-        <PerkCard c={c} p={p} accent={accent} display={display.className} timezone={site.timezone} preview={preview} wide />
+        <PerkCard c={c} p={p} accent={accent} display={display.className} timezone={site.timezone} preview={preview} />
       </>
     ),
     download: (
@@ -224,55 +263,72 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     again: (
       <>
-        <AgainSection site={site} accent={accent} on={on} display={display.className} heading={title("again")} label={label.reorder} />
+        <AgainSection pal={p} site={site} accent={accent} on={on} display={display.className} heading={title("again")} label={label.reorder} />
       </>
     ),
     deals: (
       <>
-        <MealDealsSection site={site} accent={accent} on={on} display={display.className} heading={title("deals")} orderLabel={label.mealOrder} />
+        {deals.length > 0 && (
+          <section className="mt-14 scroll-mt-20" id="deals" aria-labelledby="deals-h">
+            <h2 id="deals-h" className={h2}>{title("deals")}</h2>
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {deals.map((r) => (
+                <li key={r.deal.slot} className="flex flex-col items-start gap-2 border p-6" style={cardStyle}>
+                  <h3 className={`${display.className} text-2xl font-bold`}>{r.deal.name}</h3>
+                  {r.deal.description && <p className="text-[15px]" style={{ color: p.muted }}>{r.deal.description}</p>}
+                  <ul className="grid gap-1 text-[15px]">
+                    {r.lines.map((l) => <li key={l.id}>{l.qty} × {l.name}</li>)}
+                  </ul>
+                  <p className="mt-2 text-lg font-bold">{m(r.total)}</p>
+                  <AddManyToCart lines={r.lines} label={label.mealOrder} name={r.deal.name} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </>
     ),
     fees: (
       <>
-        <FeeCheckerSection site={site} accent={accent} on={on} display={display.className} heading={title("fees")} />
+        <FeeCheckerSection pal={p} dark={look.dark} site={site} accent={accent} on={on} display={display.className} heading={title("fees")} />
       </>
     ),
     later: (
       <>
-        <PreorderSection site={site} accent={accent} on={on} display={display.className} heading={title("later")} submitLabel={label.laterSend} />
+        <PreorderSection pal={p} dark={look.dark} site={site} accent={accent} on={on} display={display.className} heading={title("later")} submitLabel={label.laterSend} />
       </>
     ),
     signup: (
       <>
-        <SignupSection site={site} p={p} accent={accent} display={display.className} dark={false} preview={preview} heading={title("signup")} />
+        <SignupSection site={site} p={p} accent={accent} display={display.className} dark={look.dark} preview={preview} heading={title("signup")} />
       </>
     ),
     visit: (
       <>
         {showFind && (
-          <section className="mt-14 lg:mt-24 grid scroll-mt-6 gap-4 sm:grid-cols-2 lg:grid-cols-3" id="find" aria-labelledby="find-h">
-            <h2 id="find-h" className={`${h2} mb-1 col-span-full`}>{title("visit")}</h2>
+          <section className="mt-14 grid scroll-mt-6 gap-4 sm:grid-cols-2" id="find" aria-labelledby="find-h">
+            <h2 id="find-h" className={`${h2} mb-1 sm:col-span-2`}>{title("visit")}</h2>
             {showHours && (
-              <div className={card}>
-                <p className={kicker} style={{ color: "#5C6370" }}>Opening hours</p>
+              <div className={card} style={cardStyle}>
+                <p className={kicker} style={{ color: p.muted }}>Opening hours</p>
                 {site.businessHours.map((h, i) => (
-                  <div key={i} className="flex justify-between gap-4 py-1.5 text-[15px] text-[#444A55]">
+                  <div key={i} className="flex justify-between gap-4 py-1.5 text-[15px]" style={{ color: p.muted }}>
                     <span>{h.label}</span>
-                    <b className="text-[#16181D]">{h.value}</b>
+                    <b style={{ color: p.ink }}>{h.value}</b>
                   </div>
                 ))}
               </div>
             )}
             {(showContact || info?.collectionInstructions) && (
-              <div className={card}>
+              <div className={card} style={cardStyle}>
                 {showContact && (
                   <>
-                    <p className={kicker} style={{ color: "#5C6370" }}>Address</p>
+                    <p className={kicker} style={{ color: p.muted }}>Address</p>
                     <p className="text-[15px] leading-relaxed">{c.address}</p>
                     <a className="mt-2 inline-block text-sm underline underline-offset-4" href={mapsHref(site.name, c.address)}>Open in Maps</a>
                   </>
                 )}
-                {info?.collectionInstructions && <p className="mt-3 text-sm text-[#444A55]">{info.collectionInstructions}</p>}
+                {info?.collectionInstructions && <p className="mt-3 text-sm">{info.collectionInstructions}</p>}
               </div>
             )}
             <MapEmbed c={c} name={site.name} p={p} />
@@ -282,69 +338,95 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     ),
   }
 
-  return (
-    <div className={`${body.className} relative min-h-screen overflow-x-hidden bg-[#F7F8FA] text-[#16181D] scroll-smooth`}>
-      <SiteAnnouncement site={site} preview={preview} />
-      <OfferBar c={c} accent={accent} timezone={site.timezone} preview={preview} />
-      {/* Same layout as the Events page: menu bar + full-bleed hero fill one screen. The sections below keep the centred column. */}
-      <div className="relative flex min-h-svh flex-col">
-        <nav className="flex w-full items-center justify-between px-5 py-5 sm:px-8 lg:px-12">
-          <span className={`${display.className} flex items-center gap-3 text-xl font-bold`}>
-            <SiteLogo site={site} />
-            {site.name}
-          </span>
-          <span className="hidden items-center gap-6 text-sm text-[#444A55] sm:flex">
-            {navOrder.map((id) => <Fragment key={id}>{navLinks[id]}</Fragment>)}
-            {general && <a href={general} className="rounded-full px-4 py-2 font-semibold" style={{ background: accent, color: on }}>{label.nav}</a>}
-          </span>
-        </nav>
+  const vars = {
+    "--sh-bg": p.bg, "--sh-ink": p.ink, "--sh-muted": p.muted, "--sh-line": p.line, "--sh-card": p.card,
+    "--sh-header": look.header, "--sh-on-header": look.onHeader, "--sh-accent": look.accent, "--sh-on-accent": look.onAccent,
+    "--sh-button": look.button, "--sh-on-button": look.onButton, "--sh-radius": `${look.radius}px`, "--sh-pill": `${look.pill}px`,
+    background: p.bg, color: p.ink,
+  } as CSSProperties
+  const pill: CSSProperties = { borderRadius: look.pill }
+  const headerPal = { ...p, bg: look.header, ink: look.onHeader, muted: look.headerMuted, card: look.header, soft: look.header, line: look.headerMuted }
+  const steps = ["Add what you want to your cart", c.whatsappNumber ? "Send the order on WhatsApp" : "Send us your order", info?.payMethods?.includes("card") ? "Tap the link and pay" : "We confirm your order"]
+  const timing = [
+    info?.collection && info.prepMinutes > 0 ? `Ready in about ${info.prepMinutes} min` : "",
+    canDeliver && info && info.deliveryMinutes > 0 ? `Delivery about ${info.deliveryMinutes} min` : "",
+  ].filter(Boolean).join(" · ")
 
-        <header className="relative flex flex-1 flex-col justify-center overflow-hidden bg-[#16181D] text-white">
-          <HeroPhoto url={c.heroImageUrl} alt={site.name} />
-          {c.heroImageUrl ? (
-            <div className="absolute inset-0 bg-black/60" aria-hidden />
-          ) : (
-            <div className="absolute inset-0 opacity-50" style={{ background: `radial-gradient(70% 90% at 100% 0%, ${accent}, transparent)` }} aria-hidden />
-          )}
-          <div className="relative w-full px-5 py-14 sm:px-8 sm:py-24 lg:px-12">
-            <LiveStatus slug={site.slug} p={p} showOpen={c.show.openNow && !preview} showQueue={false} />
-            <p className={kicker} style={{ color: c.heroImageUrl ? "#fff" : accent }}>Order online</p>
-            <h1 className={`${display.className} max-w-3xl text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl`}>{c.headline}</h1>
-            {c.subheadline && <p className="mt-3 max-w-xl text-base text-[#E4E6EB] sm:text-lg">{c.subheadline}</p>}
-            {general && (
-              <a href={general} className="mt-6 inline-block rounded-xl px-6 py-3.5 text-base font-bold" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
-                {label.main}
-              </a>
-            )}
-            {ways.length > 0 && (
-              <ul className="mt-5 flex flex-wrap gap-2 text-sm">
-                {ways.map((w) => (
-                  <li key={w} className="rounded-full bg-white/15 px-3 py-1">{w}</li>
-                ))}
-              </ul>
+  return (
+    <div className={`${FONTS[c.ordersLook].body} relative min-h-screen overflow-x-clip scroll-smooth`} style={vars} data-orders-look={c.ordersLook}>
+    <ShopProvider options={shop}>
+      <SiteAnnouncement site={site} preview={preview} />
+      <OfferBar c={c} accent={look.accent} timezone={site.timezone} preview={preview} />
+
+      <header className="relative overflow-hidden" style={{ background: look.header, color: look.onHeader }}>
+        <HeroPhoto url={c.heroImageUrl} alt={site.name} />
+        {c.heroImageUrl && <div className="absolute inset-0" style={{ background: look.header, opacity: 0.82 }} aria-hidden />}
+        <div className="relative mx-auto max-w-5xl px-4">
+          <nav className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <span className={`${display.className} flex items-center gap-3 text-2xl font-bold`}>
+              <SiteLogo site={site} />
+              {site.name}
+            </span>
+            <span className="flex items-center gap-5 text-sm">
+              <span className="hidden items-center gap-5 sm:flex">
+                {navOrder.map((id) => <Fragment key={id}>{navLinks[id]}</Fragment>)}
+              </span>
+              {showMenu && <CartButton />}
+            </span>
+          </nav>
+          <div className="flex flex-wrap items-center gap-8 pb-14 pt-8">
+            <div className="flex min-w-0 flex-[1_1_20rem] flex-col items-start gap-5">
+              <LiveStatus slug={site.slug} p={headerPal} showOpen={c.show.openNow && !preview} showQueue={false} />
+              <h1 className={`${display.className} max-w-full text-4xl font-extrabold leading-[1.05] [overflow-wrap:anywhere] sm:text-6xl`}>{c.headline}</h1>
+              {c.subheadline && <p className="max-w-md text-lg leading-relaxed" style={{ color: look.headerMuted }}>{c.subheadline}</p>}
+              <div className="flex flex-wrap gap-3">
+                {showMenu && <a href="#menu" className="inline-flex min-h-12 items-center px-7 font-bold" style={{ ...pill, background: look.accent, color: look.onAccent }}>Start shopping</a>}
+                {general && <a href={general} className="inline-flex min-h-12 items-center border-2 px-6 font-bold" style={{ ...pill, borderColor: look.headerMuted }}>{label.main}</a>}
+              </div>
+              {ways.length > 0 && (
+                <ul className="flex flex-wrap gap-2 text-sm">
+                  {ways.map((w) => <li key={w} className="border px-3 py-1" style={{ ...pill, borderColor: look.headerMuted }}>{w}</li>)}
+                </ul>
+              )}
+            </div>
+            {showMenu && (
+              <div className="flex flex-[1_1_17rem] flex-col gap-3.5 p-7" style={{ background: look.accent, color: look.onAccent, borderRadius: look.radius * 1.5 }}>
+                <p className={`${display.className} text-2xl font-bold`}>How it works</p>
+                <ol className="grid gap-3 text-[17px]">
+                  {steps.map((t, i) => <li key={t}><b>{i + 1}.</b> {t}</li>)}
+                </ol>
+                {timing && <p className="border-t-2 pt-3.5 font-bold" style={{ borderColor: look.onAccent }}>{timing}</p>}
+              </div>
             )}
           </div>
-        </header>
-      </div>
+        </div>
+      </header>
 
-      <div className="w-full px-5 pb-28 sm:px-8 sm:pb-16 lg:px-12">
-        {c.about && <p className="mt-8 text-lg leading-relaxed text-[#444A55]">{c.about}</p>}
+      {showMenu && site.catalogue.length > 1 && (
+        <nav aria-label="Categories" className="sticky top-0 z-30 border-b" style={{ background: p.bg, borderColor: p.line }}>
+          <div className="mx-auto flex max-w-5xl gap-2 overflow-x-auto px-4 py-2.5">
+            {site.catalogue.map((g) => (
+              <a key={g.key} href={`#cat-${g.key}`} className="inline-flex min-h-11 flex-none items-center border px-4 font-bold" style={{ ...pill, background: p.card, borderColor: p.line }}>
+                {g.label}
+              </a>
+            ))}
+          </div>
+        </nav>
+      )}
+
+      <div className="mx-auto max-w-5xl px-4 pb-28">
+        {c.about && <p className="mt-8 max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
 
         {blockOrder.map((id) => (
           <Fragment key={id}>{blocks[id]}</Fragment>
         ))}
 
         <SocialLinks c={c} p={p} />
-        <SiteFooter site={site} className="text-[#5C6370]" />
+        <SiteFooter site={site} />
         <WhatsAppBubble c={c} />
         <SiteOfferPopup site={site} p={p} accent={accent} preview={preview} />
       </div>
 
-      {general && (
-        <a href={general} className="fixed inset-x-5 bottom-5 z-40 mx-auto block max-w-md rounded-2xl py-4 text-center text-base font-extrabold shadow-xl sm:hidden" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
-          {label.main}
-        </a>
-      )}
       {!preview && <JsonLd site={site} hours={showHours ? site.businessHours : undefined} />}
       {!preview && showFaqs && (
         <script
@@ -359,6 +441,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
           }}
         />
       )}
+    </ShopProvider>
     </div>
   )
 }

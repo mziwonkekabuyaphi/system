@@ -11,10 +11,9 @@ import { waLink } from "@/lib/site/types"
 import { FeeChecker } from "./FeeChecker"
 import { PreorderForm } from "./PreorderForm"
 import { money } from "./parts"
-import { ORDERS_PALETTE, SectionHeading } from "./shared-sections"
+import { ORDERS_PALETTE, SectionHeading, type Palette } from "./shared-sections"
 
-const p = ORDERS_PALETTE
-type Look = { accent: string; on: string; display: string }
+type Look = { accent: string; on: string; display: string; pal?: Palette; dark?: boolean }
 
 /** The small pill after a dish's name: "Best seller", "New"... (the owner picks which dish gets which). */
 export function ItemBadge({ id, accent, on }: { id: BadgeId; accent: string; on: string }) {
@@ -37,13 +36,13 @@ export function ItemMeta({ tag }: { tag: SiteMenuTag }) {
 }
 
 /** "Ordered before?": one tap sends the words the ordering assistant understands as "repeat my last order". */
-export function AgainSection({ site, accent, on, display, heading = "Ordered before?", label }: Look & { site: PublishedSite; heading?: string; label: string }) {
+export function AgainSection({ site, accent, on, display, heading = "Ordered before?", label, pal: p = ORDERS_PALETTE }: Look & { site: PublishedSite; heading?: string; label: string }) {
   const c = site.content
   const href = c.show.reorder ? waLink(c.whatsappNumber, REORDER_MESSAGE) : null
   if (!href) return null
   return (
     <section className="mt-10 scroll-mt-6" id="again" aria-labelledby="again-h">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E4E6EB] bg-white p-5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 sm:p-6" style={{ background: p.card, borderColor: p.line }}>
         <div className="min-w-[220px] flex-1">
           <SectionHeading id="again-h" p={p} display={display}>{heading}</SectionHeading>
           <p className="-mt-2 text-[16px]" style={{ color: p.muted }}>Tap the button and we’ll repeat your last order. It works when you message from the phone number you ordered with before.</p>
@@ -58,7 +57,7 @@ export function AgainSection({ site, accent, on, display, heading = "Ordered bef
  * Meal deals: a named set of the shop's own dishes with quantities. A deal has no price of its own (the order is charged each dish's
  * price), so the page shows exactly their sum. A deal whose dish is sold out or removed is hidden, never offered half-built.
  */
-export function MealDealsSection({ site, accent, on, display, heading = "Meal deals", orderLabel }: Look & { site: PublishedSite; heading?: string; orderLabel: string }) {
+export function MealDealsSection({ site, accent, on, display, heading = "Meal deals", orderLabel, pal: p = ORDERS_PALETTE }: Look & { site: PublishedSite; heading?: string; orderLabel: string }) {
   const c = site.content
   if (!c.show.mealDeals) return null
   const menu = site.catalogue.flatMap((g) => g.items.map((i) => ({ id: i.id, name: i.name, price: i.price })))
@@ -67,7 +66,7 @@ export function MealDealsSection({ site, accent, on, display, heading = "Meal de
   return (
     <section className="mt-14 scroll-mt-6" id="deals" aria-labelledby="deals-h">
       <SectionHeading id="deals-h" p={p} display={display}>{heading}</SectionHeading>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-4 sm:grid-cols-2">
         {deals.map((r) => {
           const href = waLink(c.whatsappNumber, mealMessage(site.name, r))
           return (
@@ -92,7 +91,7 @@ export function MealDealsSection({ site, accent, on, display, heading = "Meal de
 }
 
 /** "What will delivery cost me?": the shop's real areas, fees, free-over amounts and minimum order. */
-export function FeeCheckerSection({ site, accent, on, display, heading = "Check your delivery fee" }: Look & { site: PublishedSite; heading?: string }) {
+export function FeeCheckerSection({ site, accent, on, display, heading = "Check your delivery fee", pal: p = ORDERS_PALETTE, dark = false }: Look & { site: PublishedSite; heading?: string }) {
   const c = site.content
   if (!c.show.feeChecker || !site.orderInfo?.delivery || site.deliveryAreas.length === 0) return null
   return (
@@ -107,14 +106,14 @@ export function FeeCheckerSection({ site, accent, on, display, heading = "Check 
         p={p}
         accent={accent}
         on={on}
-        dark={false}
+        dark={dark}
       />
     </section>
   )
 }
 
 /** "Order for later today": the times still open today, worked out with the ordering assistant's own rules. Needs scheduling switched on in Orders settings. */
-export function PreorderSection({ site, accent, on, display, heading = "Order for later", submitLabel }: Look & { site: PublishedSite; heading?: string; submitLabel: string }) {
+export function PreorderSection({ site, accent, on, display, heading = "Order for later", submitLabel, pal: p = ORDERS_PALETTE, dark = false }: Look & { site: PublishedSite; heading?: string; submitLabel: string }) {
   const c = site.content
   if (!c.show.preorder || !site.scheduling.allow || !c.whatsappNumber) return null
   const methods: ("collection" | "delivery")[] = []
@@ -124,7 +123,7 @@ export function PreorderSection({ site, accent, on, display, heading = "Order fo
   return (
     <section className="mt-14 scroll-mt-6" id="later" aria-labelledby="later-h">
       <SectionHeading id="later-h" p={p} display={display}>{heading}</SectionHeading>
-      <PreorderForm rows={site.hourRows} timeZone={site.timezone} leadMinutes={site.scheduling.leadMinutes} methods={methods} waNumber={c.whatsappNumber} shopName={site.name} p={p} accent={accent} on={on} dark={false} submitLabel={submitLabel} />
+      <PreorderForm rows={site.hourRows} timeZone={site.timezone} leadMinutes={site.scheduling.leadMinutes} methods={methods} waNumber={c.whatsappNumber} shopName={site.name} p={p} accent={accent} on={on} dark={dark} submitLabel={submitLabel} />
     </section>
   )
 }
