@@ -292,9 +292,9 @@ async function loadOrders(db: Db, tenantId: string) {
   const payMethods = (Array.isArray(pay?.allowed_payment_methods) ? (pay.allowed_payment_methods as unknown[]) : [])
     .filter((m): m is "card" | "cash" | "wallet" => m === "card" || m === "cash" || m === "wallet")
   const [products, cats, settings, areas, hours] = await Promise.all([
-    db.from("products").select("id, name, short_description, description, price, category, track_inventory, stock_quantity, image_url")
+    db.from("products").select("id, name, short_description, description, price, category_id, track_inventory, stock_quantity, image_url")
       .eq("tenant_id", tenantId).eq("status", "active").eq("is_available", true).order("name", { ascending: true }).limit(300),
-    db.from("product_categories").select("key, label, age_restricted, sort_order").eq("tenant_id", tenantId).eq("is_active", true).order("sort_order", { ascending: true }),
+    db.from("product_categories").select("id, key, label, age_restricted, sort_order").eq("tenant_id", tenantId).eq("is_active", true).order("sort_order", { ascending: true }),
     db.from("order_settings").select("collection_enabled, delivery_enabled, dine_in_enabled, collection_instructions, prep_time_minutes, delivery_time_minutes, min_order_value").eq("tenant_id", tenantId).maybeSingle(),
     db.from("order_delivery_areas").select("id, name, fee, free_over").eq("tenant_id", tenantId).eq("is_active", true).order("sort_order", { ascending: true }).order("name", { ascending: true }),
     db.from("business_hours").select("day_of_week, is_closed, open_time, close_time").eq("tenant_id", tenantId),
@@ -302,11 +302,14 @@ async function loadOrders(db: Db, tenantId: string) {
 
   const inStock = (p: Row) => !p.track_inventory || Number(p.stock_quantity) > 0
   const groups = new Map<string, SiteCatalogueGroup>()
+  // A product points at its category by id (products.category_id); the page groups by the category's key.
+  const keyById = new Map<string, string>()
   for (const c of (cats.data ?? []) as Row[]) {
     groups.set(String(c.key), { key: String(c.key), label: String(c.label), ageRestricted: Boolean(c.age_restricted), items: [] })
+    keyById.set(String(c.id), String(c.key))
   }
   for (const p of ((products.data ?? []) as Row[]).filter(inStock)) {
-    const key = p.category ? String(p.category) : "other"
+    const key = (p.category_id ? keyById.get(String(p.category_id)) : undefined) ?? "other"
     if (!groups.has(key)) groups.set(key, { key, label: key === "other" ? "Other" : key, ageRestricted: false, items: [] })
     groups.get(key)!.items.push({
       id: String(p.id),
@@ -405,13 +408,15 @@ export interface OrdersEditorFacts {
 export async function loadOrdersEditorFacts(db: Db, tenantId: string): Promise<OrdersEditorFacts | null> {
   try {
     if (!(await isModuleEnabled(tenantId, "orders"))) return null
-    const [products, scheduling, areas] = await Promise.all([
-      db.from("products").select("id, name, price, category").eq("tenant_id", tenantId).eq("status", "active").order("name", { ascending: true }).limit(300),
+    const [products, cats, scheduling, areas] = await Promise.all([
+      db.from("products").select("id, name, price, category_id").eq("tenant_id", tenantId).eq("status", "active").order("name", { ascending: true }).limit(300),
+      db.from("product_categories").select("id, key").eq("tenant_id", tenantId),
       db.from("order_settings").select("allow_scheduling").eq("tenant_id", tenantId).maybeSingle(),
       db.from("order_delivery_areas").select("id").eq("tenant_id", tenantId).eq("is_active", true).limit(1),
     ])
+    const keyById = new Map(((cats.data ?? []) as Row[]).map((c) => [String(c.id), String(c.key)] as const))
     return {
-      products: ((products.data ?? []) as Row[]).map((p) => ({ id: String(p.id), name: String(p.name), price: Number(p.price) || 0, category: (p.category as string | null) ?? null })),
+      products: ((products.data ?? []) as Row[]).map((p) => ({ id: String(p.id), name: String(p.name), price: Number(p.price) || 0, category: (p.category_id ? keyById.get(String(p.category_id)) : undefined) ?? null })),
       allowScheduling: !scheduling.error && scheduling.data?.allow_scheduling === true,
       hasDelivery: !areas.error && (areas.data ?? []).length > 0,
     }
