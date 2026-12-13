@@ -1080,6 +1080,14 @@ export function AdminView({
               section={shishaSection}
               // Falls back to the Counter if an older ShishaManager still asks for the removed Requests page.
               onSectionChange={(next) => setTab(SECTION_SHISHA_TAB[next] ?? "shishaCounter")}
+              onOpenSettings={
+                staffPermissions.settingsManage
+                  ? (page) => {
+                      setSettingsStart(page)
+                      setTab("settings")
+                    }
+                  : undefined
+              }
             />
           )}
           {/* Lounge: one page (members + plans) that loads its own data. */}
