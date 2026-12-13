@@ -170,9 +170,9 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     delivery: (
       <>
         {showAreas && (
-          <section className="mt-14 scroll-mt-6" id="delivery" aria-labelledby="delivery-h">
+          <section className="mt-14 lg:mt-24 scroll-mt-6" id="delivery" aria-labelledby="delivery-h">
             <h2 id="delivery-h" className={h2}>{title("delivery")}</h2>
-            <div className={card} style={cardStyle}>
+            <div className={`${card} max-w-3xl`} style={cardStyle}>
               {site.deliveryAreas.map((a) => (
                 <div key={a.id} className="flex justify-between gap-4 border-b py-2.5 text-[15px] first:pt-0 last:border-0 last:pb-0" style={{ borderColor: p.line }}>
                   <span>{a.name}</span>
@@ -189,18 +189,18 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     why: (
       <>
-        <Highlights c={c} p={p} display={display.className} kicker="Why us" heading={title("why")} />
+        <Highlights c={c} p={p} display={display.className} kicker="Why us" heading={title("why")} wide />
       </>
     ),
     team: (
       <>
-        <Team c={c} p={p} accent={accent} display={display.className} heading={title("team")} />
+        <Team c={c} p={p} accent={accent} display={display.className} heading={title("team")} wide />
       </>
     ),
     gallery: (
       <>
         {showGallery && (
-          <section className="mt-14" aria-labelledby="gallery">
+          <section className="mt-14 lg:mt-24" aria-labelledby="gallery">
             <h2 id="gallery" className={h2}>{title("gallery")}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {c.gallery.map((u) => (
@@ -214,27 +214,27 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     reviews: (
       <>
-        <Testimonials c={c} p={p} accent={accent} display={display.className} heading={title("reviews")} />
+        <Testimonials c={c} p={p} accent={accent} display={display.className} heading={title("reviews")} wide />
       </>
     ),
     faq: (
       <>
-        <Faqs c={c} p={p} display={display.className} heading={title("faq")} />
+        <Faqs c={c} p={p} display={display.className} heading={title("faq")} wide />
       </>
     ),
     custom1: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={1} timezone={site.timezone} preview={preview} />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={1} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     custom2: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={2} timezone={site.timezone} preview={preview} />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={2} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     custom3: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={3} timezone={site.timezone} preview={preview} />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={3} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     trust: (
@@ -244,17 +244,17 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     video: (
       <>
-        <VideoSection c={c} p={p} display={display.className} heading={title("video")} />
+        <VideoSection c={c} p={p} display={display.className} heading={title("video")} wide />
       </>
     ),
     rate: (
       <>
-        <GoogleReviews c={c} p={p} accent={accent} display={display.className} heading={title("rate")} />
+        <GoogleReviews c={c} p={p} accent={accent} display={display.className} heading={title("rate")} wide />
       </>
     ),
     perk: (
       <>
-        <PerkCard c={c} p={p} accent={accent} display={display.className} timezone={site.timezone} preview={preview} />
+        <PerkCard c={c} p={p} accent={accent} display={display.className} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     download: (
@@ -307,8 +307,8 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     visit: (
       <>
         {showFind && (
-          <section className="mt-14 grid scroll-mt-6 gap-4 sm:grid-cols-2" id="find" aria-labelledby="find-h">
-            <h2 id="find-h" className={`${h2} mb-1 sm:col-span-2`}>{title("visit")}</h2>
+          <section className="mt-14 lg:mt-24 grid scroll-mt-6 gap-4 sm:grid-cols-2 lg:grid-cols-3" id="find" aria-labelledby="find-h">
+            <h2 id="find-h" className={`${h2} mb-1 col-span-full`}>{title("visit")}</h2>
             {showHours && (
               <div className={card} style={cardStyle}>
                 <p className={kicker} style={{ color: p.muted }}>Opening hours</p>
@@ -362,7 +362,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
       <header className="relative overflow-hidden" style={{ background: look.header, color: look.onHeader, borderBottom: look.header === p.bg ? `1px solid ${p.line}` : undefined }}>
         <HeroPhoto url={c.heroImageUrl} alt={site.name} />
         {c.heroImageUrl && <div className="absolute inset-0" style={{ background: look.header, opacity: 0.82 }} aria-hidden />}
-        <div className="relative mx-auto max-w-5xl px-4">
+        <div className="relative w-full px-5 sm:px-8 lg:px-12">
           <nav className="flex flex-wrap items-center justify-between gap-3 py-4">
             <span className={`${display.className} flex items-center gap-3 text-2xl font-bold`}>
               <SiteLogo site={site} />
@@ -405,7 +405,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
 
       {showMenu && site.catalogue.length > 1 && (
         <nav aria-label="Categories" className="sticky top-0 z-30 border-b" style={{ background: p.bg, borderColor: p.line }}>
-          <div className="mx-auto flex max-w-5xl gap-2 overflow-x-auto px-4 py-2.5">
+          <div className="flex w-full gap-2 overflow-x-auto px-5 py-2.5 sm:px-8 lg:px-12">
             {site.catalogue.map((g) => (
               <a key={g.key} href={`#cat-${g.key}`} className="inline-flex min-h-11 flex-none items-center border px-4 font-bold" style={{ ...pill, background: p.card, borderColor: p.line }}>
                 {g.label}
@@ -415,7 +415,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
         </nav>
       )}
 
-      <div className="mx-auto max-w-5xl px-4 pb-28">
+      <div className="w-full px-5 pb-28 sm:px-8 sm:pb-16 lg:px-12">
         {c.about && <p className="mt-8 max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
 
         {blockOrder.map((id) => (
