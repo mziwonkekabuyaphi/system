@@ -88,16 +88,16 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
   const blocks: Partial<Record<BlockId, ReactNode>> = {
     why: (
       <>
-        <Highlights c={c} p={p} display={display.className} kicker="Why people love us" heading={title("why")} />
+        <Highlights c={c} p={p} display={display.className} kicker="Why people love us" heading={title("why")} wide />
       </>
     ),
     mixes: (
       <>
         {showMixes && (
-          <section className="mt-14 scroll-mt-6" id="mixes" aria-labelledby="mixes-h">
+          <section className="mt-14 lg:mt-24 scroll-mt-6" id="mixes" aria-labelledby="mixes-h">
             <p className={kicker} style={{ color: accent }}>Our signatures</p>
             <h2 id="mixes-h" className={h2}>{title("mixes")}</h2>
-            <ul className={`grid gap-4 ${c.mixes.length === 1 ? "" : "sm:grid-cols-2"}`}>
+            <ul className={`grid gap-4 ${c.mixes.length === 1 ? "" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
               {c.mixes.map((m, i) => {
                 const order = waLink(c.whatsappNumber, `Hi, I'd like the ${m.name} mix${m.blend ? ` (${m.blend})` : ""}.`)
                 return (
@@ -126,10 +126,10 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
     first: (
       <>
         {c.show.firstTimer && (
-          <section className="mt-14" aria-labelledby="first-h">
+          <section className="mt-14 lg:mt-24" aria-labelledby="first-h">
             <p className={kicker} style={{ color: accent }}>New to shisha?</p>
             <h2 id="first-h" className={h2}>{title("first")}</h2>
-            <ol className="grid gap-4 sm:grid-cols-2">
+            <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {steps.map((s, i) => (
                 <li key={i} className={`${card} flex gap-4`} style={cardStyle}>
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-extrabold" style={{ background: accent, color: on }} aria-hidden>{i + 1}</span>
@@ -147,12 +147,12 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
     menu: (
       <>
         {showMenu && (
-          <section className="mt-14 scroll-mt-6" id="menu" aria-labelledby="menu-h">
+          <section className="mt-14 lg:mt-24 scroll-mt-6" id="menu" aria-labelledby="menu-h">
             <h2 id="menu-h" className={h2}>{title("menu")}</h2>
             {c.show.flavourFilter || c.show.builder ? (
               <FlavourMenu items={menuItems} p={p} accent={accent} on={on} waNumber={c.whatsappNumber} shopName={site.name} filter={c.show.flavourFilter} builder={c.show.builder} sendLabel={label.send} />
             ) : (
-              <ul className="overflow-hidden rounded-2xl border" style={cardStyle}>
+              <ul className="overflow-hidden rounded-2xl border lg:grid lg:grid-cols-2 lg:[&>li:nth-child(2)]:border-t-0" style={cardStyle}>
                 {menuItems.map((m) => (
                   <li key={m.id} className="flex items-baseline justify-between gap-4 border-t px-5 py-4 text-base first:border-0" style={{ borderColor: p.soft }}>
                     <span>{m.name}</span>
@@ -168,9 +168,9 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
     areas: (
       <>
         {showAreas && (
-          <section className="mt-14 scroll-mt-6" id="areas" aria-labelledby="areas-h">
+          <section className="mt-14 lg:mt-24 scroll-mt-6" id="areas" aria-labelledby="areas-h">
             <h2 id="areas-h" className={h2}>{title("areas")}</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {site.areas.map((a) => (
                 <div key={a.id} className={`${card} text-center font-medium`} style={cardStyle}>{a.name}</div>
               ))}
@@ -181,13 +181,13 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     team: (
       <>
-        <Team c={c} p={p} accent={accent} display={display.className} kicker="Behind the coals" heading={title("team")} />
+        <Team c={c} p={p} accent={accent} display={display.className} kicker="Behind the coals" heading={title("team")} wide />
       </>
     ),
     gallery: (
       <>
         {showGallery && (
-          <section className="mt-14" aria-labelledby="vibe">
+          <section className="mt-14 lg:mt-24" aria-labelledby="vibe">
             <h2 id="vibe" className={h2}>{title("gallery")}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {c.gallery.map((u) => (
@@ -202,7 +202,7 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
     reserve: (
       <>
         {showReserve && (
-          <section className="mt-14 scroll-mt-6" id="reserve" aria-labelledby="reserve-h">
+          <section className="mt-14 lg:mt-24 scroll-mt-6" id="reserve" aria-labelledby="reserve-h">
             <p className={kicker} style={{ color: accent }}>Bring the crew</p>
             <h2 id="reserve-h" className={h2}>{title("reserve")}</h2>
             <ReserveForm waNumber={c.whatsappNumber} shopName={site.name} areas={site.areas.map((a) => a.name)} p={p} accent={accent} on={on} dark={dark} submitLabel={label.reserveSend} />
@@ -212,27 +212,27 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     reviews: (
       <>
-        <Testimonials c={c} p={p} accent={accent} display={display.className} kicker="Kind words" heading={title("reviews")} />
+        <Testimonials c={c} p={p} accent={accent} display={display.className} kicker="Kind words" heading={title("reviews")} wide />
       </>
     ),
     faq: (
       <>
-        <Faqs c={c} p={p} display={display.className} heading={title("faq")} />
+        <Faqs c={c} p={p} display={display.className} heading={title("faq")} wide />
       </>
     ),
     custom1: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={1} timezone={site.timezone} preview={preview} />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={1} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     custom2: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={2} timezone={site.timezone} preview={preview} />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={2} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     custom3: (
       <>
-        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={3} timezone={site.timezone} preview={preview} />
+        <CustomSection c={c} p={p} accent={accent} display={display.className} slot={3} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     trust: (
@@ -242,17 +242,17 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     video: (
       <>
-        <VideoSection c={c} p={p} display={display.className} heading={title("video")} />
+        <VideoSection c={c} p={p} display={display.className} heading={title("video")} wide />
       </>
     ),
     rate: (
       <>
-        <GoogleReviews c={c} p={p} accent={accent} display={display.className} heading={title("rate")} />
+        <GoogleReviews c={c} p={p} accent={accent} display={display.className} heading={title("rate")} wide />
       </>
     ),
     perk: (
       <>
-        <PerkCard c={c} p={p} accent={accent} display={display.className} timezone={site.timezone} preview={preview} />
+        <PerkCard c={c} p={p} accent={accent} display={display.className} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     download: (
@@ -288,8 +288,8 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
     visit: (
       <>
         {showVisit && (
-          <section className="mt-14 grid scroll-mt-6 gap-4 sm:grid-cols-2" id="visit" aria-labelledby="visit-h">
-            <h2 id="visit-h" className={`${h2} mb-1 sm:col-span-2`}>{title("visit")}</h2>
+          <section className="mt-14 lg:mt-24 grid scroll-mt-6 gap-4 sm:grid-cols-2 lg:grid-cols-3" id="visit" aria-labelledby="visit-h">
+            <h2 id="visit-h" className={`${h2} mb-1 col-span-full`}>{title("visit")}</h2>
             {showHours && (
               <div className={card} style={cardStyle}>
                 <p className={kicker} style={{ color: accent }}>Opening hours</p>
@@ -378,7 +378,7 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
         </header>
       </div>
 
-      <div className="relative mx-auto max-w-4xl px-5 pb-28 sm:pb-16">
+      <div className="relative w-full px-5 pb-28 sm:px-8 sm:pb-16 lg:px-12">
         {showHappy && <HappyHour hh={c.happyHour} timezone={site.timezone} p={p} accent={accent} on={on} display={display.className} />}
 
         {c.about && <p className="mt-10 max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}

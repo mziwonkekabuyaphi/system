@@ -36,7 +36,7 @@ export function SpecialsSection({ site, p, accent, display, heading = "Specials"
   return (
     <section className="mt-14 scroll-mt-6" id="specials" aria-labelledby="specials-h">
       <SectionHeading id="specials-h" p={p} display={display}>{heading}</SectionHeading>
-      <ul className={`grid gap-4 ${items.length > 1 ? "sm:grid-cols-2" : ""}`}>
+      <ul className={`grid gap-4 ${items.length > 1 ? "sm:grid-cols-2 lg:grid-cols-3" : ""}`}>
         {items.map(({ s, flavour, title }) => {
           const kind = SPECIAL_KINDS.find((k) => k.id === s.kind)?.label ?? ""
           const href = !flavour?.soldOut ? waLink(c.whatsappNumber, `Hi ${site.name}, I'd like the ${title}.`) : null
@@ -73,7 +73,7 @@ export function PairingsSection({ c, p, accent, display, heading = "Perfect pair
   return (
     <section className="mt-14 scroll-mt-6" id="pairings" aria-labelledby="pairings-h">
       <SectionHeading id="pairings-h" p={p} display={display}>{heading}</SectionHeading>
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map((x, i) => (
           <li key={i} className="rounded-2xl border p-5" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
             <p className="text-lg font-bold">

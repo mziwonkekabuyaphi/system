@@ -117,12 +117,12 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     events: (
       <>
         {showEvents && (
-          <section className="mt-14 scroll-mt-6" id="events" aria-labelledby="events-h">
+          <section className="mt-14 lg:mt-24 scroll-mt-6" id="events" aria-labelledby="events-h">
             <h2 id="events-h" className={h2}>{title("events")}</h2>
             {site.events.length === 0 ? (
               <p className={card} style={{ ...cardStyle, color: pal.muted }}>No events on sale right now. Check back soon.</p>
             ) : (
-              <div className="space-y-4">
+              <div className="grid gap-4 lg:grid-cols-2">
                 {site.events.map((e, index) => {
                   const link = wa(`Hi, I'd like tickets for ${e.name}.`)
                   const onSale = e.tickets.filter((t) => !t.soldOut)
@@ -130,17 +130,17 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
                   // next event, beside the details for the rest. Events without one keep the plain card.
                   const side = index > 0
                   return (
-                    <article key={e.id} className={`${card} flex flex-col overflow-hidden !p-0 ${side ? "sm:flex-row" : ""}`} style={cardStyle}>
+                    <article key={e.id} className={`${card} flex flex-col overflow-hidden !p-0 ${side ? "sm:flex-row" : "lg:col-span-2 lg:flex-row"}`} style={cardStyle}>
                       {e.imageUrl && (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           {...responsiveImage(e.imageUrl)}
-                          // Full width for the next event (the page is at most 56rem wide); 20rem beside the details for the rest.
-                          sizes={side ? "(min-width: 640px) 20rem, 100vw" : "(min-width: 56rem) 56rem, 100vw"}
+                          // The next event gets a bigger banner (36rem) beside its details on desktop; 20rem beside the details for the rest.
+                          sizes={side ? "(min-width: 640px) 20rem, 100vw" : "(min-width: 1024px) 36rem, 100vw"}
                           alt={`Banner for ${e.name}`}
                           loading={index === 0 ? "eager" : "lazy"}
                           decoding="async"
-                          className={`aspect-video w-full object-cover ${side ? "sm:w-80 sm:shrink-0 sm:self-start" : ""}`}
+                          className={`aspect-video w-full object-cover ${side ? "sm:w-80 sm:shrink-0 sm:self-start" : "lg:w-[36rem] lg:shrink-0 lg:self-start"}`}
                         />
                       )}
                       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-5 p-5">
@@ -204,9 +204,9 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     tables: (
       <>
         {showPackages && (
-          <section className="mt-14 scroll-mt-6" id="tables" aria-labelledby="tables-h">
+          <section className="mt-14 lg:mt-24 scroll-mt-6" id="tables" aria-labelledby="tables-h">
             <h2 id="tables-h" className={h2}>{title("tables")}</h2>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {site.packages.map((p) => {
                 const link = wa(`Hi, I'd like to reserve the ${p.name}${p.eventName ? ` for ${p.eventName}` : ""}.`)
                 return (
@@ -214,7 +214,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
                     {(p.imageUrl || p.eventImageUrl) && (
                       // Its own picture, else the event's banner, so a table never shows an empty strip. Same 16:9 as the banner.
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img {...responsiveImage(p.imageUrl || p.eventImageUrl || "")} sizes="(min-width: 640px) 27rem, 100vw" alt={p.imageUrl ? p.name : `Banner for ${p.eventName ?? p.name}`} loading="lazy" decoding="async" className="aspect-video w-full object-cover" />
+                      <img {...responsiveImage(p.imageUrl || p.eventImageUrl || "")} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" alt={p.imageUrl ? p.name : `Banner for ${p.eventName ?? p.name}`} loading="lazy" decoding="async" className="aspect-video w-full object-cover" />
                     )}
                     <div className="flex flex-1 flex-col p-5">
                       <h3 className={`text-lg font-bold ${look.dateDisplay ? displayCls : ""}`}>{p.name}</h3>
@@ -244,18 +244,18 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     why: (
       <>
-        <Highlights c={c} p={pal} display={displayCls} kicker="The night" heading={title("why")} />
+        <Highlights c={c} p={pal} display={displayCls} kicker="The night" heading={title("why")} wide />
       </>
     ),
     team: (
       <>
-        <Team c={c} p={pal} accent={accent} display={displayCls} kicker="The crew" heading={title("team")} />
+        <Team c={c} p={pal} accent={accent} display={displayCls} kicker="The crew" heading={title("team")} wide />
       </>
     ),
     gallery: (
       <>
         {showGallery && (
-          <section className="mt-14" aria-labelledby="gallery">
+          <section className="mt-14 lg:mt-24" aria-labelledby="gallery">
             <h2 id="gallery" className={h2}>{title("gallery")}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {c.gallery.map((u) => (
@@ -269,27 +269,27 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     reviews: (
       <>
-        <Testimonials c={c} p={pal} accent={accent} display={displayCls} heading={title("reviews")} />
+        <Testimonials c={c} p={pal} accent={accent} display={displayCls} heading={title("reviews")} wide />
       </>
     ),
     faq: (
       <>
-        <Faqs c={c} p={pal} display={displayCls} heading={title("faq")} />
+        <Faqs c={c} p={pal} display={displayCls} heading={title("faq")} wide />
       </>
     ),
     custom1: (
       <>
-        <CustomSection c={c} p={pal} accent={accent} display={displayCls} slot={1} timezone={site.timezone} preview={preview} />
+        <CustomSection c={c} p={pal} accent={accent} display={displayCls} slot={1} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     custom2: (
       <>
-        <CustomSection c={c} p={pal} accent={accent} display={displayCls} slot={2} timezone={site.timezone} preview={preview} />
+        <CustomSection c={c} p={pal} accent={accent} display={displayCls} slot={2} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     custom3: (
       <>
-        <CustomSection c={c} p={pal} accent={accent} display={displayCls} slot={3} timezone={site.timezone} preview={preview} />
+        <CustomSection c={c} p={pal} accent={accent} display={displayCls} slot={3} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     trust: (
@@ -299,17 +299,17 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     video: (
       <>
-        <VideoSection c={c} p={pal} display={displayCls} heading={title("video")} />
+        <VideoSection c={c} p={pal} display={displayCls} heading={title("video")} wide />
       </>
     ),
     rate: (
       <>
-        <GoogleReviews c={c} p={pal} accent={accent} display={displayCls} heading={title("rate")} />
+        <GoogleReviews c={c} p={pal} accent={accent} display={displayCls} heading={title("rate")} wide />
       </>
     ),
     perk: (
       <>
-        <PerkCard c={c} p={pal} accent={accent} display={displayCls} timezone={site.timezone} preview={preview} />
+        <PerkCard c={c} p={pal} accent={accent} display={displayCls} timezone={site.timezone} preview={preview} wide />
       </>
     ),
     download: (
@@ -340,8 +340,8 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     visit: (
       <>
         {showFind && (
-          <section className="mt-14 grid scroll-mt-6 gap-4 sm:grid-cols-2" id="visit" aria-labelledby="visit-h">
-            <h2 id="visit-h" className={`${h2} mb-1 sm:col-span-2`}>{title("visit")}</h2>
+          <section className="mt-14 lg:mt-24 grid scroll-mt-6 gap-4 sm:grid-cols-2 lg:grid-cols-3" id="visit" aria-labelledby="visit-h">
+            <h2 id="visit-h" className={`${h2} mb-1 col-span-full`}>{title("visit")}</h2>
             {showHours && (
               <div className={card} style={cardStyle}>
                 <p className={kicker} style={{ color: accentText }}>Opening hours</p>
@@ -429,7 +429,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
         </header>
       </div>
 
-      <div className="relative mx-auto max-w-4xl px-5 pb-28 sm:pb-16">
+      <div className="relative w-full px-5 pb-28 sm:px-8 sm:pb-16 lg:px-12">
         {c.about && <p className="mt-10 max-w-2xl text-lg leading-relaxed" style={{ color: look.text2 }}>{c.about}</p>}
 
         {blockOrder.map((id) => (

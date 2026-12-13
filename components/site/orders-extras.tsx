@@ -67,7 +67,7 @@ export function MealDealsSection({ site, accent, on, display, heading = "Meal de
   return (
     <section className="mt-14 scroll-mt-6" id="deals" aria-labelledby="deals-h">
       <SectionHeading id="deals-h" p={p} display={display}>{heading}</SectionHeading>
-      <ul className="grid gap-4 sm:grid-cols-2">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {deals.map((r) => {
           const href = waLink(c.whatsappNumber, mealMessage(site.name, r))
           return (
