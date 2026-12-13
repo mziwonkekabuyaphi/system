@@ -10,7 +10,7 @@ import type { CSSProperties, ReactNode } from "react"
 
 import type { SiteContent, SiteTheme, SocialKind } from "@/lib/site/types"
 import type { CustomSlot } from "@/lib/site/layout"
-import { SOCIAL_KINDS, TRUST_BADGES, waLink } from "@/lib/site/types"
+import { DEFAULT_TRUST_ICON, SOCIAL_KINDS, TRUST_BADGES, waLink } from "@/lib/site/types"
 import { isAlways, scheduleState, type SiteSchedule } from "@/lib/site/schedule"
 import { videoEmbedSrc } from "@/lib/site/video"
 import { announcementState } from "@/lib/site/announcement"
@@ -319,16 +319,23 @@ export function SocialLinks({ c, p, style }: { c: SiteContent; p: Palette; style
 // only, and a section the owner switched on but left empty draws nothing.
 // ---------------------------------------------------------------------------
 
-/** A row of "good to know" badges (Halaal, Free Wi-Fi...). A fixed list, so nothing to escape and every page reads alike. */
+/**
+ * A row of "good to know" badges (Halaal, Free Wi-Fi...). The ready-made ones come from a fixed list and the owner's own badges are plain
+ * text cleaned on save, and both are drawn through React (escaped), so every page reads alike and nothing can be injected.
+ * Ready-made badges come first, in catalogue order, then the owner's own in the order they typed them.
+ */
 export function TrustStrip({ c, p }: { c: SiteContent; p: Palette }) {
-  const badges = TRUST_BADGES.filter((b) => c.trust.includes(b.id))
-  if (!c.show.trust || badges.length === 0) return null
+  const items = [
+    ...TRUST_BADGES.filter((b) => c.trust.includes(b.id)).map((b) => ({ key: `p-${b.id}`, label: b.label, icon: DEFAULT_TRUST_ICON as string })),
+    ...c.trustCustom.map((b, i) => ({ key: `c-${i}`, label: b.label, icon: b.icon as string })),
+  ]
+  if (!c.show.trust || items.length === 0) return null
   return (
     <section className="mt-10" aria-label="Good to know">
       <ul className="flex flex-wrap gap-2">
-        {badges.map((b) => (
-          <li key={b.id} className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium" style={{ background: p.card, borderColor: p.line, color: p.ink }}>
-            <span aria-hidden style={{ color: p.kicker }}>✓</span>
+        {items.map((b) => (
+          <li key={b.key} className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium" style={{ background: p.card, borderColor: p.line, color: p.ink }}>
+            <span aria-hidden style={{ color: p.kicker }}>{b.icon}</span>
             {b.label}
           </li>
         ))}
