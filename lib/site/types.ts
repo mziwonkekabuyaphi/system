@@ -60,13 +60,14 @@ export const isEventsLook = (v: unknown): v is EventsLookId => EVENTS_LOOKS.some
  * Looks offered on the WhatsApp Orders shop. "fresh" is the default. How each one is drawn lives in
  * components/site/orders-looks.ts.
  */
-export type OrdersLookId = "fresh" | "midnight" | "market" | "sorbet" | "minimal"
+export type OrdersLookId = "fresh" | "midnight" | "market" | "sorbet" | "minimal" | "white"
 export const ORDERS_LOOKS: { id: OrdersLookId; label: string; hint: string }[] = [
   { id: "fresh", label: "Fresh counter", hint: "Deep green and tangerine. Bold and friendly" },
   { id: "midnight", label: "Midnight bar", hint: "Dark with electric lime. Great for late nights" },
   { id: "market", label: "Street market", hint: "Kraft paper, brick red, chunky square cards" },
   { id: "sorbet", label: "Sorbet", hint: "Pink and plum, very round. Bakeries and treats" },
   { id: "minimal", label: "Editorial", hint: "Black, white and serif. Calm and premium" },
+  { id: "white", label: "Clean white", hint: "Crisp and modern, in your own brand colour" },
 ]
 export const isOrdersLook = (v: unknown): v is OrdersLookId => ORDERS_LOOKS.some((l) => l.id === v)
 
