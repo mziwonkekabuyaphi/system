@@ -20,7 +20,6 @@ import {
 import { printRequestSlip, slipProblem, toPlain, type RequestSlip } from "./shisha-request-print"
 import { ShishaCounter, StationTag } from "./ShishaCounter"
 import { CoalControl } from "./CoalControl"
-import { ShishaDisplayDrawer } from "./ShishaDisplayDrawer"
 import { ShishaGettingStarted } from "./ShishaGettingStarted"
 import { ShishaFloorPos } from "./ShishaFloorPos"
 import { deleteDevice, deleteFlavour, deleteStation } from "./delete-actions"
@@ -182,7 +181,6 @@ export function ShishaManager({
   timezone,
   canOperate,
   canManage,
-  monitorEnabled,
   posEnabled,
   section,
   onSectionChange,
@@ -191,8 +189,7 @@ export function ShishaManager({
   timezone: string
   canOperate: boolean
   canManage: boolean
-  /** Add-ons of Shisha, switched per shop (platform admin > Modules). */
-  monitorEnabled: boolean
+  /** Add-on of Shisha, switched per shop (platform admin > Modules). The TV display add-on lives in Settings > Shisha settings. */
   posEnabled: boolean
   /** Page to show, picked from the sidebar. */
   section: ShishaSection
@@ -207,7 +204,6 @@ export function ShishaManager({
   const [editing, setEditing] = useState<Editing | null>(null)
   const [archiveTarget, setArchiveTarget] = useState<ArchiveTarget | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ArchiveTarget | null>(null)
-  const [displayOpen, setDisplayOpen] = useState(false)
 
   const [lastUpdated, setLastUpdated] = useState<number | null>(null)
   const [refreshFailed, setRefreshFailed] = useState(false)
@@ -473,11 +469,6 @@ export function ShishaManager({
             {refreshing ? "Refreshing…" : "Refresh"}
           </button>
           {canManage && <CoalControl />}
-          {canManage && monitorEnabled && (
-            <button type="button" onClick={() => setDisplayOpen(true)} className={BTN}>
-              TV display
-            </button>
-          )}
           {(canOperate || canManage) && posEnabled && (
             <button type="button" onClick={() => onSectionChange("floor")} className={BTN}>
               Mobile POS
@@ -771,9 +762,6 @@ export function ShishaManager({
           deleted, because your history would break. Use Archive for those instead.
         </p>
       </AdminDialog>
-
-      {/* TV display settings: right-hand overlay panel */}
-      {canManage && monitorEnabled && <ShishaDisplayDrawer open={displayOpen} onClose={() => setDisplayOpen(false)} />}
     </div>
   )
 }
