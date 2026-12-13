@@ -55,7 +55,7 @@ export interface SiteCatalogueGroup {
   key: string
   label: string
   ageRestricted: boolean
-  items: { id: string; name: string; description: string | null; price: number; /** The product's photo (https only), or null. */ imageUrl: string | null }[]
+  items: { id: string; name: string; description: string | null; price: number; /** The product's photo (https only), or null. */ imageUrl: string | null; /** Most one customer can put in the cart (stock, capped at 50). */ max?: number }[]
 }
 export interface SiteDeliveryArea { id: string; name: string; fee: number; freeOver: number | null }
 export interface SiteOrderInfo {
@@ -66,6 +66,12 @@ export interface SiteOrderInfo {
   deliveryMinutes: number
   prepMinutes: number
   minOrder: number | null
+  maxOrder?: number | null
+  /** order_settings.allowed_payment_methods: what the cart offers. */
+  payMethods?: ("card" | "cash" | "wallet")[]
+  walletLabel?: string
+  /** The age asked for before an age-restricted item goes in the cart. */
+  minAge?: number
 }
 
 export interface SiteService { id: string; name: string; price: number; durationMinutes: number }
@@ -280,6 +286,11 @@ async function loadOrders(db: Db, tenantId: string) {
     allow: !schedulingRes.error && schedulingRes.data?.allow_scheduling === true,
     leadMinutes: Math.max(0, Number(schedulingRes.data?.schedule_min_lead_minutes) || 0),
   }
+  // Read on its own for the same reason: a problem here only means the cart lets the assistant ask about payment.
+  const payRes = await db.from("order_settings").select("allowed_payment_methods, min_age, wallet_label, max_order_value").eq("tenant_id", tenantId).maybeSingle()
+  const pay = (payRes.data ?? null) as Row | null
+  const payMethods = (Array.isArray(pay?.allowed_payment_methods) ? (pay.allowed_payment_methods as unknown[]) : [])
+    .filter((m): m is "card" | "cash" | "wallet" => m === "card" || m === "cash" || m === "wallet")
   const [products, cats, settings, areas, hours] = await Promise.all([
     db.from("products").select("id, name, short_description, description, price, category, track_inventory, stock_quantity, image_url")
       .eq("tenant_id", tenantId).eq("status", "active").eq("is_available", true).order("name", { ascending: true }).limit(300),
@@ -303,6 +314,7 @@ async function loadOrders(db: Db, tenantId: string) {
       description: ((p.short_description ?? p.description) as string | null) || null,
       price: Number(p.price) || 0,
       imageUrl: typeof p.image_url === "string" && p.image_url.startsWith("https://") ? p.image_url : null,
+      max: p.track_inventory ? Math.min(50, Math.floor(Number(p.stock_quantity))) : 50,
     })
   }
 
@@ -322,6 +334,10 @@ async function loadOrders(db: Db, tenantId: string) {
           deliveryMinutes: Number(o.delivery_time_minutes) || 0,
           prepMinutes: Number(o.prep_time_minutes) || 0,
           minOrder: o.min_order_value == null ? null : Number(o.min_order_value),
+          maxOrder: pay?.max_order_value == null ? null : Number(pay.max_order_value),
+          payMethods,
+          walletLabel: String(pay?.wallet_label || "Wallet"),
+          minAge: Number(pay?.min_age) || 18,
         }
       : null,
     businessHours: groupHours((hours.data ?? []) as Row[]),

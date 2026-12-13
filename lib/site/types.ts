@@ -56,95 +56,36 @@ export const EVENTS_LOOKS: { id: EventsLookId; label: string; hint: string }[] =
 ]
 export const isEventsLook = (v: unknown): v is EventsLookId => EVENTS_LOOKS.some((l) => l.id === v)
 
+/**
+ * Looks offered on the WhatsApp Orders shop. "fresh" is the default. How each one is drawn lives in
+ * components/site/orders-looks.ts.
+ */
+export type OrdersLookId = "fresh" | "midnight" | "market" | "sorbet" | "minimal"
+export const ORDERS_LOOKS: { id: OrdersLookId; label: string; hint: string }[] = [
+  { id: "fresh", label: "Fresh counter", hint: "Deep green and tangerine. Bold and friendly" },
+  { id: "midnight", label: "Midnight bar", hint: "Dark with electric lime. Great for late nights" },
+  { id: "market", label: "Street market", hint: "Kraft paper, brick red, chunky square cards" },
+  { id: "sorbet", label: "Sorbet", hint: "Pink and plum, very round. Bakeries and treats" },
+  { id: "minimal", label: "Editorial", hint: "Black, white and serif. Calm and premium" },
+]
+export const isOrdersLook = (v: unknown): v is OrdersLookId => ORDERS_LOOKS.some((l) => l.id === v)
+
 export interface SiteOffer { title: string; text: string; code: string; /** Optional dates / weekdays it shows on (see ./schedule). */ schedule: SiteSchedule }
 
-/** How the badge picker groups the ready-made badges. Display only: the order of TRUST_BADGES below is what the page uses. */
-export const TRUST_GROUPS = [
-  { id: "food", label: "Food & drink" },
-  { id: "comfort", label: "Access & comfort" },
-  { id: "payments", label: "Payments & rewards" },
-  { id: "safety", label: "Safety & hygiene" },
-  { id: "service", label: "Service" },
-  { id: "about", label: "About us" },
-  { id: "vibe", label: "Atmosphere" },
-] as const
-export type TrustGroupId = (typeof TRUST_GROUPS)[number]["id"]
-
-/**
- * Ready-made "good to know" badges. A fixed list (no free text) so there is nothing to sanitise and every badge reads the same on
- * every page. The first nine are the original badges and keep their ids and order, so pages saved before this list grew are unchanged.
- * Add new ones at the END: the page draws badges in this order. An owner who needs a badge that isn't here adds a custom one (below).
- */
+/** Fixed set of "good to know" badges. A fixed list (no free text) so there is nothing to sanitise and every badge reads the same on every page. */
 export const TRUST_BADGES = [
-  { id: "halaal", label: "Halaal", group: "food" },
-  { id: "wheelchair", label: "Wheelchair friendly", group: "comfort" },
-  { id: "wifi", label: "Free Wi-Fi", group: "comfort" },
-  { id: "card", label: "Card accepted", group: "payments" },
-  { id: "loadshedding", label: "Load-shedding backup", group: "comfort" },
-  { id: "parking", label: "Parking available", group: "comfort" },
-  { id: "outdoor", label: "Outdoor seating", group: "comfort" },
-  { id: "kids", label: "Kid friendly", group: "comfort" },
-  { id: "pets", label: "Pet friendly", group: "comfort" },
-  // Food & drink
-  { id: "vegan", label: "Vegan options", group: "food" },
-  { id: "vegetarian", label: "Vegetarian options", group: "food" },
-  { id: "glutenfree", label: "Gluten-free options", group: "food" },
-  { id: "alcoholfree", label: "Alcohol-free", group: "food" },
-  { id: "licensed", label: "Licensed venue", group: "food" },
-  { id: "freshdaily", label: "Made fresh daily", group: "food" },
-  // Access & comfort
-  { id: "aircon", label: "Air conditioned", group: "comfort" },
-  { id: "securepark", label: "Secure parking", group: "comfort" },
-  { id: "evcharging", label: "EV charging", group: "comfort" },
-  { id: "prayer", label: "Prayer room", group: "comfort" },
-  { id: "nosmoking", label: "Non-smoking area", group: "comfort" },
-  // Payments & rewards
-  { id: "contactless", label: "Contactless payments", group: "payments" },
-  { id: "eft", label: "EFT accepted", group: "payments" },
-  { id: "mobilepay", label: "Mobile payments", group: "payments" },
-  { id: "cash", label: "Cash accepted", group: "payments" },
-  { id: "securepay", label: "Secure online payments", group: "payments" },
-  { id: "vouchers", label: "Gift vouchers", group: "payments" },
-  { id: "loyalty", label: "Loyalty rewards", group: "payments" },
-  // Safety & hygiene
-  { id: "security", label: "Security on site", group: "safety" },
-  { id: "cctv", label: "CCTV monitored", group: "safety" },
-  { id: "hygiene", label: "Hygiene first", group: "safety" },
-  { id: "agecheck", label: "18+ ID checked", group: "safety" },
-  // Service
-  { id: "walkins", label: "Walk-ins welcome", group: "service" },
-  { id: "onlinebooking", label: "Book online", group: "service" },
-  { id: "delivery", label: "Delivery available", group: "service" },
-  { id: "collection", label: "Click & collect", group: "service" },
-  { id: "opendaily", label: "Open 7 days", group: "service" },
-  { id: "openlate", label: "Open late", group: "service" },
-  { id: "groups", label: "Group friendly", group: "service" },
-  { id: "private", label: "Private areas", group: "service" },
-  { id: "qualified", label: "Qualified team", group: "service" },
-  { id: "guarantee", label: "Satisfaction guaranteed", group: "service" },
-  // About us
-  { id: "familyowned", label: "Family owned", group: "about" },
-  { id: "localowned", label: "Proudly South African", group: "about" },
-  { id: "womenowned", label: "Women owned", group: "about" },
-  { id: "blackowned", label: "Black owned", group: "about" },
-  // Atmosphere
-  { id: "livemusic", label: "Live music", group: "vibe" },
-  { id: "djs", label: "Resident DJs", group: "vibe" },
-  { id: "sports", label: "Big-screen sports", group: "vibe" },
-] as const satisfies readonly { id: string; label: string; group: TrustGroupId }[]
+  { id: "halaal", label: "Halaal" },
+  { id: "wheelchair", label: "Wheelchair friendly" },
+  { id: "wifi", label: "Free Wi-Fi" },
+  { id: "card", label: "Card accepted" },
+  { id: "loadshedding", label: "Load-shedding backup" },
+  { id: "parking", label: "Parking available" },
+  { id: "outdoor", label: "Outdoor seating" },
+  { id: "kids", label: "Kid friendly" },
+  { id: "pets", label: "Pet friendly" },
+] as const
 export type TrustId = (typeof TRUST_BADGES)[number]["id"]
 export const isTrustId = (v: unknown): v is TrustId => TRUST_BADGES.some((b) => b.id === v)
-
-/** The little symbol before a badge. A fixed set (never typed in), so a custom badge can't smuggle anything onto the page. "✓" is what every ready-made badge uses. */
-export const TRUST_ICONS = ["✓", "★", "♥", "⚡", "🔒", "🌿", "🎵", "🚗", "🏆", "🎁", "📍", "☕"] as const
-export type TrustIcon = (typeof TRUST_ICONS)[number]
-export const DEFAULT_TRUST_ICON: TrustIcon = "✓"
-export const isTrustIcon = (v: unknown): v is TrustIcon => TRUST_ICONS.some((i) => i === v)
-
-/** A badge the owner wrote themselves ("Est. 2009", "Free chai on Fridays"). Plain text only; rendered through React, so it is escaped. */
-export interface SiteTrustCustom { label: string; icon: TrustIcon }
-export const MAX_CUSTOM_BADGES = 6
-export const CUSTOM_BADGE_MAX = 32
 
 /** The Google review link and (typed in by the owner, never fetched) the rating Google shows for the business. */
 export interface SiteGoogleReviews { url: string; /** 1.0 to 5.0, or 0 = not shown */ rating: number; /** number of Google reviews, or 0 = not shown */ count: number }
@@ -319,6 +260,8 @@ export interface SiteContent {
   theme: SiteTheme
   /** Events page only: which of EVENTS_LOOKS it is drawn in. */
   eventsLook: EventsLookId
+  /** WhatsApp Orders page only: which of ORDERS_LOOKS it is drawn in. */
+  ordersLook: OrdersLookId
   offer: SiteOffer
   highlights: SiteHighlight[]
   team: SiteTeamMember[]
@@ -349,8 +292,6 @@ export interface SiteContent {
   layout: SiteLayout
   customSections: SiteCustomSection[]
   trust: TrustId[]
-  /** The owner's own badges, drawn after the ready-made ones (same on/off switch: show.trust). */
-  trustCustom: SiteTrustCustom[]
   googleReviews: SiteGoogleReviews
   bubble: SiteBubble
   video: SiteVideo
@@ -390,6 +331,7 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
     gallery: [],
     theme: template === "shisha" ? "smoke" : "warm",
     eventsLook: "night",
+    ordersLook: "fresh",
     offer: { title: "", text: "", code: "", schedule: emptySchedule() },
     highlights: [],
     team: [],
@@ -416,7 +358,6 @@ export function defaultContent(shopName: string, template: SiteTemplate = "shish
     layout: { order: [], titles: {} },
     customSections: [],
     trust: [],
-    trustCustom: [],
     googleReviews: { url: "", rating: 0, count: 0 },
     bubble: { side: "right", greeting: "Chat with us", message: "" },
     video: { url: "", title: "" },
@@ -704,16 +645,7 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
   const reviewCount = Math.floor(Number(gr.count))
   const delay = Math.round(Number(pop.delaySeconds))
   const trust: TrustId[] = []
-  if (Array.isArray(r.trust)) for (const id of r.trust.slice(0, TRUST_BADGES.length * 2)) if (isTrustId(id) && !trust.includes(id)) trust.push(id)
-  // Custom badges: a label (and one icon from a fixed set). Blank labels are dropped, and so is a label that repeats a ready-made
-  // badge or an earlier custom one, so a page never shows the same badge twice.
-  const seenBadge = new Set(TRUST_BADGES.map((b) => b.label.toLowerCase()))
-  const trustCustom = rows(r.trustCustom, MAX_CUSTOM_BADGES, base.trustCustom, (b): SiteTrustCustom | null => {
-    const label = text(b.label, CUSTOM_BADGE_MAX).replace(/\s+/g, " ")
-    if (!label || seenBadge.has(label.toLowerCase())) return null
-    seenBadge.add(label.toLowerCase())
-    return { label, icon: isTrustIcon(b.icon) ? b.icon : DEFAULT_TRUST_ICON }
-  })
+  if (Array.isArray(r.trust)) for (const id of r.trust.slice(0, 20)) if (isTrustId(id) && !trust.includes(id)) trust.push(id)
 
   const gallery = Array.isArray(r.gallery) ? r.gallery.map(cleanUrl).filter(Boolean).slice(0, MAX_GALLERY) : base.gallery
 
@@ -730,6 +662,7 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
     gallery,
     theme,
     eventsLook: isEventsLook(r.eventsLook) ? r.eventsLook : base.eventsLook,
+    ordersLook: isOrdersLook(r.ordersLook) ? r.ordersLook : base.ordersLook,
     offer: { title: text(offer.title, 60), text: text(offer.text, 160), code: text(offer.code, 20), schedule: cleanSchedule(offer.schedule) },
     highlights: rows(r.highlights, MAX_HIGHLIGHTS, base.highlights, (h) => {
       const title = text(h.title, 40)
@@ -785,7 +718,6 @@ export function sanitizeContent(raw: unknown, shopName: string, template: SiteTe
     groupBooking: cleanGroupBooking(r.groupBooking),
     policyNote: text(r.policyNote, 300),
     trust,
-    trustCustom,
     googleReviews: {
       url: cleanGoogleUrl(gr.url),
       rating: rating >= 1 && rating <= 5 ? rating : 0,
