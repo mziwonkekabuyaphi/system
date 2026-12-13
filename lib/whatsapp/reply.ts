@@ -18,6 +18,7 @@
  * exactly those two — see that file's header for the scope decision).
  */
 
+import { parseWebOrder } from "@/lib/site/web-order"
 import { type IntentModules, type RoutedIntent } from "@/lib/whatsapp/intent-router"
 import { type IncomingMessage } from "@/lib/whatsapp/parse-webhook"
 import { routeAction } from "@/lib/whatsapp/action-router"
@@ -49,6 +50,7 @@ function intentIsIrrelevant(message: IncomingMessage, state: ConversationState |
   const id = message.interactiveId
   if (id && (MENU_IDS.has(id) || REMINDER_TAP_PATTERN.test(id) || WAITLIST_TAP_PATTERN.test(id) || id.startsWith(DRIVER_ID_PREFIX))) return true
   if (id && state) return true // a button/list tap during a flow answers the flow
+  if (!id && parseWebOrder(message.text ?? message.contentSummary)) return true // a website cart is routed by its layout
   const text = (message.contentSummary ?? message.text ?? "").trim().toLowerCase()
   return Boolean(state && PLAIN_ANSWER.test(text))
 }

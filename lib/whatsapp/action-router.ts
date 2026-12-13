@@ -79,6 +79,7 @@ import { ordersService, loadTenantContext } from "@/lib/services/orders/orders"
 import { getStaffForPhone, staffBotService, STAFF_ID_PREFIX, STAFF_MAIN_MENU_TAP } from "@/lib/services/staff-bot"
 import { driverBotService } from "@/lib/services/driver-bot"
 import { loungeBotService } from "@/lib/services/lounge-bot"
+import { parseWebOrder } from "@/lib/site/web-order"
 import { NAME_STATE, nameGateOrNull, nameStateService, withNameGate } from "@/lib/whatsapp/name-gate"
 import { conciergeService } from "@/lib/ai/concierge"
 import { detectShopFaq } from "@/lib/ai/shop-faq"
@@ -504,6 +505,17 @@ export async function routeAction(
   state: ConversationState | null,
   message: IncomingMessage,
 ): Promise<ActionResult> {
+  // ── -3. WEBSITE CART ───────────────────────────────────────────────
+  // A cart sent from the shop's website has a fixed layout, so it is recognised here without the classifier and
+  // always wins over whatever the customer was halfway through. A shop with orders off carries on as usual.
+  {
+    const webOrder = message.interactiveId ? null : parseWebOrder(message.text ?? message.contentSummary)
+    if (webOrder && (await isModuleEnabled(tenantId, "orders"))) {
+      await stateService.clearState(tenantId, message.from)
+      return ordersService.handleWebOrder(webOrder, message, await ordersContext(tenantId))
+    }
+  }
+
   // ── -2. STAFF AREA (module "shifts") ──────────────────────────────
   // Staff taps, staff keywords, open staff conversations and the YES that verifies a
   // staff number are handled by lib/services/staff-bot.ts, which answers null for
