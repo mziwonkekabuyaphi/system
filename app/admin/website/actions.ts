@@ -61,6 +61,8 @@ export interface WebsiteState {
   events: EventsEditorFacts | null
   /** Orders extras: the real menu and the settings the page depends on, or null without the Orders module. */
   orders: OrdersEditorFacts | null
+  /** The Branding colour, for looks that use it. null when none is set. */
+  brandColor: string | null
 }
 
 async function availableTemplates(tenantId: string): Promise<SiteTemplate[]> {
@@ -75,6 +77,8 @@ async function readState(s: Extract<Scope, { ok: true }>): Promise<WebsiteState>
     .eq("tenant_id", s.tenantId)
     .maybeSingle()
   const available = await availableTemplates(s.tenantId)
+  const { data: branding } = await s.db.from("tenant_branding").select("primary_color").eq("tenant_id", s.tenantId).maybeSingle()
+  const brand = branding?.primary_color as string | null | undefined
   // A saved template whose module has since been switched off must not be kept: the editor would send it back on
   // Publish and checkedTemplate would refuse it. Fall back to the first template that IS available.
   const template: SiteTemplate = isTemplate(data?.template) && available.includes(data.template) ? data.template : (available[0] ?? "shisha")
@@ -95,6 +99,7 @@ async function readState(s: Extract<Scope, { ok: true }>): Promise<WebsiteState>
     shisha: await loadShishaEditorFacts(s.db, s.tenantId),
     events: await loadEventsEditorFacts(s.db, s.tenantId),
     orders: await loadOrdersEditorFacts(s.db, s.tenantId),
+    brandColor: brand && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(brand) ? brand : null,
   }
 }
 
