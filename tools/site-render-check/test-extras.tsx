@@ -35,6 +35,18 @@ for (const t of ["booking", "shisha", "events", "orders"] as const) {
     assert.ok(!page({ trust: ["nonsense", "<script>"] }).includes('aria-label="Good to know"'))
   })
 
+  check(`${t}: new ready-made badges and the owner's own badges`, () => {
+    const strip = (h: string) => h.slice(h.indexOf('aria-label="Good to know"'), h.indexOf("</section>", h.indexOf('aria-label="Good to know"')))
+    const out = strip(page({ trust: ["halaal", "vegan", "evcharging"], trustCustom: [{ label: "Est. 2009", icon: "★" }, { label: "Free chai <b>Fri</b>", icon: "<script>" }] }))
+    for (const s of ["Halaal", "Vegan options", "EV charging", "Est. 2009", "★"]) assert.ok(out.includes(s), s)
+    assert.ok(out.indexOf("EV charging") < out.indexOf("Est. 2009"), "ready-made first, then the owner's own")
+    assert.ok(!out.includes("<b>") && !out.includes("<script>") && out.includes("Free chai &lt;b&gt;Fri&lt;/b&gt;"), "owner text is escaped")
+    // only custom badges ticked: still shows; switch off: hidden; custom but no text: hidden
+    assert.ok(page({ trust: [], trustCustom: [{ label: "Only mine", icon: "♥" }] }).includes("Only mine"))
+    assert.ok(!page({ trust: [], trustCustom: [{ label: "Only mine", icon: "♥" }] }, without("trust")).includes("Only mine"))
+    assert.ok(!page({ trust: [], trustCustom: [{ label: "  ", icon: "♥" }] }).includes('aria-label="Good to know"'))
+  })
+
   check(`${t}: video is embedded only from YouTube / Vimeo`, () => {
     const out = page()
     assert.match(out, /<iframe src="https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?rel=0&amp;modestbranding=1"/)
