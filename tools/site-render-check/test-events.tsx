@@ -154,7 +154,7 @@ check("small versions: pictures with one get a srcset so phones and small cards 
   const lg = "https://x.example/storage/event-banners/T/E/a-lg.webp", sm = "https://x.example/storage/event-banners/T/E/a-sm.webp"
   const s = un(section(page({}, ALL_ON, { events: [ev("e1", "First", { imageUrl: lg }), ev("e2", "Second", { imageUrl: lg }), ev("e3", "Old", { imageUrl: "https://x.example/old.jpg" })] }), "events"))
   const cards = s.split("<article").slice(1)
-  assert.ok(cards[0].includes(`srcSet="${sm} 640w, ${lg} 1600w"`) && cards[0].includes(`src="${lg}"`) && cards[0].includes("(min-width: 56rem) 56rem, 100vw"))
+  assert.ok(cards[0].includes(`srcSet="${sm} 640w, ${lg} 1600w"`) && cards[0].includes(`src="${lg}"`) && cards[0].includes("(min-width: 1024px) 36rem, 100vw"))
   assert.ok(cards[1].includes("(min-width: 640px) 20rem, 100vw"), "later events are shown at 20rem on desktop")
   assert.ok(cards[2].includes('src="https://x.example/old.jpg"') && !cards[2].includes("srcSet"), "no small file = plain src")
   const past = un(section(page({}, ALL_ON, { pastEvents: [{ id: "p", name: "NYE", startTime: "2026-12-31T20:00:00Z", location: null, imageUrl: lg }] }), "past"))
