@@ -5,8 +5,8 @@ import { useState } from "react"
 
 import { consentText } from "@/lib/site/signup"
 import { cleanVideoUrl } from "@/lib/site/video"
-import { POPUP_DELAY, TRUST_BADGES, cleanGoogleUrl, type SiteContent, type TrustId } from "@/lib/site/types"
-import { Block, Field } from "./editor-bits"
+import { CUSTOM_BADGE_MAX, DEFAULT_TRUST_ICON, MAX_CUSTOM_BADGES, POPUP_DELAY, TRUST_BADGES, TRUST_GROUPS, TRUST_ICONS, cleanGoogleUrl, type SiteContent, type SiteTrustCustom, type TrustId } from "@/lib/site/types"
+import { Block, Field, Rows } from "./editor-bits"
 import { ScheduleFields } from "./ScheduleFields"
 import { SettingsCard, inputClass, secondaryButtonClass } from "./ui"
 
@@ -58,13 +58,42 @@ export function GrowthCard({ c, set }: { c: SiteContent; set: Setter }) {
   return (
     <SettingsCard title="Win more customers" description="Extras you can switch on for your page. Each one stays hidden until you’ve filled it in.">
       <Block title="Trust badges" hint="Small “good to know” badges such as Halaal or Free Wi-Fi. Only tick what is true for your business." on={c.show.trust} onChange={(v) => flip("trust", v)}>
-        <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Badges">
-          {TRUST_BADGES.map((b) => (
-            <label key={b.id} className="flex items-center gap-2 text-sm text-ink">
-              <input type="checkbox" className="h-5 w-5" checked={c.trust.includes(b.id)} onChange={(e) => toggleBadge(b.id, e.target.checked)} />
-              {b.label}
-            </label>
-          ))}
+        {TRUST_GROUPS.map((g) => (
+          <fieldset key={g.id} className="space-y-2">
+            <legend className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{g.label}</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {TRUST_BADGES.filter((b) => b.group === g.id).map((b) => (
+                <label key={b.id} className="flex items-center gap-2 text-sm text-ink">
+                  <input type="checkbox" className="h-5 w-5" checked={c.trust.includes(b.id)} onChange={(e) => toggleBadge(b.id, e.target.checked)} />
+                  {b.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+
+        <div className="space-y-2 border-t border-line pt-3">
+          <p className="text-sm font-medium text-ink">Your own badges</p>
+          <p className="text-xs text-ink-muted">Not on the list? Write your own, such as “Est. 2009” or “Free chai on Fridays”. Up to {MAX_CUSTOM_BADGES}, shown after the ticked ones.</p>
+          <Rows<SiteTrustCustom>
+            items={c.trustCustom}
+            max={MAX_CUSTOM_BADGES}
+            blank={{ label: "", icon: DEFAULT_TRUST_ICON }}
+            addLabel="Add your own badge"
+            onChange={(next) => set("trustCustom", next)}
+            render={(b, update) => (
+              <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+                <Field label="Badge wording">
+                  <input className={inputClass} maxLength={CUSTOM_BADGE_MAX} placeholder="e.g. Est. 2009" value={b.label} onChange={(e) => update({ ...b, label: e.target.value })} />
+                </Field>
+                <Field label="Symbol">
+                  <select className={inputClass} value={b.icon} onChange={(e) => update({ ...b, icon: e.target.value as SiteTrustCustom["icon"] })}>
+                    {TRUST_ICONS.map((i) => <option key={i} value={i}>{i}</option>)}
+                  </select>
+                </Field>
+              </div>
+            )}
+          />
         </div>
       </Block>
 
