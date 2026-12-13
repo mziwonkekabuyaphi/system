@@ -152,6 +152,8 @@ import {
 } from './orders.fulfilment';
 
 import { trySmartOrderEntry } from './orders.smart-entry';
+import { handleWebOrderMessage } from './orders.web-order';
+import type { WebOrder } from '@/lib/site/web-order';
 
 // Re-export the two functions payment-router.ts calls as webhook callbacks,
 // plus the state-payload type other services (wallet.ts's resume handoff)
@@ -873,10 +875,27 @@ async function handleState(
   }
 }
 
+/** A cart sent from the shop website (see orders.web-order.ts). The router clears any half-finished flow first. */
+async function handleWebOrder(order: WebOrder, message: IncomingMessage, ctx: TenantContext | null): Promise<ActionResult> {
+  if (!ctx) return actionResult(ORDERING_NOT_AVAILABLE);
+  try {
+    const phone = normalizePhone(message.from);
+    await activateDueScheduledOrders(ctx, phone);
+    return await handleWebOrderMessage(ctx, phone, order);
+  } catch (unexpectedError) {
+    logger.error('[orders] unexpected error in handleWebOrder', {
+      tenantId: ctx.tenantId,
+      error: unexpectedError instanceof Error ? unexpectedError.message : String(unexpectedError),
+    });
+    return actionResult(messages.UNEXPECTED_ERROR);
+  }
+}
+
 export const ordersService = {
   /** Matches this service to the `order` intent in action-router.ts. */
   intent: 'order' as const,
 
   handleOrder,
   handleState,
+  handleWebOrder,
 };
