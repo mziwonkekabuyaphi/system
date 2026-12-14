@@ -454,7 +454,7 @@ const NAV_GROUPS: Array<{ label: string; ids: Tab[] }> = [
   // Shown only while Shisha is switched on. Each entry is one page of the Shisha area.
   { label: "Shisha", ids: ["shishaCounter", "shishaFloor", "shishaSessions", "shishaFlavours", "shishaHookahs", "shishaStations"] },
   // Shown only while Lounge is switched on (and the caller has lounge.view).
-  { label: "Lounge", ids: ["lounge", "loungeDoor", "loungeFloor"] },
+  { label: "Lounge", ids: ["loungeFloor", "loungeDoor", "lounge"] },
   // Customer accounts (the "Passport" wallet) and Events share one group: Events needs the wallet (module_requires),
   // so wherever Events is on, the customer-account pages are there too. Each entry shows only if its own module is on
   // and the caller holds the matching permission. The VVIP pages have their own switch (needs Events).
@@ -677,11 +677,7 @@ export function AdminView({
   // System come last of all.
   const [tab, setTab] = useState<Tab>(() => {
     const NOT_LANDING: Tab[] = ["monitor", "inbox"]
-    // Pages worth landing on, per group. Lounge: Members is a list, not a working page, so land on Floor or Door first.
-    const LANDING_ORDER: Partial<Record<string, Tab[]>> = { Lounge: ["loungeFloor", "loungeDoor", "lounge"] }
-    const moduleIds = NAV_GROUPS.filter((g) => g.label !== "Control Centre" && g.label !== "Analytics" && g.label !== "System").flatMap(
-      (g) => LANDING_ORDER[g.label] ?? g.ids,
-    )
+    const moduleIds = NAV_GROUPS.filter((g) => g.label !== "Control Centre" && g.label !== "Analytics" && g.label !== "System").flatMap((g) => g.ids)
     const order: Tab[] = [
       ...NAV_GROUPS[0].ids.filter((id) => !NOT_LANDING.includes(id)), // Appointments, Live Queue
       ...moduleIds,
