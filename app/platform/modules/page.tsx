@@ -16,6 +16,7 @@
 // LAYOUT: a shop switcher in the header (a no-JS <details> dropdown), a summary strip for the selected shop, then the
 // product families in two columns with a side column for adoption across shops and plan-only modules.
 // The selected shop lives in the URL (?shop=<slug>) so a switch click keeps you on the same shop.
+import type { ReactNode } from "react"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 
@@ -23,7 +24,7 @@ import { PageHeader, PLATFORM_CARD } from "@/components/platform/PageHeader"
 import { requirePlatformAdmin } from "@/lib/sales/auth"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 
-import { setStaffLimitAction, setTenantModuleAction } from "./actions"
+import { setProductPlanAction, setStaffLimitAction, setTenantModuleAction } from "./actions"
 
 export const dynamic = "force-dynamic"
 
@@ -106,7 +107,7 @@ export default async function PlatformModules({ searchParams }: { searchParams: 
   const supabase = getSupabaseServerClient()
   if (!supabase) redirect("/login")
 
-  const [tenantsRes, modulesRes, planModulesRes, switchesRes, staffRes, matrixRes, requiresRes] = await Promise.all([
+  const [tenantsRes, modulesRes, planModulesRes, switchesRes, staffRes, matrixRes, requiresRes, plansRes, assignRes] = await Promise.all([
     supabase.from("tenants").select("id, name, slug, status, plan, staff_limit").order("name", { ascending: true }).limit(500),
     supabase.from("modules").select("id, key, name").order("key", { ascending: true }),
     supabase.from("plan_modules").select("plan_key, module_id"),
@@ -115,9 +116,11 @@ export default async function PlatformModules({ searchParams }: { searchParams: 
     // Effective state for every shop in one call (modules + module_requires). Switch on + parent missing = "blocked".
     supabase.rpc("platform_effective_matrix"),
     supabase.from("module_requires").select("module_key, requires_key"),
+    supabase.from("product_plans").select("module_key, key, name").in("module_key", ["orders", "events"]).eq("is_active", true).order("sort_order", { ascending: true }),
+    supabase.from("tenant_product_plans").select("tenant_id, module_key, plan_key").in("module_key", ["orders", "events"]),
   ])
 
-  const loadError = tenantsRes.error ?? modulesRes.error ?? planModulesRes.error ?? switchesRes.error ?? staffRes.error ?? matrixRes.error ?? requiresRes.error
+  const loadError = tenantsRes.error ?? modulesRes.error ?? planModulesRes.error ?? switchesRes.error ?? staffRes.error ?? matrixRes.error ?? requiresRes.error ?? plansRes.error ?? assignRes.error
   const activeStaff = new Map<string, number>()
   for (const r of (staffRes.data ?? []) as Array<{ tenant_id: string }>) {
     activeStaff.set(r.tenant_id, (activeStaff.get(r.tenant_id) ?? 0) + 1)
@@ -129,6 +132,9 @@ export default async function PlatformModules({ searchParams }: { searchParams: 
   const modules = (modulesRes.data ?? []) as Mod[]
   const moduleByKey = new Map(modules.map((m) => [m.key, m]))
 
+  // Billing plan per shop and product (Order / Event Management). No row = Standard.
+  const assignedPlan = new Map<string, string>(((assignRes.data ?? []) as Array<{ tenant_id: string; module_key: string; plan_key: string }>).map((r) => [`${r.tenant_id}:${r.module_key}`, r.plan_key]))
+  const billingPlansFor = (moduleKey: string) => [{ key: "standard", name: "Standard" }, ...((plansRes.data ?? []) as Array<{ module_key: string; key: string; name: string }>).filter((p) => p.module_key === moduleKey)]
   const planHas = new Set(((planModulesRes.data ?? []) as any[]).map((r) => `${r.plan_key}:${r.module_id}`))
   const rowFor = new Map<string, boolean>(
     ((switchesRes.data ?? []) as any[]).map((r) => [`${r.tenant_id}:${r.module_id}`, r.enabled === true]),
@@ -254,7 +260,24 @@ export default async function PlatformModules({ searchParams }: { searchParams: 
             <div className="min-w-0 space-y-5">
               <div className="grid gap-5 lg:grid-cols-2">
                 {FAMILIES.map((f) => (
-                  <FamilyCard key={f.id} family={f} tenantId={selected.id} specs={SPEC_BY_KEY} stateOf={(s) => stateOf(selected, s)} needsText={needsText} />
+                  <FamilyCard
+                    key={f.id}
+                    family={f}
+                    tenantId={selected.id}
+                    specs={SPEC_BY_KEY}
+                    stateOf={(s) => stateOf(selected, s)}
+                    needsText={needsText}
+                    extra={
+                      f.id === "items" || f.id === "events" ? (
+                        <PlanPicker
+                          tenantId={selected.id}
+                          moduleKey={f.id === "items" ? "orders" : "events"}
+                          current={assignedPlan.get(`${selected.id}:${f.id === "items" ? "orders" : "events"}`) ?? "standard"}
+                          plans={billingPlansFor(f.id === "items" ? "orders" : "events")}
+                        />
+                      ) : null
+                    }
+                  />
                 ))}
               </div>
 
@@ -427,12 +450,14 @@ function FamilyCard({
   specs,
   stateOf,
   needsText,
+  extra = null,
 }: {
   family: Family
   tenantId: string
   specs: Map<string, Spec>
   stateOf: (s: Spec) => State
   needsText: (key: string) => string | null
+  extra?: ReactNode
 }) {
   const products = family.products.map((k) => specs.get(k)).filter((s): s is Spec => Boolean(s))
   const addons = family.addons.map((k) => specs.get(k)).filter((s): s is Spec => Boolean(s))
@@ -462,6 +487,8 @@ function FamilyCard({
         ))}
       </ul>
 
+      {extra}
+
       {addons.length > 0 && (
         <div className="ml-3.5 mt-2 border-l-2 border-stone-100 pl-3.5">
           {!productOn && hidden > 0 && (
@@ -477,6 +504,24 @@ function FamilyCard({
         </div>
       )}
     </section>
+  )
+}
+
+/** Which billing plan (Standard, Plus, Pro) the shop is on for Order or Event Management. Standard is the default. */
+function PlanPicker({ tenantId, moduleKey, current, plans }: { tenantId: string; moduleKey: string; current: string; plans: Array<{ key: string; name: string }> }) {
+  const id = `plan-${moduleKey}`
+  return (
+    <form action={setProductPlanAction} className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-stone-50 px-3 py-2">
+      <input type="hidden" name="tenantId" value={tenantId} />
+      <input type="hidden" name="moduleKey" value={moduleKey} />
+      <label htmlFor={id} className="text-xs font-medium text-stone-600">Billing plan</label>
+      <select id={id} name="planKey" defaultValue={current} className="h-8 rounded-md border border-stone-300 bg-white px-2 text-sm text-stone-900">
+        {plans.map((p) => (
+          <option key={p.key} value={p.key}>{p.name}</option>
+        ))}
+      </select>
+      <button type="submit" className="h-8 rounded-md bg-stone-900 px-3 text-xs font-medium text-white hover:bg-stone-700">Save</button>
+    </form>
   )
 }
 
