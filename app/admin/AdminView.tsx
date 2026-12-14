@@ -677,7 +677,11 @@ export function AdminView({
   // System come last of all.
   const [tab, setTab] = useState<Tab>(() => {
     const NOT_LANDING: Tab[] = ["monitor", "inbox"]
-    const moduleIds = NAV_GROUPS.filter((g) => g.label !== "Control Centre" && g.label !== "Analytics" && g.label !== "System").flatMap((g) => g.ids)
+    // Pages worth landing on, per group. Lounge: Members is a list, not a working page, so land on Floor or Door first.
+    const LANDING_ORDER: Partial<Record<string, Tab[]>> = { Lounge: ["loungeFloor", "loungeDoor", "lounge"] }
+    const moduleIds = NAV_GROUPS.filter((g) => g.label !== "Control Centre" && g.label !== "Analytics" && g.label !== "System").flatMap(
+      (g) => LANDING_ORDER[g.label] ?? g.ids,
+    )
     const order: Tab[] = [
       ...NAV_GROUPS[0].ids.filter((id) => !NOT_LANDING.includes(id)), // Appointments, Live Queue
       ...moduleIds,
