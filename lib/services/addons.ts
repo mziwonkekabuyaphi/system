@@ -46,6 +46,8 @@ export interface AddonCharge {
   rateCents: number
   /** quantity x rateCents: what this line adds to the bill. */
   feeCents: number
+  /** True when the shop's plan includes this add-on (feeCents is then 0). */
+  included?: boolean
 }
 
 /** "Box office", "per ticket" style wording shared by the panel and the pricing editor. */

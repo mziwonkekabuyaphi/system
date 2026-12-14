@@ -44,6 +44,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { calculateBilling, type BillingCalculation } from "./billing-calculator"
 import { EVENT_ADDONS, ORDER_ADDONS, type AddonCharge, type AddonSpec } from "./addons"
+import { resolveOrderPlans } from "./order-plans"
+import { resolveEventPlans } from "./event-plans"
 
 export interface Plan {
   key: string
@@ -965,12 +967,21 @@ async function generateStaffInvoices(supabase: SupabaseClient): Promise<Generate
 
   const staffProducts = new Set<string>() // runs Staff, Shisha, Orders or Events
   const bookingQueue = new Set<string>() // staff already inside the plan
+  const ordersOn = new Set<string>()
+  const eventsOn = new Set<string>()
   for (const row of (onRows ?? []) as any[]) {
     if (row.modules?.key === "booking" || row.modules?.key === "queue") bookingQueue.add(row.tenant_id)
     else staffProducts.add(row.tenant_id)
+    if (row.modules?.key === "orders") ordersOn.add(row.tenant_id)
+    if (row.modules?.key === "events") eventsOn.add(row.tenant_id)
   }
   const standalone = [...staffProducts].filter((id) => !bookingQueue.has(id))
   if (standalone.length === 0) return []
+  // Staff covered by the shop's Orders or Events plan (Plus / Pro) are not billed per head; Standard covers none.
+  // Plans never stack: the first product in the priority order that includes staff decides. Order today: Orders,
+  // then Events. (When the Lounge plan is built it goes before Events.)
+  const orderPlans = await resolveOrderPlans(supabase, standalone.filter((id) => ordersOn.has(id)))
+  const eventPlans = await resolveEventPlans(supabase, standalone.filter((id) => eventsOn.has(id)))
 
   const { data: rateRows, error: rateError } = await supabase
     .from("staff_billing_rates")
@@ -1004,7 +1015,9 @@ async function generateStaffInvoices(supabase: SupabaseClient): Promise<Generate
       .eq("snapshot_date", periodEnd)
       .maybeSingle()
     const staffCount = snap ? Number((snap as any).active_staff) : await countActiveStaff(supabase, tenantId)
-    const amountCents = feeCents * staffCount
+    const includedStaff = Math.min(orderPlans.get(tenantId)?.includedStaff || eventPlans.get(tenantId)?.includedStaff || 0, staffCount)
+    const billedStaff = staffCount - includedStaff
+    const amountCents = feeCents * billedStaff
     if (amountCents === 0) continue
 
     const { error: insertError } = await supabase.from("tenant_invoices").insert([
@@ -1020,10 +1033,10 @@ async function generateStaffInvoices(supabase: SupabaseClient): Promise<Generate
         currency: rate?.currency ?? "ZAR",
         base_fee_cents: 0,
         staff_count: staffCount,
-        included_staff: 0,
-        extra_staff: staffCount,
+        included_staff: includedStaff,
+        extra_staff: billedStaff,
         extra_staff_fee_cents: amountCents,
-        detail: { staff: staffCount, fee_per_staff_cents: feeCents },
+        detail: { staff: staffCount, fee_per_staff_cents: feeCents, ...(includedStaff > 0 ? { included_staff: includedStaff, billed_staff: billedStaff } : {}) },
       },
     ])
     if (insertError) {
@@ -1046,9 +1059,12 @@ async function generateStaffInvoices(supabase: SupabaseClient): Promise<Generate
 // ============================================================================
 // ORDER MANAGEMENT invoices: flat monthly fee + included orders + per-order overage + add-ons
 // ----------------------------------------------------------------------------
-// Rates: order_billing_rates (shop row overrides the platform default, tenant_id null). Billed for every
-// active shop with the "orders" module on. Orders counted = completed or collected orders created in the
-// month (cancelled / unpaid ones are free). Staff are billed separately on the Staff invoice.
+// Terms come from the shop's Order plan (lib/services/order-plans.ts): Standard = order_billing_rates (shop
+// row overrides the platform default), Plus / Pro = product_plans. Billed for every active shop with the
+// "orders" module on, and for any shop that sold orders in the month and switched Orders off since.
+// Orders counted = orders whose billed_at (first paid / collected / completed) falls in the month, on South
+// African time; cancelled, failed and refunded ones are free. Add-ons the plan includes are not charged.
+// Staff are billed separately on the Staff invoice, less any staff the plan includes.
 // ============================================================================
 
 const rateFor = <T extends { tenant_id: string | null }>(rows: T[], tenantId: string): T | undefined =>
@@ -1153,16 +1169,40 @@ export async function addonChargesFor(
   return out
 }
 
+/** Billable orders in [fromIso, toIso), counted by billed_at: the first time the order was paid, collected or completed
+ *  (see migration 20261215000000). Cancelled, failed and refunded orders are free. Counting by billed_at, not created_at,
+ *  means a late-collected pre-order is billed once, in the month it was paid, and a paid-but-never-closed order still counts. */
 export async function countOrdersInRange(supabase: SupabaseClient, tenantId: string, fromIso: string, toIso: string): Promise<number> {
   const { count, error } = await supabase
     .from("orders")
     .select("id", { count: "exact", head: true })
     .eq("tenant_id", tenantId)
-    .in("status", ["completed", "collected"])
-    .gte("created_at", fromIso)
-    .lt("created_at", toIso)
+    .neq("status", "cancelled")
+    .not("payment_status", "in", "(failed,refunded,refund_pending)")
+    .gte("billed_at", fromIso)
+    .lt("billed_at", toIso)
   if (error) throw new Error(`Failed to count orders: ${error.message}`)
   return count ?? 0
+}
+
+/** Shops with at least one billable order in the period (so a shop that switched Orders off before the run is still billed for what it sold). */
+async function tenantsWithBilledOrders(supabase: SupabaseClient, fromIso: string, toIso: string): Promise<string[]> {
+  const ids = new Set<string>()
+  for (let from = 0; ; from += SHISHA_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("orders")
+      .select("tenant_id")
+      .neq("status", "cancelled")
+      .not("payment_status", "in", "(failed,refunded,refund_pending)")
+      .gte("billed_at", fromIso)
+      .lt("billed_at", toIso)
+      .order("id", { ascending: true })
+      .range(from, from + SHISHA_PAGE_SIZE - 1)
+    if (error) throw new Error(`Failed to load billed orders: ${error.message}`)
+    for (const r of data ?? []) ids.add((r as any).tenant_id as string)
+    if ((data ?? []).length < SHISHA_PAGE_SIZE) break
+  }
+  return [...ids]
 }
 
 export async function countTicketsInRange(supabase: SupabaseClient, tenantId: string, fromIso: string, toIso: string): Promise<number> {
@@ -1178,33 +1218,31 @@ export async function countTicketsInRange(supabase: SupabaseClient, tenantId: st
 }
 
 async function generateOrderInvoices(supabase: SupabaseClient): Promise<GeneratedInvoice[]> {
-  const { start, end, periodStart, periodEnd } = previousMonthRangeUtc()
-  const tenants = await modulesOnFor(supabase, "orders")
+  const { start: utcStart, end: utcEnd, periodStart, periodEnd } = previousMonthRangeUtc()
+  // Order months follow South African time, like Shisha and the shop's Billing panel.
+  const start = new Date(utcStart.getTime() - SAST_OFFSET_MS)
+  const end = new Date(utcEnd.getTime() - SAST_OFFSET_MS)
+
+  // Shops with Orders on now, plus shops that sold orders last month and switched it off since: the sales happened.
+  const tenants = [...new Set([...(await modulesOnFor(supabase, "orders")), ...(await tenantsWithBilledOrders(supabase, start.toISOString(), end.toISOString()))])]
   if (tenants.length === 0) return []
 
-  const { data: rateRows, error: rateError } = await supabase
-    .from("order_billing_rates")
-    .select("tenant_id, monthly_fee, included_orders, per_order_fee, currency")
-    .eq("is_active", true)
-  if (rateError) throw new Error(`Failed to load order rates: ${rateError.message}`)
-  const rates = (rateRows ?? []) as Array<{ tenant_id: string | null; monthly_fee: number | string; included_orders: number; per_order_fee: number | string; currency: string }>
-
+  const terms = await resolveOrderPlans(supabase, tenants)
   const addonsByTenant = await addonChargesFor(supabase, tenants, "orders", ORDER_ADDONS, { fromIso: start.toISOString(), toIso: end.toISOString() })
 
   const generated: GeneratedInvoice[] = []
   for (const tenantId of tenants) {
     if (await invoiceExists(supabase, tenantId, "orders", periodStart, periodEnd)) continue
-    const rate = rateFor(rates, tenantId)
-    if (!rate) continue
+    const plan = terms.get(tenantId)
+    if (!plan) continue
 
     const orders = await countOrdersInRange(supabase, tenantId, start.toISOString(), end.toISOString())
-    const monthlyFeeCents = randsToCents(rate.monthly_fee)
-    const perOrderCents = randsToCents(rate.per_order_fee)
-    const overage = Math.max(orders - rate.included_orders, 0)
-    const usageCents = overage * perOrderCents
-    const addons = (addonsByTenant.get(tenantId) ?? []).filter((a) => a.feeCents > 0)
+    const overage = Math.max(orders - plan.includedOrders, 0)
+    const usageCents = overage * plan.perOrderCents
+    // Add-ons the plan gives away are listed at R0 on the panel and left off the invoice.
+    const addons = applyIncludedAddons(addonsByTenant.get(tenantId) ?? [], plan.includedAddons).filter((a) => a.feeCents > 0)
     const addonsCents = addons.reduce((sum, a) => sum + a.feeCents, 0)
-    const totalCents = monthlyFeeCents + usageCents + addonsCents
+    const totalCents = plan.monthlyFeeCents + usageCents + addonsCents
     if (totalCents <= 0) continue
 
     const { error: insertError } = await supabase.from("tenant_invoices").insert([
@@ -1215,45 +1253,58 @@ async function generateOrderInvoices(supabase: SupabaseClient): Promise<Generate
         period_start: periodStart,
         period_end: periodEnd,
         visit_count: orders,
-        rate_cents: perOrderCents,
+        rate_cents: plan.perOrderCents,
         amount_cents: totalCents,
-        currency: rate.currency ?? "ZAR",
-        base_fee_cents: monthlyFeeCents,
-        included_visits: rate.included_orders,
+        currency: plan.currency,
+        base_fee_cents: plan.monthlyFeeCents,
+        included_visits: plan.includedOrders,
         overage_visits: overage,
         staff_count: 0,
         included_staff: 0,
         extra_staff: 0,
         extra_staff_fee_cents: 0,
-        detail: { orders, included_orders: rate.included_orders, overage_orders: overage, usage_fee_cents: usageCents, addons, addons_cents: addonsCents },
+        detail: {
+          plan: { key: plan.planKey, name: plan.planName },
+          orders,
+          included_orders: plan.includedOrders,
+          overage_orders: overage,
+          usage_fee_cents: usageCents,
+          addons,
+          addons_cents: addonsCents,
+        },
       },
     ])
     if (insertError) {
       console.error("[plans] Failed to create orders invoice", { tenantId, periodStart, error: insertError })
       continue
     }
-    generated.push({ tenantId, product: "orders", visitCount: orders, amountCents: totalCents, baseFeeCents: monthlyFeeCents, extraStaffFeeCents: 0, overageVisits: overage })
+    generated.push({ tenantId, product: "orders", visitCount: orders, amountCents: totalCents, baseFeeCents: plan.monthlyFeeCents, extraStaffFeeCents: 0, overageVisits: overage })
   }
   return generated
 }
 
+/** Marks the add-ons a plan includes as free (fee 0, `included`), keeping them listed so the shop still sees them. */
+export function applyIncludedAddons(charges: AddonCharge[], includedKeys: string[]): AddonCharge[] {
+  if (includedKeys.length === 0) return charges
+  return charges.map((c) => (includedKeys.includes(c.key) ? { ...c, feeCents: 0, included: true } : c))
+}
+
 // ============================================================================
-// EVENT MANAGEMENT invoices: a fee per ticket sold + per box-office ticket + per table booked
+// EVENT MANAGEMENT invoices: monthly fee (Plus / Pro) + a fee per ticket + per box-office ticket + per table
 // ----------------------------------------------------------------------------
-// Rates: event_billing_rates (shop row overrides the platform default). Tickets counted = issued or used
-// tickets created in the month (cancelled / refunded are free). Shops are invoiced for tickets sold even
-// if Events was switched off later: the sales happened. Staff are billed on the Staff invoice.
+// Terms come from the shop's Event plan (lib/services/event-plans.ts): Standard = event_billing_rates (a fee per
+// ticket, no base fee), Plus / Pro = product_plans. Tickets counted = issued or used tickets created in the month,
+// on South African time (free and complimentary ones too; cancelled / refunded are free). Shops are invoiced for
+// tickets sold even if Events was switched off later: the sales happened. Plus / Pro shops with Events on owe the
+// monthly fee even with no sales. Add-ons the plan includes are not charged. Staff are billed on the Staff
+// invoice, less any staff the plan includes.
 // ============================================================================
 
 async function generateEventInvoices(supabase: SupabaseClient): Promise<GeneratedInvoice[]> {
-  const { start, end, periodStart, periodEnd } = previousMonthRangeUtc()
-
-  const { data: rateRows, error: rateError } = await supabase
-    .from("event_billing_rates")
-    .select("tenant_id, ticket_fee, currency")
-    .eq("is_active", true)
-  if (rateError) throw new Error(`Failed to load event rates: ${rateError.message}`)
-  const rates = (rateRows ?? []) as Array<{ tenant_id: string | null; ticket_fee: number | string; currency: string }>
+  const { start: utcStart, end: utcEnd, periodStart, periodEnd } = previousMonthRangeUtc()
+  // Event months follow South African time, like Orders, Shisha and the shop's Billing panel.
+  const start = new Date(utcStart.getTime() - SAST_OFFSET_MS)
+  const end = new Date(utcEnd.getTime() - SAST_OFFSET_MS)
 
   // Which shops sold tickets last month. Paged: PostgREST returns at most 1000 rows per request.
   const tenantSet = new Set<string>()
@@ -1274,20 +1325,28 @@ async function generateEventInvoices(supabase: SupabaseClient): Promise<Generate
   const { data: tableShops, error: tableShopsError } = await supabase.rpc("billing_vvip_tenants", { p_from: start.toISOString(), p_to: end.toISOString() })
   if (tableShopsError) throw new Error(`Failed to load table bookings: ${tableShopsError.message}`)
   for (const id of (tableShops ?? []) as string[]) tenantSet.add(id)
+  // Shops with Events on now: a Plus or Pro shop owes its monthly fee even with no sales. A Standard shop with no
+  // sales owes nothing (no base fee) and is skipped below.
+  for (const id of await modulesOnFor(supabase, "events")) tenantSet.add(id)
   const tenants = [...tenantSet]
+  if (tenants.length === 0) return []
+
+  const terms = await resolveEventPlans(supabase, tenants)
   const addonsByTenant = await addonChargesFor(supabase, tenants, "events", EVENT_ADDONS, { fromIso: start.toISOString(), toIso: end.toISOString() })
 
   const generated: GeneratedInvoice[] = []
   for (const tenantId of tenants) {
     if (await invoiceExists(supabase, tenantId, "events", periodStart, periodEnd)) continue
-    const rate = rateFor(rates, tenantId)
-    if (!rate) continue
+    const plan = terms.get(tenantId)
+    if (!plan) continue
 
     const tickets = await countTicketsInRange(supabase, tenantId, start.toISOString(), end.toISOString())
-    const feeCents = randsToCents(rate.ticket_fee)
-    const addons = (addonsByTenant.get(tenantId) ?? []).filter((a) => a.feeCents > 0)
+    const overage = Math.max(tickets - plan.includedTickets, 0)
+    const usageCents = overage * plan.perTicketCents
+    // Add-ons the plan gives away (Pro: box office and tables) are kept visible on the panel at R0 and left off the invoice.
+    const addons = applyIncludedAddons(addonsByTenant.get(tenantId) ?? [], plan.includedAddons).filter((a) => a.feeCents > 0)
     const addonsCents = addons.reduce((sum, a) => sum + a.feeCents, 0)
-    const totalCents = tickets * feeCents + addonsCents
+    const totalCents = plan.monthlyFeeCents + usageCents + addonsCents
     if (totalCents <= 0) continue
 
     const { error: insertError } = await supabase.from("tenant_invoices").insert([
@@ -1298,24 +1357,33 @@ async function generateEventInvoices(supabase: SupabaseClient): Promise<Generate
         period_start: periodStart,
         period_end: periodEnd,
         visit_count: tickets,
-        rate_cents: feeCents,
+        rate_cents: plan.perTicketCents,
         amount_cents: totalCents,
-        currency: rate.currency ?? "ZAR",
-        base_fee_cents: 0, // Events has no flat fee; its add-ons are itemised in detail.addons
-        included_visits: null,
-        overage_visits: 0,
+        currency: plan.currency,
+        base_fee_cents: plan.monthlyFeeCents,
+        included_visits: plan.includedTickets > 0 ? plan.includedTickets : null,
+        overage_visits: overage,
         staff_count: 0,
         included_staff: 0,
         extra_staff: 0,
         extra_staff_fee_cents: 0,
-        detail: { tickets, fee_per_ticket_cents: feeCents, addons, addons_cents: addonsCents },
+        detail: {
+          plan: { key: plan.planKey, name: plan.planName },
+          tickets,
+          included_tickets: plan.includedTickets,
+          overage_tickets: overage,
+          fee_per_ticket_cents: plan.perTicketCents,
+          usage_fee_cents: usageCents,
+          addons,
+          addons_cents: addonsCents,
+        },
       },
     ])
     if (insertError) {
       console.error("[plans] Failed to create events invoice", { tenantId, periodStart, error: insertError })
       continue
     }
-    generated.push({ tenantId, product: "events", visitCount: tickets, amountCents: totalCents, baseFeeCents: 0, extraStaffFeeCents: 0, overageVisits: 0 })
+    generated.push({ tenantId, product: "events", visitCount: tickets, amountCents: totalCents, baseFeeCents: plan.monthlyFeeCents, extraStaffFeeCents: 0, overageVisits: overage })
   }
   return generated
 }
