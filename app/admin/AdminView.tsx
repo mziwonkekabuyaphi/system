@@ -430,7 +430,7 @@ const TABS: Array<{ id: Tab; label: string; icon: (props: SVGProps<SVGSVGElement
   { id: "lounge", label: "Members", icon: LoungeIcon },
   { id: "loungeDoor", label: "Door", icon: LoungeIcon },
   { id: "loungeFloor", label: "Floor", icon: LoungeIcon },
-  { id: "passportOverview", label: "Overview", icon: PassportOverviewIcon },
+  { id: "passportOverview", label: "Wallet overview", icon: PassportOverviewIcon },
   { id: "passportAccounts", label: "Customer accounts", icon: PassportAccountsIcon },
   { id: "passportRefunds", label: "Refunds", icon: PassportRefundsIcon },
   { id: "eventsList", label: "Event management", icon: EventsIcon },
@@ -451,28 +451,18 @@ const TABS: Array<{ id: Tab; label: string; icon: (props: SVGProps<SVGSVGElement
 // Sidebar sections, in the same spirit as Rands: day-to-day work, then analytics on its own, then system.
 const NAV_GROUPS: Array<{ label: string; ids: Tab[] }> = [
   { label: "Control Centre", ids: ["today", "queue", "monitor", "inbox"] },
-  // Shown only while Shisha is switched on. Each entry is one page of the Shisha area.
-  { label: "Shisha", ids: ["shishaCounter", "shishaFloor", "shishaSessions", "shishaFlavours", "shishaHookahs", "shishaStations"] },
+  // Shown only while Shisha is switched on. Each entry is one page of the Shisha area: the day-to-day pages first,
+  // then the setup pages (what you sell and where) in their own group.
+  { label: "Shisha", ids: ["shishaCounter", "shishaFloor", "shishaSessions"] },
+  { label: "Shisha setup", ids: ["shishaFlavours", "shishaHookahs", "shishaStations"] },
   // Shown only while Lounge is switched on (and the caller has lounge.view).
   { label: "Lounge", ids: ["loungeFloor", "loungeDoor", "lounge"] },
-  // Customer accounts (the "Passport" wallet) and Events share one group: Events needs the wallet (module_requires),
-  // so wherever Events is on, the customer-account pages are there too. Each entry shows only if its own module is on
-  // and the caller holds the matching permission. The VVIP pages have their own switch (needs Events).
-  // A shop with the wallet but no Events has no Events pages, so the heading reads "Customer accounts" (see
-  // navGroupLabel below).
-  {
-    label: "Events",
-    ids: [
-      "passportOverview",
-      "passportAccounts",
-      "eventsList",
-      "eventsBoxOffice",
-      "eventsGate",
-      "vvipTables",
-      "vvipTabs",
-      "passportRefunds",
-    ],
-  },
+  // Events needs the wallet (module_requires), so wherever Events is on the Customer accounts group is there too, but they
+  // are two groups. Each entry shows only if its own module is on and the caller holds the matching permission.
+  // The VVIP pages have their own switch (needs Events).
+  { label: "Events", ids: ["eventsList", "eventsBoxOffice", "eventsGate", "vvipTables", "vvipTabs"] },
+  // The "Passport" wallet. A shop can have the wallet without Events.
+  { label: "Customer accounts", ids: ["passportOverview", "passportAccounts", "passportRefunds"] },
   // Shown only while Order management is switched on (and the caller has orders.view).
   { label: "Order management", ids: ["ordersBoard", "ordersProducts", "ordersCatalogue"] },
   { label: "Analytics", ids: ["analytics"] },
@@ -776,8 +766,6 @@ export function AdminView({
   // Settings > Order settings, so they live here and both read/write the same copy.
   const [ordersSettings, setOrdersSettings] = useState<AdminOrderSettings | null>(initialOrdersData?.settings ?? null)
   const [ordersVendors, setOrdersVendors] = useState<AdminOrderVendor[]>(initialOrdersData?.vendors ?? [])
-  // The shared Events group is headed "Customer accounts" when the shop has the wallet but not Events.
-  const navGroupLabel = (label: string) => (label === "Events" && !eventsEnabled ? "Customer accounts" : label)
   // Control Centre is always first; the other groups follow in NAV_GROUPS order.
   const navGroups = NAV_GROUPS
 
@@ -942,7 +930,7 @@ export function AdminView({
                       expanded ? "!opacity-50 delay-100" : ""
                     }`}
                   >
-                    {navGroupLabel(group.label)}
+                    {group.label}
                   </p>
                 </div>
                 {items.map((t) => {
@@ -1063,7 +1051,7 @@ export function AdminView({
           <div>
             {(() => {
               const group = NAV_GROUPS.find((g) => g.ids.includes(tab))
-              const section = group ? navGroupLabel(group.label) : ""
+              const section = group ? group.label : ""
               const eyebrow = [sidebarOut ? brandName : "", section].filter(Boolean).join(" · ")
               return eyebrow ? (
                 <p className="text-xs font-medium uppercase tracking-[0.08em] text-stone-500">{eyebrow}</p>
