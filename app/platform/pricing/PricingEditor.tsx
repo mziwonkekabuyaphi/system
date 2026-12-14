@@ -5,7 +5,7 @@ import { useState, useTransition, type ReactNode } from "react"
 
 import { PLATFORM_CARD } from "@/components/platform/PageHeader"
 import { ADDON_UNIT_SUFFIX, EVENT_ADDONS, ORDER_ADDONS, type AddonSpec } from "@/lib/services/addons"
-import { updateAddonRates, updateBookingQueuePlan, updateEventRates, updateFreePlan, updateOrderRates, updateShishaRates, updateStaffRates } from "./actions"
+import { updateAddonRates, updateBookingQueuePlan, updateEventPlan, updateEventRates, updateFreePlan, updateOrderPlan, updateOrderRates, updateShishaRates, updateStaffRates } from "./actions"
 
 export type PlanRow = {
   key: string
@@ -22,6 +22,8 @@ export type PlanRow = {
 export type StaffRates = { staff: string; payroll: string; shifts: string }
 export type ShishaRates = { sessionFee: string; refillFee: string }
 export type OrderRates = { monthlyFee: string; includedOrders: string; perOrderFee: string }
+export type OrderPlanRow = { key: string; name: string; monthlyFee: string; includedOrders: string; perOrderFee: string; includedStaff: string; includedAddons: string[] }
+export type EventPlanRow = { key: string; name: string; monthlyFee: string; includedTickets: string; perTicketFee: string; includedStaff: string; includedAddons: string[] }
 export type EventRates = { ticketFee: string }
 export type AddonRates = { stock_take: string; barcode_labels: string; box_office: string; vvip: string }
 
@@ -225,7 +227,73 @@ function OrderCard({ rates, addons }: { rates: OrderRates; addons: AddonRates })
   )
 }
 
+/** A paid Order plan above Standard (Plus, Pro): its own fee, included orders, included staff and give-away add-ons. */
+function OrderPlanCard({ plan }: { plan: OrderPlanRow }) {
+  const [v, setV] = useState(plan)
+  const { busy, msg, run } = useSave()
+  const toggle = (key: string) => setV({ ...v, includedAddons: v.includedAddons.includes(key) ? v.includedAddons.filter((k) => k !== key) : [...v.includedAddons, key] })
+  return (
+    <div className={`${PLATFORM_CARD} space-y-4 p-5`}>
+      <h3 className="text-sm font-semibold text-stone-900">{plan.name}</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Monthly fee" prefix="R" value={v.monthlyFee} onChange={(x) => setV({ ...v, monthlyFee: x })} suffix="/ month" />
+        <Field label="Orders included" value={v.includedOrders} onChange={(x) => setV({ ...v, includedOrders: x })} suffix="orders / month" />
+        <Field label="Price per extra order" prefix="R" value={v.perOrderFee} onChange={(x) => setV({ ...v, perOrderFee: x })} suffix="/ order" />
+        <Field label="Staff included" value={v.includedStaff} onChange={(x) => setV({ ...v, includedStaff: x })} suffix="staff" hint="Not charged the per-staff rate. Any beyond this are." />
+      </div>
+      <div className="space-y-1.5 border-t border-stone-100 pt-3">
+        <h4 className="text-xs font-semibold text-stone-700">Add-ons given away</h4>
+        {ORDER_ADDONS.map((a) => (
+          <label key={a.key} className="flex items-center gap-2 text-sm text-stone-700">
+            <input type="checkbox" checked={v.includedAddons.includes(a.key)} onChange={() => toggle(a.key)} />
+            {a.label}
+          </label>
+        ))}
+      </div>
+      <SaveBar
+        busy={busy}
+        msg={msg}
+        label={`Save ${plan.name}`}
+        onSave={() => run(() => updateOrderPlan({ key: plan.key, monthlyFee: v.monthlyFee, includedOrders: v.includedOrders, perOrderFee: v.perOrderFee, includedStaff: v.includedStaff, includedAddons: v.includedAddons }))}
+      />
+    </div>
+  )
+}
+
 // ── Event Management ─────────────────────────────────────────────────────────
+
+/** A paid Event plan above Standard (Plus, Pro): monthly fee, tickets included, extra-ticket price, included staff, add-ons given away. */
+function EventPlanCard({ plan }: { plan: EventPlanRow }) {
+  const [v, setV] = useState(plan)
+  const { busy, msg, run } = useSave()
+  const toggle = (key: string) => setV({ ...v, includedAddons: v.includedAddons.includes(key) ? v.includedAddons.filter((k) => k !== key) : [...v.includedAddons, key] })
+  return (
+    <div className={`${PLATFORM_CARD} space-y-4 p-5`}>
+      <h3 className="text-sm font-semibold text-stone-900">{plan.name}</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Monthly fee" prefix="R" value={v.monthlyFee} onChange={(x) => setV({ ...v, monthlyFee: x })} suffix="/ month" hint="Charged even in a month with no sales, while Events is switched on." />
+        <Field label="Tickets included" value={v.includedTickets} onChange={(x) => setV({ ...v, includedTickets: x })} suffix="tickets / month" hint="Free and complimentary tickets count too." />
+        <Field label="Price per extra ticket" prefix="R" value={v.perTicketFee} onChange={(x) => setV({ ...v, perTicketFee: x })} suffix="/ ticket" />
+        <Field label="Staff included" value={v.includedStaff} onChange={(x) => setV({ ...v, includedStaff: x })} suffix="staff" hint="Not charged the per-staff rate. Any beyond this are." />
+      </div>
+      <div className="space-y-1.5 border-t border-stone-100 pt-3">
+        <h4 className="text-xs font-semibold text-stone-700">Add-ons given away</h4>
+        {EVENT_ADDONS.map((a) => (
+          <label key={a.key} className="flex items-center gap-2 text-sm text-stone-700">
+            <input type="checkbox" checked={v.includedAddons.includes(a.key)} onChange={() => toggle(a.key)} />
+            {a.label}
+          </label>
+        ))}
+      </div>
+      <SaveBar
+        busy={busy}
+        msg={msg}
+        label={`Save ${plan.name}`}
+        onSave={() => run(() => updateEventPlan({ key: plan.key, monthlyFee: v.monthlyFee, includedTickets: v.includedTickets, perTicketFee: v.perTicketFee, includedStaff: v.includedStaff, includedAddons: v.includedAddons }))}
+      />
+    </div>
+  )
+}
 
 function EventCard({ rates, addons }: { rates: EventRates; addons: AddonRates }) {
   const [v, setV] = useState(rates)
@@ -243,7 +311,7 @@ function EventCard({ rates, addons }: { rates: EventRates; addons: AddonRates })
         values={a}
         onChange={(k, x) => setA({ ...a, [k]: x })}
       />
-      <p className="text-[11px] text-stone-400">No monthly fee. Staff are billed on top at the per-staff rate under Staff Management.</p>
+      <p className="text-[11px] text-stone-400">Standard has no monthly fee. Staff are billed on top at the per-staff rate under Staff Management.</p>
       <SaveBar
         busy={busy}
         msg={msg}
@@ -276,7 +344,7 @@ function ShishaCard({ rates }: { rates: ShishaRates }) {
   )
 }
 
-export function PricingEditor({ plans, staff, shisha, orders, events, addons }: { plans: PlanRow[]; staff: StaffRates; shisha: ShishaRates; orders: OrderRates; events: EventRates; addons: AddonRates }) {
+export function PricingEditor({ plans, staff, shisha, orders, orderPlans, events, eventPlans, addons }: { plans: PlanRow[]; staff: StaffRates; shisha: ShishaRates; orders: OrderRates; orderPlans: OrderPlanRow[]; events: EventRates; eventPlans: EventPlanRow[]; addons: AddonRates }) {
   const free = plans.find((p) => p.key === "free")
   const paid = plans.filter((p) => p.key !== "free")
 
@@ -293,8 +361,22 @@ export function PricingEditor({ plans, staff, shisha, orders, events, addons }: 
         <OrderCard rates={orders} addons={addons} />
       </Section>
 
+      <Section title="Order Management plans" blurb="Plus and Pro, for bigger shops. The card above is the Standard plan every shop is on until you assign another one on Modules & add-ons.">
+        <div className="grid gap-4 lg:grid-cols-2">
+          {orderPlans.map((p) => <OrderPlanCard key={p.key} plan={p} />)}
+        </div>
+        {orderPlans.length === 0 && <p className="text-xs text-stone-500">No Plus or Pro plan yet. Run the order billing plans migration first.</p>}
+      </Section>
+
       <Section title="Event Management" blurb="Pay-as-you-go: a fee for each ticket sold, plus a fee per box-office ticket and per table booked. No monthly fee.">
         <EventCard rates={events} addons={addons} />
+      </Section>
+
+      <Section title="Event Management plans" blurb="Plus and Pro, for busier venues. The card above is the Standard plan every shop is on until you assign another one on Modules & add-ons.">
+        <div className="grid gap-4 lg:grid-cols-2">
+          {eventPlans.map((p) => <EventPlanCard key={p.key} plan={p} />)}
+        </div>
+        {eventPlans.length === 0 && <p className="text-xs text-stone-500">No Plus or Pro plan yet. Run the event billing plans migration first.</p>}
       </Section>
 
       <Section title="Staff Management" blurb="Per active staff member, per month. Applies to Staff on its own, Shisha, Orders and Events. Booking & Queue include staff in their plan instead.">

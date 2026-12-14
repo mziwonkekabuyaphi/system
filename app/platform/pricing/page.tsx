@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/platform/PageHeader"
 import { requirePlatformAdmin } from "@/lib/sales/auth"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 
-import { PricingEditor, type PlanRow, type StaffRates, type ShishaRates, type OrderRates, type EventRates, type AddonRates } from "./PricingEditor"
+import { PricingEditor, type EventPlanRow, type OrderPlanRow, type PlanRow, type StaffRates, type ShishaRates, type OrderRates, type EventRates, type AddonRates } from "./PricingEditor"
 
 export const dynamic = "force-dynamic"
 
@@ -18,7 +18,7 @@ export default async function PricingPage() {
   const supabase = getSupabaseServerClient()
   if (!supabase) redirect("/login")
 
-  const [plansRes, staffRes, shishaRes, orderRes, eventRes, addonRes] = await Promise.all([
+  const [plansRes, staffRes, shishaRes, orderRes, eventRes, addonRes, orderPlansRes, eventPlansRes] = await Promise.all([
     supabase
       .from("plans")
       .select("key, name, price_cents, visit_limit, staff_limit, included_staff, extra_staff_price_cents, visits_per_staff, price_per_visit_cents, updated_at")
@@ -29,9 +29,11 @@ export default async function PricingPage() {
     supabase.from("order_billing_rates").select("monthly_fee, included_orders, per_order_fee, updated_at").is("tenant_id", null).eq("is_active", true).limit(1).maybeSingle(),
     supabase.from("event_billing_rates").select("ticket_fee, updated_at").is("tenant_id", null).eq("is_active", true).limit(1).maybeSingle(),
     supabase.from("addon_billing_rates").select("module_key, monthly_fee").is("tenant_id", null).eq("is_active", true),
+    supabase.from("product_plans").select("key, name, monthly_fee, included_units, per_unit_fee, included_staff, included_addons").eq("module_key", "orders").order("sort_order", { ascending: true }),
+    supabase.from("product_plans").select("key, name, monthly_fee, included_units, per_unit_fee, included_staff, included_addons").eq("module_key", "events").order("sort_order", { ascending: true }),
   ])
 
-  const loadError = plansRes.error ?? staffRes.error ?? shishaRes.error ?? orderRes.error ?? eventRes.error ?? addonRes.error
+  const loadError = plansRes.error ?? staffRes.error ?? shishaRes.error ?? orderRes.error ?? eventRes.error ?? addonRes.error ?? orderPlansRes.error ?? eventPlansRes.error
 
   const plans: PlanRow[] = (plansRes.data ?? []).map((p: any) => ({
     key: p.key,
@@ -63,6 +65,24 @@ export default async function PricingPage() {
     includedOrders: str((orderRes.data as any)?.included_orders),
     perOrderFee: str((orderRes.data as any)?.per_order_fee),
   }
+  const orderPlans: OrderPlanRow[] = (orderPlansRes.data ?? []).map((p: any) => ({
+    key: p.key,
+    name: p.name,
+    monthlyFee: str(p.monthly_fee),
+    includedOrders: str(p.included_units),
+    perOrderFee: str(p.per_unit_fee),
+    includedStaff: str(p.included_staff),
+    includedAddons: (p.included_addons ?? []) as string[],
+  }))
+  const eventPlans: EventPlanRow[] = (eventPlansRes.data ?? []).map((p: any) => ({
+    key: p.key,
+    name: p.name,
+    monthlyFee: str(p.monthly_fee),
+    includedTickets: str(p.included_units),
+    perTicketFee: str(p.per_unit_fee),
+    includedStaff: str(p.included_staff),
+    includedAddons: (p.included_addons ?? []) as string[],
+  }))
   const events: EventRates = { ticketFee: str((eventRes.data as any)?.ticket_fee) }
   const addonByKey = new Map((addonRes.data ?? []).map((r: any) => [r.module_key as string, str(r.monthly_fee)]))
   const addons: AddonRates = {
@@ -81,7 +101,7 @@ export default async function PricingPage() {
       {loadError && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">Couldn&apos;t load everything: {loadError.message}</p>
       )}
-      <PricingEditor plans={plans} staff={staff} shisha={shisha} orders={orders} events={events} addons={addons} />
+      <PricingEditor plans={plans} staff={staff} shisha={shisha} orders={orders} orderPlans={orderPlans} events={events} eventPlans={eventPlans} addons={addons} />
     </main>
   )
 }

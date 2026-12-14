@@ -8,7 +8,8 @@
 //   Staff Management -> `staff_billing_rates` global rows (tenant_id null, money in RANDS).
 //   Shisha           -> `shisha_billing_rates` global row (tenant_id null, money in RANDS).
 //   Order Management -> `order_billing_rates` global row: monthly fee + included orders + per-order rate (RANDS).
-//   Event Management -> `event_billing_rates` global row: fee per ticket sold (RANDS).
+//   Event Management -> `event_billing_rates` global row: fee per ticket sold (RANDS) = the Standard plan.
+//                       Plus / Pro live in `product_plans` (module_key 'events').
 //   Add-ons          -> `addon_billing_rates` global rows (RANDS; column is still called monthly_fee, the unit
 //                       comes from lib/services/addons.ts). Orders: stock_take, barcode_labels = per month.
 //                       Events: box_office = per box-office ticket, vvip (Tables and Tabs) = per table.
@@ -23,6 +24,9 @@ import { revalidatePath } from "next/cache"
 
 import { requirePlatformAdmin } from "@/lib/sales/auth"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
+import { EVENT_ADDONS, ORDER_ADDONS } from "@/lib/services/addons"
+import { ORDER_MODULE_KEY } from "@/lib/services/order-plans"
+import { EVENT_MODULE_KEY } from "@/lib/services/event-plans"
 
 type R = { success: true } | { success: false; error: string }
 
@@ -223,6 +227,82 @@ export async function updateOrderRates(input: { monthlyFee: string; includedOrde
         .insert({ tenant_id: null, monthly_fee: monthlyFee, included_orders: includedOrders, per_order_fee: perOrderFee, currency: "ZAR", is_active: true })
       if (insertError) return fail(insertError)
     }
+
+    revalidateAll()
+    return { success: true }
+  } catch (e) { return fail(e) }
+}
+
+// ---------------------------------------------------------------------------
+// Order Management plans above Standard (product_plans, module_key 'orders'). Standard is the row above.
+// ---------------------------------------------------------------------------
+
+const ORDER_PLAN_KEYS = ["plus", "pro"] as const
+
+export async function updateOrderPlan(input: {
+  key: string
+  monthlyFee: string
+  includedOrders: string
+  perOrderFee: string
+  includedStaff: string
+  includedAddons: string[]
+}): Promise<R> {
+  try {
+    const supabase = await ctx()
+    if (!(ORDER_PLAN_KEYS as readonly string[]).includes(input.key)) return fail("That plan can't be edited here.")
+    const monthlyFee = rands(input.monthlyFee, "Monthly fee")
+    const perUnitFee = rands(input.perOrderFee, "Fee per extra order")
+    const includedUnits = wholeNumber(input.includedOrders, "Orders included", 0, 10_000_000)
+    const includedStaff = wholeNumber(input.includedStaff, "Staff included", 0, 10_000)
+    const allowed = ORDER_ADDONS.map((a) => a.key)
+    const includedAddons = [...new Set(input.includedAddons)].filter((k) => allowed.includes(k))
+
+    const { data, error } = await supabase
+      .from("product_plans")
+      .update({ monthly_fee: monthlyFee, included_units: includedUnits, per_unit_fee: perUnitFee, included_staff: includedStaff, included_addons: includedAddons, updated_at: new Date().toISOString() })
+      .eq("module_key", ORDER_MODULE_KEY)
+      .eq("key", input.key)
+      .select("id")
+    if (error) return fail(error)
+    if (!data || data.length === 0) return fail("That plan doesn't exist yet. Run the order billing plans migration first.")
+
+    revalidateAll()
+    return { success: true }
+  } catch (e) { return fail(e) }
+}
+
+// ---------------------------------------------------------------------------
+// Event Management plans above Standard (product_plans, module_key 'events'). Standard is event_billing_rates below.
+// ---------------------------------------------------------------------------
+
+const EVENT_PLAN_KEYS = ["plus", "pro"] as const
+
+export async function updateEventPlan(input: {
+  key: string
+  monthlyFee: string
+  includedTickets: string
+  perTicketFee: string
+  includedStaff: string
+  includedAddons: string[]
+}): Promise<R> {
+  try {
+    const supabase = await ctx()
+    if (!(EVENT_PLAN_KEYS as readonly string[]).includes(input.key)) return fail("That plan can't be edited here.")
+    const monthlyFee = rands(input.monthlyFee, "Monthly fee")
+    const perUnitFee = rands(input.perTicketFee, "Fee per extra ticket")
+    const includedUnits = wholeNumber(input.includedTickets, "Tickets included", 0, 10_000_000)
+    const includedStaff = wholeNumber(input.includedStaff, "Staff included", 0, 10_000)
+    const allowed = EVENT_ADDONS.map((a) => a.key)
+    const includedAddons = [...new Set(input.includedAddons)].filter((k) => allowed.includes(k))
+
+    const { data, error } = await supabase
+      .from("product_plans")
+      .update({ monthly_fee: monthlyFee, included_units: includedUnits, per_unit_fee: perUnitFee, included_staff: includedStaff, included_addons: includedAddons, updated_at: new Date().toISOString() })
+      .eq("module_key", EVENT_MODULE_KEY)
+      .eq("key", input.key)
+      .select("id")
+    if (error) return fail(error)
+    if (!data || data.length === 0) return fail("That plan doesn't exist yet. Run the event billing plans migration first.")
 
     revalidateAll()
     return { success: true }
