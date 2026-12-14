@@ -34,6 +34,8 @@
 
 import { revalidatePath } from "next/cache"
 import { EVENT_ADDONS, ORDER_ADDONS, type AddonCharge } from "@/lib/services/addons"
+import { resolveOrderPlans, thisMonthRangeSast } from "@/lib/services/order-plans"
+import { resolveEventPlans } from "@/lib/services/event-plans"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { requireTenantMember } from "@/lib/tenant/current-tenant-member"
 import {
@@ -44,6 +46,7 @@ import {
   getBillableModules,
   addonChargesFor,
   staffBilledPerHead,
+  applyIncludedAddons,
   countOrdersInRange,
   countTicketsInRange,
   type BillableModules,
@@ -69,7 +72,7 @@ export interface TenantInvoice {
   /** Which module this invoice bills. Older rows are all Booking & Queue. */
   product: InvoiceProduct
   /** Shisha invoices: { sessions, session_fee_cents, refills, refill_fee_cents }. null otherwise. */
-  detail: { addons?: AddonCharge[]; addons_cents?: number; orders?: number; included_orders?: number; overage_orders?: number; usage_fee_cents?: number; tickets?: number; fee_per_ticket_cents?: number; staff?: number; fee_per_staff_cents?: number; sessions?: number; session_fee_cents?: number; refills?: number; refill_fee_cents?: number; requests?: number; cost_zar?: number; markup_percent?: number; input_tokens?: number; output_tokens?: number } | null
+  detail: { plan?: { key: string; name: string }; included_tickets?: number; overage_tickets?: number; included_staff?: number; billed_staff?: number; addons?: AddonCharge[]; addons_cents?: number; orders?: number; included_orders?: number; overage_orders?: number; usage_fee_cents?: number; tickets?: number; fee_per_ticket_cents?: number; staff?: number; fee_per_staff_cents?: number; sessions?: number; session_fee_cents?: number; refills?: number; refill_fee_cents?: number; requests?: number; cost_zar?: number; markup_percent?: number; input_tokens?: number; output_tokens?: number } | null
   periodStart: string
   periodEnd: string
   visitCount: number
@@ -140,16 +143,22 @@ export interface StaffBillingInfo {
   currency: string
   /** Active staff right now; the month-end count is what gets invoiced. */
   activeStaff: number
-  /** activeStaff x perStaffCents: this month's bill if the month ended now. */
+  /** Staff covered by the shop's Orders or Events plan, billed at R0. 0 when none. */
+  includedStaff: number
+  /** (activeStaff - includedStaff) x perStaffCents: this month's bill if the month ended now. */
   estimatedCents: number
 }
 
 export interface OrderBillingInfo {
+  /** The shop's Order plan: Standard, Plus or Pro. */
+  planName: string
+  /** Staff the plan covers, so they are not billed per head. 0 on Standard. */
+  includedStaff: number
   monthlyFeeCents: number
   includedOrders: number
   perOrderCents: number
   currency: string
-  /** Completed orders so far this month. */
+  /** Billable orders so far this month (paid, collected or completed; South African time). */
   ordersThisMonth: number
   overageOrders: number
   /** Stock take and barcode / label printing, each a flat monthly fee. */
@@ -159,12 +168,24 @@ export interface OrderBillingInfo {
 }
 
 export interface EventBillingInfo {
+  /** The shop's Event plan: Standard, Plus or Pro. */
+  planName: string
+  /** False when Events is switched off but the shop still has charges this month (tickets or tables sold). */
+  switchedOn: boolean
+  /** Staff the plan covers, so they are not billed per head. 0 on Standard. */
+  includedStaff: number
+  /** Flat monthly fee. 0 on Standard. */
+  monthlyFeeCents: number
+  /** Tickets covered by the monthly fee. 0 on Standard. */
+  includedTickets: number
+  /** Tickets beyond the included ones. */
+  overageTickets: number
   perTicketCents: number
   currency: string
   ticketsThisMonth: number
   /** Box office (per ticket) and Tables and Tabs (per table), with this month's usage and what it adds. */
   addons: AddonCharge[]
-  /** tickets x fee + add-ons, if the month ended now (staff are billed separately). */
+  /** monthly fee + extra tickets x fee + add-ons, if the month ended now (staff are billed separately). */
   estimatedCents: number
 }
 
@@ -224,7 +245,11 @@ async function loadStaffBilling(
   const rate = rates.find((r) => r.tenant_id === tenantId) ?? rates.find((r) => r.tenant_id === null)
   const perStaffCents = rate ? toCents(rate.fee_per_staff) : 0
   const activeStaff = countRes.count ?? 0
-  return { perStaffCents, currency: rate?.currency ?? "ZAR", activeStaff, estimatedCents: perStaffCents * activeStaff }
+  // Plans never stack: Orders first, then Events (the Lounge plan will go before Events).
+  const orderPlan = products.orders ? (await resolveOrderPlans(supabase, [tenantId])).get(tenantId) : undefined
+  const eventPlan = products.events ? (await resolveEventPlans(supabase, [tenantId])).get(tenantId) : undefined
+  const includedStaff = Math.min(orderPlan?.includedStaff || eventPlan?.includedStaff || 0, activeStaff)
+  return { perStaffCents, currency: rate?.currency ?? "ZAR", activeStaff, includedStaff, estimatedCents: perStaffCents * (activeStaff - includedStaff) }
 }
 
 /** First instant of the current UTC month, matching how Booking & Queue months work. */
@@ -242,28 +267,21 @@ async function loadOrderBilling(
   switchedOn: boolean,
 ): Promise<OrderBillingInfo | null> {
   if (!switchedOn) return null
-  const { from, to } = thisMonthRangeUtc()
-  const [ratesRes, ordersThisMonth] = await Promise.all([
-    supabase
-      .from("order_billing_rates")
-      .select("tenant_id, monthly_fee, included_orders, per_order_fee, currency")
-      .eq("is_active", true)
-      .or(`tenant_id.eq.${tenantId},tenant_id.is.null`),
-    countOrdersInRange(supabase, tenantId, from, to),
-  ])
-  const rates = (ratesRes.data ?? []) as Array<{ tenant_id: string | null; monthly_fee: number | string; included_orders: number; per_order_fee: number | string; currency: string }>
-  const rate = rates.find((r) => r.tenant_id === tenantId) ?? rates.find((r) => r.tenant_id === null)
-  const monthlyFeeCents = rate ? toCents(rate.monthly_fee) : 0
-  const perOrderCents = rate ? toCents(rate.per_order_fee) : 0
-  const includedOrders = rate?.included_orders ?? 0
-  const overageOrders = Math.max(ordersThisMonth - includedOrders, 0)
-  const addons = (await addonChargesFor(supabase, [tenantId], "orders", ORDER_ADDONS, { fromIso: from, toIso: to })).get(tenantId) ?? []
+  const { from, to } = thisMonthRangeSast() // same month and same terms as the invoice job
+  const [plans, ordersThisMonth] = await Promise.all([resolveOrderPlans(supabase, [tenantId]), countOrdersInRange(supabase, tenantId, from, to)])
+  const plan = plans.get(tenantId)
+  const overageOrders = Math.max(ordersThisMonth - (plan?.includedOrders ?? 0), 0)
+  const addons = applyIncludedAddons((await addonChargesFor(supabase, [tenantId], "orders", ORDER_ADDONS, { fromIso: from, toIso: to })).get(tenantId) ?? [], plan?.includedAddons ?? [])
   const addonsCents = addons.reduce((sum, a) => sum + a.feeCents, 0)
+  const monthlyFeeCents = plan?.monthlyFeeCents ?? 0
+  const perOrderCents = plan?.perOrderCents ?? 0
   return {
+    planName: plan?.planName ?? "Standard",
+    includedStaff: plan?.includedStaff ?? 0,
     monthlyFeeCents,
-    includedOrders,
+    includedOrders: plan?.includedOrders ?? 0,
     perOrderCents,
-    currency: rate?.currency ?? "ZAR",
+    currency: plan?.currency ?? "ZAR",
     ordersThisMonth,
     overageOrders,
     addons,
@@ -276,22 +294,36 @@ async function loadEventBilling(
   tenantId: string,
   switchedOn: boolean,
 ): Promise<EventBillingInfo | null> {
-  if (!switchedOn) return null
-  const { from, to } = thisMonthRangeUtc()
-  const [ratesRes, ticketsThisMonth] = await Promise.all([
-    supabase
-      .from("event_billing_rates")
-      .select("tenant_id, ticket_fee, currency")
-      .eq("is_active", true)
-      .or(`tenant_id.eq.${tenantId},tenant_id.is.null`),
+  const { from, to } = thisMonthRangeSast() // same month and same terms as the invoice job
+  const [plans, ticketsThisMonth, usageAddons] = await Promise.all([
+    resolveEventPlans(supabase, [tenantId]),
     countTicketsInRange(supabase, tenantId, from, to),
+    addonChargesFor(supabase, [tenantId], "events", EVENT_ADDONS, { fromIso: from, toIso: to }),
   ])
-  const rates = (ratesRes.data ?? []) as Array<{ tenant_id: string | null; ticket_fee: number | string; currency: string }>
-  const rate = rates.find((r) => r.tenant_id === tenantId) ?? rates.find((r) => r.tenant_id === null)
-  const perTicketCents = rate ? toCents(rate.ticket_fee) : 0
-  const addons = (await addonChargesFor(supabase, [tenantId], "events", EVENT_ADDONS, { fromIso: from, toIso: to })).get(tenantId) ?? []
+  const plan = plans.get(tenantId)
+  const addons = applyIncludedAddons(usageAddons.get(tenantId) ?? [], plan?.includedAddons ?? [])
+  // Events switched off: only show it while there is something to pay (tickets or tables sold this month). The invoice
+  // bills sales even after the switch is turned off, so the panel must not hide them.
+  const hasUsage = ticketsThisMonth > 0 || addons.some((a) => a.unit !== "month" && a.quantity > 0)
+  if (!switchedOn && !hasUsage) return null
+
+  const overageTickets = Math.max(ticketsThisMonth - (plan?.includedTickets ?? 0), 0)
+  const perTicketCents = plan?.perTicketCents ?? 0
+  const monthlyFeeCents = plan?.monthlyFeeCents ?? 0
   const addonsCents = addons.reduce((sum, a) => sum + a.feeCents, 0)
-  return { perTicketCents, currency: rate?.currency ?? "ZAR", ticketsThisMonth, addons, estimatedCents: perTicketCents * ticketsThisMonth + addonsCents }
+  return {
+    planName: plan?.planName ?? "Standard",
+    switchedOn,
+    includedStaff: plan?.includedStaff ?? 0,
+    monthlyFeeCents,
+    includedTickets: plan?.includedTickets ?? 0,
+    overageTickets,
+    perTicketCents,
+    currency: plan?.currency ?? "ZAR",
+    ticketsThisMonth,
+    addons,
+    estimatedCents: monthlyFeeCents + overageTickets * perTicketCents + addonsCents,
+  }
 }
 
 async function loadShishaBilling(
