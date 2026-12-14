@@ -672,8 +672,20 @@ export function AdminView({
         return true
     }
   }
-  // Land on the first tab the shop actually has (a shisha-only shop has no Appointments).
-  const [tab, setTab] = useState<Tab>(() => TABS.find((t) => isTabVisible(t.id))?.id ?? "staff")
+  // Land on the first MODULE page the shop actually has (Appointments, Queue, Shisha Counter, Lounge, Events, Orders ...),
+  // in sidebar order. Monitor and Inbox are cross-module tools, not modules, so they are only a fallback. Analytics and
+  // System come last of all.
+  const [tab, setTab] = useState<Tab>(() => {
+    const NOT_LANDING: Tab[] = ["monitor", "inbox"]
+    const moduleIds = NAV_GROUPS.filter((g) => g.label !== "Control Centre" && g.label !== "Analytics" && g.label !== "System").flatMap((g) => g.ids)
+    const order: Tab[] = [
+      ...NAV_GROUPS[0].ids.filter((id) => !NOT_LANDING.includes(id)), // Appointments, Live Queue
+      ...moduleIds,
+      ...NOT_LANDING,
+      ...TABS.map((t) => t.id),
+    ]
+    return order.find((id) => isTabVisible(id)) ?? "staff"
+  })
 
   // Queue settings are edited from two places (Live Queue > Queue rules, and
   // Settings > Kiosk > Services). Held here so each always opens with what the
