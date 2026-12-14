@@ -438,7 +438,7 @@ function ShishaSection({ shisha }: { shisha: ShishaBillingInfo }) {
 // ============================================================================
 
 function StaffSection({ staff, products }: { staff: StaffBillingInfo; products: { shisha: boolean; orders: boolean; events: boolean } }) {
-  const { currency, perStaffCents, activeStaff, estimatedCents } = staff
+  const { currency, perStaffCents, activeStaff, includedStaff, estimatedCents } = staff
   const alongside = [products.shisha && "Shisha", products.orders && "Order Management", products.events && "Event Management"].filter(Boolean)
   return (
     <section className={`${CARD} p-5`}>
@@ -449,9 +449,10 @@ function StaffSection({ staff, products }: { staff: StaffBillingInfo; products: 
       <p className="mt-1 text-sm text-ink-muted">
         {formatCents(perStaffCents, currency)} per active staff member per month. Counted on the last day of the month.
         {alongside.length > 0 && ` Covers your team across ${alongside.join(", ")} — you are billed for each person once.`}
+        {includedStaff > 0 && ` Your Order Management plan includes ${includedStaff.toLocaleString("en-ZA")} staff, so they are not charged.`}
       </p>
       <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-line bg-canvas p-4 sm:grid-cols-3">
-        <UsageStat label="Active staff today" value={activeStaff.toLocaleString("en-ZA")} />
+        <UsageStat label="Active staff today" value={includedStaff > 0 ? `${activeStaff.toLocaleString("en-ZA")} (${includedStaff.toLocaleString("en-ZA")} included)` : activeStaff.toLocaleString("en-ZA")} />
         <UsageStat label="Rate per staff" value={formatCents(perStaffCents, currency)} />
         <UsageStat label="Bill if the month ended now" value={formatCents(estimatedCents, currency)} emphasize />
       </dl>
@@ -460,16 +461,16 @@ function StaffSection({ staff, products }: { staff: StaffBillingInfo; products: 
 }
 
 function OrdersSection({ orders }: { orders: OrderBillingInfo }) {
-  const { currency, monthlyFeeCents, includedOrders, perOrderCents, ordersThisMonth, overageOrders, estimatedCents } = orders
+  const { currency, planName, includedStaff, monthlyFeeCents, includedOrders, perOrderCents, ordersThisMonth, overageOrders, estimatedCents } = orders
   return (
     <section className={`${CARD} p-5`}>
       <div className="flex items-baseline justify-between">
         <h3 className="font-[family-name:var(--font-admin-serif)] text-lg text-ink">Order Management</h3>
-        <span className="text-sm text-ink-muted">Monthly fee plus extra orders</span>
+        <span className="text-sm text-ink-muted">{planName} plan · monthly fee plus extra orders</span>
       </div>
       <p className="mt-1 text-sm text-ink-muted">
-        {formatCents(monthlyFeeCents, currency)} a month includes {includedOrders.toLocaleString("en-ZA")} completed orders. After that,{" "}
-        {formatCents(perOrderCents, currency)} per order. Staff are billed separately.
+        {formatCents(monthlyFeeCents, currency)} a month includes {includedOrders.toLocaleString("en-ZA")} paid or completed orders. After that,{" "}
+        {formatCents(perOrderCents, currency)} per order. {includedStaff > 0 ? `${includedStaff.toLocaleString("en-ZA")} staff are included; any more are billed separately.` : "Staff are billed separately."}
       </p>
       <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-line bg-canvas p-4 sm:grid-cols-4">
         <UsageStat label="Orders this month" value={`${ordersThisMonth.toLocaleString("en-ZA")} of ${includedOrders.toLocaleString("en-ZA")} included`} />
@@ -501,7 +502,7 @@ function AddonLines({ addons, currency }: { addons: AddonCharge[]; currency: str
           <span className="text-ink">
             {a.label} <span className="text-ink-muted">add-on · {addonBasis(a, currency)}</span>
           </span>
-          <span className="font-medium text-ink">{formatCents(a.feeCents, currency)}</span>
+          <span className="font-medium text-ink">{a.included ? "Included in your plan" : formatCents(a.feeCents, currency)}</span>
         </li>
       ))}
     </ul>
@@ -509,21 +510,33 @@ function AddonLines({ addons, currency }: { addons: AddonCharge[]; currency: str
 }
 
 function EventsSection({ events }: { events: EventBillingInfo }) {
-  const { currency, perTicketCents, ticketsThisMonth, estimatedCents } = events
+  const { currency, planName, switchedOn, includedStaff, monthlyFeeCents, includedTickets, overageTickets, perTicketCents, ticketsThisMonth, estimatedCents } = events
+  const hasPlanFee = monthlyFeeCents > 0
   return (
     <section className={`${CARD} p-5`}>
       <div className="flex items-baseline justify-between">
         <h3 className="font-[family-name:var(--font-admin-serif)] text-lg text-ink">Event Management</h3>
-        <span className="text-sm text-ink-muted">Billed monthly per ticket sold</span>
+        <span className="text-sm text-ink-muted">{planName} plan · {hasPlanFee ? "monthly fee plus extra tickets" : "billed monthly per ticket sold"}</span>
       </div>
+      {!switchedOn && (
+        <p className="mt-2 rounded-md border border-line border-l-[3px] border-l-accent bg-canvas px-3 py-2 text-sm text-ink">
+          Event Management is switched off, but tickets or tables sold this month are still billed.
+        </p>
+      )}
       <p className="mt-1 text-sm text-ink-muted">
-        {formatCents(perTicketCents, currency)} per ticket sold. Box office tickets and tables add their own per-ticket and per-table fees below.
-        Cancelled and refunded tickets are not charged. Staff are billed separately.
+        {hasPlanFee
+          ? `${formatCents(monthlyFeeCents, currency)} a month includes ${includedTickets.toLocaleString("en-ZA")} tickets. After that, ${formatCents(perTicketCents, currency)} per ticket.`
+          : `${formatCents(perTicketCents, currency)} per ticket sold.`}{" "}
+        Free and complimentary tickets count too. Cancelled and refunded tickets are not charged.{" "}
+        {includedStaff > 0 ? `${includedStaff.toLocaleString("en-ZA")} staff are included; any more are billed separately.` : "Staff are billed separately."}
       </p>
-      <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-line bg-canvas p-4 sm:grid-cols-3">
-        <UsageStat label="Tickets sold this month" value={ticketsThisMonth.toLocaleString("en-ZA")} />
-        <UsageStat label="Fee per ticket" value={formatCents(perTicketCents, currency)} />
-        <UsageStat label="This month so far" value={formatCents(estimatedCents, currency)} emphasize />
+      <dl className={`mt-5 grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-line bg-canvas p-4 ${hasPlanFee ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+        <UsageStat label="Tickets sold this month" value={hasPlanFee ? `${ticketsThisMonth.toLocaleString("en-ZA")} of ${includedTickets.toLocaleString("en-ZA")} included` : ticketsThisMonth.toLocaleString("en-ZA")} />
+        {hasPlanFee ? <UsageStat label="Extra tickets" value={overageTickets.toLocaleString("en-ZA")} /> : <UsageStat label="Fee per ticket" value={formatCents(perTicketCents, currency)} />}
+        {hasPlanFee && <UsageStat label="Monthly fee" value={formatCents(monthlyFeeCents, currency)} />}
+        <div className="border-t border-line pt-3 sm:border-t-0 sm:pt-0">
+          <UsageStat label="This month so far" value={formatCents(estimatedCents, currency)} emphasize />
+        </div>
       </dl>
       <AddonLines addons={events.addons} currency={currency} />
     </section>
@@ -1084,7 +1097,9 @@ function InvoiceHistorySection({
 
               {expanded && inv.product === "events" && (
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-line bg-canvas px-4 py-3 text-sm sm:grid-cols-3">
-                  <UsageStat label="Tickets sold" value={inv.visitCount.toLocaleString("en-ZA")} />
+                  {inv.detail?.plan && <UsageStat label="Plan" value={inv.detail.plan.name} />}
+                  {inv.baseFeeCents > 0 && <UsageStat label="Monthly fee" value={formatCents(inv.baseFeeCents, inv.currency)} />}
+                  <UsageStat label="Tickets sold" value={inv.includedVisits ? `${inv.visitCount.toLocaleString("en-ZA")} (${inv.includedVisits.toLocaleString("en-ZA")} included)` : inv.visitCount.toLocaleString("en-ZA")} />
                   <UsageStat label="Fee per ticket" value={formatCents(inv.rateCents, inv.currency)} />
                   {(inv.detail?.addons ?? []).map((a) => (
                     <UsageStat key={a.key} label={`${a.label} (${addonBasis(a, inv.currency)})`} value={formatCents(a.feeCents, inv.currency)} />
