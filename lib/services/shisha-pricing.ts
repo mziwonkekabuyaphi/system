@@ -3,7 +3,7 @@
  * Public Shisha pricing for the marketing pages (/shisha and /shisha/pricing).
  *
  * The numbers come from the same tables the admin Billing panel and the invoice job use
- * (shisha_billing_rates and staff_billing_rates, the platform-wide rows where tenant_id is null),
+ * (shisha_billing_rates and staff_billing_rates, the platform-wide rows where tenant_id is null, and shisha_plans),
  * so the website can never disagree with what a lounge is actually billed. Change a rate in
  * Platform > Pricing and this page follows within the pages' revalidate window.
  *
@@ -12,6 +12,7 @@
  */
 
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
+import { SHISHA_PLAN_COLUMNS, rowToShishaPlan, type ShishaPlan } from "@/lib/services/product-billing"
 
 export interface ShishaPublicRates {
   sessionFee: number
@@ -55,6 +56,22 @@ export async function getShishaPublicRates(): Promise<ShishaPublicRates> {
     }
   } catch {
     return SHISHA_RATES_FALLBACK
+  }
+}
+
+/**
+ * The Shisha plans a lounge can choose from: every switched-on row of shisha_plans (the table invoices are
+ * calculated from), cheapest first. Pay as you go is one of them (isPayAsYouGo); its rates are the per-session and
+ * per-refill fees above. Returns [] if the database can't be read, and the pages then show pay as you go only.
+ */
+export async function getShishaPublicPlans(): Promise<ShishaPlan[]> {
+  try {
+    const db = getSupabaseServerClient()
+    const { data, error } = await db.from("shisha_plans").select(SHISHA_PLAN_COLUMNS).eq("is_active", true).order("sort_order", { ascending: true })
+    if (error || !data) return []
+    return (data as unknown[]).map(rowToShishaPlan)
+  } catch {
+    return []
   }
 }
 
