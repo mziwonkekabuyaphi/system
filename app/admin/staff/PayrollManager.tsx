@@ -524,7 +524,7 @@ export function PayrollManager({
                   <th className="px-3 py-2.5 text-right font-medium">Payslip</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line bg-white/50">
+              <tbody className="divide-y divide-line bg-card/50">
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td className="px-3 py-2.5">
