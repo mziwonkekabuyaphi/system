@@ -181,6 +181,12 @@
 .priceCard small { font-size: 11px; letter-spacing: 0.16em; color: var(--ember); font-weight: 800; text-transform: uppercase; }
 .price { font-family: var(--font-fraunces, Georgia), serif; font-size: 64px; line-height: 1; margin: 14px 0 6px; letter-spacing: -0.03em; } .price span { font-size: 15px; color: var(--muted); font-family: inherit; letter-spacing: 0; }
 .priceCard p { margin: 10px 0 0; font-size: 13px; line-height: 1.7; color: var(--muted); }
+/* plan cards: one card per plan, any number of them */
+.planGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; max-width: 1040px; margin: 0 auto; }
+.planGrid .price { font-size: 40px; }
+.planList { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 9px; font-size: 13px; line-height: 1.55; color: var(--muted); }
+.planList li { position: relative; padding-left: 18px; }
+.planList li::before { content: ""; position: absolute; left: 0; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--ember); }
 .calc { max-width: 880px; margin: 0 auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 30px; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 36px; }
 .field { margin-bottom: 22px; } .field label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 10px; } .field label output { color: var(--gold); font-variant-numeric: tabular-nums; }
 .field input[type="range"] { width: 100%; accent-color: var(--ember); height: 28px; }
@@ -237,7 +243,7 @@
 }
 @media (max-width: 640px) {
   .wrap { width: calc(100% - 40px); } .hero { padding: 48px 0 30px; } .section { padding: 68px 0; }
-  .steps, .feats, .cols2, .priceGrid, .trustGrid { grid-template-columns: 1fr; } .hkGrid { grid-template-columns: 1fr 1fr; gap: 8px; } .hkTimer { font-size: 23px; }
+  .steps, .feats, .cols2, .priceGrid, .planGrid, .trustGrid { grid-template-columns: 1fr; } .hkGrid { grid-template-columns: 1fr 1fr; gap: 8px; } .hkTimer { font-size: 23px; }
   .footTop { flex-direction: column; gap: 34px; padding: 40px 0 30px; } .footLinks { justify-content: space-between; gap: 20px; } .footBottom { flex-direction: column; gap: 6px; }
   .cta { padding: 10px 13px; } .calc { padding: 22px; } .tv { padding: 12px; gap: 10px; } .req { flex-wrap: wrap; }
 }
