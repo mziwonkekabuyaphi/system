@@ -31,6 +31,7 @@ import {
   type TenantInvoice,
   type PlanModuleInfo,
   type ShishaBillingInfo,
+  type LoungeBillingInfo,
   type OrderBillingInfo,
   type EventBillingInfo,
   type StaffBillingInfo,
@@ -188,6 +189,7 @@ export function BillingPanel() {
     outstandingCents,
     products,
     shisha,
+    lounge,
     staff,
     orders,
     events,
@@ -205,8 +207,9 @@ export function BillingPanel() {
         <ModulesOnlyHeader
           billingStatus={billingStatus}
           outstandingCents={outstandingCents}
-          currency={shisha?.currency ?? orders?.currency ?? events?.currency ?? staff?.currency ?? "ZAR"}
+          currency={shisha?.currency ?? lounge?.currency ?? orders?.currency ?? events?.currency ?? staff?.currency ?? "ZAR"}
           shisha={shisha}
+          lounge={lounge}
           staff={staff}
           orders={orders}
           events={events}
@@ -228,6 +231,8 @@ export function BillingPanel() {
         </>
       )}
 
+      {lounge && <LoungeSection lounge={lounge} />}
+
       {shisha && <ShishaSection shisha={shisha} />}
 
       {orders && <OrdersSection orders={orders} />}
@@ -246,12 +251,12 @@ export function BillingPanel() {
         />
       )}
 
-      {!runsBookingQueue && !shisha && !staff && !orders && !events && (
+      {!runsBookingQueue && !shisha && !lounge && !staff && !orders && !events && (
         <p className={`${NOTICE} text-ink-muted`}>
           Nothing is billed right now. Analytics and Settings have no charge of their own. Billing applies to Booking
           &amp; Queue (a monthly plan that includes staff), Order Management (a monthly fee plus extra orders), Event
-          Management (per ticket sold), Shisha (per session and refill) and Staff (per staff member, on every module
-          except Booking &amp; Queue) while they are switched on.
+          Management (per ticket sold), Lounge and Shisha (a plan or pay as you go) and Staff (per staff member, on
+          every module that doesn't already include them) while they are switched on.
         </p>
       )}
 
@@ -351,6 +356,7 @@ function ModulesOnlyHeader({
   outstandingCents,
   currency,
   shisha,
+  lounge,
   staff,
   orders,
   events,
@@ -359,20 +365,25 @@ function ModulesOnlyHeader({
   outstandingCents: number
   currency: string
   shisha: ShishaBillingInfo | null
+  lounge: LoungeBillingInfo | null
   staff: StaffBillingInfo | null
   orders: OrderBillingInfo | null
   events: EventBillingInfo | null
 }) {
-  const billed = Boolean(shisha || staff || orders || events)
+  const billed = Boolean(shisha || lounge || staff || orders || events)
   const thisMonthCents =
-    (shisha?.thisMonth.amountCents ?? 0) + (staff?.estimatedCents ?? 0) + (orders?.estimatedCents ?? 0) + (events?.estimatedCents ?? 0)
+    (shisha?.thisMonth.amountCents ?? 0) +
+    (lounge?.estimatedCents ?? 0) +
+    (staff?.estimatedCents ?? 0) +
+    (orders?.estimatedCents ?? 0) +
+    (events?.estimatedCents ?? 0)
   return (
     <div className="space-y-5">
       <PageHeader
         billingStatus={billingStatus}
         subtitle={
           billed
-            ? "Your modules are billed on usage, plus a monthly fee for Order Management where it applies."
+            ? "Your modules are billed on usage or on a plan, plus a monthly fee for Order Management where it applies."
             : "Nothing is being billed while all billable modules are switched off."
         }
       />
@@ -406,16 +417,53 @@ function ModulesOnlyHeader({
 }
 
 // ============================================================================
-// Shisha — billed per session and per refill, separately from the plan
+// Shisha — a plan (monthly fee, staff and uses included) or pay as you go (per session and refill)
 // ============================================================================
 
 function ShishaSection({ shisha }: { shisha: ShishaBillingInfo }) {
-  const { currency, sessionFeeCents, refillFeeCents, thisMonth, lastMonth } = shisha
+  const { currency, sessionFeeCents, refillFeeCents, thisMonth, lastMonth, plan, estimate } = shisha
+
+  // PAID PLAN: a monthly fee with sessions, refills and (where Shisha carries them) staff included.
+  if (estimate && !plan.isPayAsYouGo) {
+    const carriesStaff = estimate.includedStaff > 0 || estimate.staffCount > 0
+    const uses = thisMonth.sessions + thisMonth.refills
+    return (
+      <section className={`${CARD} p-5`}>
+        <div className="flex items-baseline justify-between">
+          <h3 className="font-[family-name:var(--font-admin-serif)] text-lg text-ink">Shisha</h3>
+          <span className="text-sm text-ink-muted">{plan.name} plan</span>
+        </div>
+        <p className="mt-1 text-sm text-ink-muted">
+          {formatCents(plan.baseFeeCents, currency)} a month includes {plan.includedUses.toLocaleString("en-ZA")} sessions and refills
+          {carriesStaff ? ` and ${plan.includedStaff.toLocaleString("en-ZA")} staff` : ""}. After that,{" "}
+          {formatCents(plan.sessionOverageCents, currency)} per session and {formatCents(plan.refillOverageCents, currency)} per refill
+          {carriesStaff ? `, and ${formatCents(plan.extraStaffPriceCents, currency)} per extra staff member` : ""}.
+        </p>
+
+        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-line bg-canvas p-4 sm:grid-cols-4">
+          <UsageStat label="Sessions + refills this month" value={`${uses.toLocaleString("en-ZA")} of ${plan.includedUses.toLocaleString("en-ZA")} included`} />
+          <UsageStat label="Over the allowance" value={(estimate.overageSessions + estimate.overageRefills).toLocaleString("en-ZA")} />
+          <UsageStat label="Last month" value={formatCents(lastMonth.amountCents, currency)} />
+          <div className="border-t border-line pt-3 sm:border-t-0 sm:pt-0">
+            <UsageStat label="This month so far" value={formatCents(thisMonth.amountCents, currency)} emphasize />
+          </div>
+        </dl>
+        {carriesStaff && (
+          <p className="mt-3 text-sm text-ink-muted">
+            Staff: {estimate.staffCount.toLocaleString("en-ZA")} active today, {estimate.includedStaff.toLocaleString("en-ZA")} included
+            {estimate.extraStaff > 0 ? `, ${estimate.extraStaff} extra (${formatCents(estimate.extraStaffFeeCents, currency)})` : ""}. Counted on the last day of the month.
+          </p>
+        )}
+      </section>
+    )
+  }
+
+  // PAY AS YOU GO: a fee for every session and refill.
   return (
     <section className={`${CARD} p-5`}>
       <div className="flex items-baseline justify-between">
         <h3 className="font-[family-name:var(--font-admin-serif)] text-lg text-ink">Shisha</h3>
-        <span className="text-sm text-ink-muted">Billed monthly on usage</span>
+        <span className="text-sm text-ink-muted">{plan.name}: billed monthly on usage</span>
       </div>
       <p className="mt-1 text-sm text-ink-muted">
         {formatCents(sessionFeeCents, currency)} per session · {formatCents(refillFeeCents, currency)} per refill
@@ -427,6 +475,42 @@ function ShishaSection({ shisha }: { shisha: ShishaBillingInfo }) {
         <UsageStat label="Last month" value={formatCents(lastMonth.amountCents, currency)} />
         <div className="border-t border-line pt-3 sm:border-t-0 sm:pt-0">
           <UsageStat label="This month so far" value={formatCents(thisMonth.amountCents, currency)} emphasize />
+        </div>
+      </dl>
+    </section>
+  )
+}
+
+// ============================================================================
+// Lounge — a plan: monthly fee with staff and active members included
+// ============================================================================
+
+function LoungeSection({ lounge }: { lounge: LoungeBillingInfo }) {
+  const { currency, plan, activeMembers, overageMembers, memberChargeCents, staffBilledHere, staffCount, extraStaff, extraStaffFeeCents, estimatedCents } = lounge
+  const fee = plan.baseFeeCents === 0 ? "Free" : `${formatCents(plan.baseFeeCents, currency)} a month`
+  return (
+    <section className={`${CARD} p-5`}>
+      <div className="flex items-baseline justify-between">
+        <h3 className="font-[family-name:var(--font-admin-serif)] text-lg text-ink">Lounge</h3>
+        <span className="text-sm text-ink-muted">{plan.name} plan</span>
+      </div>
+      <p className="mt-1 text-sm text-ink-muted">
+        {fee} includes {plan.includedMembers.toLocaleString("en-ZA")} active members
+        {staffBilledHere ? ` and ${plan.includedStaff.toLocaleString("en-ZA")} staff` : ""}. After that,{" "}
+        {formatCents(plan.memberOverageCents, currency)} per extra active member
+        {staffBilledHere ? ` and ${formatCents(plan.extraStaffPriceCents, currency)} per extra staff member` : ""}, per month. Counted on the last day of the month.
+      </p>
+
+      <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-line bg-canvas p-4 sm:grid-cols-4">
+        <UsageStat label="Active members today" value={`${activeMembers.toLocaleString("en-ZA")} of ${plan.includedMembers.toLocaleString("en-ZA")} included`} />
+        <UsageStat label="Extra members" value={`${overageMembers.toLocaleString("en-ZA")} (${formatCents(memberChargeCents, currency)})`} />
+        {staffBilledHere ? (
+          <UsageStat label="Active staff today" value={`${staffCount.toLocaleString("en-ZA")} of ${plan.includedStaff.toLocaleString("en-ZA")} included${extraStaff > 0 ? ` (+${formatCents(extraStaffFeeCents, currency)})` : ""}`} />
+        ) : (
+          <UsageStat label="Staff" value="In your Booking & Queue plan" />
+        )}
+        <div className="border-t border-line pt-3 sm:border-t-0 sm:pt-0">
+          <UsageStat label="Bill if the month ended now" value={formatCents(estimatedCents, currency)} emphasize />
         </div>
       </dl>
     </section>
@@ -992,6 +1076,7 @@ const INVOICE_PRODUCT_LABEL: Record<TenantInvoice["product"], string> = {
   orders: "Order Management",
   events: "Event Management",
   ai: "AI usage",
+  lounge: "Lounge",
 }
 const INVOICE_UNIT_LABEL: Record<TenantInvoice["product"], string> = {
   booking_queue: "visits",
@@ -1000,6 +1085,7 @@ const INVOICE_UNIT_LABEL: Record<TenantInvoice["product"], string> = {
   orders: "orders",
   events: "tickets",
   ai: "AI requests",
+  lounge: "active members",
 }
 
 function InvoiceHistorySection({
@@ -1049,7 +1135,43 @@ function InvoiceHistorySection({
                 </div>
               </button>
 
-              {expanded && inv.product === "shisha" && (
+              {expanded && inv.product === "shisha" && inv.detail?.plan_key && inv.detail.plan_key !== "payg" && (
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-line bg-canvas px-4 py-3 text-sm sm:grid-cols-4">
+                  <UsageStat label="Plan" value={inv.detail.plan_name ?? inv.detail.plan_key} />
+                  <UsageStat label="Base fee" value={formatCents(inv.baseFeeCents, inv.currency)} />
+                  <UsageStat label="Sessions" value={(inv.detail.sessions ?? 0).toLocaleString("en-ZA")} />
+                  <UsageStat label="Refills" value={(inv.detail.refills ?? 0).toLocaleString("en-ZA")} />
+                  <UsageStat label="Included" value={(inv.includedVisits ?? 0).toLocaleString("en-ZA")} />
+                  <UsageStat
+                    label="Over the allowance"
+                    value={`${(inv.detail.overage_sessions ?? 0).toLocaleString("en-ZA")} sessions, ${(inv.detail.overage_refills ?? 0).toLocaleString("en-ZA")} refills`}
+                  />
+                  <UsageStat label="Overage fees" value={formatCents(inv.detail.usage_fee_cents ?? 0, inv.currency)} />
+                  {(inv.staffCount > 0 || inv.extraStaffFeeCents > 0) && (
+                    <UsageStat label="Staff billed" value={`${inv.staffCount} (${inv.includedStaff} included) · ${formatCents(inv.extraStaffFeeCents, inv.currency)}`} />
+                  )}
+                  <div className="col-span-2 border-t border-line pt-2 sm:col-span-4">
+                    <UsageStat label="Total" value={formatCents(inv.amountCents, inv.currency)} emphasize />
+                  </div>
+                </dl>
+              )}
+
+              {expanded && inv.product === "lounge" && (
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-line bg-canvas px-4 py-3 text-sm sm:grid-cols-4">
+                  <UsageStat label="Plan" value={inv.detail?.plan_name ?? "Lounge"} />
+                  <UsageStat label="Base fee" value={formatCents(inv.baseFeeCents, inv.currency)} />
+                  <UsageStat label="Active members" value={`${inv.visitCount.toLocaleString("en-ZA")} (${(inv.includedVisits ?? 0).toLocaleString("en-ZA")} included)`} />
+                  <UsageStat label="Extra members" value={`${inv.overageVisits.toLocaleString("en-ZA")} × ${formatCents(inv.rateCents, inv.currency)}`} />
+                  {(inv.staffCount > 0 || inv.extraStaffFeeCents > 0) && (
+                    <UsageStat label="Staff billed" value={`${inv.staffCount} (${inv.includedStaff} included) · ${formatCents(inv.extraStaffFeeCents, inv.currency)}`} />
+                  )}
+                  <div className="col-span-2 border-t border-line pt-2 sm:col-span-4">
+                    <UsageStat label="Total" value={formatCents(inv.amountCents, inv.currency)} emphasize />
+                  </div>
+                </dl>
+              )}
+
+              {expanded && inv.product === "shisha" && !(inv.detail?.plan_key && inv.detail.plan_key !== "payg") && (
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-line bg-canvas px-4 py-3 text-sm sm:grid-cols-4">
                   <UsageStat label="Sessions" value={(inv.detail?.sessions ?? 0).toLocaleString("en-ZA")} />
                   <UsageStat label="Session fees" value={formatCents(inv.detail?.session_fee_cents ?? 0, inv.currency)} />
