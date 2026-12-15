@@ -59,3 +59,111 @@ export async function setShishaEnabledAction(formData: FormData): Promise<void> 
 
   revalidatePath("/platform/shisha")
 }
+
+// ---------------------------------------------------------------------------------------------
+// Shisha billing plans (shisha_plans). Money is typed in rands on the page and stored as cents.
+// Changing a plan's prices applies to every shop on it from the next invoice run.
+// ---------------------------------------------------------------------------------------------
+
+const PLAN_KEY_RE = /^[a-z][a-z0-9_]{1,30}$/
+
+/** "49.90" or "49,90" rands -> 4990 cents. Empty = 0. Anything else is refused. */
+function randsField(formData: FormData, name: string, label: string): number {
+  const raw = String(formData.get(name) ?? "").trim().replace(",", ".")
+  if (raw === "") return 0
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n < 0 || n > 1_000_000) fail(`${label} must be an amount in rands, 0 or more.`)
+  return Math.round(n * 100)
+}
+
+/** A whole number, 0 or more. Empty = 0. */
+function countField(formData: FormData, name: string, label: string): number {
+  const raw = String(formData.get(name) ?? "").trim()
+  if (raw === "") return 0
+  const n = Number(raw)
+  if (!Number.isInteger(n) || n < 0 || n > 1_000_000) fail(`${label} must be a whole number, 0 or more.`)
+  return n
+}
+
+/** Puts a shop on a Shisha plan (tenants.shisha_plan_key). Only an active plan can be chosen. */
+export async function setShishaPlanAction(formData: FormData): Promise<void> {
+  await requirePlatformAdmin()
+
+  const tenantId = String(formData.get("tenantId") ?? "")
+  const planKey = String(formData.get("planKey") ?? "")
+  if (!UUID.test(tenantId)) fail("Invalid shop.")
+  if (!PLAN_KEY_RE.test(planKey)) fail("Invalid plan.")
+
+  const supabase = getSupabaseServerClient()
+  if (!supabase) fail("Supabase isn't configured.")
+
+  const { data: plan, error: planError } = await supabase.from("shisha_plans").select("key, is_active").eq("key", planKey).maybeSingle()
+  if (planError) fail(planError.message)
+  if (!plan) fail("That plan doesn't exist.")
+  if (!(plan as { is_active: boolean }).is_active) fail("That plan is switched off. Switch it on first.")
+
+  const { error } = await supabase.from("tenants").update({ shisha_plan_key: planKey }).eq("id", tenantId)
+  if (error) fail(error.message)
+
+  revalidatePath("/platform/shisha")
+}
+
+/** Saves one plan's name, description, prices and allowances. Pay as you go has no prices of its own and can't be edited here. */
+export async function saveShishaPlanAction(formData: FormData): Promise<void> {
+  await requirePlatformAdmin()
+
+  const key = String(formData.get("key") ?? "")
+  if (!PLAN_KEY_RE.test(key)) fail("Invalid plan.")
+  const name = String(formData.get("name") ?? "").trim()
+  if (name.length < 2 || name.length > 40) fail("Give the plan a name of 2 to 40 characters.")
+  const description = String(formData.get("description") ?? "").trim().slice(0, 300)
+
+  const update = {
+    name,
+    description,
+    price_cents: randsField(formData, "price", "Monthly fee"),
+    included_staff: countField(formData, "includedStaff", "Included staff"),
+    extra_staff_price_cents: randsField(formData, "extraStaffPrice", "Extra staff price"),
+    included_uses: countField(formData, "includedUses", "Included sessions and refills"),
+    session_overage_cents: randsField(formData, "sessionOverage", "Price per extra session"),
+    refill_overage_cents: randsField(formData, "refillOverage", "Price per extra refill"),
+    is_active: formData.get("isActive") === "on",
+  }
+
+  const supabase = getSupabaseServerClient()
+  if (!supabase) fail("Supabase isn't configured.")
+
+  const { data: existing, error: readError } = await supabase.from("shisha_plans").select("key, is_pay_as_you_go").eq("key", key).maybeSingle()
+  if (readError) fail(readError.message)
+  if (!existing) fail("That plan doesn't exist.")
+  if ((existing as { is_pay_as_you_go: boolean }).is_pay_as_you_go) fail("Pay as you go has no prices of its own: its rates are set at Platform > Pricing.")
+
+  const { error } = await supabase.from("shisha_plans").update(update).eq("key", key)
+  if (error) fail(error.message)
+
+  revalidatePath("/platform/shisha")
+}
+
+/** Adds an empty plan. It starts switched off (shops can't be put on it) until you price it and switch it on. */
+export async function addShishaPlanAction(formData: FormData): Promise<void> {
+  await requirePlatformAdmin()
+
+  const key = String(formData.get("key") ?? "").trim().toLowerCase()
+  const name = String(formData.get("name") ?? "").trim()
+  if (!PLAN_KEY_RE.test(key)) fail("The plan code must start with a letter and use only a-z, 0-9 and _ (2 to 31 characters).")
+  if (name.length < 2 || name.length > 40) fail("Give the plan a name of 2 to 40 characters.")
+
+  const supabase = getSupabaseServerClient()
+  if (!supabase) fail("Supabase isn't configured.")
+
+  const { data: existing } = await supabase.from("shisha_plans").select("key").eq("key", key).maybeSingle()
+  if (existing) fail("A plan with that code already exists.")
+
+  const { data: last } = await supabase.from("shisha_plans").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle()
+  const sortOrder = ((last as { sort_order: number } | null)?.sort_order ?? 0) + 10
+
+  const { error } = await supabase.from("shisha_plans").insert([{ key, name, description: "", is_pay_as_you_go: false, sort_order: sortOrder, is_active: false }])
+  if (error) fail(error.message)
+
+  revalidatePath("/platform/shisha")
+}
