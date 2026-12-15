@@ -21,10 +21,10 @@
 .wide { width: 100%; margin-top: 14px; }
 .badge { align-self: flex-start; }
 .badge, .tileTop em { font-style: normal; font-size: 11px; font-weight: 700; border-radius: 99px; padding: 2px 9px; background: rgba(43, 139, 184, .12); color: var(--adm-blue); white-space: nowrap; }
-em[data-s="refill"] { background: rgba(217, 119, 6, .14); color: var(--adm-warn); }
-em[data-s="expired"] { background: rgba(220, 38, 38, .12); color: var(--adm-late); }
-em[data-s="paused"] { background: rgba(124, 92, 196, .13); color: var(--adm-hold); }
-em[data-s="wait"] { background: rgba(0, 0, 0, .07); color: var(--adm-soft); }
+.badge[data-s="refill"], .tileTop em[data-s="refill"] { background: rgba(217, 119, 6, .14); color: var(--adm-warn); }
+.badge[data-s="expired"], .tileTop em[data-s="expired"] { background: rgba(220, 38, 38, .12); color: var(--adm-late); }
+.badge[data-s="paused"], .tileTop em[data-s="paused"] { background: rgba(124, 92, 196, .13); color: var(--adm-hold); }
+.badge[data-s="wait"], .tileTop em[data-s="wait"] { background: rgba(0, 0, 0, .07); color: var(--adm-soft); }
 .lab { margin: 14px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--adm-soft); }
 
 /* ---- window frame + Counter ---- */
