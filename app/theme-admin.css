@@ -23,13 +23,13 @@
   --color-tint-3: #e4e7ec;
 
   /* lines */
-  --color-line: #e4e7ec;           /* dividers, card borders */
+  --color-line: #dfe3ea;           /* dividers, card borders */
   --color-line-strong: #d0d5dd;    /* input borders */
 
-  /* primary button */
-  --color-primary: #0f172a;
-  --color-primary-hover: #1e293b;
-  --color-primary-hover-strong: #020617;
+  /* primary button: crimson in both themes */
+  --color-primary: #c8102e;
+  --color-primary-hover: #a50d26;
+  --color-primary-hover-strong: #9a0c22;
 
   /* brand accent (crimson) and its alternate */
   --color-accent: #c8102e;
@@ -56,7 +56,7 @@
   --color-info: #1d4ed8;
 
   /* selected pill / active filter chip */
-  --color-selected: #0f172a;
+  --color-selected: #c8102e;
 }
 
 /* Light theme only: slate greys instead of Tailwind's warm stone, Space Grotesk
