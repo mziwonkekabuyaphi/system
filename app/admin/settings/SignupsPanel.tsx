@@ -71,7 +71,7 @@ export function SignupsCard() {
           {list.rows.length === 0 ? (
             <p className="text-sm text-ink-muted">Nobody has joined yet. Switch on “Newsletter sign-up” under Win more customers and publish your page.</p>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-line bg-white">
+            <div className="overflow-x-auto rounded-xl border border-line bg-card">
               <table className="w-full text-left text-sm">
                 <caption className="sr-only">People who joined your WhatsApp list</caption>
                 <thead className="border-b border-line text-xs uppercase tracking-wide text-ink-muted">

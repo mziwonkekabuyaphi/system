@@ -40,7 +40,7 @@ export function CustomSectionsCard({ c, set, uploadPhoto, busy }: { c: SiteConte
         const linkProblem = s.buttonUrl.trim() !== "" && !s.buttonUrl.trim().toLowerCase().startsWith("https://")
         const halfButton = (s.buttonLabel.trim() !== "") !== (s.buttonUrl.trim() !== "")
         return (
-          <fieldset key={s.slot} className="grid gap-3 rounded-xl border border-line bg-white p-4">
+          <fieldset key={s.slot} className="grid gap-3 rounded-xl border border-line bg-card p-4">
             <legend className="px-1 text-sm font-semibold text-ink">Custom section {s.slot}{s.title ? `: ${s.title}` : ""}</legend>
 
             <div className="flex flex-wrap items-center justify-between gap-2">

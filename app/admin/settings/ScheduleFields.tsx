@@ -28,7 +28,7 @@ export function ScheduleFields({ value, onChange, what }: { value: SiteSchedule;
     )
   }
   return (
-    <fieldset className="grid gap-3 rounded-lg border border-line bg-white/50 p-3">
+    <fieldset className="grid gap-3 rounded-lg border border-line bg-card/50 p-3">
       <legend className="px-1 text-sm font-medium text-ink">When should this {what} show?</legend>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="From (optional)"><input type="date" className={inputClass} value={value.startsOn} onChange={(e) => onChange({ ...value, startsOn: e.target.value })} /></Field>
@@ -46,7 +46,7 @@ export function ScheduleFields({ value, onChange, what }: { value: SiteSchedule;
                 aria-pressed={on}
                 aria-label={d.long}
                 onClick={() => toggleDay(d.id)}
-                className={`h-9 min-w-12 rounded-lg border px-2 text-sm font-medium ${on ? "border-transparent bg-ink text-white" : "border-line bg-white text-ink hover:border-ink-muted"}`}
+                className={`h-9 min-w-12 rounded-lg border px-2 text-sm font-medium ${on ? "border-transparent bg-selected text-on-primary" : "border-line bg-card text-ink hover:border-ink-muted"}`}
               >
                 {d.short}
               </button>

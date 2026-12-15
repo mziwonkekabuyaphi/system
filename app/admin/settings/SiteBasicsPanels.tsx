@@ -84,9 +84,9 @@ export function SeoCard({ c, set, shopName, host, uploadPhoto, busy }: {
 
   return (
     <SettingsCard title="Search and sharing" description="How your page looks in Google and when someone shares the link on WhatsApp, Facebook or X. Leave a box empty and we use your headline and the line under it.">
-      <div className="rounded-xl border border-line bg-white p-4" aria-label="Preview of your page in Google">
+      <div className="rounded-xl border border-line bg-card p-4" aria-label="Preview of your page in Google">
         <p className="truncate text-xs text-ink-muted">{host || "your-address.co.za"}</p>
-        <p className="mt-0.5 truncate text-lg text-blue-700">{shown.title}</p>
+        <p className="mt-0.5 truncate text-lg text-blue-700 [[data-admin-theme=dark]_&]:text-blue-300">{shown.title}</p>
         <p className="mt-0.5 line-clamp-2 text-sm text-ink-muted">{shown.description}</p>
       </div>
       <Field label={`Page title (${s.title.length} of ${SEO_TITLE_MAX})`}>
@@ -179,7 +179,7 @@ export function LayoutCard({ c, set, template }: { c: SiteContent; set: Setter; 
           const name = nameOf(id)
           const on = custom ? custom.visible : isOn(def.showKeys)
           return (
-            <li key={id} className={`grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-[auto_1fr] sm:items-center ${on ? "bg-white" : "bg-white opacity-75"}`}>
+            <li key={id} className={`grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-[auto_1fr] sm:items-center ${on ? "bg-card" : "bg-card opacity-75"}`}>
               <div className="flex items-center gap-2">
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-line text-xs font-semibold text-ink" aria-hidden>{i + 1}</span>
                 <div className="flex gap-1">

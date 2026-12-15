@@ -34,7 +34,7 @@ export function Rows<T>({ items, max, blank, addLabel, onChange, render }: {
   return (
     <div className="space-y-3">
       {items.map((item, i) => (
-        <div key={i} className="space-y-2 rounded-lg border border-line bg-white/50 p-3">
+        <div key={i} className="space-y-2 rounded-lg border border-line bg-card/50 p-3">
           {render(item, (next) => onChange(items.map((x, j) => (j === i ? next : x))))}
           <div className="flex gap-2">
             <button type="button" className={secondaryButtonClass} disabled={i === 0} aria-label="Move up" onClick={() => onChange(move(items, i, i - 1))}>↑</button>

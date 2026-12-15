@@ -338,7 +338,7 @@ export function WebsitePanel() {
               <div key={u} className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={u} alt="Gallery photo" className="h-20 w-20 rounded-lg object-cover" />
-                <button type="button" aria-label="Remove photo" className="absolute -right-2 -top-2 rounded-full bg-white px-2 text-sm font-bold shadow" onClick={() => removePhoto("gallery", u)}>×</button>
+                <button type="button" aria-label="Remove photo" className="absolute -right-2 -top-2 rounded-full bg-card px-2 text-sm font-bold text-ink shadow" onClick={() => removePhoto("gallery", u)}>×</button>
               </div>
             ))}
           </div>
@@ -411,7 +411,7 @@ export function WebsitePanel() {
       <SignupsCard />
 
       {/* Always in view, because the section switches are far below the buttons in the first card. */}
-      <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur">
+      <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
         <p role="status" className="text-sm text-ink">
           {pending ? "Working…" : auto === "saving" ? "Saving draft…" : dirty ? "Unsaved changes…" : state.hasUnpublishedChanges ? "Draft saved. Press Publish to put it live." : "Everything is saved and live."}
         </p>

@@ -43,7 +43,7 @@ export function ShishaExtrasCard({ c, set, facts }: { c: SiteContent; set: Sette
         {specials.map((s) => {
           const linked = s.productId ? facts?.flavours.find((f) => f.id === s.productId) : undefined
           return (
-            <fieldset key={s.slot} className="grid gap-3 rounded-xl border border-line bg-white p-4">
+            <fieldset key={s.slot} className="grid gap-3 rounded-xl border border-line bg-card p-4">
               <legend className="px-1 text-sm font-semibold text-ink">Special {s.slot}{s.title ? `: ${s.title}` : ""}</legend>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="What kind">

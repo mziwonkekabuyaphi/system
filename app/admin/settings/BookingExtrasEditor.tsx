@@ -101,7 +101,7 @@ export function BookingExtrasCard({ c, set, facts, uploadPhoto, busy }: {
               const gone = b.serviceIds.some((id) => !facts.services.some((s) => s.id === id))
               const n = b.serviceIds.length
               return (
-                <fieldset key={b.slot} className="grid gap-3 rounded-xl border border-line bg-white p-4">
+                <fieldset key={b.slot} className="grid gap-3 rounded-xl border border-line bg-card p-4">
                   <legend className="px-1 text-sm font-semibold text-ink">Combo {b.slot}{b.name ? `: ${b.name}` : ""}</legend>
                   <Field label="Name"><input className={inputClass} maxLength={60} placeholder="Cut + Beard" value={b.name} onChange={(e) => updateBundle(b.slot, { name: e.target.value })} /></Field>
                   <Field label="Description (optional)"><input className={inputClass} maxLength={160} placeholder="Our most popular pair. Mention any saving here." value={b.description} onChange={(e) => updateBundle(b.slot, { description: e.target.value })} /></Field>
@@ -197,7 +197,7 @@ export function BookingExtrasCard({ c, set, facts, uploadPhoto, busy }: {
         {!facts?.policy ? (
           <p className="text-sm text-ink-muted">We couldn’t read your payment rules just now. Open Settings &gt; Payments &gt; Payment rules, then come back.</p>
         ) : (
-          <div className="rounded-lg border border-line bg-white p-3">
+          <div className="rounded-lg border border-line bg-card p-3">
             <p className="mb-2 text-xs font-medium text-ink">This is what customers will read</p>
             <ul className="grid gap-1.5 text-sm text-ink">
               {lines.map((l) => <li key={l}>✓ {l}</li>)}

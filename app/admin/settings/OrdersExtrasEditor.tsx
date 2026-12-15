@@ -92,7 +92,7 @@ export function OrdersExtrasCard({ c, set, facts }: { c: SiteContent; set: Sette
                 const listed = t.allergens !== null
                 const toggleAllergen = (a: AllergenId, on: boolean) => putTag({ ...t, allergens: on ? [...(t.allergens ?? []).filter((x) => x !== a), a] : (t.allergens ?? []).filter((x) => x !== a) })
                 return (
-                  <details key={pr.id} className="rounded-lg border border-line bg-white p-3">
+                  <details key={pr.id} className="rounded-lg border border-line bg-card p-3">
                     <summary className="cursor-pointer text-sm font-medium text-ink">
                       {pr.name}
                       <span className="ml-2 text-xs font-normal text-ink-muted">
@@ -150,7 +150,7 @@ export function OrdersExtrasCard({ c, set, facts }: { c: SiteContent; set: Sette
               const resolved = resolveMeal(d, products)
               const gone = d.items.some((l) => !products.some((pr) => pr.id === l.productId))
               return (
-                <fieldset key={d.slot} className="grid gap-3 rounded-xl border border-line bg-white p-4">
+                <fieldset key={d.slot} className="grid gap-3 rounded-xl border border-line bg-card p-4">
                   <legend className="px-1 text-sm font-semibold text-ink">Deal {d.slot}{d.name ? `: ${d.name}` : ""}</legend>
                   <Field label="Name"><input className={inputClass} maxLength={60} placeholder="Burger combo" value={d.name} onChange={(e) => updateDeal(d.slot, { name: e.target.value })} /></Field>
                   <Field label="Description (optional)"><input className={inputClass} maxLength={160} placeholder="Mention any saving here" value={d.description} onChange={(e) => updateDeal(d.slot, { description: e.target.value })} /></Field>

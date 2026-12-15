@@ -170,7 +170,7 @@ export function GrowthCard({ c, set }: { c: SiteContent; set: Setter }) {
       >
         <Field label="Intro (optional)"><input className={inputClass} maxLength={200} placeholder="Get news and offers from us on WhatsApp." value={c.signup.intro} onChange={(e) => set("signup", { ...c.signup, intro: e.target.value })} /></Field>
         <Field label="Button wording (optional)"><input className={inputClass} maxLength={28} placeholder="Join the list" value={c.signup.buttonLabel} onChange={(e) => set("signup", { ...c.signup, buttonLabel: e.target.value })} /></Field>
-        <div className="grid gap-2 rounded-lg bg-white p-3 text-xs text-ink">
+        <div className="grid gap-2 rounded-lg bg-card p-3 text-xs text-ink">
           <p className="font-semibold">What visitors agree to (this wording can’t be edited, and is saved with each sign-up)</p>
           <p className="text-ink-muted">“{consentText("your business name")}”</p>
           <p className="font-semibold">What we keep</p>
