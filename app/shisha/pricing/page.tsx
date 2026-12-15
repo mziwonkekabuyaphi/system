@@ -1,11 +1,12 @@
-// app/shisha/pricing/page.tsx — pay-per-use pricing for Shisha, with a bill estimator.
-// Rates are read from the billing tables (lib/services/shisha-pricing.ts) and refreshed hourly.
+// app/shisha/pricing/page.tsx — pricing for Shisha: pay as you go, or a monthly plan, with a bill estimator.
+// Rates and plans are read from the billing tables (lib/services/shisha-pricing.ts) and refreshed hourly, so this page
+// can never disagree with what a lounge is actually billed.
 
 import Link from "next/link"
 import { ArrowUpRight } from "lucide-react"
 import type { Metadata } from "next"
 
-import { formatRate, getShishaPublicRates } from "@/lib/services/shisha-pricing"
+import { formatRate, getShishaPublicPlans, getShishaPublicRates } from "@/lib/services/shisha-pricing"
 import { Faq, type FaqItem } from "../Faq"
 import styles from "../shisha.module.css"
 import { PriceCalculator } from "./PriceCalculator"
@@ -14,18 +15,38 @@ export const revalidate = 3600
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "ZozoShisha is pay-as-you-go: a small fee per session and per refill, billed monthly in rands. No monthly plan fee.",
+  description:
+    "ZozoShisha pricing: pay as you go with a small fee per session and per refill, or a monthly plan with staff, sessions and refills included. Billed monthly in rands.",
 }
 
 export default async function ShishaPricing() {
-  const rates = await getShishaPublicRates()
+  const [rates, plans] = await Promise.all([getShishaPublicRates(), getShishaPublicPlans()])
   const f = (n: number) => formatRate(n, rates.currency)
+  const cents = (c: number, currency = rates.currency) => formatRate(c / 100, currency)
+  const paid = plans.filter((p) => !p.isPayAsYouGo)
+  const hasPlans = paid.length > 0
 
   const faqs: readonly FaqItem[] = [
-    ["Is there a monthly plan fee?", "No. Shisha isn’t part of any plan. You pay a fee when a session starts and another each time a hookah is refilled. A month with no sessions has no usage fees."],
+    [
+      "Is there a monthly fee?",
+      hasPlans
+        ? "Only if you choose a plan. Pay as you go has no monthly fee: you pay a fee when a session starts and another each time a hookah is refilled, and a month with no sessions has no usage fees. A plan has a monthly fee with a set number of staff, sessions and refills included, and you only pay extra above those."
+        : "No. You pay a fee when a session starts and another each time a hookah is refilled. A month with no sessions has no usage fees.",
+    ],
     ["What do I charge my own customers?", "Whatever you like. You set the price of every flavour and the price of a refill (or make refills free). The fees on this page are what you pay Ndithini, not what your customers pay."],
     ["When am I billed?", `Usage is counted in calendar months on South African time and invoiced monthly. Owners and managers can see this month’s sessions, refills and running total inside the Shisha page at any time, so there are no surprises.`],
-    ["What about staff?", `A lounge that only runs Shisha pays ${f(rates.staffFee)} per active staff member each month. If you also run ZozoQueue Booking or Queue, staff are already included in that plan and aren’t billed a second time. Staff you switch off aren’t counted.`],
+    [
+      "What about staff?",
+      hasPlans
+        ? `On a plan, a number of staff are included and each extra active staff member costs a small monthly fee. On pay as you go, a lounge that only runs Shisha pays ${f(rates.staffFee)} per active staff member each month. If you also run ZozoQueue Booking or Queue, or Lounge, staff are already included there and aren’t billed a second time. Staff you switch off aren’t counted.`
+        : `A lounge that only runs Shisha pays ${f(rates.staffFee)} per active staff member each month. If you also run ZozoQueue Booking or Queue, staff are already included in that plan and aren’t billed a second time. Staff you switch off aren’t counted.`,
+    ],
+    ...(hasPlans
+      ? ([
+          ["Which should I pick?", "Use the estimator below. It works out your bill on every plan from your own numbers and shows the cheapest. As a rule, pay as you go suits a new or quiet lounge, and a plan suits a lounge with steady volume and a few staff."],
+          ["Can I change plan later?", "Yes, just ask us and we’ll switch you. A plan is charged by the whole calendar month, so there is never a part-month or two plans at once."],
+        ] as FaqItem[])
+      : []),
     ["Can my rates be different?", "The rates shown are our standard ones. If your lounge has an arrangement with us, your own rates apply automatically and show in your Billing page."],
   ]
 
@@ -34,19 +55,46 @@ export default async function ShishaPricing() {
       <section className={styles.pageHero}>
         <div className={styles.wrap}>
           <span className={styles.kicker}>Pricing</span>
-          <h1>Pay for what you <em>serve.</em></h1>
-          <p className={styles.lead}>No plans to compare and nothing to outgrow. A small fee for each session and each refill, billed monthly in South African rand.</p>
+          <h1>{hasPlans ? <>Pay for what you <em>serve,</em> or pick a plan.</> : <>Pay for what you <em>serve.</em></>}</h1>
+          <p className={styles.lead}>
+            {hasPlans
+              ? "Start with pay as you go and no monthly fee, or choose a monthly plan with staff, sessions and refills included. Everything is billed monthly in South African rand."
+              : "No plans to compare and nothing to outgrow. A small fee for each session and each refill, billed monthly in South African rand."}
+          </p>
         </div>
       </section>
 
       <section className={styles.section}>
         <div className={styles.wrap}>
-          <div className={styles.priceGrid}>
-            <div className={`${styles.priceCard} ${styles.hot}`}><small>Every session</small><div className={styles.price}>{f(rates.sessionFee)}<span> / session</span></div><p>Counted when a session starts, whether it’s requested on WhatsApp or started at the counter.</p></div>
-            <div className={styles.priceCard}><small>Every refill</small><div className={styles.price}>{f(rates.refillFee)}<span> / refill</span></div><p>Counted each time a hookah is refilled with fresh coal.</p></div>
+          <div className={styles.planGrid}>
+            <div className={`${styles.priceCard} ${styles.hot}`}>
+              <small>Pay as you go</small>
+              <div className={styles.price}>{f(rates.sessionFee)}<span> / session</span></div>
+              <ul className={styles.planList}>
+                <li>No monthly fee</li>
+                <li>{f(rates.refillFee)} per refill</li>
+                <li>{f(rates.staffFee)} per active staff member each month (Shisha-only lounges)</li>
+                <li>A month with no sessions costs nothing in usage</li>
+              </ul>
+            </div>
+
+            {paid.map((p) => (
+              <div key={p.key} className={styles.priceCard}>
+                <small>{p.name}</small>
+                <div className={styles.price}>{cents(p.priceCents, p.currency)}<span> / month</span></div>
+                {p.description && <p>{p.description}</p>}
+                <ul className={styles.planList}>
+                  <li>{p.includedStaff.toLocaleString("en-ZA")} staff included, then {cents(p.extraStaffPriceCents, p.currency)} each</li>
+                  <li>{p.includedUses.toLocaleString("en-ZA")} sessions and refills included</li>
+                  <li>Then {cents(p.sessionOverageCents, p.currency)} per session and {cents(p.refillOverageCents, p.currency)} per refill</li>
+                </ul>
+              </div>
+            ))}
           </div>
           <p className={styles.fine} style={{ textAlign: "center" }}>
-            Shisha-only lounges also pay {f(rates.staffFee)} per active staff member each month. Included in your plan if you also run Booking or Queue.
+            {hasPlans
+              ? "On pay as you go, staff are billed per head only if you don’t also run Booking, Queue or Lounge. On a plan, staff are included up to the number shown."
+              : `Shisha-only lounges also pay ${f(rates.staffFee)} per active staff member each month. Included in your plan if you also run Booking or Queue.`}
           </p>
         </div>
       </section>
@@ -56,9 +104,9 @@ export default async function ShishaPricing() {
           <div className={styles.center}>
             <span className={styles.kicker}>Estimate your month</span>
             <h2>What would <em>your lounge</em> pay?</h2>
-            <p>Move the sliders to match a typical month. It’s only arithmetic on the rates above.</p>
+            <p>Move the sliders to match a typical month. It’s only arithmetic on the rates above{hasPlans ? ", and it shows the cheapest option for you" : ""}.</p>
           </div>
-          <PriceCalculator rates={rates} />
+          <PriceCalculator rates={rates} plans={plans} />
         </div>
       </section>
 
