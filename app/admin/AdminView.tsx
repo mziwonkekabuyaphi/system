@@ -891,7 +891,7 @@ export function AdminView({
             <img
               src={branding.logoUrl}
               alt=""
-              className="h-9 w-9 shrink-0 rounded-full border border-admin-border object-cover"
+              className="h-9 w-9 shrink-0 rounded-full border border-admin-border bg-white object-cover"
             />
           ) : (
             <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${SB.badge} font-[family-name:var(--font-admin-serif)] text-base`}>
