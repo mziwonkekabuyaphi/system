@@ -6,6 +6,7 @@ import { ArrowRight, Tv } from "lucide-react"
 import type { Metadata } from "next"
 
 import { Soon } from "../Soon"
+import { ScreenShowcase } from "../ScreenShowcase"
 import styles from "../shisha.module.css"
 
 export const metadata: Metadata = {
@@ -31,7 +32,20 @@ export default function HowItWorks() {
         </div>
       </section>
 
-      <section className={styles.section}>
+      <section className={styles.section} id="screens">
+        <div className={styles.wrap}>
+          <div className={styles.sectionHead}>
+            <div>
+              <span className={styles.kicker}>See the screens</span>
+              <h2>This is what <em>your lounge will run on.</em></h2>
+            </div>
+            <p>Three screens, one live set of sessions. Click around: refill a hookah on the counter and watch the TV, or send an order from the floor phone and approve it at the till. Sample data, nothing is saved.</p>
+          </div>
+          <ScreenShowcase />
+        </div>
+      </section>
+
+      <section className={`${styles.section} ${styles.sectionAlt}`}>
         <div className={styles.wrap}>
           <div className={styles.walkin} style={{ marginTop: 0, marginBottom: 16 }}>
             <Tv size={26} />
