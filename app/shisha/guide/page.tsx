@@ -152,7 +152,7 @@ export default function ShishaGuide() {
             <section id="billing">
               <span className={styles.kicker}>7 · Billing</span>
               <h2>What you’re charged, and when</h2>
-              <p>Shisha is billed on usage: a fee for each session and each refill, counted in calendar months on South African time and invoiced on the 1st. There’s no monthly plan fee. A lounge that only runs Shisha also pays a per-person fee for each active staff member; if you also run Booking or Queue, staff are already included in that plan.</p>
+              <p>Shisha is billed monthly, counted in calendar months on South African time and invoiced on the 1st. Your lounge is on one of two kinds of plan. <strong>Pay as you go</strong> has no monthly fee: you pay for each session and each refill, and a lounge that only runs Shisha also pays a per-person fee for each active staff member. A <strong>monthly plan</strong> has a flat fee with a number of staff, sessions and refills included, and you only pay extra above those. Either way, if you also run Booking, Queue or Lounge, your staff are billed once, there, and never twice.</p>
               <p>Managers see this month’s sessions, refills and running total on the Shisha page, and invoices in Billing. Current rates are on the <Link href="/shisha/pricing" style={{ color: "var(--ember)", fontWeight: 700 }}>pricing page</Link>.</p>
             </section>
 
