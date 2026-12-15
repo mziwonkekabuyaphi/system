@@ -17,6 +17,8 @@ const PRODUCT_LABEL: Record<string, string> = {
   staff: "Staff",
   orders: "Orders",
   events: "Events",
+  lounge: "Lounge",
+  ai: "AI usage",
 }
 
 const STATUS_STYLE: Record<string, string> = {
