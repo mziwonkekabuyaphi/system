@@ -33,10 +33,10 @@ const VERDICT: Record<ScanResult, { label: string; note: string; icon: string; t
 }
 
 const TONE: Record<Tone, { surface: string; pill: string; dot: string }> = {
-  admit: { surface: "bg-[#0E7C66] text-white", pill: "bg-[#E3F2EE] text-[#0E7C66]", dot: "bg-emerald-400" },
-  warn: { surface: "bg-[#B45309] text-white", pill: "bg-[#FDF3E1] text-[#B45309]", dot: "bg-amber-400" },
-  alarm: { surface: "bg-[#C2410C] text-white", pill: "bg-[#FBEDE5] text-[#C2410C]", dot: "bg-orange-500" },
-  closed: { surface: "bg-zinc-700 text-white", pill: "bg-zinc-100 text-zinc-700", dot: "bg-zinc-400" },
+  admit: { surface: "bg-[#0E7C66] text-white", pill: "bg-success-soft text-success-strong", dot: "bg-emerald-400" },
+  warn: { surface: "bg-[#B45309] text-white", pill: "bg-warn-soft text-warn-strong", dot: "bg-amber-400" },
+  alarm: { surface: "bg-[#C2410C] text-white", pill: "bg-danger-soft text-danger", dot: "bg-orange-500" },
+  closed: { surface: "bg-zinc-700 text-white", pill: "bg-tint text-ink-soft", dot: "bg-zinc-400" },
 }
 
 /** How long a verdict stays on screen before the viewfinder returns to idle. */
@@ -268,23 +268,23 @@ export function GatePanel({
 
       {/* Door status board */}
       <aside className="flex w-full flex-col gap-5 lg:flex-1">
-        <section aria-labelledby="door-h" className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-zinc-200">
+        <section aria-labelledby="door-h" className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-line">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="door-h" className="text-base font-semibold text-zinc-900">Door status</h2>
-            <p className="text-xs text-zinc-500">all gates, live</p>
+            <h2 id="door-h" className="text-base font-semibold text-ink">Door status</h2>
+            <p className="text-xs text-ink-muted">all gates, live</p>
           </div>
           <div className="mt-4 flex items-end justify-between gap-4">
             <div>
-              <p className="font-mono text-4xl font-semibold tracking-tight text-zinc-900">
+              <p className="font-mono text-4xl font-semibold tracking-tight text-ink">
                 {snap ? admitted : "–"}
-                <span className="text-xl text-zinc-400"> / {sold}</span>
+                <span className="text-xl text-ink-muted"> / {sold}</span>
               </p>
-              <p className="text-sm text-zinc-500">tickets checked in</p>
+              <p className="text-sm text-ink-muted">tickets checked in</p>
             </div>
-            <p className="font-mono text-sm text-zinc-500">{pct}%</p>
+            <p className="font-mono text-sm text-ink-muted">{pct}%</p>
           </div>
           <div
-            className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-100"
+            className="mt-3 h-2 overflow-hidden rounded-full bg-tint"
             role="progressbar"
             aria-label="Checked in"
             aria-valuemin={0}
@@ -296,30 +296,30 @@ export function GatePanel({
           <RejectionBreakdown failed={snap?.failed ?? 0} recent={recent} />
         </section>
 
-        <section aria-labelledby="log-h" className="rounded-2xl bg-white shadow-sm ring-1 ring-zinc-200">
+        <section aria-labelledby="log-h" className="rounded-2xl bg-card shadow-sm ring-1 ring-line">
           <div className="flex items-center justify-between px-5 pt-5">
-            <h2 id="log-h" className="text-base font-semibold text-zinc-900">Scan log</h2>
-            <span className="text-xs text-zinc-500">refreshes every 10s</span>
+            <h2 id="log-h" className="text-base font-semibold text-ink">Scan log</h2>
+            <span className="text-xs text-ink-muted">refreshes every 10s</span>
           </div>
           <div className="mt-3 max-h-96 overflow-y-auto">
             {!snap ? (
-              <div className="mx-5 mb-5 h-24 animate-pulse rounded-xl bg-zinc-100" aria-busy="true" />
+              <div className="mx-5 mb-5 h-24 animate-pulse rounded-xl bg-tint" aria-busy="true" />
             ) : recent.length === 0 ? (
-              <p className="px-5 pb-5 pt-2 text-sm text-zinc-400">No scans yet. Scan a ticket or type its number.</p>
+              <p className="px-5 pb-5 pt-2 text-sm text-ink-muted">No scans yet. Scan a ticket or type its number.</p>
             ) : (
               <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 bg-white text-xs text-zinc-500">
+                <thead className="sticky top-0 bg-card text-xs text-ink-muted">
                   <tr>
                     <th scope="col" className="px-5 py-2 font-medium">Time</th>
                     <th scope="col" className="py-2 font-medium">Ticket</th>
                     <th scope="col" className="px-5 py-2 text-right font-medium">Result</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-100">
+                <tbody className="divide-y divide-line">
                   {recent.map((s) => (
                     <tr key={s.id}>
-                      <td className="px-5 py-2 font-mono text-xs text-zinc-500">{formatClock(s.scannedAt, timezone)}</td>
-                      <td className="py-2 font-mono text-xs text-zinc-800">{s.ticketNumber ?? "Unknown code"}</td>
+                      <td className="px-5 py-2 font-mono text-xs text-ink-muted">{formatClock(s.scannedAt, timezone)}</td>
+                      <td className="py-2 font-mono text-xs text-ink">{s.ticketNumber ?? "Unknown code"}</td>
                       <td className="px-5 py-2 text-right"><ResultPill result={s.result} /></td>
                     </tr>
                   ))}
@@ -485,7 +485,7 @@ function RejectionBreakdown({ failed, recent }: { failed: number; recent: EventS
   return (
     <div className="mt-5 flex flex-col gap-2 border-t border-zinc-100 pt-4">
       <p className="text-xs text-zinc-500">
-        <span className={`font-mono font-semibold ${failed > 0 ? "text-[#C2410C]" : "text-zinc-700"}`}>{failed}</span> refused so far
+        <span className={`font-mono font-semibold ${failed > 0 ? "text-danger" : "text-ink-soft"}`}>{failed}</span> refused so far
         {entries.length > 0 && " · recent breakdown"}
       </p>
       {entries.length > 0 && (
