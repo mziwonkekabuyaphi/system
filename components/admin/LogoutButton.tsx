@@ -33,7 +33,7 @@ export function LogoutButton({ expanded }: { expanded: boolean }) {
       onClick={handleLogout}
       disabled={loading}
       title="Sign out"
-      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-[#C9B9BC] transition-colors hover:bg-white/[0.07] hover:text-[#FAF7F2] disabled:opacity-60"
+      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-admin-on-sidebar/70 transition-colors hover:bg-admin-on-sidebar/[0.07] hover:text-admin-on-sidebar disabled:opacity-60"
     >
       <LogoutIcon className="h-5 w-5 shrink-0" />
       <span
