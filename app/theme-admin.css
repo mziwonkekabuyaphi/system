@@ -94,22 +94,22 @@
   --font-admin-serif: var(--font-space-grotesk), var(--font-inter), sans-serif;
 
   /* theme colours */
-  --color-ink: #f4f4f5;
-  --color-ink-soft: #a1a1aa;
-  --color-ink-muted: #71717a;
+  --color-ink: #eceef3;
+  --color-ink-soft: #a3a9b8;
+  --color-ink-muted: #7d8497;
   --color-on-primary: #ffffff;
   --color-on-color: #ffffff;
 
-  --color-card: #111114;
-  --color-panel: #111114;
-  --color-dialog: #18181c;
-  --color-canvas: #0d0d10;
-  --color-tint: #1e1e24;
-  --color-tint-2: #1a1a1f;
-  --color-tint-3: #25252c;
+  --color-card: #14161d;
+  --color-panel: #14161d;
+  --color-dialog: #1a1d26;
+  --color-canvas: #0f1116;
+  --color-tint: #1a1d26;
+  --color-tint-2: #171a22;
+  --color-tint-3: #232733;
 
-  --color-line: #26262c;
-  --color-line-strong: #34343c;
+  --color-line: #232733;
+  --color-line-strong: #2e3342;
 
   --color-primary: #e30613;
   --color-primary-hover: #c40511;
@@ -139,32 +139,32 @@
   --color-info: #60a5fa;
 
   /* admin shell tokens (page, sidebar, text) */
-  --color-admin-body: #09090b;
-  --color-admin-sidebar: #111114;
-  --color-admin-surface: #111114;
+  --color-admin-body: #0b0c10;
+  --color-admin-sidebar: #0f1116;
+  --color-admin-surface: #14161d;
   --color-admin-accent: #e30613;
   --color-admin-on-accent: #ffffff;
-  --color-admin-on-sidebar: #f4f4f5;
-  --color-admin-brand: #111114;         /* BRAND_* classes (components/admin/brand.ts) */
-  --color-admin-on-brand: #f4f4f5;
-  --color-admin-nav-active: #ff3344;    /* active sidebar item text */
-  --color-admin-text: #f4f4f5;
-  --color-admin-text-muted: #a1a1aa;
-  --color-admin-border: #26262c;
+  --color-admin-on-sidebar: #eceef3;
+  --color-admin-brand: #14161d;         /* BRAND_* classes (components/admin/brand.ts) */
+  --color-admin-on-brand: #eceef3;
+  --color-admin-nav-active: #ff7a88;    /* active sidebar item text */
+  --color-admin-text: #eceef3;
+  --color-admin-text-muted: #a3a9b8;
+  --color-admin-border: #232733;
   --color-admin-error: #ef4444;
   --color-admin-success: #22c55e;
 
   /* Tailwind palette classes still used around the admin, flipped for dark */
-  --color-stone-50: #18181c;
-  --color-stone-100: #1e1e24;
-  --color-stone-200: #2a2a31;
-  --color-stone-300: #3f3f46;
-  --color-stone-400: #71717a;
-  --color-stone-500: #8b8b94;
-  --color-stone-600: #a1a1aa;
-  --color-stone-700: #d4d4d8;
-  --color-stone-800: #e4e4e7;
-  --color-stone-900: #f4f4f5;
+  --color-stone-50: #14161d;
+  --color-stone-100: #1a1d26;
+  --color-stone-200: #232733;
+  --color-stone-300: #343a4b;
+  --color-stone-400: #7d8497;
+  --color-stone-500: #8f96a8;
+  --color-stone-600: #a3a9b8;
+  --color-stone-700: #d0d4de;
+  --color-stone-800: #e3e6ee;
+  --color-stone-900: #eceef3;
 
   --color-red-50: #2a1013;
   --color-red-100: #3a1519;
@@ -189,6 +189,6 @@
 }
 
 body[data-admin-theme="dark"] {
-  background: #09090b;
-  color: #f4f4f5;
+  background: #0b0c10;
+  color: #eceef3;
 }
