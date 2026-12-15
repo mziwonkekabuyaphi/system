@@ -46,6 +46,9 @@ import {
   getBillableModules,
   addonChargesFor,
   staffBilledPerHead,
+  getTenantShishaPlan,
+  getTenantLoungePlan,
+  getLoungeActiveMembers,
   applyIncludedAddons,
   countOrdersInRange,
   countTicketsInRange,
@@ -55,6 +58,7 @@ import {
   type PlanUsage,
   type VisitBreakdown,
 } from "@/lib/services/plans"
+import { calculateLoungeBilling, calculateShishaPlanBilling, staffOwner, type ShishaPlanBilling } from "@/lib/services/product-billing"
 
 type ActionResult = { ok: true } | { ok: false; error: string }
 
@@ -65,14 +69,14 @@ async function getTenantScopedClient() {
   return { supabase, tenantId, error: undefined as string | undefined }
 }
 
-export type InvoiceProduct = "booking_queue" | "shisha" | "staff" | "orders" | "events" | "ai"
+export type InvoiceProduct = "booking_queue" | "shisha" | "staff" | "orders" | "events" | "ai" | "lounge"
 
 export interface TenantInvoice {
   id: string
   /** Which module this invoice bills. Older rows are all Booking & Queue. */
   product: InvoiceProduct
-  /** Shisha invoices: { sessions, session_fee_cents, refills, refill_fee_cents }. null otherwise. */
-  detail: { plan?: { key: string; name: string }; included_tickets?: number; overage_tickets?: number; included_staff?: number; billed_staff?: number; addons?: AddonCharge[]; addons_cents?: number; orders?: number; included_orders?: number; overage_orders?: number; usage_fee_cents?: number; tickets?: number; fee_per_ticket_cents?: number; staff?: number; fee_per_staff_cents?: number; sessions?: number; session_fee_cents?: number; refills?: number; refill_fee_cents?: number; requests?: number; cost_zar?: number; markup_percent?: number; input_tokens?: number; output_tokens?: number } | null
+  /** Shisha invoices: { sessions, session_fee_cents, refills, refill_fee_cents } (plus the plan fields on a paid plan). Lounge invoices: the active_members fields. Orders and Events invoices: `plan` and the included / overage counts. null otherwise. */
+  detail: { plan?: { key: string; name: string }; included_tickets?: number; overage_tickets?: number; included_staff?: number; billed_staff?: number; addons?: AddonCharge[]; addons_cents?: number; orders?: number; included_orders?: number; overage_orders?: number; usage_fee_cents?: number; tickets?: number; fee_per_ticket_cents?: number; staff?: number; fee_per_staff_cents?: number; sessions?: number; session_fee_cents?: number; refills?: number; refill_fee_cents?: number; requests?: number; cost_zar?: number; markup_percent?: number; input_tokens?: number; output_tokens?: number; plan_key?: string; plan_name?: string; included_uses?: number; overage_sessions?: number; overage_refills?: number; session_rate_cents?: number; refill_rate_cents?: number; active_members?: number; included_members?: number; overage_members?: number; member_rate_cents?: number; member_fee_cents?: number; staff_billed_here?: boolean } | null
   periodStart: string
   periodEnd: string
   visitCount: number
@@ -129,13 +133,60 @@ export interface ShishaMonth {
   amountCents: number
 }
 
+export interface ShishaPlanInfo {
+  key: string
+  name: string
+  description: string
+  /** true = no monthly fee: every session and refill is billed at the rates below (sessionFeeCents / refillFeeCents). */
+  isPayAsYouGo: boolean
+  baseFeeCents: number
+  includedStaff: number
+  extraStaffPriceCents: number
+  /** Sessions + refills covered by the base fee each month. */
+  includedUses: number
+  sessionOverageCents: number
+  refillOverageCents: number
+}
+
 export interface ShishaBillingInfo {
-  /** What one session / one refill costs this shop, in cents (shop-specific rate, else the platform default). */
+  /** What one session / one refill costs this shop, in cents (shop-specific rate, else the platform default). Pay as you go only. */
   sessionFeeCents: number
   refillFeeCents: number
   currency: string
+  /** The shop's Shisha plan (pay as you go is a plan too). */
+  plan: ShishaPlanInfo
+  /** This month's bill on a PAID plan, if the month ended now (base + overage + staff when Shisha carries them). null on pay as you go. */
+  estimate: ShishaPlanBilling | null
+  /** On a paid plan thisMonth.amountCents / lastMonth.amountCents are the plan bill (base fee included), not the per-event fees. */
   thisMonth: ShishaMonth
   lastMonth: ShishaMonth
+}
+
+export interface LoungePlanInfo {
+  key: string
+  name: string
+  description: string
+  baseFeeCents: number
+  includedStaff: number
+  extraStaffPriceCents: number
+  includedMembers: number
+  memberOverageCents: number
+}
+
+export interface LoungeBillingInfo {
+  plan: LoungePlanInfo
+  currency: string
+  /** Active members right now; the month-end count is what gets invoiced. */
+  activeMembers: number
+  overageMembers: number
+  memberChargeCents: number
+  /** false when the shop also runs Booking or Queue: their plan carries the staff. */
+  staffBilledHere: boolean
+  staffCount: number
+  extraStaff: number
+  extraStaffFeeCents: number
+  /** base fee + member overage + extra staff, if the month ended now. */
+  estimatedCents: number
 }
 
 export interface StaffBillingInfo {
@@ -192,7 +243,7 @@ export interface EventBillingInfo {
 export interface BillingSummary {
   /** Which modules are switched on for this shop (tenant_modules). Drives what the panel shows. */
   products: BillableModules
-  /** Per-head staff bill. null when the shop runs Booking or Queue (staff are inside its plan), or runs no staff-bearing module. */
+  /** Per-head staff bill. null when the shop runs Booking, Queue or Lounge, or a paid Shisha plan (staff are inside their plan), or runs no staff-bearing module. */
   staff: StaffBillingInfo | null
   /** Order Management: monthly fee + included orders + per-order overage. null when Orders is off. */
   orders: OrderBillingInfo | null
@@ -200,6 +251,8 @@ export interface BillingSummary {
   events: EventBillingInfo | null
   /** Shisha usage and rates. null whenever Shisha is switched off for the shop. */
   shisha: ShishaBillingInfo | null
+  /** Lounge plan, active members and this month's estimate. null whenever Lounge is switched off for the shop. */
+  lounge: LoungeBillingInfo | null
   currentPlan: Plan
   usage: PlanUsage
   visitBreakdown: VisitBreakdown
@@ -228,9 +281,10 @@ async function loadStaffBilling(
   supabase: NonNullable<ReturnType<typeof getSupabaseServerClient>>,
   tenantId: string,
   products: BillableModules,
+  shishaOnPaidPlan: boolean,
 ): Promise<StaffBillingInfo | null> {
-  // Booking & Queue include staff in their plan. Shisha, Orders, Events and standalone Staff pay per head.
-  if (!staffBilledPerHead(products)) return null
+  // Booking, Queue, Lounge and a paid Shisha plan include staff. Shisha pay-as-you-go, Orders, Events and standalone Staff pay per head.
+  if (!staffBilledPerHead(products, shishaOnPaidPlan)) return null
 
   const [ratesRes, countRes] = await Promise.all([
     supabase
@@ -245,7 +299,7 @@ async function loadStaffBilling(
   const rate = rates.find((r) => r.tenant_id === tenantId) ?? rates.find((r) => r.tenant_id === null)
   const perStaffCents = rate ? toCents(rate.fee_per_staff) : 0
   const activeStaff = countRes.count ?? 0
-  // Plans never stack: Orders first, then Events (the Lounge plan will go before Events).
+  // Plans never stack: shops on Booking & Queue, Lounge or a paid Shisha plan never get here (their plan carries the staff); here the Orders plan's included staff win, then Events.
   const orderPlan = products.orders ? (await resolveOrderPlans(supabase, [tenantId])).get(tenantId) : undefined
   const eventPlan = products.events ? (await resolveEventPlans(supabase, [tenantId])).get(tenantId) : undefined
   const includedStaff = Math.min(orderPlan?.includedStaff || eventPlan?.includedStaff || 0, activeStaff)
@@ -330,6 +384,7 @@ async function loadShishaBilling(
   supabase: NonNullable<ReturnType<typeof getSupabaseServerClient>>,
   tenantId: string,
   switchedOn: boolean,
+  products: BillableModules,
 ): Promise<ShishaBillingInfo | null> {
   // Shisha switched off: no Shisha usage card, even if there is old usage on record. Invoices already
   // issued still appear in the invoice history and in "Outstanding", because those are real bills.
@@ -365,12 +420,98 @@ async function loadShishaBilling(
   const rates = (ratesRes.data ?? []) as Array<{ tenant_id: string | null; session_fee: number | string; refill_fee: number | string; currency: string }>
   const rate = rates.find((r) => r.tenant_id === tenantId) ?? rates.find((r) => r.tenant_id === null)
 
+  const plan = await getTenantShishaPlan(supabase, tenantId)
+  const planInfo: ShishaPlanInfo = {
+    key: plan.key,
+    name: plan.name,
+    description: plan.description,
+    isPayAsYouGo: plan.isPayAsYouGo,
+    baseFeeCents: plan.priceCents,
+    includedStaff: plan.includedStaff,
+    extraStaffPriceCents: plan.extraStaffPriceCents,
+    includedUses: plan.includedUses,
+    sessionOverageCents: plan.sessionOverageCents,
+    refillOverageCents: plan.refillOverageCents,
+  }
+
+  const thisMonthUsage = monthOf(thisMonth)
+  const lastMonthUsage = monthOf(lastMonth)
+  let estimate: ShishaPlanBilling | null = null
+
+  if (!plan.isPayAsYouGo) {
+    // Paid plan: the per-event fees in shisha_usage_monthly don't apply. The bill is base + overage (+ staff when Shisha carries them),
+    // worked out by the same calculator the invoice job uses.
+    const carriesStaff = staffOwner(products, true) === "shisha"
+    let staffNow: number | null = null
+    if (carriesStaff) {
+      const { count } = await supabase.from("staff").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("active", true)
+      staffNow = count ?? 0
+    }
+    estimate = calculateShishaPlanBilling(plan, { sessions: thisMonthUsage.sessions, refills: thisMonthUsage.refills }, staffNow)
+    thisMonthUsage.amountCents = estimate.totalCents
+
+    // Last month: the real invoice if there is one, otherwise what it would have been (without staff).
+    const { data: lastInvoice } = await supabase
+      .from("tenant_invoices")
+      .select("amount_cents")
+      .eq("tenant_id", tenantId)
+      .eq("product", "shisha")
+      .eq("period_start", lastMonth)
+      .maybeSingle()
+    lastMonthUsage.amountCents = lastInvoice
+      ? Number((lastInvoice as { amount_cents: number }).amount_cents)
+      : calculateShishaPlanBilling(plan, { sessions: lastMonthUsage.sessions, refills: lastMonthUsage.refills }, null).totalCents
+  }
+
   return {
     sessionFeeCents: rate ? toCents(rate.session_fee) : 0,
     refillFeeCents: rate ? toCents(rate.refill_fee) : 0,
-    currency: rate?.currency ?? usage[0]?.currency ?? "ZAR",
-    thisMonth: monthOf(thisMonth),
-    lastMonth: monthOf(lastMonth),
+    currency: plan.isPayAsYouGo ? (rate?.currency ?? usage[0]?.currency ?? "ZAR") : plan.currency,
+    plan: planInfo,
+    estimate,
+    thisMonth: thisMonthUsage,
+    lastMonth: lastMonthUsage,
+  }
+}
+
+async function loadLoungeBilling(
+  supabase: NonNullable<ReturnType<typeof getSupabaseServerClient>>,
+  tenantId: string,
+  switchedOn: boolean,
+  products: BillableModules,
+): Promise<LoungeBillingInfo | null> {
+  if (!switchedOn) return null
+  const plan = await getTenantLoungePlan(supabase, tenantId)
+  const activeMembers = await getLoungeActiveMembers(supabase, tenantId)
+
+  // Staff are billed here unless the shop also runs Booking or Queue (their plan carries the staff).
+  const staffBilledHere = staffOwner(products, false) === "lounge"
+  let staffNow: number | null = null
+  if (staffBilledHere) {
+    const { count } = await supabase.from("staff").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("active", true)
+    staffNow = count ?? 0
+  }
+  const calc = calculateLoungeBilling(plan, activeMembers, staffNow)
+  return {
+    plan: {
+      key: plan.key,
+      name: plan.name,
+      description: plan.description,
+      baseFeeCents: plan.priceCents,
+      includedStaff: plan.includedStaff,
+      extraStaffPriceCents: plan.extraStaffPriceCents,
+      includedMembers: plan.includedMembers,
+      memberOverageCents: plan.memberOverageCents,
+    },
+    currency: plan.currency,
+    activeMembers,
+    overageMembers: calc.overageMembers,
+    memberChargeCents: calc.memberChargeCents,
+    staffBilledHere,
+    staffCount: calc.staffCount,
+    extraStaff: calc.extraStaff,
+    extraStaffFeeCents: calc.extraStaffFeeCents,
+    estimatedCents: calc.totalCents,
   }
 }
 
@@ -427,7 +568,7 @@ export async function getBillingSummary(): Promise<{ ok: true; data: BillingSumm
 
     const invoices: TenantInvoice[] = (invoiceRows ?? []).map((row: any) => ({
       id: row.id,
-      product: (["shisha", "staff", "orders", "events", "ai"].includes(row.product) ? row.product : "booking_queue") as InvoiceProduct,
+      product: (["shisha", "staff", "orders", "events", "ai", "lounge"].includes(row.product) ? row.product : "booking_queue") as InvoiceProduct,
       detail: row.detail ?? null,
       periodStart: row.period_start,
       periodEnd: row.period_end,
@@ -451,8 +592,9 @@ export async function getBillingSummary(): Promise<{ ok: true; data: BillingSumm
 
     const runsBookingQueue = products.booking || products.queue
     const billingStatus = deriveBillingStatus(tenantRow.data?.status ?? "active", currentPlan.key, invoices, runsBookingQueue)
-    const shisha = await loadShishaBilling(supabase, tenantId!, products.shisha)
-    const staff = await loadStaffBilling(supabase, tenantId!, products)
+    const shisha = await loadShishaBilling(supabase, tenantId!, products.shisha, products)
+    const lounge = await loadLoungeBilling(supabase, tenantId!, products.lounge, products)
+    const staff = await loadStaffBilling(supabase, tenantId!, products, shisha ? !shisha.plan.isPayAsYouGo : false)
     const [orders, events] = await Promise.all([
       loadOrderBilling(supabase, tenantId!, products.orders),
       loadEventBilling(supabase, tenantId!, products.events),
@@ -463,6 +605,7 @@ export async function getBillingSummary(): Promise<{ ok: true; data: BillingSumm
       data: {
         products,
         shisha,
+        lounge,
         staff,
         orders,
         events,
