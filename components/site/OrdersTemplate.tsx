@@ -44,6 +44,13 @@ const FONTS: Record<OrdersLookId, { display: string; body: string }> = {
   white: { display: inter.className, body: inter.className },
 }
 
+// Every part of the page (header, category bar, sections) sits in the same centred column, so on wide screens the content
+// is balanced left and right instead of pushed to the left edge. Narrow blocks (forms, lists, video) are centred inside it.
+const COLUMN = "mx-auto w-full max-w-[90rem]"
+function Centered({ children, max = "max-w-5xl" }: { children: ReactNode; max?: string }) {
+  return <div className={`mx-auto w-full ${max}`}>{children}</div>
+}
+
 export function OrdersTemplate({ site, preview = false }: { site: PublishedSite; preview?: boolean }) {
   const { content: c, orderInfo: info } = site
   const look = ordersLookFor(c.ordersLook, site.accent)
@@ -170,9 +177,9 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     delivery: (
       <>
         {showAreas && (
-          <section className="mt-14 lg:mt-24 scroll-mt-6" id="delivery" aria-labelledby="delivery-h">
+          <section className="mx-auto mt-14 w-full max-w-4xl scroll-mt-6 lg:mt-24" id="delivery" aria-labelledby="delivery-h">
             <h2 id="delivery-h" className={h2}>{title("delivery")}</h2>
-            <div className={`${card} max-w-3xl`} style={cardStyle}>
+            <div className={card} style={cardStyle}>
               {site.deliveryAreas.map((a) => (
                 <div key={a.id} className="flex justify-between gap-4 border-b py-2.5 text-[15px] first:pt-0 last:border-0 last:pb-0" style={{ borderColor: p.line }}>
                   <span>{a.name}</span>
@@ -244,27 +251,37 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     video: (
       <>
+        <Centered max="max-w-5xl">
         <VideoSection c={c} p={p} display={display.className} heading={title("video")} wide />
+        </Centered>
       </>
     ),
     rate: (
       <>
+        <Centered max="max-w-4xl">
         <GoogleReviews c={c} p={p} accent={accent} display={display.className} heading={title("rate")} wide />
+        </Centered>
       </>
     ),
     perk: (
       <>
+        <Centered max="max-w-4xl">
         <PerkCard c={c} p={p} accent={accent} display={display.className} timezone={site.timezone} preview={preview} wide />
+        </Centered>
       </>
     ),
     download: (
       <>
+        <Centered max="max-w-4xl">
         <DownloadCard c={c} p={p} accent={accent} />
+        </Centered>
       </>
     ),
     again: (
       <>
+        <Centered max="max-w-5xl">
         <AgainSection pal={p} site={site} accent={accent} on={on} display={display.className} heading={title("again")} label={label.reorder} />
+        </Centered>
       </>
     ),
     deals: (
@@ -291,17 +308,23 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     fees: (
       <>
+        <Centered max="max-w-5xl">
         <FeeCheckerSection pal={p} dark={look.dark} site={site} accent={accent} on={on} display={display.className} heading={title("fees")} />
+        </Centered>
       </>
     ),
     later: (
       <>
+        <Centered max="max-w-5xl">
         <PreorderSection pal={p} dark={look.dark} site={site} accent={accent} on={on} display={display.className} heading={title("later")} submitLabel={label.laterSend} />
+        </Centered>
       </>
     ),
     signup: (
       <>
+        <Centered max="max-w-5xl">
         <SignupSection site={site} p={p} accent={accent} display={display.className} dark={look.dark} preview={preview} heading={title("signup")} />
+        </Centered>
       </>
     ),
     visit: (
@@ -362,7 +385,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
       <header className="relative overflow-hidden" style={{ background: look.header, color: look.onHeader, borderBottom: look.header === p.bg ? `1px solid ${p.line}` : undefined }}>
         <HeroPhoto url={c.heroImageUrl} alt={site.name} />
         {c.heroImageUrl && <div className="absolute inset-0" style={{ background: look.header, opacity: 0.82 }} aria-hidden />}
-        <div className="relative w-full px-5 sm:px-8 lg:px-12">
+        <div className={`relative ${COLUMN} px-5 sm:px-8 lg:px-12`}>
           <nav className="flex flex-wrap items-center justify-between gap-3 py-4">
             <span className={`${display.className} flex items-center gap-3 text-2xl font-bold`}>
               <SiteLogo site={site} />
@@ -405,7 +428,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
 
       {showMenu && site.catalogue.length > 1 && (
         <nav aria-label="Categories" className="sticky top-0 z-30 border-b" style={{ background: p.bg, borderColor: p.line }}>
-          <div className="flex w-full gap-2 overflow-x-auto px-5 py-2.5 sm:px-8 lg:px-12">
+          <div className={`flex ${COLUMN} gap-2 overflow-x-auto px-5 py-2.5 sm:px-8 lg:px-12`}>
             {site.catalogue.map((g) => (
               <a key={g.key} href={`#cat-${g.key}`} className="inline-flex min-h-11 flex-none items-center border px-4 font-bold" style={{ ...pill, background: p.card, borderColor: p.line }}>
                 {g.label}
@@ -415,8 +438,8 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
         </nav>
       )}
 
-      <div className="w-full px-5 pb-28 sm:px-8 sm:pb-16 lg:px-12">
-        {c.about && <p className="mt-8 max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
+      <div className={`${COLUMN} px-5 pb-28 sm:px-8 sm:pb-16 lg:px-12`}>
+        {c.about && <p className="mx-auto mt-8 max-w-3xl text-center text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
 
         {blockOrder.map((id) => (
           <Fragment key={id}>{blocks[id]}</Fragment>
