@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
 import { ArrowUpRight, Menu, X } from "lucide-react"
+import { ProductSwitcher } from "@/components/marketing/ProductSwitcher"
 import styles from "./shisha.module.css"
 
 export const SIGN_IN_URL = "https://system-eta-azure.vercel.app/login"
@@ -74,6 +75,7 @@ export function ShishaNav() {
             </Link>
           ))}
           <a className={`${styles.link} ${styles.menuOnly}`} href={SIGN_IN_URL}>Sign in</a>
+          <ProductSwitcher current="shisha" />
         </nav>
 
         <div className={styles.actions}>

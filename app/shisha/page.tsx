@@ -7,7 +7,8 @@ import {
   ArrowRight, ArrowUpRight, Bell, Check, Clock3, CreditCard, MessageCircle, Printer, ShieldCheck, Smartphone, Store, Tv, Wallet, Zap,
 } from "lucide-react"
 
-import { formatRate, getShishaPublicPlans, getShishaPublicRates } from "@/lib/services/shisha-pricing"
+import { BetterTogether } from "@/components/marketing/BetterTogether"
+import { formatRate, getShishaPublicRates } from "@/lib/services/shisha-pricing"
 import { Faq, type FaqItem } from "./Faq"
 import { LiveBoardDemo } from "./LiveBoardDemo"
 import { Soon } from "./Soon"
@@ -47,9 +48,7 @@ const FAQS: readonly FaqItem[] = [
 ]
 
 export default async function ShishaOverview() {
-  const [rates, plans] = await Promise.all([getShishaPublicRates(), getShishaPublicPlans()])
-  const paidPlans = plans.filter((p) => !p.isPayAsYouGo)
-  const cheapestPlan = paidPlans.length > 0 ? paidPlans.reduce((a, b) => (b.priceCents < a.priceCents ? b : a)) : null
+  const rates = await getShishaPublicRates()
   const session = formatRate(rates.sessionFee, rates.currency)
   const refill = formatRate(rates.refillFee, rates.currency)
 
@@ -71,7 +70,7 @@ export default async function ShishaOverview() {
               </div>
               <div className={styles.proof}>
                 <div><b>{session} / session</b>Pay as you go</div>
-                <div><b>{refill} / refill</b>{cheapestPlan ? "Or choose a monthly plan" : "No monthly plan fee"}</div>
+                <div><b>{refill} / refill</b>No monthly plan fee</div>
                 <div><b>Counter, floor &amp; WhatsApp</b>Order any way</div>
               </div>
             </div>
@@ -86,7 +85,7 @@ export default async function ShishaOverview() {
             <div className={styles.trustItem}><Clock3 /><span><strong>Timers that stay true</strong><small>Counted from a stored start time, so a refresh or a second screen never changes them.</small></span></div>
             <div className={styles.trustItem}><Wallet /><span><strong>Works without a phone</strong><small>Counter and floor POS need no app or account for customers. WhatsApp is a bonus.</small></span></div>
             <div className={styles.trustItem}><ShieldCheck /><span><strong>Each lounge kept separate</strong><small>Your hookahs, menu and customers are only ever yours.</small></span></div>
-            <div className={styles.trustItem}><Zap /><span><strong>Pay as you serve</strong><small>Pay a fee per session and refill and a small per-person staff fee, or pick a monthly plan with staff included. Quiet month, smaller bill.</small></span></div>
+            <div className={styles.trustItem}><Zap /><span><strong>Pay as you serve</strong><small>A fee per session and refill, plus a small per-person staff fee. Quiet month, smaller bill.</small></span></div>
           </div>
         </div>
       </section>
@@ -195,23 +194,22 @@ export default async function ShishaOverview() {
         </div>
       </section>
 
+      <BetterTogether from="shisha" />
+
       <section className={styles.section}>
         <div className={styles.wrap}>
           <div className={styles.center}>
             <span className={styles.kicker}>Simple pricing</span>
             <h2>Pay for what you <em>serve.</em></h2>
-            <p>{cheapestPlan ? "Start pay as you go with no monthly fee: each session and each refill has a small fee. Or choose a monthly plan with staff, sessions and refills included. Billed monthly in rands." : "No monthly plan fee. Each session and each refill has a small fee, billed monthly in rands."}</p>
+            <p>No monthly plan fee. Each session and each refill has a small fee, billed monthly in rands.</p>
           </div>
           <div className={styles.priceGrid}>
             <div className={`${styles.priceCard} ${styles.hot}`}><small>Per session</small><div className={styles.price}>{session}<span> / session</span></div><p>Charged once, when a session starts.</p></div>
             <div className={styles.priceCard}><small>Per refill</small><div className={styles.price}>{refill}<span> / refill</span></div><p>Charged each time a hookah is topped up with fresh coal.</p></div>
           </div>
-          <p className={styles.fine} style={{ textAlign: "center" }}>
-            Pay as you go: lounges that only run Shisha also pay {formatRate(rates.staffFee, rates.currency)} per active staff member each month.
-            {cheapestPlan && ` Plans start at ${formatRate(cheapestPlan.priceCents / 100, cheapestPlan.currency)} a month with staff included.`}
-          </p>
+          <p className={styles.fine} style={{ textAlign: "center" }}>Lounges that only run Shisha also pay {formatRate(rates.staffFee, rates.currency)} per active staff member each month.</p>
           <div className={styles.btnRow} style={{ justifyContent: "center" }}>
-            <Link className={styles.btnPrimary} href="/shisha/pricing">{cheapestPlan ? "Compare plans and estimate your bill" : "Estimate your monthly bill"} <ArrowRight size={16} /></Link>
+            <Link className={styles.btnPrimary} href="/shisha/pricing">Estimate your monthly bill <ArrowRight size={16} /></Link>
           </div>
         </div>
       </section>
