@@ -32,7 +32,7 @@
 .winBar { display: flex; align-items: center; gap: 6px; padding: 10px 14px; background: #e9ebef; }
 .winBar i { width: 10px; height: 10px; border-radius: 50%; background: #c5c9d1; }
 .winBar span { margin-left: 10px; font-size: 11px; color: #6b7280; background: #f9fafb; border-radius: 6px; padding: 3px 12px; }
-.counter { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; padding: 16px; align-items: start; }
+.counter { min-height: 640px; display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; padding: 16px; align-items: start; }
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .chip { background: var(--adm-card); border: 1px solid var(--adm-line); border-radius: 99px; padding: 6px 12px; font-size: 12px; color: var(--adm-soft); }
 .chip b { font-size: 14px; margin-right: 3px; color: var(--adm-ink); }
@@ -45,7 +45,7 @@
 .okBtn { background: #ea580c; color: #fff; border: 0; border-radius: 9px; font: inherit; font-weight: 700; font-size: 12px; padding: 8px 14px; cursor: pointer; }
 .okBtn:disabled { opacity: .4; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; }
-.tile { display: flex; flex-direction: column; gap: 5px; height: 142px; text-align: left; background: var(--adm-card); border: 1px solid var(--adm-line); border-radius: 14px; padding: 12px; font: inherit; color: inherit; cursor: pointer; }
+.tile { display: flex; flex-direction: column; gap: 5px; height: 164px; text-align: left; background: var(--adm-card); border: 1px solid var(--adm-line); border-radius: 14px; padding: 12px; font: inherit; color: inherit; cursor: pointer; }
 .tile[data-s="refill"] { background: #fffbeb; border-color: #fcd34d; }
 .tile[data-s="expired"] { background: #fef2f2; border-color: #fca5a5; }
 .tile[data-s="paused"] { background: #f5f3ff; border-color: #c4b5fd; }
@@ -53,10 +53,15 @@
 .tileTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
 .tileTop b { font-size: 14px; }
 .tile small { font-size: 11px; color: var(--adm-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tile strong { margin-top: auto; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
+.tile strong { margin-top: auto; font-size: 32px; line-height: 1; font-variant-numeric: tabular-nums; }
 .tile[data-s="refill"] strong { color: var(--adm-warn); } .tile[data-s="expired"] strong { color: var(--adm-late); font-size: 21px; } .tile[data-s="paused"] strong { color: var(--adm-hold); }
 .tile[data-s="refill"] .tbar u { background: var(--adm-warn); } .tile[data-s="expired"] .tbar u { background: var(--adm-late); } .tile[data-s="paused"] .tbar u { background: var(--adm-hold); }
 
+.freeTile { display: flex; flex-direction: column; gap: 5px; height: 164px; text-align: left; background: var(--adm-bg); border: 1px dashed #c9ced6; border-radius: 14px; padding: 12px; font: inherit; color: inherit; cursor: pointer; }
+.freeTile:hover { background: #fff; }
+.freeTile b { font-size: 14px; } .freeTile small { font-size: 11px; color: var(--adm-soft); }
+.freePill { font-style: normal; font-size: 11px; font-weight: 700; border-radius: 99px; padding: 2px 9px; background: rgba(0, 0, 0, .07); color: var(--adm-soft); }
+.tapStart { margin-top: auto; font-size: 13px; font-weight: 600; color: var(--adm-soft); }
 .cRight { background: var(--adm-card); border: 1px solid var(--adm-line); border-radius: 16px; padding: 16px; }
 .tkHead { display: flex; justify-content: space-between; gap: 8px; }
 .tkHead h4 { margin: 0; font-size: 20px; } .tkHead small { color: var(--adm-soft); font-size: 12px; }

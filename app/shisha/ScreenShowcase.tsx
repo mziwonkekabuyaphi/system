@@ -144,6 +144,13 @@ function Counter({ sessions, reqs, sel, setSel, refill, patch, end, approve, ful
                 </button>
               )
             })}
+            {STATIONS.filter((st) => !sessions.some((x) => x.station === st) && !reqs.some((r) => r.station === st)).map((st) => (
+              <button type="button" key={st} className={styles.freeTile} onClick={() => setSel(0)}>
+                <span className={styles.tileTop}><b>{st}</b><em className={styles.freePill}>Free</em></span>
+                <small>No session</small>
+                <span className={styles.tapStart}>Tap to start here</span>
+              </button>
+            ))}
           </div>
         </div>
         <aside className={styles.cRight}>
