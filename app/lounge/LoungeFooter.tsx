@@ -28,7 +28,8 @@ export function LoungeFooter() {
               <a href="mailto:hello@ndithini.com?subject=Switch%20on%20ZozoLounge">Ask us to switch on ZozoLounge</a>
               <a href="mailto:hello@ndithini.com">hello@ndithini.com</a>
               <Link href="/shisha">Also: ZozoShisha for shisha sessions</Link>
-              <Link href="/">Also: ZozoQueue for bookings &amp; queues</Link>
+              <Link href="/queue">Also: ZozoQueue for bookings &amp; queues</Link>
+              <Link href="/">All products: ZozoApp</Link>
             </div>
           </nav>
         </div>

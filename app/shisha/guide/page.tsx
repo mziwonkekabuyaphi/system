@@ -53,7 +53,7 @@ export default function ShishaGuide() {
               <p>Shisha is its own product and is switched on per business by Ndithini. If you can’t see <b>Shisha</b> in your sidebar yet, <a href="mailto:hello@ndithini.com?subject=Switch%20on%20Shisha" style={{ color: "var(--ember)", fontWeight: 700 }}>email us</a> and we’ll switch it on.</p>
               <ul>
                 <li><b>A device to sign in on</b> — a phone, tablet or PC at the counter.</li>
-                <li><b>Optional: a WhatsApp number for your lounge</b> if you want customers to also request, refill, end and track their session in chat. The counter and floor POS work fine without it. You connect your own number through Meta’s official API. See the <Link href="/demo/docs/whatsapp" style={{ color: "var(--ember)", fontWeight: 700 }}>WhatsApp connection guide</Link>.</li>
+                <li><b>Optional: a WhatsApp number for your lounge</b> if you want customers to also request, refill, end and track their session in chat. The counter and floor POS work fine without it. You connect your own number through Meta’s official API. See the <Link href="/queue/docs/whatsapp" style={{ color: "var(--ember)", fontWeight: 700 }}>WhatsApp connection guide</Link>.</li>
                 <li><b>Optional:</b> a receipt printer on one PC for receipts and request slips, a Yoco account for online payment, and a screen with a browser for the TV.</li>
               </ul>
             </section>
@@ -146,7 +146,7 @@ export default function ShishaGuide() {
             <section id="site">
               <span className={styles.kicker}>6 · Your lounge page</span>
               <h2>A page for your own customers</h2>
-              <p>Separate from this site, your lounge can have its own branded web page showing your real menu and prices, your seating areas, opening hours, a photo gallery and an <b>Order on WhatsApp</b> button. Publish it on a free address or your own domain. You manage it under <b>Settings → Website</b>, where you can also change the wording on the buttons (for example, “Order on WhatsApp” to “Order your shisha”) under <b>Button wording</b>; see <Link href="/demo/docs/website" style={{ color: "var(--ember)", fontWeight: 700 }}>Your landing page</Link> and <Link href="/demo/docs/domain" style={{ color: "var(--ember)", fontWeight: 700 }}>Your own domain</Link>.</p>
+              <p>Separate from this site, your lounge can have its own branded web page showing your real menu and prices, your seating areas, opening hours, a photo gallery and an <b>Order on WhatsApp</b> button. Publish it on a free address or your own domain. You manage it under <b>Settings → Website</b>, where you can also change the wording on the buttons (for example, “Order on WhatsApp” to “Order your shisha”) under <b>Button wording</b>; see <Link href="/queue/docs/website" style={{ color: "var(--ember)", fontWeight: 700 }}>Your landing page</Link> and <Link href="/queue/docs/domain" style={{ color: "var(--ember)", fontWeight: 700 }}>Your own domain</Link>.</p>
             </section>
 
             <section id="billing">
