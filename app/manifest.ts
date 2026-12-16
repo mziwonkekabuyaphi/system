@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next"
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "ZozoQueue",
-    short_name: "ZozoQueue",
-    description: "ZozoQueue booking and queue management",
+    name: "ZozoApp",
+    short_name: "ZozoApp",
+    description: "ZozoApp: one platform for bookings, queues, lounges, events and more",
     id: "/",
     start_url: "/",
     scope: "/",

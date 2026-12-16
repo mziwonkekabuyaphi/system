@@ -19,12 +19,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!slug) {
     const origin = platformOrigin()
     if (!origin) return []
-    // The platform's front page plus the public Shisha, Lounge and Events marketing pages.
+    // The platform's front page and pricing, plus each module's own public marketing pages.
     return [
       { url: `${origin}/` },
+      { url: `${origin}/pricing` },
+      ...["/queue", "/queue/how-it-works", "/queue/live", "/queue/docs", "/queue/pricing"].map((path) => ({ url: `${origin}${path}` })),
       ...["/shisha", "/shisha/how-it-works", "/shisha/guide", "/shisha/pricing"].map((path) => ({ url: `${origin}${path}` })),
       ...["/lounge", "/lounge/how-it-works", "/lounge/guide", "/lounge/pricing"].map((path) => ({ url: `${origin}${path}` })),
-      ...["/events", "/events/how-it-works", "/events/guide", "/events/pricing"].map((path) => ({ url: `${origin}${path}` })),
     ]
   }
 

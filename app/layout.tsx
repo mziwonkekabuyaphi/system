@@ -19,12 +19,12 @@ const ibmPlexMono = IBM_Plex_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "ZozoQueue",
-  description: "ZozoQueue booking and queue management",
-  applicationName: "ZozoQueue",
+  title: "ZozoApp",
+  description: "ZozoApp: one platform for bookings, queues, lounges, events and more",
+  applicationName: "ZozoApp",
   appleWebApp: {
     capable: true,
-    title: "ZozoQueue",
+    title: "ZozoApp",
     statusBarStyle: "default",
   },
   icons: {
