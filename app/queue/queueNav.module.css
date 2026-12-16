@@ -1,0 +1,157 @@
+/* The one top bar for the whole site (landing, How it works, Live demo, Docs, Pricing).
+   Sizes copied from the landing page header so every page looks the same.
+   Palette: ink #14221d, link #536159, green #126849, dark green #0b4938, paper #f7f8f4. */
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: 78px;
+  border-bottom: 1px solid rgba(20, 34, 29, 0.08);
+  background: rgba(247, 248, 244, 0.96);
+  backdrop-filter: blur(14px);
+  font-family: "DM Sans", -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.2;
+}
+
+.inner {
+  position: relative;
+  height: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.bar .brand {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 10px;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  line-height: 1;
+  white-space: nowrap;
+  color: #14221d;
+  text-decoration: none;
+}
+.brandLight { font-weight: 500; color: #64746c; }
+
+.mark {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  transform: skewY(-25deg);
+}
+.mark span { display: block; height: 5px; border-radius: 4px; background: #126849; }
+.mark span:nth-child(1) { width: 13px; margin-left: 7px; }
+.mark span:nth-child(2) { width: 21px; }
+.mark span:nth-child(3) { width: 16px; margin-left: 5px; }
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 34px;
+  margin-left: auto;
+}
+
+.bar .link,
+.bar .signIn {
+  font-size: 13px;
+  font-weight: 600;
+  color: #536159;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+.bar .link:hover,
+.bar .signIn:hover,
+.bar .link[aria-current="page"] { color: #126849; }
+
+.bar .menuOnly { display: none; }
+
+.actions { display: flex; align-items: center; gap: 23px; flex: 0 0 auto; }
+
+.bar .cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 17px;
+  border-radius: 8px;
+  background: #126849;
+  color: #fff !important;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.2s, transform 0.2s;
+}
+.bar .cta:hover { background: #0d573f; transform: translateY(-1px); }
+
+.burger { display: none; }
+
+.bar a:focus-visible,
+.bar button:focus-visible { outline: 3px solid #126849; outline-offset: 3px; border-radius: 6px; }
+
+@media (max-width: 960px) {
+  .inner { padding: 0 24px; gap: 20px; }
+  .links { gap: 24px; }
+}
+
+/* Phones and small tablets: logo, Try it free and a burger. The page links open in a dropdown. */
+@media (max-width: 860px) {
+  .bar { height: 68px; }
+  .inner { padding: 0 18px; }
+  .links {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin: 0;
+    padding: 8px 18px 16px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    background: #f7f8f4;
+    border-bottom: 1px solid rgba(20, 34, 29, 0.1);
+    box-shadow: 0 18px 30px rgba(20, 34, 29, 0.08);
+  }
+  .links.open { display: flex; }
+  .bar .links .link { padding: 14px 4px; font-size: 15px; border-bottom: 1px solid #e3e8e1; }
+  .bar .links .link:last-child { border-bottom: 0; }
+  .bar .menuOnly { display: block; }
+  .actions { margin-left: auto; gap: 12px; }
+  .bar .signIn { display: none; }
+  .bar .cta { padding: 10px 14px; }
+  .burger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid #d5ddd3;
+    border-radius: 8px;
+    background: #fff;
+    color: #126849;
+    cursor: pointer;
+  }
+}
+
+@media (max-width: 420px) {
+  .bar .brand { font-size: 17px; }
+  .bar .cta svg { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar .cta, .bar .link, .bar .signIn { transition: none; }
+}

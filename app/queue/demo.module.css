@@ -1,0 +1,2438 @@
+/* ZozoQueue demo page — reuses the --qless-* tokens from app/auth/theme.css
+   so it stays in sync with the login/signup palette automatically.
+   Everything is scoped under .page so nothing leaks into other routes. */
+
+.page {
+  position: relative; /* anchors the floating Sign in / Sign up buttons */
+  /* two tokens the shared theme doesn't define, scoped locally */
+  --qless-navy: #0b4938;
+  --qless-navy-deep: #073a2d;
+  --qless-amber: #126849;
+  --qless-amber-dim: #0f5e45;
+  --qless-paper: #f7f8f4;
+  --qless-paper-dim: #edf3eb;
+  --qless-line: #dfe8de;
+  --qless-ink: #14221d;
+  --qless-ink-soft: #68736d;
+  --qless-green: #126849;
+  --demo-muted-on-dark: rgba(247, 248, 244, 0.72);
+  --demo-line-on-dark: rgba(255, 255, 255, 0.2);
+
+  background: var(--qless-paper);
+  color: var(--qless-ink);
+  font-family: var(--qless-font-body), -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page > section:first-of-type {
+  padding-top: 72px;
+  padding-bottom: 56px;
+  border-bottom: 1px solid var(--qless-line);
+  background:
+    radial-gradient(ellipse at 84% 8%, rgba(195, 229, 187, 0.28), transparent 42%),
+    linear-gradient(115deg, var(--qless-paper) 28%, #f0f5ee 100%);
+}
+
+.page .sectionHead h1,
+.page .sectionHead h2 {
+  max-width: 21ch;
+  font-size: clamp(2.2rem, 5vw, 3.75rem);
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+}
+
+.page .plan {
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 18px 38px -30px rgba(21, 61, 41, 0.35);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.page .plan:hover {
+  transform: translateY(-3px);
+  border-color: var(--qless-green);
+  box-shadow: 0 22px 42px -28px rgba(21, 61, 41, 0.3);
+}
+
+.page .planBusiness {
+  border-color: var(--qless-green);
+  background: linear-gradient(180deg, #f2f8ef, #fff 48%);
+}
+
+.page :global(h1),
+.page :global(h2),
+.page :global(h3) {
+  font-family: var(--qless-font-body), -apple-system, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--qless-ink);
+  margin: 0;
+  line-height: 1.15;
+}
+
+.page :global(a) {
+  color: inherit;
+}
+
+.page :global(section) {
+  padding: 56px 0;
+}
+
+.wrap {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+.wrapWide {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+/* ---------- Site nav ---------- */
+
+/* No bar on desktop: Pricing, Demo, Sign in and Try for free float over the top-right
+   of the hero, on the paper side, so the blue ticket panel starts at the very top edge
+   and nothing sits on it. On phones the nav becomes a normal bar above the panel
+   (see the max-width: 860px block below). */
+.siteNav {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  pointer-events: none; /* only the buttons themselves catch clicks */
+}
+
+.siteNavInner {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end; /* all four on the right, links just left of Sign in */
+  gap: 10px;
+  padding: 16px 24px;
+}
+
+.siteNavActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+/* Desktop: the nav row is as tall as the hero panel's logo (44px), so the logo and the
+   nav buttons share one centre line. Phones use the stacked bar below instead. */
+@media (min-width: 861px) {
+  .siteNavInner { box-sizing: content-box; min-height: 44px; }
+}
+
+/* Pricing and Demo: the left group of the nav, next to Sign in. They sit on the paper
+   background (never on the navy panel), so they are dark-on-light. */
+.siteNavLinks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.navLink {
+  display: inline-block;
+  padding: 8px 14px;
+  border: 1px solid var(--qless-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--qless-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.navLink:hover { background: var(--qless-paper-dim); }
+.navLink:focus-visible { outline: 2px solid var(--qless-amber-dim); outline-offset: 2px; }
+
+/* Phone / tablet portrait: the blue panel stacks on top, so a floating nav would land on
+   it. Instead the nav becomes a normal bar above the panel, on the paper background, and
+   the dark-on-light button colours apply unchanged. */
+@media (max-width: 860px) {
+  .siteNav {
+    position: static;
+    pointer-events: auto;
+  }
+  .siteNavInner { padding: 12px 16px; gap: 8px; flex-wrap: wrap; }
+  .siteNavLinks { gap: 6px; }
+  .navLink, .siteNavActions .btnSm { padding: 7px 10px; font-size: 13px; }
+}
+
+/* Solid top bar variant, used on pages without a hero panel (e.g. /queue/pricing):
+   brand pinned to the far left, buttons to the far right, bar in normal flow. */
+.siteNavBar {
+  position: sticky; /* stays visible (logo, name and links) while the page scrolls */
+  top: 0;
+  z-index: 100;
+  pointer-events: auto;
+  border-bottom: 1px solid var(--qless-line);
+  background: var(--qless-paper);
+}
+
+.siteNavInnerBar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding: 16px 24px;
+}
+
+.siteNavBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--qless-ink);
+  text-decoration: none;
+}
+.siteNavBrand .brandLight { color: #64746c; font-weight: 500; }
+
+/* The three green strokes. Same size and shape as the landing page (app/page.tsx) and the docs header. */
+.siteNavMark {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  transform: skewY(-25deg);
+}
+.siteNavMark span { display: block; height: 5px; border-radius: 4px; background: var(--qless-green); }
+.siteNavMark span:nth-child(1) { width: 13px; margin-left: 7px; }
+.siteNavMark span:nth-child(2) { width: 21px; }
+.siteNavMark span:nth-child(3) { width: 16px; margin-left: 5px; }
+
+/* Left side of the bar: zozoQ name, then the page links right next to it. */
+.siteNavLeft {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between; /* logo stays left, page links go to the right (like the landing page) */
+  flex: 1 1 auto;
+  gap: 12px 28px;
+  min-width: 0;
+}
+.siteNavLinksLeft { flex-wrap: wrap; }
+
+/* Desktop: the burger and the phone-only Sign in link stay out of sight */
+.siteNavBurger { display: none; }
+.siteNavActions .siteNavMenuOnly { display: none; } /* two classes: beats .btn, which comes later */
+
+/* Phones: the bar is just the name, Try for free and a burger button. The page links and
+   Sign in sit in a dropdown that opens under the bar. */
+@media (max-width: 860px) {
+  .siteNavInnerBar { flex-wrap: nowrap; gap: 8px 12px; }
+  .siteNavLeft { display: contents; }
+  .siteNavActions .siteNavDesktopOnly { display: none; }
+  .siteNavActions .siteNavMenuOnly { display: block; }
+
+  .siteNavBurger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--qless-line);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--qless-ink);
+    cursor: pointer;
+  }
+  .siteNavBurger:hover { background: var(--qless-paper-dim); }
+  .siteNavBurger:focus-visible { outline: 2px solid var(--qless-amber-dim); outline-offset: 2px; }
+
+  /* the dropdown: hidden until the burger is tapped */
+  .siteNavActions.siteNavLinksLeft {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    display: none;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px 16px 16px;
+    background: var(--qless-paper);
+    border-bottom: 1px solid var(--qless-line);
+    box-shadow: 0 16px 24px -18px rgba(0, 0, 0, 0.35);
+  }
+  .siteNavActions.siteNavLinksLeft.siteNavOpen { display: flex; }
+  .siteNavActions.siteNavLinksLeft a {
+    display: block;
+    padding: 12px 14px;
+    font-size: 15px;
+    text-align: left;
+  }
+}
+
+/* In-page links (#how, #top ...) must not land underneath the pinned bar. */
+.page :global([id]) { scroll-margin-top: 96px; }
+
+/* Keep dark-on-light button colours in the bar (beats the mobile rule above) */
+.siteNavBar .siteNavActions .btnSecondary {
+  color: var(--qless-ink);
+  border-color: transparent;
+}
+.siteNavBar .siteNavActions .btnPrimary {
+  border-radius: 8px;
+  background: var(--qless-green);
+  color: #fff;
+}
+.siteNavBar .siteNavActions .btnPrimary:hover { background: var(--qless-navy); }
+.siteNavBar .siteNavBurger { border-color: var(--qless-line); color: var(--qless-green); }
+
+@media (max-width: 860px) {
+  .siteNavInnerBar { padding: 12px 16px; }
+}
+
+.btnSm {
+  padding: 8px 16px;
+  font-size: 14px;
+}
+
+/* ---------- Hero: ticket-stub split, echoing AuthShell ---------- */
+
+/* Hero layout: the rotating preview + headline take the whole top area; the navy ticket
+   panel (.heroStub) sits underneath as a full-width band.
+   Sizing knobs, one set per device class:
+     --hero-stub-pad     padding inside the navy band
+     --hero-main-pad     padding around the rotator + headline area       */
+.page .heroSplit {
+  --hero-stub-pad: 3rem 2.5rem 3rem;
+  --hero-main-pad: 40px 56px 56px;
+
+  display: block;
+  padding: 0; /* cancel the global ".page section" padding */
+}
+
+/* Tablet landscape / small laptop */
+@media (max-width: 1100px) {
+  .page .heroSplit {
+    --hero-stub-pad: 2.5rem 2rem 2.5rem;
+    --hero-main-pad: 40px 36px 48px;
+  }
+}
+
+/* Tablet portrait + phones */
+@media (max-width: 860px) {
+  .page .heroSplit {
+    --hero-stub-pad: 2.5rem 1.75rem 2.5rem;
+    --hero-main-pad: 40px 28px 56px;
+  }
+}
+
+/* Small phones */
+@media (max-width: 480px) {
+  .page .heroSplit {
+    --hero-stub-pad: 2.25rem 1.25rem 2.25rem;
+    --hero-main-pad: 32px 20px 48px;
+  }
+}
+
+.heroStub {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: start;
+  gap: 2rem 2.5rem;
+  padding: var(--hero-stub-pad);
+  background: linear-gradient(180deg, var(--qless-navy) 0%, var(--qless-navy-deep) 100%);
+  color: var(--qless-paper);
+}
+
+/* Wide screens: keep the band's content in line with the rest of the page */
+@media (min-width: 1380px) {
+  .heroStub {
+    padding-left: calc((100% - 1240px) / 2);
+    padding-right: calc((100% - 1240px) / 2);
+  }
+}
+
+/* punched perforation line along the top edge, where the ticket "tears off" the hero
+   (same trick as AuthShell.module.css's .stub::after, turned to run horizontally) */
+.heroStub::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: 0;
+  left: 0;
+  height: 22px;
+  background-image: radial-gradient(
+    circle at 11px 11px,
+    var(--qless-paper) 5.5px,
+    transparent 6px
+  );
+  background-size: 22px 22px;
+  background-repeat: repeat-x;
+  pointer-events: none;
+}
+
+.heroStubBrand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--qless-font-body), -apple-system, sans-serif;
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--qless-paper);
+}
+
+.heroStubTicket {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.heroStubLabel {
+  font-family: var(--qless-font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+  color: var(--demo-muted-on-dark);
+}
+
+.heroStubNumber {
+  font-family: var(--qless-font-mono);
+  font-size: clamp(3rem, 7vw, 4.5rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--qless-amber);
+}
+
+.heroStubTagline {
+  max-width: 30ch;
+  margin-top: 0.5rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--demo-muted-on-dark);
+}
+
+.heroMain {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--hero-main-pad);
+}
+
+/* Rotator + headline share one centred column, up to 1180px wide */
+.heroMain > * {
+  width: 100%;
+  max-width: 1180px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.heroMain h1 {
+  font-size: clamp(28px, 4.4vw, 44px);
+  letter-spacing: -0.01em;
+  max-width: 16ch;
+  opacity: 0;
+  animation: rise 0.7s ease-out 0.4s forwards;
+}
+
+.heroMain p {
+  margin: 22px 0 0;
+  max-width: 46ch;
+  font-size: 17px;
+  color: var(--qless-ink-soft);
+  opacity: 0;
+  animation: rise 0.7s ease-out 0.5s forwards;
+}
+
+.heroCtas {
+  margin-top: 36px;
+  display: flex;
+  justify-content: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+  opacity: 0;
+  animation: rise 0.7s ease-out 0.6s forwards;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroMain h1, .heroMain p, .heroCtas { animation: none; opacity: 1; }
+}
+
+.btn {
+  display: inline-block;
+  padding: 13px 24px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 8px;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.btnPrimary {
+  background: var(--qless-amber);
+  color: #fff;
+  transition: background-color 0.15s ease, transform 0.05s ease;
+}
+
+.btnPrimary:hover {
+  background: var(--qless-amber-dim);
+}
+
+.btnPrimary:active {
+  transform: translateY(1px);
+}
+
+.btnSecondary {
+  background: transparent;
+  color: var(--qless-ink);
+  border-color: var(--qless-line);
+}
+
+/* ---------- Section scaffolding ---------- */
+
+.sectionLabel {
+  font-family: var(--qless-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--qless-amber-dim);
+  margin: 0 0 12px;
+}
+
+.sectionHead {
+  max-width: 46ch;
+}
+
+.sectionHead h2 {
+  font-size: clamp(26px, 3.6vw, 36px);
+}
+
+/* ---------- Problem / solution ---------- */
+
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px;
+  margin-top: 44px;
+}
+
+.splitCol h3 {
+  font-size: 20px;
+  margin-bottom: 20px;
+}
+
+.splitCol ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.splitCol li {
+  padding: 16px 0;
+  border-top: 1px solid var(--qless-line);
+  font-size: 16px;
+}
+
+.splitCol li:last-child { border-bottom: 1px solid var(--qless-line); }
+
+.problem h3 { color: var(--qless-ink-soft); }
+.problem li { color: var(--qless-ink-soft); }
+.solution h3 { color: var(--qless-amber-dim); }
+
+@media (max-width: 720px) {
+  .split { grid-template-columns: 1fr; gap: 36px; }
+}
+
+/* ---------- How it works ---------- */
+
+.flow {
+  background: var(--qless-paper-dim);
+}
+
+.flowSteps {
+  margin-top: 48px;
+  display: flex;
+  flex-direction: column;
+}
+
+.flowStep {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 20px;
+  padding: 26px 0;
+  border-top: 1px solid var(--qless-line);
+}
+
+.flowStep:last-child { border-bottom: 1px solid var(--qless-line); }
+
+.flowNum {
+  font-family: var(--qless-font-mono);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--qless-amber-dim);
+}
+
+.flowStep h3 {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+
+.flowStep p {
+  margin: 0;
+  color: var(--qless-ink-soft);
+  font-size: 15.5px;
+  max-width: 54ch;
+}
+
+/* ---------- Feature grid ---------- */
+
+.features {
+  margin-top: 48px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 40px 32px;
+}
+
+.feature h3 {
+  font-size: 17px;
+  margin-bottom: 8px;
+}
+
+.feature p {
+  margin: 0;
+  color: var(--qless-ink-soft);
+  font-size: 15px;
+}
+
+.featureIcon {
+  width: 30px;
+  height: 30px;
+  margin-bottom: 14px;
+  color: var(--qless-amber-dim);
+}
+
+@media (max-width: 760px) {
+  .features { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 520px) {
+  .features { grid-template-columns: 1fr; }
+}
+
+/* ---------- Fit list ---------- */
+
+.fitList {
+  margin-top: 44px;
+}
+
+.fitRow {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 24px;
+  padding: 22px 0;
+  border-top: 1px solid var(--qless-line);
+}
+
+.fitRow:last-child { border-bottom: 1px solid var(--qless-line); }
+
+.fitRow h3 {
+  font-size: 17px;
+}
+
+.fitRow p {
+  margin: 0;
+  color: var(--qless-ink-soft);
+  font-size: 15.5px;
+}
+
+@media (max-width: 640px) {
+  .fitRow { grid-template-columns: 1fr; gap: 6px; }
+}
+
+/* ---------- Plans ---------- */
+
+.plans {
+  margin-top: 48px;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 24px;
+}
+
+.plan {
+  border: 1px solid var(--qless-line);
+  border-radius: 12px;
+  padding: 32px;
+}
+
+.planBusiness {
+  border-color: var(--qless-amber-dim);
+}
+
+.planName {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--qless-ink-soft);
+  margin-bottom: 10px;
+}
+
+.planBusiness .planName { color: var(--qless-amber-dim); }
+
+.planPrice {
+  font-family: var(--qless-font-mono);
+  font-size: 28px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.planPriceUnit {
+  font-family: var(--qless-font-body);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--qless-ink-soft);
+}
+
+.planMeter {
+  font-size: 13px;
+  color: var(--qless-ink-soft);
+  margin: 0 0 18px;
+}
+
+.plan h3 {
+  font-size: 19px;
+  margin-bottom: 18px;
+  font-weight: 500;
+}
+
+.plan ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.plan li {
+  font-size: 15px;
+  padding: 9px 0;
+  border-top: 1px solid var(--qless-line);
+  color: var(--qless-ink);
+}
+
+.plan li:first-child { border-top: none; }
+
+@media (max-width: 900px) {
+  .plans { grid-template-columns: 1fr; }
+}
+
+/* ---------- FAQ ---------- */
+
+.faqList {
+  margin-top: 44px;
+}
+
+.faqItem {
+  border-top: 1px solid var(--qless-line);
+}
+
+.faqItem:last-child {
+  border-bottom: 1px solid var(--qless-line);
+}
+
+.faqItem summary {
+  padding: 22px 4px;
+  font-family: var(--qless-font-body);
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.faqItem summary::-webkit-details-marker {
+  display: none;
+}
+
+.faqIcon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--qless-amber-dim);
+  transition: transform 0.2s ease;
+}
+
+.faqItem[open] .faqIcon {
+  transform: rotate(45deg);
+}
+
+.faqAnswer {
+  margin: 0;
+  padding: 0 4px 24px;
+  max-width: 62ch;
+  color: var(--qless-ink-soft);
+  font-size: 15.5px;
+}
+
+/* ---------- Closing CTA ---------- */
+
+.closing {
+  position: relative;
+  background: linear-gradient(180deg, var(--qless-navy) 0%, var(--qless-navy-deep) 100%);
+  color: var(--qless-paper);
+}
+
+.closing::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 22px;
+  background-image: radial-gradient(
+    circle at 11px 11px,
+    var(--qless-paper) 5.5px,
+    transparent 6px
+  );
+  background-size: 22px 22px;
+  background-repeat: repeat-x;
+}
+
+.closing h2 {
+  color: var(--qless-paper);
+  font-size: clamp(28px, 4vw, 40px);
+  max-width: 18ch;
+}
+
+.closing p {
+  color: var(--demo-muted-on-dark);
+  max-width: 46ch;
+  margin: 20px 0 36px;
+  font-size: 17px;
+}
+
+.closing .btnSecondary {
+  color: var(--qless-paper);
+  border-color: var(--demo-line-on-dark);
+}
+
+.page :global(footer) {
+  padding: 28px 0 40px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--qless-ink-soft);
+}
+
+/* =====================================================================
+   NEW (landing page refresh): chat demo, "a day in the shop" timeline,
+   "New" badge. Nothing above this line was changed.
+   ===================================================================== */
+
+/* ---------- Chat demo ---------- */
+
+.demoGrid {
+  margin-top: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: 56px;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .demoGrid { grid-template-columns: 1fr; gap: 32px; }
+}
+
+.demoTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.demoTab {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--qless-line);
+  background: transparent;
+  color: var(--qless-ink);
+  cursor: pointer;
+}
+
+.demoTab:hover { border-color: var(--qless-amber-dim); }
+
+.demoTabActive {
+  background: var(--qless-navy);
+  border-color: var(--qless-navy);
+  color: var(--qless-paper);
+}
+
+.demoTab:focus-visible,
+.demoActions button:focus-visible {
+  outline: 2px solid var(--qless-amber-dim);
+  outline-offset: 2px;
+}
+
+.demoCaption {
+  margin: 24px 0 20px;
+  max-width: 44ch;
+  font-size: 19px;
+  line-height: 1.45;
+  color: var(--qless-ink);
+}
+
+.demoActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.demoActions button { cursor: pointer; font-family: inherit; }
+
+.demoFine {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--qless-ink-soft);
+}
+
+.phone {
+  position: relative;
+  border-radius: 42px;
+  border: 9px solid #12151a;
+  background: #12151a;
+  box-shadow: 0 0 0 1.5px #3a404a, 0 28px 50px -26px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  width: 100%;
+  max-width: 330px; /* tall and narrow: a smartphone, not a tablet */
+  justify-self: center;
+}
+
+/* camera cut-out, status bar and home indicator */
+.phoneNotch {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  z-index: 2;
+  width: 76px;
+  height: 21px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #0b0d11;
+}
+.phoneStatus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 26px 2px;
+  background: var(--qless-navy);
+  color: var(--qless-paper);
+  font-size: 12px;
+  font-weight: 700;
+}
+.phoneStatusIcons { display: inline-flex; align-items: center; gap: 6px; }
+.phoneHome {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  width: 96px;
+  height: 5px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.phoneHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 16px 12px;
+  background: var(--qless-navy);
+  color: var(--qless-paper);
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.phoneHead small {
+  display: block;
+  font-size: 12px;
+  color: var(--demo-muted-on-dark);
+}
+
+.phoneAvatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--qless-amber);
+  color: var(--qless-navy-deep);
+  font-weight: 800;
+}
+
+.phoneBody {
+  height: 520px;
+  overflow-y: auto;
+  padding: 16px 12px 30px;
+  background: #efeae2; /* WhatsApp's own chat wallpaper tone, on purpose */
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+}
+
+.rowBot, .rowMe {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 88%;
+  animation: bubbleIn 0.25s ease-out;
+}
+
+.rowBot { align-self: flex-start; align-items: flex-start; }
+.rowMe { align-self: flex-end; align-items: flex-end; }
+
+@keyframes bubbleIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rowBot, .rowMe { animation: none; }
+}
+
+.bubble {
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: #111b21;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.13);
+}
+
+.bubbleBot { background: #ffffff; border-top-left-radius: 2px; }
+.bubbleMe { background: #d9fdd3; border-top-right-radius: 2px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.chip {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0b6bcb;
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.13);
+}
+
+.sysNote {
+  align-self: center;
+  margin: 6px 0;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.75);
+  color: #54656f;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* ---------- A day in the shop ---------- */
+
+.timeline {
+  margin: 44px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tlItem {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 20px;
+  padding: 22px 0;
+  border-top: 1px solid var(--qless-line);
+}
+
+.tlItem:last-child { border-bottom: 1px solid var(--qless-line); }
+
+.tlTime {
+  font-family: var(--qless-font-mono);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--qless-amber-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.tlItem h3 { font-size: 17px; margin-bottom: 6px; }
+.tlItem p { margin: 0; color: var(--qless-ink-soft); font-size: 15.5px; max-width: 58ch; }
+
+@media (max-width: 520px) {
+  .tlItem { grid-template-columns: 1fr; gap: 4px; }
+}
+
+/* ---------- Small "New" badge on a feature ---------- */
+
+.badgeNew {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--qless-amber);
+  color: var(--qless-navy-deep);
+  font-family: var(--qless-font-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+
+/* =====================================================================
+   NEW (desktop + dashboard refresh). Appended after the existing rules, so
+   nothing above was edited. Every desktop rule sits behind a min-width query,
+   which means phones and tablets render exactly as before.
+   ===================================================================== */
+
+/* ---------- Hero preview: a compact live queue board ---------- */
+
+.heroPreview {
+  min-width: 0;
+  margin-bottom: 44px; /* dashboard sits first; the headline follows below it */
+  opacity: 0;
+  animation: rise 0.8s ease-out 0.15s forwards;
+}
+
+@media (max-width: 860px) {
+  .heroPreview { display: none; } /* phones: the full dashboard section below covers it */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroPreview { animation: none; opacity: 1; }
+}
+
+/* ---------- "Your dashboard" section ---------- */
+
+.dashSection {
+  background: linear-gradient(180deg, var(--qless-navy) 0%, var(--qless-navy-deep) 100%);
+  color: var(--qless-paper);
+}
+
+.dashSection h2 { color: var(--qless-paper); }
+.dashSection .sectionLabel { color: var(--qless-amber); }
+
+.dashIntro {
+  margin: 18px 0 0;
+  max-width: 56ch;
+  font-size: 17px;
+  color: var(--demo-muted-on-dark);
+}
+
+.dashSection .demoTab {
+  color: var(--qless-paper);
+  border-color: var(--demo-line-on-dark);
+}
+.dashSection .demoTab:hover { border-color: var(--qless-amber); }
+.dashSection .demoTabActive {
+  background: var(--qless-amber);
+  border-color: var(--qless-amber);
+  color: var(--qless-navy-deep);
+}
+
+.dash { margin-top: 40px; }
+.dashCompact { margin-top: 0; }
+
+.dashLayout {
+  display: grid;
+  gap: 28px;
+  min-width: 0;
+}
+
+.dashTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dashCaption {
+  margin: 22px 0 0;
+  max-width: 44ch;
+  font-size: 16.5px;
+  line-height: 1.5;
+  color: var(--qless-paper);
+}
+
+.dashFine {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--demo-muted-on-dark);
+}
+
+/* The window itself */
+
+.dashWindow {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #1c2430;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  box-shadow: 0 30px 70px -22px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.dashChrome {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #f1eee6;
+  border-bottom: 1px solid #e3ded2;
+}
+
+.dashDots { display: flex; gap: 6px; }
+.dashDots i { display: block; width: 10px; height: 10px; border-radius: 50%; background: #d6d0c2; }
+
+.dashUrl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-family: var(--qless-font-mono);
+  font-size: 12px;
+  color: #6b6558;
+}
+
+.dashLive {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1f7a45;
+}
+.dashLive::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22a45d;
+  animation: dashPulse 1.6s ease-in-out infinite;
+}
+
+.dashBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 440px;
+}
+
+.dashSide {
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 10px;
+  background: var(--qless-navy);
+  color: var(--qless-paper);
+}
+
+.dashBrand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.dashBrandMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--qless-amber);
+  color: var(--qless-navy-deep);
+  font-weight: 800;
+}
+.dashNav {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: rgba(250, 247, 240, 0.62);
+}
+.dashNavActive {
+  background: var(--qless-amber);
+  color: var(--qless-navy-deep);
+  font-weight: 700;
+}
+
+@media (min-width: 700px) {
+  .dashBody { grid-template-columns: 190px minmax(0, 1fr); }
+  .dashSide { display: flex; }
+}
+
+.dashMain {
+  min-width: 0;
+  padding: 18px;
+  background: #faf8f3;
+  animation: bubbleIn 0.25s ease-out;
+}
+
+/* Shared bits */
+
+.dashLabel,
+.dashLabelOnDark {
+  font-family: var(--qless-font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.dashLabel { color: #7a7466; }
+.dashLabelOnDark { color: rgba(250, 247, 240, 0.62); }
+.dashMuted { font-size: 12.5px; color: #7a7466; }
+.dashMono { font-family: var(--qless-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; }
+.dashWho { display: flex; flex-direction: column; min-width: 0; }
+.dashWho .dashMuted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.dashHeadRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 15px;
+}
+
+.dashStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.dashStat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid #e8e3d6;
+  border-radius: 10px;
+  background: #ffffff;
+}
+.dashStat strong { font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+/* Live queue */
+
+.dashQueueGrid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) {
+  .dashQueueGrid { grid-template-columns: 200px minmax(0, 1fr); }
+}
+.dashCompact .dashQueueGrid { grid-template-columns: 170px minmax(0, 1fr); }
+
+.dashServing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--qless-navy-deep);
+  color: var(--qless-paper);
+}
+.dashTicket {
+  font-family: var(--qless-font-mono);
+  font-size: 40px;
+  line-height: 1.1;
+  color: var(--qless-amber);
+  font-variant-numeric: tabular-nums;
+}
+.dashCall {
+  margin-top: 10px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: var(--qless-amber);
+  color: var(--qless-navy-deep);
+  font-size: 13px;
+  font-weight: 700;
+  animation: dashNudge 3.2s ease-in-out infinite;
+}
+
+.dashList { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dashRow {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto 64px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid #e8e3d6;
+  border-radius: 10px;
+  background: #ffffff;
+}
+.dashRow .dashMono:last-child { text-align: right; color: #7a7466; }
+
+.dashSrc {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.srcWhatsApp { background: #dcf6e4; color: #17653a; }
+.srcKiosk { background: #e2e8f3; color: #1d3358; }
+.srcBooked { background: #fdebc8; color: #7a4d00; }
+
+.dashNew { animation: dashFlash 1.6s ease-out; }
+
+/* Appointments */
+
+.dashToast {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #dcf6e4;
+  color: #17653a;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.dashCal {
+  display: grid;
+  grid-template-columns: 46px repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto repeat(8, 40px);
+  gap: 4px;
+}
+.dashColHead {
+  padding-bottom: 4px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.dashTime { font-family: var(--qless-font-mono); font-size: 11.5px; color: #7a7466; padding-top: 2px; }
+.dashCell { border: 1px dashed #e3ded2; border-radius: 6px; }
+.dashBlock {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 2px 8px;
+  border-left: 3px solid var(--qless-amber-dim);
+  border-radius: 6px;
+  background: #fdebc8;
+  color: #4a3200;
+  font-size: 12px;
+  line-height: 1.25;
+  overflow: hidden;
+}
+.dashBlock span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #7a4d00; }
+
+/* Inbox */
+
+.dashInbox { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) {
+  .dashInbox { grid-template-columns: 190px minmax(0, 1fr); }
+}
+.dashConvos { display: none; flex-direction: column; gap: 6px; }
+@media (min-width: 900px) { .dashConvos { display: flex; } }
+.dashConvo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid #e8e3d6;
+  border-radius: 10px;
+  background: #ffffff;
+}
+.dashConvoActive { border-color: var(--qless-amber-dim); background: #fff8e8; }
+.tagAi, .tagYou { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.tagAi { background: #e2e8f3; color: #1d3358; }
+.tagYou { background: var(--qless-amber); color: var(--qless-navy-deep); }
+
+.dashThread { min-width: 0; padding: 12px; border: 1px solid #e8e3d6; border-radius: 12px; background: #ffffff; }
+.dashTakeover {
+  padding: 5px 12px;
+  border: 1px solid var(--qless-line);
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.dashMsgs { display: flex; flex-direction: column; gap: 7px; min-height: 250px; padding: 10px; border-radius: 10px; background: #efeae2; }
+.dashMsg {
+  max-width: 82%;
+  padding: 7px 11px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.12);
+  animation: bubbleIn 0.25s ease-out;
+}
+.msgIn { align-self: flex-start; background: #ffffff; border-top-left-radius: 2px; }
+.msgAi { align-self: flex-end; background: #d9fdd3; border-top-right-radius: 2px; }
+.msgYou { align-self: flex-end; background: #fdebc8; border-top-right-radius: 2px; }
+.dashSysNote {
+  align-self: center;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.75);
+  color: #54656f;
+  font-size: 12px;
+}
+.dashTyping { display: inline-flex; gap: 4px; }
+.dashTyping i { width: 6px; height: 6px; border-radius: 50%; background: #7a8a8f; animation: dashDot 1s ease-in-out infinite; }
+.dashTyping i:nth-child(2) { animation-delay: 0.15s; }
+.dashTyping i:nth-child(3) { animation-delay: 0.3s; }
+
+/* Analytics */
+
+.dashChart { padding: 14px; border: 1px solid #e8e3d6; border-radius: 12px; background: #ffffff; }
+.dashBars { display: flex; align-items: flex-end; gap: 12px; height: 200px; }
+.dashBarCol {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 100%;
+  min-width: 0;
+}
+.dashBarCol > .dashBarFill { width: 100%; max-width: 44px; }
+.dashBarFill {
+  border-radius: 6px 6px 0 0;
+  background: #c9d3e6;
+  transform-origin: bottom;
+  animation: dashGrow 0.7s ease-out backwards;
+}
+.dashBarTop { background: var(--qless-amber); }
+
+/* Payroll */
+
+.dashClocked { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #1f7a45; }
+.dashClocked::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #22a45d; }
+.dashTable { width: 100%; border-collapse: collapse; background: #ffffff; border: 1px solid #e8e3d6; border-radius: 10px; overflow: hidden; }
+.dashTable th {
+  padding: 10px 12px;
+  text-align: left;
+  font-family: var(--qless-font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #7a7466;
+  background: #f4f1e8;
+}
+.dashTable td { padding: 12px; border-top: 1px solid #eee9dc; vertical-align: top; }
+.dashTableWrap { overflow-x: auto; border-radius: 10px; }
+.dashTableWrap .dashTable { min-width: 620px; }
+.dashTable td .dashWho { max-width: 230px; }
+.dashTable td .dashWho .dashMuted { white-space: normal; overflow: visible; line-height: 1.35; }
+.dashPayTag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.payHourly { background: #e2e8f3; color: #1d3358; }
+.payCommission { background: #dcf6e4; color: #17653a; }
+.payHybrid { background: #fdebc8; color: #7a4d00; }
+
+/* Animations */
+
+@keyframes dashPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+@keyframes dashFlash { from { background-color: #fff3c4; } to { background-color: transparent; } }
+@keyframes dashNudge { 0%, 85%, 100% { transform: translateX(0); } 92% { transform: translateX(4px); } }
+@keyframes dashGrow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes dashDot { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(-3px); opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dashLive::before, .dashCall, .dashNew, .dashBarFill, .dashTyping i, .dashMain, .dashMsg { animation: none; }
+}
+
+/* Small screens: tighten the window so nothing overflows */
+@media (max-width: 520px) {
+  .dashMain { padding: 12px; }
+  .dashStats { gap: 6px; }
+  .dashStat { padding: 9px 10px; }
+  .dashStat strong { font-size: 18px; }
+  .dashRow { grid-template-columns: 46px minmax(0, 1fr) 58px; }
+  .dashRow .dashSrc { display: none; }
+  .dashBars { gap: 6px; }
+}
+
+/* =====================================================================
+   DESKTOP: wider canvas, side-by-side layouts.
+   ===================================================================== */
+
+@media (min-width: 1000px) {
+  .dashLayout { grid-template-columns: 240px minmax(0, 1fr); gap: 44px; align-items: start; }
+  .dashTabs { flex-direction: column; flex-wrap: nowrap; }
+  .dashTabs .demoTab { text-align: left; border-radius: 12px; }
+
+  /* A day in the shop: two columns of three */
+  .timeline { display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; }
+  .tlItem:nth-last-child(2) { border-bottom: 1px solid var(--qless-line); }
+
+  /* Who it's built for: two columns */
+  .fitList { display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px; }
+  .fitRow { grid-template-columns: 1fr; gap: 6px; }
+  .fitRow:nth-last-child(2) { border-bottom: 1px solid var(--qless-line); }
+}
+
+@media (min-width: 1100px) {
+  .page :global(section) { padding: 72px 0; }
+  .wrap { max-width: 960px; }
+  .wrapWide { max-width: 1120px; }
+  .sectionHead { max-width: 52ch; }
+
+  /* Hero: the live board on its own across the top, headline and buttons below it */
+  .heroMain { display: flex; flex-direction: column; justify-content: center; }
+  .heroPreview { margin-bottom: 48px; }
+  .heroMain h1 { font-size: clamp(38px, 3.3vw, 54px); max-width: 20ch; }
+  .heroMain p { max-width: 60ch; }
+
+  /* How it works: five steps across */
+  .flowSteps { flex-direction: row; gap: 28px; }
+  .flowStep {
+    flex: 1;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 22px 0 0;
+    border-top: 2px solid var(--qless-amber-dim);
+  }
+  .flowStep:last-child { border-bottom: none; }
+  .flowStep p { font-size: 15px; }
+}
+
+@media (min-width: 1200px) {
+  .features { grid-template-columns: repeat(4, 1fr); }
+}
+
+@media (min-width: 1500px) {
+  .wrap { max-width: 1040px; }
+  .wrapWide { max-width: 1240px; }
+  .dashLayout { grid-template-columns: 260px minmax(0, 1fr); gap: 56px; }
+  .dashBody { min-height: 500px; }
+}
+
+/* Compact (hero) variant has no sidebar: use the full width and natural height */
+.dashCompact .dashBody { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+
+/* =====================================================================
+   CHANNELS ("two ways in") + KIOSK DEMO
+   ===================================================================== */
+
+.sectionIntro {
+  margin: 18px 0 0;
+  max-width: 56ch;
+  font-size: 17px;
+  color: var(--qless-ink-soft);
+}
+
+/* ---------- Two ways in ---------- */
+
+.channels {
+  display: grid;
+  gap: 20px;
+  margin-top: 40px;
+}
+
+.channel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 28px;
+  border: 1px solid var(--qless-line);
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.channelIcon { width: 34px; height: 34px; color: var(--qless-navy); }
+
+.channelTag {
+  font-family: var(--qless-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--qless-ink-soft);
+}
+
+.channel h3 { font-size: 22px; }
+.channel p { margin: 0; color: var(--qless-ink-soft); }
+
+.channelLink {
+  margin-top: auto;
+  padding-top: 6px;
+  font-weight: 700;
+  color: var(--qless-navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.channelsNote {
+  margin: 28px 0 0;
+  max-width: 62ch;
+  font-size: 17px;
+  color: var(--qless-ink);
+}
+
+@media (min-width: 760px) {
+  .channels { grid-template-columns: 1fr 1fr; gap: 28px; }
+}
+
+/* ---------- Kiosk demo: a tablet showing the real flow ---------- */
+
+.kioskLayout {
+  display: grid;
+  gap: 28px;
+  min-width: 0;
+  margin-top: 40px;
+}
+
+.kioskSide { min-width: 0; }
+
+.kioskTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kioskCaption {
+  margin: 22px 0 0;
+  max-width: 44ch;
+  font-size: 16.5px;
+  line-height: 1.5;
+  color: var(--qless-ink);
+}
+
+.kioskFine {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--qless-ink-soft);
+}
+
+.kioskResume {
+  margin-top: 14px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--qless-navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.kioskResume:focus-visible { outline: 2px solid var(--qless-amber-dim); outline-offset: 2px; }
+
+.tablet {
+  position: relative;
+  justify-self: center;
+  width: 100%;
+  max-width: 680px;
+  padding: 3.4%;
+  border-radius: 26px;
+  background: var(--qless-navy-deep);
+  box-shadow: 0 30px 60px -24px rgba(11, 22, 40, 0.55), inset 0 0 0 2px rgba(255, 255, 255, 0.08);
+}
+
+/* a little stand so it reads as a kiosk, not a phone */
+.tablet::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -18px;
+  width: 22%;
+  height: 18px;
+  transform: translateX(-50%);
+  border-radius: 0 0 10px 10px;
+  background: var(--qless-navy-deep);
+}
+
+/* Everything inside sizes off the screen's own width (cqw), so the mock scales
+   as one piece. max() keeps the smallest text readable on a phone. */
+.tabletScreen {
+  container-type: inline-size;
+  display: flex;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--qless-paper);
+  color: var(--qless-ink);
+  text-align: left;
+  line-height: 1.25;
+}
+
+.kFade { flex: 1; display: flex; min-width: 0; animation: kIn 0.4s ease-out; }
+@keyframes kIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+.kScreen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3.2cqw;
+  min-width: 0;
+  padding: 4cqw 5cqw;
+}
+
+.kTitle {
+  font-size: max(12px, 3.6cqw);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-align: center;
+  color: var(--qless-ink);
+}
+
+/* Welcome */
+.kLogo {
+  display: grid;
+  place-items: center;
+  width: 17cqw;
+  height: 17cqw;
+  border-radius: 50%;
+  background: var(--k-main, var(--qless-navy));
+  color: var(--k-accent, var(--qless-amber));
+  font-size: 8cqw;
+  font-weight: 800;
+  box-shadow: 0 0 0 1.2cqw var(--qless-paper), 0 0 0 1.5cqw var(--k-accent, var(--qless-amber));
+}
+.kShop { font-size: max(15px, 6.2cqw); font-weight: 800; letter-spacing: -0.02em; text-align: center; }
+.kTapLine { font-size: max(11px, 2.8cqw); font-weight: 600; color: var(--qless-ink-soft); }
+
+/* Choice */
+.kTiles { display: grid; grid-template-columns: 1fr 1fr; gap: 2.6cqw; width: 100%; }
+.kTile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.2cqw;
+  padding: 3.4cqw;
+  border-radius: 2.6cqw;
+  box-shadow: 0 1.6cqw 3cqw rgba(23, 20, 18, 0.18);
+}
+.kTileBook { background: linear-gradient(155deg, var(--k-main, var(--qless-navy)), var(--k-main-deep, var(--qless-navy-deep))); color: var(--qless-paper); }
+.kTileQueue { background: linear-gradient(155deg, var(--k-accent, var(--qless-amber)), var(--k-accent-deep, var(--qless-amber-dim))); color: var(--k-on-accent, var(--qless-navy-deep)); }
+.kTileIcon { width: 6cqw; height: 6cqw; margin-bottom: 1cqw; }
+.kTileTitle { font-size: max(12px, 3.5cqw); font-weight: 800; }
+.kTileSub { font-size: max(10px, 2.3cqw); opacity: 0.85; }
+
+/* Service */
+.kServices { display: grid; grid-template-columns: 1fr 1fr; gap: 2.4cqw; width: 100%; }
+.kService {
+  display: grid;
+  place-items: center;
+  min-height: 11cqw;
+  padding: 1.6cqw 2cqw;
+  border: 0.5cqw solid var(--qless-line);
+  border-radius: 2cqw;
+  background: #ffffff;
+  font-size: max(11px, 3cqw);
+  font-weight: 700;
+  text-align: center;
+}
+.kServiceOn { border-color: var(--k-main, var(--qless-navy)); background: var(--k-main, var(--qless-navy)); color: var(--qless-paper); }
+
+/* Details */
+.kForm { display: flex; flex-direction: column; gap: 2.2cqw; width: 70%; }
+.kField { display: flex; flex-direction: column; gap: 0.8cqw; }
+.kFieldLabel { font-size: max(10px, 2.1cqw); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--qless-ink-soft); }
+.kFieldBox {
+  padding: 1.8cqw 2.2cqw;
+  border: 0.4cqw solid var(--qless-line);
+  border-radius: 1.6cqw;
+  background: #ffffff;
+  font-size: max(11px, 2.9cqw);
+  font-weight: 600;
+}
+.kOptIn { display: flex; align-items: center; gap: 1.6cqw; font-size: max(10px, 2.3cqw); font-weight: 600; }
+.kCheck {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3.6cqw;
+  height: 3.6cqw;
+  border-radius: 0.9cqw;
+  background: var(--k-main, var(--qless-navy));
+  color: var(--qless-paper);
+  font-size: max(9px, 2.4cqw);
+  font-weight: 800;
+  line-height: 1;
+}
+.kConfirm {
+  display: grid;
+  place-items: center;
+  padding: 2cqw;
+  border-radius: 1.8cqw;
+  background: var(--k-accent, var(--qless-amber));
+  color: var(--k-on-accent, var(--qless-navy-deep));
+  font-size: max(12px, 3.2cqw);
+  font-weight: 800;
+}
+
+/* Ticket */
+.kStub {
+  width: 56%;
+  overflow: hidden;
+  border-radius: 2.2cqw;
+  background: #ffffff;
+  box-shadow: 0 1.6cqw 3.2cqw rgba(23, 20, 18, 0.18);
+}
+.kStubTop { display: flex; flex-direction: column; align-items: center; gap: 0.6cqw; padding: 3cqw 3cqw 2.6cqw; background: var(--k-main, var(--qless-navy)); color: var(--qless-paper); }
+.kEyebrow { font-size: max(9px, 2cqw); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--k-accent, var(--qless-amber)); }
+.kNumber { font-family: var(--qless-font-mono); font-size: max(22px, 8.4cqw); font-weight: 800; line-height: 1; }
+.kPerf { border-top: 0.5cqw dashed var(--qless-line); }
+.kStubBottom { display: flex; flex-direction: column; gap: 1cqw; padding: 2.4cqw 3.2cqw 3cqw; }
+.kRow { display: flex; justify-content: space-between; gap: 2cqw; font-size: max(10px, 2.3cqw); color: var(--qless-ink-soft); }
+.kRow strong { color: var(--qless-ink); }
+.kDone {
+  display: grid;
+  place-items: center;
+  padding: 1.4cqw 7cqw;
+  border-radius: 1.6cqw;
+  background: var(--k-main, var(--qless-navy));
+  color: var(--qless-paper);
+  font-size: max(11px, 2.8cqw);
+  font-weight: 800;
+}
+
+/* The "finger" that taps the highlighted control on each screen */
+.kTarget { position: relative; }
+.kTarget::after {
+  content: "";
+  position: absolute;
+  right: 8%;
+  top: 55%;
+  width: 4.6cqw;
+  height: 4.6cqw;
+  border: 0.4cqw solid var(--k-accent, var(--qless-amber));
+  border-radius: 50%;
+  background: rgba(240, 166, 35, 0.4);
+  opacity: 0;
+  pointer-events: none;
+  animation: kTap 1.8s ease-out 0.7s infinite;
+}
+@keyframes kTap {
+  0% { transform: scale(0.4); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kFade, .kTarget::after { animation: none; }
+}
+
+@media (max-width: 520px) {
+  .tabletScreen { aspect-ratio: 1 / 1; }
+  .kForm { width: 86%; }
+  .kStub { width: 74%; }
+}
+
+@media (min-width: 1000px) {
+  .kioskLayout { grid-template-columns: minmax(0, 1fr) 260px; gap: 56px; align-items: center; }
+  .kioskTabs { flex-direction: column; flex-wrap: nowrap; }
+  .kioskTabs .demoTab { text-align: left; border-radius: 12px; }
+}
+
+/* ---------- Industry picker ---------- */
+
+.industryPicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 32px;
+}
+
+.industryLabel {
+  font-family: var(--qless-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--qless-ink-soft);
+}
+
+.industryChips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* =====================================================================
+   TRUST: strip under the hero, "Security & privacy" section, full footer.
+   Appended; nothing above was edited by this block.
+   ===================================================================== */
+
+/* ---------- Trust strip ---------- */
+
+.page .trustStrip {
+  padding: 28px 0;
+  border-top: 1px solid var(--qless-line);
+  border-bottom: 1px solid var(--qless-line);
+  background: var(--qless-paper-dim);
+}
+
+.trustList {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0 28px;
+  max-width: 1240px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+
+.trustItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.trustIcon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-top: 1px;
+  color: var(--qless-navy);
+}
+
+.trustItem strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--qless-ink);
+}
+
+.trustItem span {
+  display: block;
+  margin-top: 2px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--qless-ink-soft);
+}
+
+@media (min-width: 640px) {
+  .trustList { grid-template-columns: 1fr 1fr; gap: 22px 32px; }
+}
+@media (min-width: 1100px) {
+  .trustList { grid-template-columns: repeat(4, 1fr); gap: 32px; }
+}
+
+/* ---------- Security & privacy ---------- */
+
+.page .security { background: var(--qless-paper-dim); }
+
+.securityGrid {
+  margin-top: 44px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px 40px;
+}
+
+.securityItem {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.securityTick {
+  width: 26px;
+  height: 26px;
+  margin-top: 1px;
+  color: var(--qless-amber-dim);
+}
+
+.securityItem h3 { font-size: 17px; margin-bottom: 6px; }
+.securityItem p { margin: 0; color: var(--qless-ink-soft); font-size: 15px; max-width: 52ch; }
+
+.securityNote {
+  margin: 44px 0 0;
+  padding-top: 24px;
+  border-top: 1px solid var(--qless-line);
+  font-size: 15.5px;
+  color: var(--qless-ink);
+}
+.securityNote a { font-weight: 700; text-underline-offset: 3px; }
+
+@media (min-width: 760px) {
+  .securityGrid { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 1100px) {
+  .securityGrid { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* ---------- Footer ---------- */
+
+.page .siteFooter {
+  padding: 56px 0 28px;
+  text-align: left;
+  font-size: 14px;
+  color: var(--qless-ink-soft);
+  border-top: 1px solid var(--qless-line);
+}
+
+.footerGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px;
+}
+
+.footerBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--qless-ink);
+}
+
+.footerBrandCol p { margin: 14px 0 0; max-width: 34ch; line-height: 1.5; }
+
+.footerCol { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.footerCol h4 {
+  margin: 0 0 4px;
+  font-family: var(--qless-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--qless-ink);
+}
+.footerCol a { text-decoration: none; }
+.footerCol a:hover { color: var(--qless-ink); text-decoration: underline; text-underline-offset: 3px; }
+
+.footerBase {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--qless-line);
+  font-size: 13px;
+}
+.footerLegal { display: inline-flex; gap: 18px; }
+.footerLegal a { text-underline-offset: 3px; }
+
+@media (min-width: 760px) {
+  .footerGrid { grid-template-columns: 1.6fr 1fr 1fr 1.4fr; gap: 40px; }
+}
+
+/* =====================================================================
+   CONTACT FORM ("Book a demo" / "Ask a question") in the closing section.
+   Appended; nothing above was edited by this block.
+   ===================================================================== */
+
+.contactCard {
+  max-width: 600px;
+  margin: 36px auto 0;
+  padding: 28px;
+  border-radius: 16px;
+  background: var(--qless-paper);
+  color: var(--qless-ink);
+  text-align: left;
+  box-shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.55);
+}
+
+.contactKinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  background: var(--qless-paper-dim);
+}
+
+.contactKind {
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--qless-ink-soft);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.contactKind:focus-visible { outline: 2px solid var(--qless-amber-dim); outline-offset: 2px; }
+.contactKindOn {
+  background: var(--qless-navy);
+  color: var(--qless-paper);
+}
+
+.contactGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+@media (min-width: 560px) {
+  .contactGrid { grid-template-columns: 1fr 1fr; }
+}
+
+.contactField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--qless-ink);
+}
+.contactField input,
+.contactField textarea {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--qless-line);
+  border-radius: 9px;
+  background: #ffffff;
+  color: var(--qless-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 400;
+}
+.contactField textarea { resize: vertical; min-height: 84px; }
+.contactField input:focus-visible,
+.contactField textarea:focus-visible {
+  outline: 2px solid var(--qless-amber-dim);
+  outline-offset: 1px;
+  border-color: var(--qless-amber-dim);
+}
+
+.contactHint {
+  margin: 8px 0 16px;
+  font-size: 12.5px;
+  color: var(--qless-ink-soft);
+}
+
+/* Honeypot: off-screen, not display:none (some bots skip hidden fields). */
+.contactTrap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.contactError {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #fde8e6;
+  color: #8a1f14;
+  font-size: 14px;
+}
+
+.contactSubmit {
+  width: 100%;
+  margin-top: 18px;
+  text-align: center;
+  cursor: pointer;
+  font-family: inherit;
+}
+.contactSubmit:disabled { opacity: 0.65; cursor: progress; }
+
+.contactFine {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  text-align: center;
+  color: var(--qless-ink-soft);
+}
+.contactFine a, .contactDoneText a { font-weight: 700; text-underline-offset: 3px; }
+
+.contactDoneTitle { font-size: 22px; color: var(--qless-ink); }
+.contactDoneText { margin: 12px 0 0; color: var(--qless-ink-soft); font-size: 15.5px; }
+
+/* The closing section's own rules turn paragraphs light-on-navy; inside the white card
+   they must stay dark. */
+.closing .contactCard p { color: var(--qless-ink-soft); max-width: none; margin-top: 0; font-size: inherit; }
+.closing .contactCard .contactHint { margin: 8px 0 16px; font-size: 12.5px; }
+.closing .contactCard .contactFine { margin: 14px 0 0; font-size: 12.5px; }
+.closing .contactCard .contactDoneText { margin: 12px 0 0; font-size: 15.5px; }
+.closing .contactCard .contactError { margin: 14px 0 0; font-size: 14px; color: #8a1f14; }
+.closing .contactCard h3 { color: var(--qless-ink); }
+
+/* =====================================================================
+   HERO PANEL CONTENT: up-next queue, the two front doors, trust ticks,
+   and a "scan to join" card. Appended; the only edits above are the panel's
+   top padding, its justify-content and the ticket's margin (so the ticket
+   sits at the top of the panel).
+   ===================================================================== */
+
+.heroStubSection { display: flex; flex-direction: column; gap: 0.6rem; }
+.heroStubFoot { grid-column: 1 / -1; }
+
+.heroQueue { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.heroQueueRow {
+  display: grid;
+  grid-template-columns: 3.1rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--demo-line-on-dark);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 0.875rem;
+  color: var(--qless-paper);
+}
+.heroQueueNo { font-family: var(--qless-font-mono); font-variant-numeric: tabular-nums; color: var(--qless-amber); }
+.heroQueueTag { padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.heroTagWhatsApp { background: #dcf6e4; color: #17653a; }
+.heroTagKiosk { background: #e2e8f3; color: #1d3358; }
+
+.heroDoors { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.heroDoor {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--demo-line-on-dark);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--demo-muted-on-dark);
+}
+.heroDoor strong { font-size: 0.875rem; color: var(--qless-paper); }
+
+.heroTrust { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.heroTrust li { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; color: var(--qless-paper); }
+.heroTrust svg { flex: none; width: 18px; height: 18px; color: var(--qless-amber); }
+
+.heroQr {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--qless-paper);
+  color: var(--qless-ink);
+}
+.heroQrCode {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  width: 64px;
+  height: 64px;
+  padding: 4px;
+  border: 1px solid var(--qless-line);
+  border-radius: 6px;
+  background: #ffffff;
+}
+.heroQrCode i { background: transparent; }
+.heroQrCode i.heroQrOn { background: #14181f; }
+.heroQrText { display: flex; flex-direction: column; gap: 2px; font-size: 0.78rem; line-height: 1.35; color: var(--qless-ink-soft); }
+.heroQrText strong { font-size: 0.875rem; color: var(--qless-ink); }
+
+/* Phones: the panel stacks above the headline, so keep it short (ticket + up next only) */
+@media (max-width: 860px) {
+  .heroStubExtra { display: none; }
+}
+
+/* ---------- Nav hover / current page ---------- */
+/* Hovering or keyboard-focusing a top-bar link highlights it and underlines the word.
+   The page you are on keeps a permanent underline. Placed last so it wins over the
+   earlier .btnSecondary rules. */
+.siteNavActions a {
+  text-decoration-line: none;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+  text-decoration-color: var(--qless-amber-dim);
+  transition: background-color 0.15s ease, text-decoration-color 0.15s ease;
+}
+.siteNavActions .btnSecondary:hover {
+  background: var(--qless-paper-dim);
+}
+.siteNavActions a:hover,
+.siteNavActions a:focus-visible,
+.siteNavActions a[aria-current="page"] {
+  text-decoration-line: underline;
+}
+.siteNavActions a:focus-visible {
+  outline: 2px solid var(--qless-amber-dim);
+  outline-offset: 2px;
+}
+
+/* Chat demo: the conversation tabs stack vertically (Book a time / Join the queue / Day is full / Change a booking). */
+.demoTabsVertical {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.demoTabsVertical .demoTab {
+  width: 100%;
+  max-width: 320px;
+  text-align: left;
+  border-radius: 12px;
+}
+
+/* Kiosk demo: the device is an iPad (even thin bezel, rounded corners, front camera, no stand). */
+.tablet {
+  padding: 2.6%;
+  border-radius: 34px;
+  background: #1c1d21;
+  box-shadow: 0 0 0 2px #3b3d44, 0 30px 60px -24px rgba(11, 22, 40, 0.55);
+}
+.tablet::after {
+  left: 50%;
+  top: 1.1%;
+  bottom: auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #0a0a0c;
+  box-shadow: inset 0 0 0 1.5px #2a2c33;
+}
+.tablet .tabletScreen { border-radius: 18px; }
+
+
+/* ---------- Dashboard demo: dark theme toggle ---------- */
+
+.dashThemeRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.dashThemeRow .dashFine { margin: 0; }
+
+.dashDark { background: #15110d; color: #f1ece3; box-shadow: 0 30px 70px -22px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.dashDark .dashChrome { background: #0f0c09; border-bottom-color: #2c2620; }
+.dashDark .dashDots i { background: #3a3228; }
+.dashDark .dashUrl { color: #a79f90; }
+.dashDark .dashSide { background: #0b0907; }
+.dashDark .dashMain { background: #1a1510; }
+.dashDark .dashLabel, .dashDark .dashMuted, .dashDark .dashTime { color: #a79f90; }
+.dashDark .dashRow .dashMono:last-child { color: #a79f90; }
+.dashDark .dashStat, .dashDark .dashRow, .dashDark .dashConvo, .dashDark .dashThread, .dashDark .dashChart { background: #221c16; border-color: #332b23; }
+.dashDark .dashConvoActive { background: #2c2418; border-color: var(--qless-amber-dim); }
+.dashDark .dashMsgs { background: #14100c; }
+.dashDark .msgIn { background: #2a231b; color: #f1ece3; }
+.dashDark .msgAi { background: #1f3b2a; color: #e6f5ea; }
+.dashDark .msgYou { background: #4a3718; color: #fdebc8; }
+.dashDark .dashSysNote { background: rgba(255, 255, 255, 0.08); color: #c9c1b2; }
+.dashDark .dashTakeover { border-color: #3a3228; color: #f1ece3; }
+.dashDark .dashCell { border-color: #332b23; }
+.dashDark .dashBarFill { background: #3b4a66; }
+.dashDark .dashBarTop { background: var(--qless-amber); }
+.dashDark .dashTable { background: #221c16; border-color: #332b23; }
+.dashDark .dashTable th, .dashDark .dashTable td { color: #f1ece3; border-color: #332b23; }
+.dashDark .dashTable th { color: #a79f90; }

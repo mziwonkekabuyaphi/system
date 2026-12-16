@@ -1,0 +1,229 @@
+.pricingPage {
+  --pricing-accent: #126849;
+  --pricing-accent-soft: #e9f3e5;
+}
+
+.pricingNav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin: 2rem auto 0;
+}
+
+.pricingNav a {
+  padding: 0.7rem 1rem;
+  border: 1px solid rgba(31, 41, 51, 0.12);
+  border-radius: 999px;
+  color: var(--qless-ink);
+  background: rgba(255, 255, 255, 0.8);
+  font-size: 0.87rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.pricingNav a:hover,
+.pricingNav a:focus-visible {
+  border-color: var(--pricing-accent);
+  background: var(--pricing-accent-soft);
+}
+
+.billSection {
+  background: #f5f7f3;
+}
+
+.billSection :global(.flowSteps) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.billSection :global(.flowStep) {
+  display: block;
+  min-width: 0;
+  padding: 1.5rem;
+  border: 1px solid rgba(31, 41, 51, 0.1);
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.billSection :global(.flowNum) {
+  display: grid;
+  width: 2.35rem;
+  height: 2.35rem;
+  margin-bottom: 1rem;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--pricing-accent);
+  font-weight: 750;
+}
+
+.examplesSection :global(.fitList) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.examplesSection :global(.fitRow) {
+  display: block;
+  padding: 1.35rem;
+  border: 1px solid rgba(31, 41, 51, 0.1);
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.pricingPage > section {
+  padding-block: clamp(3.75rem, 7vw, 6.5rem);
+}
+
+.pricingIntro {
+  position: relative;
+  overflow: hidden;
+  padding-top: clamp(3.5rem, 6vw, 5.5rem) !important;
+  background:
+    radial-gradient(ellipse at 90% 10%, rgba(195, 229, 187, 0.35), transparent 34rem),
+    linear-gradient(180deg, #f0f4ed 0%, var(--qless-paper) 100%);
+}
+
+.introCopy {
+  max-width: 850px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.introCopy h1 {
+  max-width: 15ch;
+  margin: 0 auto 1.25rem;
+  color: var(--qless-ink);
+  font-size: clamp(2.7rem, 6.3vw, 5.25rem);
+  font-weight: 750;
+  letter-spacing: -0.065em;
+  line-height: 0.99;
+  text-wrap: balance;
+}
+
+.introCopy > p {
+  max-width: 60ch;
+  margin: 0 auto 0.8rem;
+  color: var(--qless-ink-soft);
+  font-size: clamp(1rem, 1.6vw, 1.15rem);
+  line-height: 1.7;
+}
+
+.introCopy .feeNote {
+  margin-top: 1.2rem;
+  font-size: 0.875rem;
+}
+
+.pricingPlans {
+  margin-top: clamp(2.75rem, 5vw, 4.25rem);
+}
+
+.pricingPlans > div {
+  margin-top: 0; /* spacing comes from .pricingPlans above */
+}
+
+.calculatorPanel {
+  margin-top: 2.5rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid rgba(31, 41, 51, 0.1);
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow: 0 18px 48px rgba(27, 36, 42, 0.06);
+}
+
+.calculatorPanel > div:first-child {
+  gap: 1rem 2.5rem !important;
+  margin-bottom: 2rem !important;
+}
+
+.calculatorPanel label {
+  min-width: min(100%, 15rem);
+  color: var(--qless-ink-soft);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.calculatorPanel input {
+  width: 100% !important;
+  min-height: 3rem;
+  border-color: rgba(31, 41, 51, 0.16) !important;
+  border-radius: 0.75rem !important;
+  background: var(--qless-paper) !important;
+}
+
+.calculatorPanel input:focus-visible {
+  outline: 3px solid rgba(18, 104, 73, 0.24);
+  outline-offset: 2px;
+}
+
+.calculatorPanel > div:last-child {
+  margin-top: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.calculatorPanel > div:last-child > div {
+  padding: 1.1rem;
+  border-radius: 0.9rem;
+  background: #faf8f4;
+}
+
+.calculatorPanel > div:last-child > div p:first-child {
+  margin-bottom: 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.calculatorPanel > div:last-child > div p:nth-child(2) {
+  font-size: clamp(1.4rem, 2.4vw, 1.85rem);
+}
+
+.pricingPage :global(.faqList) {
+  max-width: 850px;
+}
+
+.pricingPage :global(.faqItem summary) {
+  padding-block: 1.35rem;
+  border-radius: 0.4rem;
+}
+
+.pricingPage :global(.faqItem summary:focus-visible) {
+  outline: 2px solid var(--pricing-accent);
+  outline-offset: 4px;
+}
+
+@media (max-width: 900px) {
+  .billSection :global(.flowSteps) {
+    grid-template-columns: 1fr;
+  }
+
+  .examplesSection :global(.fitList) {
+    grid-template-columns: 1fr;
+  }
+
+  .calculatorPanel > div:last-child {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .pricingIntro {
+    padding-top: 2.75rem !important;
+  }
+
+  .introCopy h1 {
+    font-size: clamp(2.5rem, 12vw, 3.5rem);
+  }
+
+  .calculatorPanel {
+    padding: 1rem;
+  }
+}
+
