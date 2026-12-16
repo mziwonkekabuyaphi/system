@@ -9,12 +9,13 @@ import Link from "next/link"
 import { Check, ChevronDown, LayoutGrid } from "lucide-react"
 import styles from "./ProductSwitcher.module.css"
 
-export type MarketingProduct = "shisha" | "lounge" | "events" | "queue"
+export type MarketingProduct = "shisha" | "lounge" | "events" | "queue" | "store"
 
 const PRODUCTS: ReadonlyArray<{ key: MarketingProduct; label: string; hint: string; href: string }> = [
   { key: "shisha", label: "ZozoShisha", hint: "Shisha sessions and refills", href: "/shisha" },
   { key: "lounge", label: "ZozoLounge", hint: "Members’ venues, door and floor", href: "/lounge" },
   { key: "events", label: "ZozoEvents", hint: "Tickets, box office and gate", href: "/events" },
+  { key: "store", label: "WhatsApp Online Store", hint: "Orders and delivery", href: "/store" },
   { key: "queue", label: "ZozoQueue", hint: "Bookings and queues", href: "/" },
 ]
 
