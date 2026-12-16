@@ -1,0 +1,16 @@
+/* Uses the colours of the page around it (--accent or --ember, --ink, --muted, --card, --line, --bg2). */
+.block { padding: 80px 0; background: var(--bg2, transparent); border-top: 1px solid var(--line, rgba(255, 255, 255, 0.1)); border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.1)); }
+.inner { width: min(1180px, calc(100% - 56px)); margin: 0 auto; }
+.head { max-width: 640px; }
+.kicker { font-size: 11px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent, var(--ember, #f08a3c)); }
+.head h2 { margin: 14px 0 0; font-family: var(--font-newsreader, var(--font-fraunces, Georgia)), Georgia, serif; font-weight: 600; letter-spacing: -0.02em; font-size: clamp(28px, 3.6vw, 42px); line-height: 1.12; }
+.head p { margin: 16px 0 0; color: var(--muted, #aaa); font-size: 15px; line-height: 1.75; }
+.points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 34px; }
+.point { background: var(--card, #1a1a1a); border: 1px solid var(--line, rgba(255, 255, 255, 0.1)); border-radius: 16px; padding: 24px 22px; }
+.icon { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent, var(--ember, #f08a3c)) 16%, transparent); color: var(--accent, var(--ember, #f08a3c)); }
+.point h3 { margin: 16px 0 8px; font-family: var(--font-newsreader, var(--font-fraunces, Georgia)), Georgia, serif; font-weight: 600; font-size: 19px; }
+.point p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--muted, #aaa); }
+.note { margin: 24px 0 0; font-size: 14px; color: var(--muted, #aaa); }
+.note a { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--accent, var(--ember, #f08a3c)); }
+@media (max-width: 980px) { .points { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .inner { width: calc(100% - 40px); } .block { padding: 60px 0; } }

@@ -1,0 +1,19 @@
+/* Colours come from the page around it: --accent (Lounge) or --ember (Shisha), plus the shared --ink / --muted / --line / --card. */
+.switcher { position: relative; }
+.summary { list-style: none; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted, #aaa); padding: 8px 12px; border: 1px solid var(--line, rgba(255, 255, 255, 0.12)); border-radius: 99px; user-select: none; white-space: nowrap; }
+.summary::-webkit-details-marker { display: none; }
+.summary:hover, .switcher[open] .summary { color: var(--ink, #fff); }
+.summary svg:first-child { color: var(--accent, var(--ember, #f08a3c)); }
+.chev { transition: transform 0.2s; } .switcher[open] .chev { transform: rotate(180deg); }
+.menu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 120; min-width: 250px; padding: 6px; display: grid; gap: 2px; background: var(--card, #1a1a1a); border: 1px solid var(--line, rgba(255, 255, 255, 0.12)); border-radius: 14px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45); }
+.item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; color: var(--ink, #fff) !important; }
+.item:hover { background: var(--card2, rgba(255, 255, 255, 0.06)); }
+.item b { display: block; font-size: 13px; } .item small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted, #aaa); }
+.item[aria-current="true"] svg { color: var(--accent, var(--ember, #f08a3c)); }
+/* Tight bars: icon only between the phone menu and a wide desktop bar. */
+@media (min-width: 861px) and (max-width: 1120px) { .label { display: none; } .summary { padding: 8px 10px; } }
+/* Inside the phone dropdown the list opens in place instead of floating. */
+@media (max-width: 860px) {
+  .switcher { margin: 10px 0 4px; }
+  .menu { position: static; margin-top: 8px; box-shadow: none; min-width: 0; }
+}
