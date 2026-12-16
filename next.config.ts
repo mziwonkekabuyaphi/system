@@ -3,11 +3,10 @@ import type { NextConfig } from "next"
 const nextConfig: NextConfig = {
   async redirects() {
     return [
-      {
-        source: "/demo",
-        destination: "/",
-        permanent: false,
-      },
+      // The old booking-and-queue site lived at "/" and "/demo/*". It now lives at "/queue/*", and "/" is the ZozoApp
+      // platform site. Old links and bookmarks keep working.
+      { source: "/demo", destination: "/queue", permanent: true },
+      { source: "/demo/:path*", destination: "/queue/:path*", permanent: true },
     ]
   },
 
