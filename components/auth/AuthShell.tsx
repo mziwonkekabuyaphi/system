@@ -29,10 +29,10 @@ export function AuthShell({
   return (
     <div className="qless-auth-page">
       <aside className={styles.stub}>
-        <a className={styles.brand} href="/" aria-label="Ndithini home">
+        <a className={styles.brand} href="/" aria-label="ZozoApp home">
           <BrandMark />
           <span>
-            ndi<span className={styles.brandLight}>thini</span>
+            zozo<span className={styles.brandLight}>app</span>
           </span>
         </a>
         <div className={styles.ticketBlock}>
