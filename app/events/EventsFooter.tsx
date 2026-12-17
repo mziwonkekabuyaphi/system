@@ -29,7 +29,8 @@ export function EventsFooter() {
               <a href="mailto:hello@ndithini.com">hello@ndithini.com</a>
               <Link href="/lounge">Also: ZozoLounge for members’ venues</Link>
               <Link href="/shisha">Also: ZozoShisha for shisha sessions</Link>
-              <Link href="/">Also: ZozoQueue for bookings &amp; queues</Link>
+              <Link href="/queue">Also: ZozoQueue for bookings &amp; queues</Link>
+              <Link href="/">All products: ZozoApp</Link>
             </div>
           </nav>
         </div>

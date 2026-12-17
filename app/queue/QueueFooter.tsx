@@ -13,7 +13,7 @@ export function QueueFooter() {
             <p>WhatsApp and kiosk booking for businesses that never stop.</p>
           </div>
           <nav className={styles.links} aria-label="Explore ZozoQueue">
-            <div><h2>Explore</h2><a href="/queue">Overview</a><a href="/queue/how-it-works">How it works</a><a href="/queue/live">Live demo</a><a href="/queue/docs">Docs</a><a href="/queue/pricing">Pricing</a><a href="/shisha">Shisha lounges</a></div>
+            <div><h2>Explore</h2><a href="/queue">Overview</a><a href="/queue/how-it-works">How it works</a><a href="/queue/live">Live demo</a><a href="/queue/docs">Docs</a><a href="/queue/pricing">Pricing</a><a href="/shisha">Shisha lounges</a><a href="/lounge">Members’ lounges</a><a href="/events">Events &amp; ticketing</a><a href="/store">WhatsApp Online Store</a><a href="/">All products: ZozoApp</a></div>
             <div><h2>Get started</h2><a href="https://system-eta-azure.vercel.app/login">Sign in</a><a href="https://system-eta-azure.vercel.app/signup">Try it free</a><a href="mailto:hello@ndithini.com">Book a demo</a><a href="mailto:hello@ndithini.com">hello@ndithini.com</a></div>
           </nav>
         </div>
