@@ -47,10 +47,8 @@ export interface PaymentSettings {
   } | null
   /** Most recent problem on the shop's connection (also shown when nothing is active any more). */
   lastError: string | null
-  /** Ticket payments that came in but could not be issued or refunded automatically. */
-  refundsNeeded: number
-  /** Which provider portal(s) those are in, e.g. ["Yoco"]. */
-  refundProviders: string[]
+  /** Payments that came in, could not be fulfilled and were not refunded automatically. */
+  refunds: Array<{ id: string; provider: string; purpose: string; amount: number; currency: string; createdAt: string; reason: string | null }>
 }
 
 const GENERIC_ERROR = "Something went wrong. Please try again."
@@ -100,9 +98,10 @@ export async function loadPaymentSettings(): Promise<ActionResult<PaymentSetting
 
   const { data: owed, error: owedError } = await s.db
     .from("tenant_payments")
-    .select("provider")
+    .select("id, provider, purpose, amount, currency, created_at, metadata")
     .eq("tenant_id", s.tenantId)
     .eq("status", "refund_needed")
+    .order("created_at", { ascending: true })
     .limit(500)
   if (owedError) return { ok: false, error: GENERIC_ERROR }
 
@@ -131,8 +130,15 @@ export async function loadPaymentSettings(): Promise<ActionResult<PaymentSetting
           }
         : null,
       lastError: (latest?.last_error as string | null) ?? null,
-      refundsNeeded: (owed ?? []).length,
-      refundProviders: [...new Set((owed ?? []).map((r) => getProvider(r.provider as string)?.label ?? (r.provider as string)))],
+      refunds: (owed ?? []).map((r) => ({
+        id: r.id as string,
+        provider: getProvider(r.provider as string)?.label ?? (r.provider as string),
+        purpose: r.purpose as string,
+        amount: Number(r.amount),
+        currency: r.currency as string,
+        createdAt: r.created_at as string,
+        reason: (r.metadata as { failure?: string } | null)?.failure ?? null,
+      })),
     },
   }
 }
@@ -266,5 +272,20 @@ export async function disconnectProvider(): Promise<ActionResult> {
     const { error: rpcError } = await s.db.rpc("payments_disconnect", { p_integration_id: row.id })
     if (rpcError) return { ok: false, error: GENERIC_ERROR }
   }
+  return { ok: true, data: undefined }
+}
+
+/** The owner has refunded this one in the provider's portal. Records it; moves no money. */
+export async function markRefunded(paymentId: string): Promise<ActionResult> {
+  const s = await scope()
+  if (!s.ok) return s
+  const { data, error } = await s.db
+    .from("tenant_payments")
+    .update({ status: "refunded", updated_at: new Date().toISOString() })
+    .eq("id", paymentId)
+    .eq("tenant_id", s.tenantId)
+    .eq("status", "refund_needed")
+    .select("id")
+  if (error || !data?.length) return { ok: false, error: GENERIC_ERROR }
   return { ok: true, data: undefined }
 }

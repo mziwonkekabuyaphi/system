@@ -12,7 +12,7 @@
 // no UI code. A shop has ONE active provider: to switch, disconnect first.
 
 import { useCallback, useEffect, useState } from "react"
-import { connectProvider, disconnectProvider, loadPaymentSettings, type PaymentSettings } from "./actions"
+import { connectProvider, disconnectProvider, loadPaymentSettings, markRefunded, type PaymentSettings } from "./actions"
 import { ACCENT_TEXT, BTN_DANGER, BTN_GHOST, BTN_PRIMARY, Chip, INPUT, Icon, LABEL, PANEL, WELL } from "../events/ui"
 import { PaymentRulesSection } from "./PaymentRulesSection"
 
@@ -136,12 +136,34 @@ export function PaymentsPanel() {
         </div>
       )}
 
-      {info.refundsNeeded > 0 && (
-        <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-600">
-          {info.refundsNeeded} ticket payment{info.refundsNeeded === 1 ? "" : "s"} came in but the tickets could not be issued, and
-          {info.refundsNeeded === 1 ? " it needs" : " they need"} a refund. Please refund {info.refundsNeeded === 1 ? "it" : "them"} in your{" "}
-          {info.refundProviders.length > 0 ? info.refundProviders.join(" / ") : "payment provider"} portal.
-        </p>
+      {info.refunds.length > 0 && (
+        <div className="space-y-2 rounded-xl bg-red-500/10 p-3">
+          <p role="alert" className="text-sm font-semibold text-red-600">Refunds due: {info.refunds.length}</p>
+          <p className="text-xs text-stone-600">Refund each one in your provider&apos;s portal first, then mark it here. Marking it does not send any money.</p>
+          {info.refunds.map((r) => (
+            <div key={r.id} className="flex items-center justify-between gap-3">
+              <p className="text-xs text-stone-800">
+                {r.currency} {r.amount.toFixed(2)} · {r.purpose.replace(/_/g, " ")} · {new Date(r.createdAt).toLocaleDateString("en-ZA")} · {r.provider}
+                {r.reason ? ` · ${r.reason}` : ""}
+              </p>
+              <button
+                type="button"
+                className={BTN_GHOST}
+                disabled={busy}
+                onClick={async () => {
+                  if (!window.confirm("Have you already refunded this in the provider portal?")) return
+                  setBusy(true)
+                  const res = await markRefunded(r.id)
+                  setBusy(false)
+                  if (!res.ok) return setError(res.error)
+                  await refresh()
+                }}
+              >
+                Mark refunded
+              </button>
+            </div>
+          ))}
+        </div>
       )}
 
       {info.lastError && (
