@@ -1,7 +1,7 @@
 // components/marketing/ProductSwitcher.tsx
 //
-// The small "which product am I looking at" switcher shared by the Queue, Shisha and Lounge sites (and the way back to
-// the ZozoApp platform site at "/"). One component, used by both top bars. It is a compact native <details> dropdown, so it needs
+// The small "which product am I looking at" switcher shared by the Shisha and Lounge sites (and the way back to
+// Booking & Queue). One component, used by both top bars. It is a compact native <details> dropdown, so it needs
 // no JavaScript and takes almost no room in the bar. It takes its colours from the page around it (--accent when the
 // page defines one, else --ember), so it looks at home on either site.
 
@@ -9,13 +9,14 @@ import Link from "next/link"
 import { Check, ChevronDown, LayoutGrid } from "lucide-react"
 import styles from "./ProductSwitcher.module.css"
 
-export type MarketingProduct = "shisha" | "lounge" | "queue" | "app"
+export type MarketingProduct = "shisha" | "lounge" | "events" | "store" | "queue"
 
 const PRODUCTS: ReadonlyArray<{ key: MarketingProduct; label: string; hint: string; href: string }> = [
   { key: "shisha", label: "ZozoShisha", hint: "Shisha sessions and refills", href: "/shisha" },
   { key: "lounge", label: "ZozoLounge", hint: "Members’ venues, door and floor", href: "/lounge" },
-  { key: "queue", label: "ZozoQueue", hint: "Bookings and queues", href: "/queue" },
-  { key: "app", label: "ZozoApp", hint: "All products in one platform", href: "/" },
+  { key: "events", label: "ZozoEvents", hint: "Tickets, box office and gate", href: "/events" },
+  { key: "store", label: "WhatsApp Online Store", hint: "Orders, delivery and stock", href: "/store" },
+  { key: "queue", label: "ZozoQueue", hint: "Bookings and queues", href: "/" },
 ]
 
 export function ProductSwitcher({ current }: { current: MarketingProduct }) {
