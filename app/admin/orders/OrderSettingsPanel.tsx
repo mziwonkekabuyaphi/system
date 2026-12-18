@@ -208,6 +208,12 @@ export function OrderSettingsPanel({
                 onChange={(on) => set("statusNotifications", { ...d.statusNotifications, [key]: on })}
               />
             ))}
+            <ToggleRow
+              title="Show full delivery address on the tracking link"
+              description="On: the live tracking page shows the customer's street address. Off: it only shows the delivery area. Anyone who receives the link can see what it shows."
+              checked={d.trackingShowAddress}
+              onChange={(v) => set("trackingShowAddress", v)}
+            />
           </div>
         </SettingsCard>
 

@@ -282,6 +282,8 @@ export interface AdminOrderSettings {
   deliveryAreas: AdminDeliveryArea[]
   /** true = new orders go straight to the board. false = staff must accept each one first. */
   autoAcceptOrders: boolean
+  /** true = the live tracking page shows the customer's full delivery address. false = area name only. */
+  trackingShowAddress: boolean
   /** true = customers must pay up front (wallet or card); "pay at counter" is not offered. */
   requirePayment: boolean
   /** Smallest items total (delivery fee not counted) a customer can check out with. 0 = no minimum. */

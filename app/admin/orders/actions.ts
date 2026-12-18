@@ -756,6 +756,7 @@ export async function saveOrderSettings(input: OrderSettingsInput): Promise<Acti
           prep_time_minutes: input.prepTimeMinutes,
           delivery_time_minutes: input.deliveryTimeMinutes,
           auto_accept_orders: !!input.autoAcceptOrders,
+          tracking_show_address: input.trackingShowAddress !== false,
           require_payment: requirePayment,
           min_order_value: minOrderValue,
           max_order_value: maxOrderValue,
