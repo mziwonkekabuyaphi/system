@@ -52,6 +52,7 @@ import {
   type PlacedOrder,
 } from './orders.db';
 import { notifyButtons, notifyText } from './orders.integrations';
+import { appendTrackingLinks } from './orders.tracking';
 import { getOrderCardOption, startOrderCardCheckout } from '@/lib/payments/order-checkout';
 
 // ============================================================================
@@ -270,7 +271,7 @@ async function placeAndReply(
 
   if (result.outcome === 'ok' || result.outcome === 'already_placed') {
     return actionResult(
-      buildPlacedReply(ctx, result.orders, result.total, choice, state.scheduledFor ?? null),
+      await appendTrackingLinks(ctx.db, ctx.tenantId, result.orders, buildPlacedReply(ctx, result.orders, result.total, choice, state.scheduledFor ?? null)),
       null,
       ORDER_CONFIRMED_BUTTONS,
     );
@@ -413,7 +414,7 @@ export async function confirmOrderPaymentByAttempt(db: SupabaseClient, paymentAt
       await notifyButtons(
         result.tenantId,
         result.phone,
-        buildPlacedReply(ctx, result.orders, result.total, 'card', result.scheduledFor),
+        await appendTrackingLinks(ctx.db, result.tenantId, result.orders, buildPlacedReply(ctx, result.orders, result.total, 'card', result.scheduledFor)),
         ORDER_CONFIRMED_BUTTONS,
       );
     }
@@ -488,7 +489,7 @@ async function beginWalletOrderPayment(
     case 'ok':
     case 'already_placed':
       return actionResult(
-        buildPlacedReply(ctx, result.orders, result.total, 'wallet', state.scheduledFor ?? null),
+        await appendTrackingLinks(ctx.db, ctx.tenantId, result.orders, buildPlacedReply(ctx, result.orders, result.total, 'wallet', state.scheduledFor ?? null)),
         null,
         ORDER_CONFIRMED_BUTTONS,
       );
@@ -554,7 +555,7 @@ export async function fulfillOrderPurchaseAfterTopup(resume: OrdersStateData, to
         await notifyButtons(
           tenantId,
           phone,
-          buildPlacedReply(ctx, result.orders, result.total, 'wallet', resume.scheduledFor ?? null),
+          await appendTrackingLinks(ctx.db, tenantId, result.orders, buildPlacedReply(ctx, result.orders, result.total, 'wallet', resume.scheduledFor ?? null)),
           ORDER_CONFIRMED_BUTTONS,
         );
         logger.info('[orders] fulfillOrderPurchaseAfterTopup: success', { tenantId, orderIds: result.orders.map((o) => o.id) });
