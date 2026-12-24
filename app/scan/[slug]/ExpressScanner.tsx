@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react"
 import { loadScanEvents, loadScanSnapshot, submitScan } from "./actions"
-import { startCamera, preloadQrLibrary, type CameraHandle } from "./camera"
+import { startCamera, preloadQrLibrary, type CameraHandle } from "@/lib/scanner/camera"
 import { audioContext, feedback, pickDefault, store, tick, TITLES, unlockAudio, windowOf, type EventWindow } from "./shared"
 import { clockTime, eventStamp } from "./time"
 import type { ScanEvent, ScanOutcome, ScanSnapshot, ScanTenant } from "./types"
