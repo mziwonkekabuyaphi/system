@@ -299,6 +299,9 @@ export function TodayBookings({
               Booking rules
             </button>
           )}
+          <a href="/admin/day" className={BTN}>
+            Staff day view
+          </a>
           <a href="/admin/booking/scan" className={BTN}>
             Scan ticket
           </a>
