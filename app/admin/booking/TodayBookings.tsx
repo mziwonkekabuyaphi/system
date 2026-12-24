@@ -299,6 +299,9 @@ export function TodayBookings({
               Booking rules
             </button>
           )}
+          <a href="/admin/booking/scan" className={BTN}>
+            Scan ticket
+          </a>
           <button type="button" onClick={() => setNewOpen(true)} className={BTN_PRIMARY}>
             New appointment
           </button>
