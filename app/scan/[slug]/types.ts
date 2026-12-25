@@ -65,3 +65,6 @@ export interface ScanOutcome {
 }
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string }
+
+/** What the server answers an unpaired phone. The scanners reload on it, which shows the pairing screen. */
+export const NOT_PAIRED = "This phone isn't paired with the venue. Ask a manager for a pairing code."

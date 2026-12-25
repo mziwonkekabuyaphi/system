@@ -16,10 +16,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react"
 import { loadScanEvents, loadScanSnapshot, submitScan } from "./actions"
-import { startCamera, preloadQrLibrary, type CameraHandle } from "@/lib/scanner/camera"
+import { startCamera, preloadQrLibrary, type CameraHandle } from "./camera"
 import { audioContext, feedback, pickDefault, store, tick, TITLES, unlockAudio, windowOf, type EventWindow } from "./shared"
 import { clockTime, eventStamp } from "./time"
 import type { ScanEvent, ScanOutcome, ScanSnapshot, ScanTenant } from "./types"
+import { NOT_PAIRED } from "./types"
 import "./express.css"
 
 const SNAPSHOT_EVERY_MS = 8_000
@@ -178,6 +179,7 @@ export function ExpressScanner({ tenant, initialEvents }: { tenant: ScanTenant; 
     const request = ++snapRequest.current
     try {
       const res = await loadScanSnapshot(slug, eventId)
+      if (!res.ok && res.error === NOT_PAIRED) return window.location.reload()
       if (request !== snapRequest.current) return
       if (res.ok) {
         setSnap(res.data)
@@ -303,6 +305,7 @@ export function ExpressScanner({ tenant, initialEvents }: { tenant: ScanTenant; 
       setChecking(true)
       try {
         const res = await submitScan(slug, event.id, raw, gate)
+        if (!res.ok && res.error === NOT_PAIRED) return window.location.reload()
         if (res.ok) {
           const o = res.data
           feedback(o.success, sound, scanner.vibrate)

@@ -4,12 +4,15 @@
 // Open it on a phone at the entrance (or "Add to Home Screen"). It wears the tenant's branding
 // (logo, colours, name) from tenant_branding and checks people into that tenant's active events.
 //
-// NO LOGIN YET: the tenant comes from the URL, so anyone with the link can scan for that tenant.
-// Keep the link private until login is added (see data.ts authorizeScan).
+// NO LOGIN: the tenant comes from the URL. Unless the shop switches on "only paired devices"
+// (lib/scanner/device.ts), anyone with the link can scan for that tenant.
 
 import type { CSSProperties } from "react"
 import type { Metadata, Viewport } from "next"
 import { notFound } from "next/navigation"
+import { cookies } from "next/headers"
+import { scannerCookieName, scannerDeviceAllowed } from "@/lib/scanner/device"
+import { PairScreen } from "./PairScreen"
 import { loadOpenEvents, resolveScanTenant } from "./data"
 import { ScanHeader } from "./ScanHeader"
 import { ExpressScanner } from "./ExpressScanner"
@@ -60,7 +63,7 @@ function Assets() {
   )
 }
 
-export default async function ScanPage({ params }: Props) {
+export default async function ScanPage({ params, searchParams }: Props & { searchParams: Promise<{ pair?: string }> }) {
   const { slug } = await params
   const found = await resolveScanTenant(slug)
   if (found.status === "not_found") notFound()
@@ -80,6 +83,18 @@ export default async function ScanPage({ params }: Props) {
             </div>
           </div>
         </div>
+      </>
+    )
+  }
+
+  // "Only paired devices" (Settings > Event settings): check before loading anything about the shop's events.
+  const token = (await cookies()).get(scannerCookieName(found.tenantId))?.value
+  // ?pair=1 opens the pairing screen on purpose, so phones can be paired BEFORE the switch is turned on.
+  if ((await searchParams).pair === "1" || !(await scannerDeviceAllowed(found.db, found.tenantId, token))) {
+    return (
+      <>
+        <Assets />
+        <PairScreen slug={slug} tenant={found.tenant} />
       </>
     )
   }
