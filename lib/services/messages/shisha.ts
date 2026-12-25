@@ -131,6 +131,21 @@ export function coalRefillRequested(price: number | null): string {
   return `${COAL_REFILL_SENT}${priceLine}`
 }
 
+/** Buttons under the "coal almost done" reminder. Both titles are understood by the shisha menu parser
+ *  (parseMenuChoice: "refill" / "end my"), and both fit WhatsApp's 20-character button limit. */
+export const COAL_REMINDER_BUTTONS = ["🔥 Coal refill", "⏹️ End my session"]
+
+/** Sent by the reminder job a few minutes before the coal runs out. `price` = the flavour's refill price (null/0 = free or unknown). */
+export function coalReminder(minutesLeft: number, flavour: string | null, price: number | null): string {
+  const mins = Math.max(1, Math.round(minutesLeft))
+  const flavourLine = flavour ? ` (${flavour})` : ""
+  const priceLine = price !== null && price > 0 ? ` A refill is ${formatRands(price)}.` : ""
+  return (
+    `🔥 Your coal${flavourLine} is almost done: about ${mins} min left.${priceLine}\n\n` +
+    "Tap *Coal refill* and we'll bring fresh coals, or *End my session* if you're finished."
+  )
+}
+
 export const END_SESSION_SENT = "⏹️ Got it — I've asked staff to come close out your session."
 
 export const ISSUE_TYPES = [
@@ -242,8 +257,9 @@ export function requestAcceptedRefill(charge: number): string {
     : "🔥 Your coal refill is on its way."
 }
 
-export function requestAcceptedEnd(total: number): string {
-  return `⏹️ Your session is closed. Thanks for visiting!\n💰 Total: ${formatRands(total)}`
+export function requestAcceptedEnd(total: number, tip = 0): string {
+  const tipLine = tip > 0 ? `\n🙏 Tip: ${formatRands(tip)}, thank you!` : ""
+  return `⏹️ Your session is closed. Thanks for visiting!\n💰 Total: ${formatRands(total)}${tipLine}`
 }
 
 export const REQUEST_ACCEPTED_ISSUE = "🛠️ Thanks for letting us know — staff have seen your report and are on it."

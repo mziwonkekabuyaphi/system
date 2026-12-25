@@ -22,7 +22,9 @@ import {
   type ShishaDisplayStatus,
   type ShishaSession,
   type ShishaSnapshot,
+  type ShishaTipInput,
 } from "./shisha-types"
+import { NO_TIP, TipPicker, type TipState } from "./ShishaTip"
 
 export interface CounterStartInput {
   deviceId: string
@@ -489,7 +491,7 @@ export function ShishaCounter({
   onPause: (s: ShishaSession) => void
   onResume: (s: ShishaSession) => void
   onRefill: (s: ShishaSession) => void
-  onEnd: (s: ShishaSession, method: string | null) => Promise<boolean>
+  onEnd: (s: ShishaSession, method: string | null, tip: ShishaTipInput | null) => Promise<boolean>
 }) {
   const now = useNow(1000)
 
@@ -510,6 +512,7 @@ export function ShishaCounter({
 
   const [endingId, setEndingId] = useState<string | null>(null)
   const [endMethod, setEndMethod] = useState<string>(DEFAULT_PAYMENT_METHOD)
+  const [tipState, setTipState] = useState<TipState>(NO_TIP)
   const [refillConfirmId, setRefillConfirmId] = useState<string | null>(null)
   /** Session shown in the right-hand ticket panel. null = the New session form. */
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -603,7 +606,7 @@ export function ShishaCounter({
   const freeStations = activeStations.filter((st) => !busyStationIds.has(st.id))
   const coalSeconds = Math.max(snap.settings.coalDurationMinutes * 60, 1)
 
-  function receiptFor(d: { deviceCode: string }, f: { name: string; price: number }): ReceiptData {
+  function receiptFor(d: { deviceCode: string }, f: { name: string; currentPrice: number }): ReceiptData {
     return {
       shopName: snap.shopName,
       deviceCode: d.deviceCode,
@@ -611,7 +614,7 @@ export function ShishaCounter({
       flavour: f.name,
       durationMinutes: snap.settings.coalDurationMinutes,
       payment: paymentLabel(payment),
-      amount: f.price,
+      amount: f.currentPrice,
       currency: snap.currency,
       at: new Date(),
       timezone,
@@ -693,11 +696,12 @@ export function ShishaCounter({
 
   async function confirmEnd(s: ShishaSession) {
     // If the customer already paid at the counter, ending must not ask again.
-    const ok = await onEnd(s, s.paymentMethod ? null : endMethod)
+    const ok = await onEnd(s, s.paymentMethod ? null : endMethod, snap.settings.tipsEnabled ? tipState.tip : null)
     if (ok) {
       setSelectedId(null)
       setEndingId(null)
       setEndMethod(DEFAULT_PAYMENT_METHOD)
+      setTipState(NO_TIP)
     }
   }
 
@@ -916,6 +920,7 @@ export function ShishaCounter({
                     onClick={() => {
                       setEndingId(endingId === s.id ? null : s.id)
                       setEndMethod(DEFAULT_PAYMENT_METHOD)
+                      setTipState(NO_TIP)
                     }}
                     disabled={busy}
                     className={`${BTN} !min-h-[48px]`}
@@ -983,11 +988,26 @@ export function ShishaCounter({
                         </div>
                       </div>
                     )}
+                    {snap.settings.tipsEnabled && (
+                      <TipPicker
+                        key={s.id}
+                        base={s.totalAmount}
+                        currency={snap.currency}
+                        sessionMethod={s.paymentMethod ?? endMethod}
+                        disabled={busy}
+                        onChange={setTipState}
+                      />
+                    )}
                     <div className="flex justify-end gap-2">
                       <button type="button" onClick={() => setEndingId(null)} disabled={busy} className={BTN}>
                         Keep running
                       </button>
-                      <button type="button" onClick={() => void confirmEnd(s)} disabled={busy} className={BTN_DANGER}>
+                      <button
+                        type="button"
+                        onClick={() => void confirmEnd(s)}
+                        disabled={busy || (snap.settings.tipsEnabled && !tipState.valid)}
+                        className={BTN_DANGER}
+                      >
                         {busy ? "Ending…" : "End session"}
                       </button>
                     </div>
@@ -1074,7 +1094,7 @@ export function ShishaCounter({
                           className={`${TILE_SM} ${flavour?.id === f.id ? TILE_ON : TILE_OFF}`}
                         >
                           <span className="block truncate font-semibold">{f.name}</span>
-                          <span className="block text-xs opacity-80">{formatMoney(f.price, snap.currency)}</span>
+                          <span className="block text-xs opacity-80">{formatMoney(f.currentPrice, snap.currency)}</span>
                         </button>
                       ))}
                     </div>
@@ -1185,7 +1205,7 @@ export function ShishaCounter({
                       : flavour && device && stationMissing
                         ? "Pick a station to start"
                         : flavour && device
-                          ? `Start ${device.deviceCode}${effectiveStation ? ` · ${effectiveStation.name}` : ""} · ${formatMoney(flavour.price, snap.currency)}`
+                          ? `Start ${device.deviceCode}${effectiveStation ? ` · ${effectiveStation.name}` : ""} · ${formatMoney(flavour.currentPrice, snap.currency)}`
                           : !device
                             ? "No free hookah"
                             : "Pick a flavour to start"}

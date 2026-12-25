@@ -20,6 +20,7 @@
  * whose clock is wrong.
  */
 
+import { bannerFromRules, loadPriceRules, loadShopTimezone, quoteFromRules, type HappyHourBanner } from "@/lib/services/shisha-happy-hour"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { MODULE_KEYS, isTenantModuleEnabled, tenantHasModule } from "@/lib/services/plans"
 import { isModuleEnabled } from "@/lib/tenant/modules"
@@ -84,6 +85,7 @@ export interface ShishaDisplayOrder {
 export interface ShishaDisplayFeatured {
   name: string
   price: number
+  listPrice: number | null
   note: string | null
 }
 
@@ -101,7 +103,9 @@ export interface ShishaDisplayData {
   currency: string
   devices: ShishaDisplayDevice[]
   /** Available flavours with prices. Empty unless the ticker menu or the Flavours screen is on. */
-  menu: Array<{ id: string; name: string; price: number }>
+  menu: Array<{ id: string; name: string; /** Price right now (happy hour included). */ price: number; /** Normal price, only while a discount is on. */ listPrice: number | null }>
+  /** A happy hour is on right now (banner + countdown). null = normal prices. */
+  happyHour: HappyHourBanner | null
   /** Open orders for the Live orders screen. Empty unless that screen is on. */
   orders: ShishaDisplayOrder[]
   /** The featured blend. null unless the Live orders screen is on and a still-available flavour is picked. */
@@ -238,10 +242,19 @@ export async function fetchShishaDisplayData(slug: string): Promise<ShishaDispla
       }
     })
 
+    // Happy hour: prices on the TV are the ones customers pay right now, and a banner counts down to the end.
+    const [priceRules, shopTimezone] = await Promise.all([loadPriceRules(supabase as never, tenantId), loadShopTimezone(supabase as never, tenantId)])
+    const nowDate = new Date()
+    const priceOf = (p: ProductRow): { price: number; listPrice: number | null } => {
+      const q = quoteFromRules(priceRules, p.id, Number(p.price), nowDate, shopTimezone)
+      return { price: q.price, listPrice: q.discount > 0 ? q.listPrice : null }
+    }
+    const happyHour = bannerFromRules(priceRules, nowDate, shopTimezone)
+
     const menu = settings.showMenu || settings.showFlavoursScreen
       ? productRows
           .filter((p) => p.archived_at === null && p.is_available)
-          .map((p) => ({ id: p.id, name: p.name, price: Number(p.price) }))
+          .map((p) => ({ id: p.id, name: p.name, ...priceOf(p) }))
           .sort((a, b) => a.name.localeCompare(b.name))
       : []
 
@@ -257,7 +270,7 @@ export async function fetchShishaDisplayData(slug: string): Promise<ShishaDispla
       ? productRows.find((p) => p.id === settings.featuredProductId && p.archived_at === null && p.is_available)
       : undefined
     const featured: ShishaDisplayFeatured | null = featuredProduct
-      ? { name: featuredProduct.name, price: Number(featuredProduct.price), note: settings.featuredNote }
+      ? { name: featuredProduct.name, ...priceOf(featuredProduct), note: settings.featuredNote }
       : null
 
     const timing = timingRes.data as { coal_duration_minutes: number; refill_threshold_minutes: number } | null
@@ -286,6 +299,7 @@ export async function fetchShishaDisplayData(slug: string): Promise<ShishaDispla
         currency: (currencyRes.data as { currency?: string } | null)?.currency || "ZAR",
         devices,
         menu,
+        happyHour,
         orders,
         featured,
       },

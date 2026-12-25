@@ -111,7 +111,9 @@ function flavourListResult(flavours: NamedRow[], selectedLocation: string | null
   const rows: ChoiceRow[] = shown.map((f, i) => ({
     id: `${TAP_FLAVOUR}${start + i}`,
     title: f.name,
-    ...(f.price != null ? { description: messages.formatRands(f.price) } : {}),
+    ...(f.price != null
+      ? { description: f.listPrice != null ? `${messages.formatRands(f.price)} (was ${messages.formatRands(f.listPrice)})` : messages.formatRands(f.price) }
+      : {}),
   }))
   if (paged) {
     rows.push(

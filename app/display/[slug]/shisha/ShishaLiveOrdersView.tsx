@@ -94,7 +94,7 @@ export function ShishaLiveOrdersView({
               </div>
 
               <div className="hero-bottom">
-                {featured && settings.showFlavourPrices && <span className="hero-price">{formatPrice(featured.price, currency)}</span>}
+                {featured && settings.showFlavourPrices && <span className="hero-price">{featured.listPrice !== null && <s style={{ opacity: 0.55, marginRight: "0.4em", fontSize: "0.7em" }}>{formatPrice(featured.listPrice, currency)}</s>}{formatPrice(featured.price, currency)}</span>}
                 <span className="hero-cta">{label("flavoursSubtitle")}</span>
               </div>
             </section>

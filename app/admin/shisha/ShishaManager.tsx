@@ -22,6 +22,9 @@ import { ShishaCounter, StationTag } from "./ShishaCounter"
 import { CoalControl } from "./CoalControl"
 import { ShishaGettingStarted } from "./ShishaGettingStarted"
 import { ShishaFloorPos } from "./ShishaFloorPos"
+import { ShishaHistory } from "./ShishaHistory"
+import { ShishaPriceRules } from "./ShishaPriceRules"
+import { LowStockNotice, RestockForm, StockBadge, StockFields, stockFormFrom, stockFormToInput, type StockForm } from "./ShishaStock"
 import { deleteDevice, deleteFlavour, deleteStation } from "./delete-actions"
 import {
   acceptShishaRequest,
@@ -35,6 +38,7 @@ import {
   pauseSession,
   refillSession,
   refreshShisha,
+  restockFlavour,
   rejectShishaRequest,
   resumeSession,
   setDeviceMaintenance,
@@ -47,6 +51,7 @@ import {
   updateDevice,
   updateFlavour,
   updateStation,
+  type FlavourStockInput,
 } from "./actions"
 import {
   DEFAULT_PAYMENT_METHOD,
@@ -65,7 +70,9 @@ import {
   type ShishaSession,
   type ShishaSnapshot,
   type ShishaStation,
+  type ShishaTipInput,
 } from "./shisha-types"
+import { NO_TIP, TipPicker, type TipState } from "./ShishaTip"
 
 const REFRESH_MS = 30_000
 /** Staff who can operate poll faster: a customer is waiting on WhatsApp for their request. */
@@ -79,12 +86,13 @@ const PRINTED_REQUESTS_KEY = "shishaPrintedRequests"
 const MAX_SLIP_AGE_MS = 30 * 60_000
 
 /** Which Shisha page to show. Chosen from the sidebar (AdminView). Settings like session length live in Settings > Shisha settings. */
-export type ShishaSection = "counter" | "floor" | "sessions" | "flavours" | "devices" | "stations"
+export type ShishaSection = "counter" | "floor" | "sessions" | "history" | "flavours" | "devices" | "stations"
 type Section = ShishaSection
 export const SHISHA_SECTION_LABELS: Record<ShishaSection, string> = {
   counter: "Counter",
   floor: "Floor POS",
   sessions: "Sessions",
+  history: "History & close-out",
   flavours: "Flavours",
   devices: "Hookahs",
   stations: "Stations",
@@ -92,6 +100,7 @@ export const SHISHA_SECTION_LABELS: Record<ShishaSection, string> = {
 type Notice = { kind: "success" | "error" | "warning"; text: string }
 type Editing =
   | { kind: "flavour"; item: ShishaFlavour | null }
+  | { kind: "restock"; item: ShishaFlavour }
   | { kind: "device"; item: ShishaDevice | null }
   | { kind: "station"; item: ShishaStation | null }
 type ArchiveTarget = { kind: "flavour" | "device" | "station"; id: string; name: string }
@@ -556,7 +565,7 @@ export function ShishaManager({
               onPause={(s) => void run(() => pauseSession(s.id), `${s.deviceCode} paused.`)}
               onResume={(s) => void run(() => resumeSession(s.id), `${s.deviceCode} resumed.`)}
               onRefill={(s) => void run(() => refillSession(s.id), refillText(s))}
-              onEnd={(s, method) => run(() => endSession(s.id, method), `${s.deviceCode} session ended.`)}
+              onEnd={(s, method, tip) => run(() => endSession(s.id, method, tip), `${s.deviceCode} session ended.`)}
             />
           )}
 
@@ -586,7 +595,19 @@ export function ShishaManager({
               onPause={(s) => void run(() => pauseSession(s.id), `${s.deviceCode} paused.`)}
               onResume={(s) => void run(() => resumeSession(s.id), `${s.deviceCode} resumed.`)}
               onRefill={(s) => void run(() => refillSession(s.id), refillText(s))}
-              onEnd={(s, method) => run(() => endSession(s.id, method), `${s.deviceCode} session ended.`)}
+              onEnd={(s, method, tip) => run(() => endSession(s.id, method, tip), `${s.deviceCode} session ended.`)}
+            />
+          )}
+
+          {section === "history" && (
+            <ShishaHistory
+              timezone={timezone}
+              currency={snap.currency}
+              startHour={snap.settings.businessDayStartHour}
+              canOperate={canOperate}
+              flavours={snap.flavours}
+              stations={snap.stations}
+              shopName={snap.shopName}
             />
           )}
 
@@ -605,7 +626,12 @@ export function ShishaManager({
               }
               onArchive={(f) => setArchiveTarget({ kind: "flavour", id: f.id, name: f.name })}
               onDelete={(f) => setDeleteTarget({ kind: "flavour", id: f.id, name: f.name })}
+              onRestock={(f) => setEditing({ kind: "restock", item: f })}
             />
+          )}
+
+          {section === "flavours" && snap && (
+            <ShishaPriceRules flavours={snap.flavours} canManage={canManage} onChanged={() => void doRefresh()} />
           )}
 
           {section === "devices" && (
@@ -665,6 +691,29 @@ export function ShishaManager({
               const ok = await run(
                 () => (item ? updateFlavour(item.id, input) : addFlavour(input)),
                 item ? `${input.name} updated.` : `${input.name} added.`,
+              )
+              if (ok) setEditing(null)
+            }}
+          />
+        )}
+      </AdminDialog>
+
+      <AdminDialog
+        open={editing?.kind === "restock"}
+        title={editing?.kind === "restock" ? `Restock ${editing.item.name}` : "Restock"}
+        onClose={() => !busy && setEditing(null)}
+      >
+        {editing?.kind === "restock" && (
+          <RestockForm
+            key={editing.item.id}
+            flavour={editing.item}
+            busy={busy}
+            onCancel={() => setEditing(null)}
+            onSubmit={async (input) => {
+              const item = editing.item
+              const ok = await run(
+                () => restockFlavour({ id: item.id, mode: input.mode, grams: input.grams, costPerTin: input.costPerTin }),
+                input.mode === "restock" ? `${item.name} restocked.` : `${item.name} stock count saved.`,
               )
               if (ok) setEditing(null)
             }}
@@ -777,7 +826,12 @@ const REQUEST_TYPE_LABEL: Record<ShishaRequestType, string> = {
   issue_report: "Issue report",
 }
 
-type AcceptInput = { deviceId?: string | null; locationId?: string | null; paymentMethod?: string | null }
+type AcceptInput = {
+  deviceId?: string | null
+  locationId?: string | null
+  paymentMethod?: string | null
+  tip?: ShishaTipInput | null
+}
 
 function timeAgo(createdAt: string, now: number): string {
   const mins = Math.max(Math.floor((now - new Date(createdAt).getTime()) / 60_000), 0)
@@ -1039,6 +1093,7 @@ function RequestsPanel({
                 req={target}
                 currency={snap.currency}
                 busy={busy}
+                tipsEnabled={snap.settings.tipsEnabled}
                 onCancel={() => setActing(null)}
                 onSubmit={async (input) => {
                   if (await onAccept(target, input)) setActing(null)
@@ -1303,16 +1358,19 @@ function AcceptEndForm({
   req,
   currency,
   busy,
+  tipsEnabled,
   onCancel,
   onSubmit,
 }: {
   req: ShishaRequest
   currency: string
   busy: boolean
+  tipsEnabled: boolean
   onCancel: () => void
   onSubmit: (input: AcceptInput) => Promise<void>
 }) {
   const [method, setMethod] = useState<string>(req.floorPayment ?? DEFAULT_PAYMENT_METHOD)
+  const [tipState, setTipState] = useState<TipState>(NO_TIP)
   const alreadyPaid = paymentMethodLabel(req.sessionPaymentMethod)
   return (
     <div className="space-y-4">
@@ -1332,14 +1390,25 @@ function AcceptEndForm({
           </select>
         </label>
       )}
+      {tipsEnabled && (
+        <TipPicker
+          base={req.currentAmount ?? req.quotedAmount ?? 0}
+          currency={currency}
+          sessionMethod={req.sessionPaymentMethod ?? method}
+          disabled={busy}
+          onChange={setTipState}
+        />
+      )}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} disabled={busy} className={BTN}>
           Cancel
         </button>
         <button
           type="button"
-          disabled={busy}
-          onClick={() => void onSubmit({ paymentMethod: alreadyPaid ? null : method })}
+          disabled={busy || (tipsEnabled && !tipState.valid)}
+          onClick={() =>
+            void onSubmit({ paymentMethod: alreadyPaid ? null : method, ...(tipsEnabled && tipState.tip ? { tip: tipState.tip } : {}) })
+          }
           className={BTN_DANGER}
         >
           {busy ? "Ending…" : "End session"}
@@ -1412,7 +1481,7 @@ function SessionsPanel({
   onPause: (s: ShishaSession) => void
   onResume: (s: ShishaSession) => void
   onRefill: (s: ShishaSession) => void
-  onEnd: (s: ShishaSession, method: string | null) => Promise<boolean>
+  onEnd: (s: ShishaSession, method: string | null, tip: ShishaTipInput | null) => Promise<boolean>
 }) {
   const now = useNow(1000)
   const [startOpen, setStartOpen] = useState(false)
@@ -1600,8 +1669,9 @@ function SessionsPanel({
             currency={snap.currency}
             busy={busy}
             onCancel={() => setEndTarget(null)}
-            onSubmit={async (method) => {
-              if (await onEnd(endTarget, method)) setEndTarget(null)
+            tipsEnabled={snap.settings.tipsEnabled}
+            onSubmit={async (method, tip) => {
+              if (await onEnd(endTarget, method, tip)) setEndTarget(null)
             }}
           />
         )}
@@ -1760,16 +1830,19 @@ function EndSessionForm({
   session,
   currency,
   busy,
+  tipsEnabled,
   onCancel,
   onSubmit,
 }: {
   session: ShishaSession
   currency: string
   busy: boolean
+  tipsEnabled: boolean
   onCancel: () => void
-  onSubmit: (method: string | null) => Promise<void>
+  onSubmit: (method: string | null, tip: ShishaTipInput | null) => Promise<void>
 }) {
   const [method, setMethod] = useState<string>(DEFAULT_PAYMENT_METHOD)
+  const [tipState, setTipState] = useState<TipState>(NO_TIP)
   // A payment already taken (e.g. up front at the counter) must never be overwritten.
   const alreadyPaid = paymentMethodLabel(session.paymentMethod)
   return (
@@ -1794,11 +1867,25 @@ function EndSessionForm({
           </select>
         </label>
       )}
+      {tipsEnabled && (
+        <TipPicker
+          base={session.totalAmount}
+          currency={currency}
+          sessionMethod={session.paymentMethod ?? method}
+          disabled={busy}
+          onChange={setTipState}
+        />
+      )}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} disabled={busy} className={BTN}>
           Keep running
         </button>
-        <button type="button" disabled={busy} onClick={() => void onSubmit(alreadyPaid ? null : method)} className={BTN_DANGER}>
+        <button
+          type="button"
+          disabled={busy || (tipsEnabled && !tipState.valid)}
+          onClick={() => void onSubmit(alreadyPaid ? null : method, tipsEnabled ? tipState.tip : null)}
+          className={BTN_DANGER}
+        >
           {busy ? "Ending…" : "End session"}
         </button>
       </div>
@@ -1849,6 +1936,7 @@ function FlavoursPanel({
   onToggle,
   onArchive,
   onDelete,
+  onRestock,
 }: {
   snap: ShishaSnapshot
   canManage: boolean
@@ -1858,6 +1946,7 @@ function FlavoursPanel({
   onToggle: (f: ShishaFlavour) => void
   onArchive: (f: ShishaFlavour) => void
   onDelete: (f: ShishaFlavour) => void
+  onRestock: (f: ShishaFlavour) => void
 }) {
   return (
     <div className="space-y-4">
@@ -1869,6 +1958,7 @@ function FlavoursPanel({
         addLabel="Add flavour"
         onAdd={onAdd}
       />
+      <LowStockNotice flavours={snap.flavours} />
       {snap.flavours.length === 0 ? (
         <EmptyState>No flavours yet.{canManage ? " Add your first one." : ""}</EmptyState>
       ) : (
@@ -1878,7 +1968,8 @@ function FlavoursPanel({
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-ink">{f.name}</p>
                 <p className="text-xs tabular-nums text-ink-muted">
-                  Session {formatMoney(f.price, snap.currency)} · Refill{" "}
+                  Session {formatMoney(f.price, snap.currency)}
+                  {f.discountPercent > 0 && <> (now {formatMoney(f.currentPrice, snap.currency)})</>} · Refill{" "}
                   {f.refillPrice > 0 ? formatMoney(f.refillPrice, snap.currency) : "free"}
                 </p>
               </div>
@@ -1886,8 +1977,14 @@ function FlavoursPanel({
                 <Badge className={f.isAvailable ? "bg-success/10 text-success" : "bg-accent/10 text-accent"}>
                   {f.isAvailable ? "In stock" : "Out of stock"}
                 </Badge>
+                <StockBadge flavour={f} />
                 {canManage && (
                   <>
+                    {f.trackStock && (
+                      <button type="button" onClick={() => onRestock(f)} disabled={busy} className={BTN}>
+                        Restock
+                      </button>
+                    )}
                     <button type="button" onClick={() => onToggle(f)} disabled={busy} className={BTN}>
                       {f.isAvailable ? "Mark out of stock" : "Mark in stock"}
                     </button>
@@ -1920,11 +2017,13 @@ function FlavourForm({
   initial: ShishaFlavour | null
   busy: boolean
   onCancel: () => void
-  onSubmit: (input: { name: string; price: number; refillPrice: number }) => Promise<void>
+  onSubmit: (input: { name: string; price: number; refillPrice: number; stock: FlavourStockInput }) => Promise<void>
 }) {
   const [name, setName] = useState(initial?.name ?? "")
   const [price, setPrice] = useState(initial ? String(initial.price) : "")
   const [refillPrice, setRefillPrice] = useState(initial ? String(initial.refillPrice) : "0")
+  const [stockForm, setStockForm] = useState<StockForm>(() => stockFormFrom(initial))
+  const [stockError, setStockError] = useState<string | null>(null)
   const priceNumber = price.trim() === "" ? NaN : Number(price)
   const refillNumber = refillPrice.trim() === "" ? NaN : Number(refillPrice)
   const valid =
@@ -1963,6 +2062,8 @@ function FlavourForm({
           Charged each time a session with this flavour is refilled. 0 = refills are free.
         </span>
       </label>
+      <StockFields value={stockForm} onChange={setStockForm} isNew={!initial} />
+      {stockError && <p className="text-sm text-accent">{stockError}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} disabled={busy} className={BTN}>
           Cancel
@@ -1970,7 +2071,12 @@ function FlavourForm({
         <button
           type="button"
           disabled={busy || !valid}
-          onClick={() => void onSubmit({ name, price: priceNumber, refillPrice: refillNumber })}
+          onClick={() => {
+            const stock = stockFormToInput(stockForm, !initial)
+            if (!stock.ok) return setStockError(stock.error)
+            setStockError(null)
+            void onSubmit({ name, price: priceNumber, refillPrice: refillNumber, stock: stock.input })
+          }}
           className={BTN_PRIMARY}
         >
           {busy ? "Saving…" : "Save flavour"}

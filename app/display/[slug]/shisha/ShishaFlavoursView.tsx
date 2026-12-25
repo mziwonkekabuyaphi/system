@@ -110,7 +110,12 @@ export function ShishaFlavoursView({
                 {col.map((m) => (
                   <li key={m.id} className="item">
                     <span className="name">{m.name}</span>
-                    {showPrices && <span className="price">{formatPrice(m.price, currency)}</span>}
+                    {showPrices && (
+                      <span className="price">
+                        {m.listPrice !== null && <s style={{ opacity: 0.55, marginRight: "0.4em", fontWeight: 400 }}>{formatPrice(m.listPrice, currency)}</s>}
+                        {formatPrice(m.price, currency)}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
