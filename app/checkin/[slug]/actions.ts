@@ -5,6 +5,7 @@
 import { cookies } from "next/headers"
 import { PAIRING_CODE_LENGTH, hashPairingCode, hashToken, newDeviceToken, normalizePairingCode } from "@/lib/clock/device"
 import { canOverride, judge, type Verdict } from "@/lib/booking-checkin/rules"
+import { findStaffDevice, logStaffAction, redeemStaffCode } from "@/lib/staff-devices"
 import { checkInCookie, findShop, phoneName, type Found } from "./data"
 import { NOT_PAIRED, type Day, type Outcome, type Reply } from "./types"
 
@@ -142,6 +143,8 @@ export async function scanBooking(slug: string, raw: string, manual: boolean, an
         return { ok: true, outcome: describe(f, fresh, verdict) }
       }
       verdict = "checked_in"
+      const staff = await findStaffDevice(f.db, f.tenantId)
+      if (staff) await logStaffAction(f.db, f.tenantId, staff.staffId, "checkin", String(b.booking_reference))
     }
     await log(f, b.id, verdict, device)
     return { ok: true, outcome: describe(f, b, verdict) }
@@ -196,6 +199,7 @@ export async function pairPhone(slug: string, rawCode: string): Promise<{ ok: tr
     const limited = await f.db.rpc("is_rate_limited", limit)
     if (limited.error) throw new Error(limited.error.message)
     if (limited.data) return { ok: false, error: "Too many wrong codes. Please wait a few minutes." }
+    if (await redeemStaffCode(f.db, f.tenantId, code)) return { ok: true }
     const used = await f.db
       .from("booking_scanner_pairing_codes")
       .update({ used_at: new Date().toISOString() })

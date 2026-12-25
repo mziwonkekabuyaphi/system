@@ -23,6 +23,7 @@ import { VvipManager } from "./vvip/VvipManager"
 import { OrdersManager } from "./orders/OrdersManager"
 import type { AdminOrderSettings, AdminOrderVendor, OrdersData, OrdersPermissions, OrdersSection } from "./orders/types"
 import type { VvipPermissions, VvipSection } from "./vvip/types"
+import { StaffPhones } from "./staff/StaffPhones"
 import { SettingsManager, type SubTab as SettingsSubTab } from "./SettingsManager"
 import type { ModuleFlags } from "@/lib/tenant/effective-modules"
 import { sidebarStyleVars } from "./sidebar-theme"
@@ -1227,6 +1228,7 @@ export function AdminView({
               whatsappEnabled={whatsappEnabled}
             />
           )}
+          {tab === "staff" && staffEnabled && staffPermissions.staffManage && <StaffPhones slug={tenantSlug} />}
           {tab === "analytics" && staffPermissions.analyticsView && <AnalyticsDashboard />}
           {tab === "billing" && staffPermissions.settingsManage && <BillingPanel />}
           {/* initialTenantSettings/initialKioskSettings/initialDisplaySettings/

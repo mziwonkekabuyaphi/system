@@ -4,6 +4,7 @@ import { cookies } from "next/headers"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isProductEnabled } from "@/lib/services/plans"
 import { hashToken } from "@/lib/clock/device"
+import { findStaffDevice } from "@/lib/staff-devices"
 import { cleanCheckIn } from "@/lib/booking-checkin/settings"
 import { buildBrandVars } from "../../scan/[slug]/branding"
 import type { Shop } from "./types"
@@ -47,6 +48,8 @@ export type Found = NonNullable<Awaited<ReturnType<typeof findShop>>>
 
 /** The phone's name, or null when this browser may not use the scanner. */
 export async function phoneName(found: Found): Promise<string | null> {
+  const staff = await findStaffDevice(found.db, found.tenantId)
+  if (staff) return staff.name
   const token = (await cookies()).get(checkInCookie(found.tenantId))?.value
   if (token && token.length <= 100) {
     const { data, error } = await found.db

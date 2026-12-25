@@ -17,6 +17,7 @@ import { loadOpenEvents, resolveScanTenant } from "./data"
 import { ScanHeader } from "./ScanHeader"
 import { ExpressScanner } from "./ExpressScanner"
 import { ScannerApp } from "./ScannerApp"
+import { findStaffDevice } from "@/lib/staff-devices"
 import { themeColor } from "./branding"
 import "./scanner.css"
 
@@ -90,7 +91,7 @@ export default async function ScanPage({ params, searchParams }: Props & { searc
   // "Only paired devices" (Settings > Event settings): check before loading anything about the shop's events.
   const token = (await cookies()).get(scannerCookieName(found.tenantId))?.value
   // ?pair=1 opens the pairing screen on purpose, so phones can be paired BEFORE the switch is turned on.
-  if ((await searchParams).pair === "1" || !(await scannerDeviceAllowed(found.db, found.tenantId, token))) {
+  if ((await searchParams).pair === "1" || (!(await findStaffDevice(found.db, found.tenantId)) && !(await scannerDeviceAllowed(found.db, found.tenantId, token)))) {
     return (
       <>
         <Assets />
