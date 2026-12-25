@@ -56,6 +56,7 @@ export async function saveCheckInSettings(input: CheckInSettings): Promise<{ ok:
 export async function createCheckInCode(name: string): Promise<{ ok: true; code: string } | Fail> {
   const c = await scope()
   if (!c.ok) return c
+  if (await isProductEnabled(c.db, c.tenantId, "staff")) return { ok: false, error: "Pair phones per staff member now: Workforce > Staff phones." }
   const label = String(name ?? "").trim().slice(0, 60)
   if (!label) return { ok: false, error: "Give the phone a name." }
   await c.db.from("booking_scanner_pairing_codes").update({ used_at: new Date().toISOString() }).eq("tenant_id", c.tenantId).is("used_at", null)

@@ -9,6 +9,7 @@
 
 import { PAIRING_CODE_TTL_MINUTES, hashPairingCode, newPairingCode } from "@/lib/clock/device"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
+import { isProductEnabled } from "@/lib/services/plans"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
 
@@ -36,6 +37,9 @@ async function ctx(): Promise<Result<{ db: ServerClient; tenantId: string; userI
 const activeDevices = (db: ServerClient, tenantId: string) =>
   db.from("scanner_devices").select("id, name, created_at, last_seen_at").eq("tenant_id", tenantId).is("revoked_at", null).order("created_at")
 
+const staffPhones = async (db: ServerClient, tenantId: string) =>
+  (await db.from("staff_devices").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).is("revoked_at", null)).count ?? 0
+
 const requireRule = (db: ServerClient, tenantId: string) =>
   db.from("tenant_event_scanner_settings").select("require_paired_device").eq("tenant_id", tenantId).maybeSingle()
 
@@ -62,6 +66,7 @@ export async function getScannerDevices(): Promise<Result<{ data: ScannerDevices
 export async function createScannerPairingCode(name: string): Promise<Result<{ code: string }>> {
   const c = await ctx()
   if (!c.ok) return c
+  if (await isProductEnabled(c.db, c.tenantId, "staff")) return { ok: false, error: "Pair phones per staff member now: Workforce > Staff phones." }
   const label = String(name ?? "").trim().slice(0, 60)
   if (!label) return { ok: false, error: "Give the phone a name, for example “Main gate”." }
 
@@ -92,7 +97,7 @@ export async function removeScannerDevice(id: string): Promise<Result> {
   if (!UUID.test(id)) return { ok: false, error: "Phone not found." }
   const [dev, rule] = await Promise.all([activeDevices(c.db, c.tenantId), requireRule(c.db, c.tenantId)])
   if (dev.error || rule.error) return { ok: false, error: GENERIC }
-  if (rule.data?.require_paired_device === true && (dev.data?.length ?? 0) <= 1) {
+  if (rule.data?.require_paired_device === true && (dev.data?.length ?? 0) <= 1 && (await staffPhones(c.db, c.tenantId)) === 0) {
     return { ok: false, error: "This is your only paired phone. Turn off “Only paired phones can scan” first." }
   }
   const { error } = await c.db.from("scanner_devices").update({ revoked_at: new Date().toISOString() }).eq("tenant_id", c.tenantId).eq("id", id)
@@ -105,7 +110,7 @@ export async function setRequirePairedScanner(enabled: boolean): Promise<Result>
   if (enabled === true) {
     const { data, error } = await activeDevices(c.db, c.tenantId)
     if (error) return { ok: false, error: GENERIC }
-    if (!data?.length) return { ok: false, error: "Pair at least one phone first, or nobody could scan." }
+    if (!data?.length && (await staffPhones(c.db, c.tenantId)) === 0) return { ok: false, error: "Pair at least one phone first, or nobody could scan." }
   }
   const { error } = await c.db
     .from("tenant_event_scanner_settings")

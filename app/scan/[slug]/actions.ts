@@ -20,6 +20,7 @@
 import { cookies } from "next/headers"
 import { PAIRING_CODE_LENGTH, hashPairingCode, hashToken, newDeviceToken, normalizePairingCode } from "@/lib/clock/device"
 import { scannerCookieName, scannerDeviceAllowed } from "@/lib/scanner/device"
+import { findStaffDevice, logStaffAction, redeemStaffCode } from "@/lib/staff-devices"
 import { authorizeScan, loadOpenEvents, type ScanLookup } from "./data"
 import { NOT_PAIRED } from "./types"
 import type { ActionResult, ScanEvent, ScanFeedRow, ScanOutcome, ScanResult, ScanSnapshot } from "./types"
@@ -47,21 +48,23 @@ function friendly(error: { message?: string } | null | undefined): string {
   return m
 }
 
-type Scope = { ok: true; db: Extract<ScanLookup, { status: "ok" }>["db"]; tenantId: string } | Fail
+type Scope = { ok: true; db: Extract<ScanLookup, { status: "ok" }>["db"]; tenantId: string; staffId: string | null } | Fail
 
 async function scoped(slug: string): Promise<Scope> {
   const found = await authorizeScan(typeof slug === "string" ? slug : "")
   if (found.status === "not_found") return fail("This scanner link isn't valid.")
   if (found.status === "unavailable") return fail(found.message)
   // Checked on every request, outside authorizeScan's per-shop cache: it depends on WHICH phone is asking.
+  let staffId: string | null = null
   try {
+    staffId = (await findStaffDevice(found.db, found.tenantId))?.staffId ?? null
     const token = (await cookies()).get(scannerCookieName(found.tenantId))?.value
-    if (!(await scannerDeviceAllowed(found.db, found.tenantId, token))) return fail(NOT_PAIRED)
+    if (!staffId && !(await scannerDeviceAllowed(found.db, found.tenantId, token))) return fail(NOT_PAIRED)
   } catch (error) {
     console.error("[scan] device check failed:", error)
     return fail(GENERIC_ERROR)
   }
-  return { ok: true, db: found.db, tenantId: found.tenantId }
+  return { ok: true, db: found.db, tenantId: found.tenantId, staffId }
 }
 
 // ============================================================================
@@ -228,6 +231,7 @@ export async function submitScan(slug: string, eventId: string, raw: string, gat
 
   const r = (data ?? {}) as Record<string, unknown>
   const result = RESULTS.includes(r.result as ScanResult) ? (r.result as ScanResult) : "invalid"
+  if (c.staffId && r.success === true) await logStaffAction(c.db, c.tenantId, c.staffId, "gate", String(r.ticket_number ?? ""))
   return {
     ok: true,
     data: {
@@ -266,6 +270,8 @@ export async function pairScannerDevice(slug: string, rawCode: string): Promise<
     const { data: limited, error: limitError } = await db.rpc("is_rate_limited", limit)
     if (limitError) throw new Error(limitError.message)
     if (limited) return fail("Too many wrong codes. Please wait a few minutes.")
+
+    if (await redeemStaffCode(db, tenantId, code)) return { ok: true }
 
     // One statement: only an unused, unexpired code for THIS shop can be consumed, and only once.
     const { data: used, error: useError } = await db
