@@ -1,21 +1,33 @@
 // app/track/[token]/page.tsx
 //
-// Public, login-free live order tracking: /track/<token>. The link goes out in the WhatsApp confirmation.
-// Shows status steps, the estimated time and (once it is on the way) the driver's first name.
+// Public, login-free live tracking: /track/<token>. The link goes out in the WhatsApp confirmation.
+// One route, two kinds of token: an ORDER (status steps, estimated time, driver) or a QUEUE entry (your ticket,
+// people ahead, estimated turn: see QueueTrack.tsx). Orders are looked up first, then the queue.
 // Never indexed, never cached, and the token never leaves in a Referer header.
 
 import type { Metadata, Viewport } from "next"
 import { notFound } from "next/navigation"
 import { loadTracking } from "./data"
+import { loadQueueTracking } from "./queue-data"
+import { QueueTrack } from "./QueueTrack"
 import { AutoRefresh, LiveEta } from "./LiveStatus"
 import styles from "./track.module.css"
 
 export const dynamic = "force-dynamic"
 
-export const metadata: Metadata = {
+const baseMetadata: Metadata = {
   title: "Track your order",
   robots: { index: false, follow: false, nocache: true },
   referrer: "no-referrer",
+}
+
+// Same lookups as the page (both are cached per request), so the tab title fits what the token really is.
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params
+  if ((await loadTracking(token)).status !== "ok") {
+    if ((await loadQueueTracking(token)).status === "ok") return { ...baseMetadata, title: "Your place in the queue" }
+  }
+  return baseMetadata
 }
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" }
@@ -23,13 +35,16 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 export default async function TrackPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
   const found = await loadTracking(token)
-  if (found.status === "not_found") notFound()
 
-  if (found.status === "error") {
+  if (found.status !== "ok") {
+    // Not an order (or the order lookup failed): it may be a queue entry.
+    const queue = await loadQueueTracking(token)
+    if (queue.status === "ok") return <QueueTrack model={queue.model} shop={queue.shop} serverNow={queue.serverNow} />
+    if (found.status === "not_found" && queue.status === "not_found") notFound()
     return (
       <main className={styles.page}>
         <div className={styles.card}>
-          <h1 className={styles.headline}>We couldn&rsquo;t load your order</h1>
+          <h1 className={styles.headline}>We couldn&rsquo;t load this page</h1>
           <p className={styles.sub}>Please try again in a moment.</p>
         </div>
       </main>
