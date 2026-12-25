@@ -27,9 +27,10 @@ import {
 } from "@/components/admin/AdminDrawer"
 import { updateBookingSettings } from "../settings-actions"
 import { BookingTicketCard } from "./BookingTicketCard"
+import { CheckInScannerCard } from "./CheckInScannerCard"
 import type { AdminBookingSettings, AdminQueuePriorityMode } from "../types"
 
-type Tab = "timing" | "services" | "customers" | "reminders" | "queue" | "ticket"
+type Tab = "timing" | "services" | "customers" | "reminders" | "queue" | "ticket" | "scanner"
 type Message = { kind: "success" | "error"; text: string }
 
 /** AdminBookingSettings plus the staff-choice flag the old panel already read and wrote. */
@@ -42,6 +43,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "reminders", label: "Reminders" },
   { id: "queue", label: "Queue link" },
   { id: "ticket", label: "Ticket" },
+  { id: "scanner", label: "Scanner" },
 ]
 
 const PRIORITY_OPTIONS: Array<{ value: AdminQueuePriorityMode; title: string; description: string }> = [
@@ -204,7 +206,7 @@ export function BookingRulesDrawer({
   const reminderLead = draft.bookingReminderLeadMinutes ?? 120
 
   const footer =
-    tab === "ticket" ? undefined : (
+    tab === "ticket" || tab === "scanner" ? undefined : (
       <>
         {message && (
           <p
@@ -578,6 +580,7 @@ export function BookingRulesDrawer({
 
         {/* Has its own preview and Save button; mounts only while this tab is open. */}
         {tab === "ticket" && <BookingTicketCard />}
+        {tab === "scanner" && <CheckInScannerCard />}
       </div>
     </AdminDrawer>
   )
