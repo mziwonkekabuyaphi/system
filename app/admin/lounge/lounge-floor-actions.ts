@@ -12,6 +12,7 @@
  */
 
 import { fail, scopedAccepted, UUID_RE, type LoungeActionResult } from "./lounge-scope"
+import { baseRate, billableMinutes, localClock, peakFactor, rateAt, timeCharge as chargeFor } from "./lounge-billing"
 import {
   INSIDE_WINDOW_HOURS,
   rowToLoungeSettings,
@@ -36,15 +37,20 @@ async function floorRules(s: S): Promise<LoungeFloor> {
   return rowToLoungeSettings(data as Record<string, unknown> | null).floor
 }
 
+async function tzOf(s: S): Promise<string> {
+  const { data } = await s.supabase.from("tenant_settings").select("timezone").eq("tenant_id", s.tenantId).maybeSingle()
+  return (data as { timezone?: string | null } | null)?.timezone?.trim() || "Africa/Johannesburg"
+}
+
 type SessionRow = {
   id: string; pod_id: string; member_id: string | null; checkin_id: string | null; party_size: number; started_at: string
   planned_minutes: number; extended_minutes: number; extensions: number; ends_at: string; status: string
-  last_time_check_at: string | null; settled_at: string | null
+  last_time_check_at: string | null; settled_at: string | null; rate_per_hour: number | string | null; time_charge: number | string | null
   lounge_members: { member_no: number; tenant_customers: { full_name: string | null } | { full_name: string | null }[] | null } | { member_no: number; tenant_customers: { full_name: string | null } | { full_name: string | null }[] | null }[] | null
 }
 
 const SESSION_SELECT =
-  "id, pod_id, member_id, checkin_id, party_size, started_at, planned_minutes, extended_minutes, extensions, ends_at, status, last_time_check_at, settled_at, " +
+  "id, pod_id, member_id, checkin_id, party_size, started_at, planned_minutes, extended_minutes, extensions, ends_at, status, last_time_check_at, settled_at, rate_per_hour, time_charge, " +
   "lounge_members(member_no, tenant_customers(full_name))"
 
 // ---- load -------------------------------------------------------------------------------
@@ -55,9 +61,9 @@ export async function loadFloor(): Promise<{ ok: true; state: FloorState } | { o
   try {
     const sinceInside = new Date(Date.now() - INSIDE_WINDOW_HOURS * 3_600_000).toISOString()
     const sinceBills = new Date(Date.now() - 24 * 3_600_000).toISOString()
-    const [zonesRes, podsRes, itemsRes, activeRes, billsRes, insideRes] = await Promise.all([
-      s.supabase.from("lounge_zones").select("id, name, smoking, session_limit, is_active").eq("tenant_id", s.tenantId).is("archived_at", null).order("sort_order").order("name"),
-      s.supabase.from("lounge_pods").select("id, code, zone_id, seats, status, status_note, is_active").eq("tenant_id", s.tenantId).is("archived_at", null).order("sort_order").order("code"),
+    const [zonesRes, podsRes, itemsRes, activeRes, billsRes, insideRes, floor, tz] = await Promise.all([
+      s.supabase.from("lounge_zones").select("id, name, smoking, session_limit, is_active, hourly_rate").eq("tenant_id", s.tenantId).is("archived_at", null).order("sort_order").order("name"),
+      s.supabase.from("lounge_pods").select("id, code, zone_id, seats, status, status_note, is_active, hourly_rate").eq("tenant_id", s.tenantId).is("archived_at", null).order("sort_order").order("code"),
       s.supabase.from("lounge_hire_items").select("id, name, price, billing, is_active").eq("tenant_id", s.tenantId).is("archived_at", null).order("sort_order").order("name"),
       s.supabase.from("lounge_sessions").select(SESSION_SELECT).eq("tenant_id", s.tenantId).eq("status", "active").limit(300),
       s.supabase.from("lounge_sessions").select(SESSION_SELECT).eq("tenant_id", s.tenantId).eq("status", "ended").is("settled_at", null).gte("ended_at", sinceBills).limit(300),
@@ -65,6 +71,8 @@ export async function loadFloor(): Promise<{ ok: true; state: FloorState } | { o
         .from("lounge_checkins")
         .select("id, member_id, lounge_members(member_no, tenant_customers(full_name))")
         .eq("tenant_id", s.tenantId).eq("result", "admitted").is("checked_out_at", null).gte("checked_in_at", sinceInside).not("member_id", "is", null).limit(500),
+      floorRules(s),
+      tzOf(s),
     ])
     const firstError = [zonesRes, podsRes, itemsRes, activeRes, billsRes, insideRes].find((r) => r.error)?.error
     if (firstError) throw new Error(firstError.message)
@@ -79,22 +87,37 @@ export async function loadFloor(): Promise<{ ok: true; state: FloorState } | { o
     const toSession = (r: SessionRow): FloorSession => {
       const m = one(r.lounge_members)
       const items = itemRows.filter((i) => i.session_id === r.id).map((i) => ({ id: i.id, name: i.name, unitPrice: Number(i.unit_price), qty: i.qty }))
+      const ratePerHour = r.rate_per_hour === null ? null : Number(r.rate_per_hour)
+      // Running: an estimate for the booked time. Ended: the charge that was written when it ended.
+      const timeCharge = r.status === "active"
+        ? chargeFor(ratePerHour, billableMinutes({ plannedMinutes: r.planned_minutes, extendedMinutes: r.extended_minutes, startedAt: r.started_at, endsAt: r.ends_at, endedAt: null, floor }))
+        : Number(r.time_charge ?? 0)
+      const itemsTotal = sessionTotal(items)
       return {
         id: r.id, memberId: r.member_id, memberName: one(m?.tenant_customers ?? null)?.full_name?.trim() || "Guest", memberNo: m?.member_no ?? null,
-        partySize: r.party_size, startedAt: r.started_at, endsAt: r.ends_at, plannedMinutes: r.planned_minutes, extensions: r.extensions,
-        lastTimeCheckAt: r.last_time_check_at, settledAt: r.settled_at, items, total: sessionTotal(items),
+        partySize: r.party_size, startedAt: r.started_at, endsAt: r.ends_at, plannedMinutes: r.planned_minutes, extendedMinutes: r.extended_minutes, extensions: r.extensions,
+        lastTimeCheckAt: r.last_time_check_at, settledAt: r.settled_at, items, ratePerHour, timeCharge, itemsTotal, total: Math.round((itemsTotal + timeCharge) * 100) / 100,
       }
     }
     const activeByPod = new Map(active.map((r) => [r.pod_id, toSession(r)]))
     const billByPod = new Map<string, FloorSession>()
     for (const r of bills) if (!billByPod.has(r.pod_id)) billByPod.set(r.pod_id, toSession(r))
 
-    const pods: FloorPod[] = ((podsRes.data ?? []) as unknown as Array<{ id: string; code: string; zone_id: string | null; seats: number; status: string; status_note: string | null; is_active: boolean }>).map((p) => ({
-      id: p.id, code: p.code, zoneId: p.zone_id, seats: p.seats, status: p.status as PodStatus, statusNote: p.status_note, isActive: p.is_active,
-      session: activeByPod.get(p.id) ?? null, unsettled: billByPod.get(p.id) ?? null,
-    }))
+    const zoneRows = (zonesRes.data ?? []) as unknown as Array<{ id: string; name: string; smoking: boolean; session_limit: number | null; is_active: boolean; hourly_rate: number | string | null }>
+    const zoneRate = new Map(zoneRows.map((z) => [z.id, z.hourly_rate === null ? null : Number(z.hourly_rate)]))
+    const pods: FloorPod[] = ((podsRes.data ?? []) as unknown as Array<{ id: string; code: string; zone_id: string | null; seats: number; status: string; status_note: string | null; is_active: boolean; hourly_rate: number | string | null }>).map((p) => {
+      const own = p.hourly_rate === null ? null : Number(p.hourly_rate)
+      return {
+        id: p.id, code: p.code, zoneId: p.zone_id, seats: p.seats, status: p.status as PodStatus, statusNote: p.status_note, isActive: p.is_active,
+        hourlyRate: own, baseRate: baseRate(own, p.zone_id ? (zoneRate.get(p.zone_id) ?? null) : null),
+        session: activeByPod.get(p.id) ?? null, unsettled: billByPod.get(p.id) ?? null,
+      }
+    })
 
     const checkinIds = ((insideRes.data ?? []) as unknown as Array<{ id: string }>).map((c) => c.id)
+    const guestRows = checkinIds.length
+      ? (((await s.supabase.from("lounge_guests").select("checkin_id").eq("tenant_id", s.tenantId).in("checkin_id", checkinIds).is("checked_out_at", null)).data ?? []) as Array<{ checkin_id: string }>)
+      : []
     const visitSessions = checkinIds.length
       ? (((await s.supabase.from("lounge_sessions").select("checkin_id, status").eq("tenant_id", s.tenantId).in("checkin_id", checkinIds)).data ?? []) as Array<{ checkin_id: string; status: string }>)
       : []
@@ -104,17 +127,19 @@ export async function loadFloor(): Promise<{ ok: true; state: FloorState } | { o
       return {
         memberId: c.member_id, checkinId: c.id, name: one(m?.tenant_customers ?? null)?.full_name?.trim() || "Member", memberNo: m?.member_no ?? 0,
         sessionsThisVisit: mine.length, seated: mine.some((x) => x.status === "active"),
+        guestsInside: guestRows.filter((g) => g.checkin_id === c.id).length,
       }
     })
 
     return {
       ok: true,
       state: {
-        zones: ((zonesRes.data ?? []) as unknown as Array<{ id: string; name: string; smoking: boolean; session_limit: number | null; is_active: boolean }>).map<FloorZone>((z) => ({ id: z.id, name: z.name, smoking: z.smoking, sessionLimit: z.session_limit, isActive: z.is_active })),
+        zones: zoneRows.map<FloorZone>((z) => ({ id: z.id, name: z.name, smoking: z.smoking, sessionLimit: z.session_limit, isActive: z.is_active, hourlyRate: z.hourly_rate === null ? null : Number(z.hourly_rate) })),
         pods,
         items: ((itemsRes.data ?? []) as unknown as Array<{ id: string; name: string; price: number | string; billing: string; is_active: boolean }>).map<FloorHireItem>((i) => ({ id: i.id, name: i.name, price: Number(i.price), billing: i.billing as HireBilling, isActive: i.is_active })),
         inside,
         serverNow: new Date().toISOString(),
+        peakFactorNow: floor.billPodTime ? peakFactor(floor, localClock(new Date(), tz)) : 1,
       },
     }
   } catch (err) {
@@ -125,7 +150,7 @@ export async function loadFloor(): Promise<{ ok: true; state: FloorState } | { o
 
 // ---- sessions ------------------------------------------------------------------------------
 
-export async function startSession(input: { podId: string; memberId: string; minutes?: number }): Promise<LoungeActionResult> {
+export async function startSession(input: { podId: string; memberId: string; minutes?: number; guests?: number }): Promise<LoungeActionResult> {
   const s = await scopedAccepted("lounge.operate")
   if (!s.ok) return s
   if (!UUID_RE.test(input?.podId) || !UUID_RE.test(input?.memberId)) return fail("Pick a pod and a member.")
@@ -133,16 +158,22 @@ export async function startSession(input: { podId: string; memberId: string; min
   const minutes = input.minutes ?? floor.defaultMinutes
   if (!Number.isInteger(minutes) || minutes < 15 || minutes > 600) return fail("Session length is 15 to 600 minutes.")
 
-  const { data: pod } = await s.supabase.from("lounge_pods").select("id, code, zone_id, status, is_active").eq("tenant_id", s.tenantId).eq("id", input.podId).is("archived_at", null).maybeSingle()
-  const p = pod as { id: string; code: string; zone_id: string | null; status: PodStatus; is_active: boolean } | null
+  const guests = input.guests ?? 0
+  if (!Number.isInteger(guests) || guests < 0 || guests > 29) return fail("Guests is a whole number from 0 to 29.")
+
+  const { data: pod } = await s.supabase.from("lounge_pods").select("id, code, zone_id, status, is_active, seats, hourly_rate").eq("tenant_id", s.tenantId).eq("id", input.podId).is("archived_at", null).maybeSingle()
+  const p = pod as { id: string; code: string; zone_id: string | null; status: PodStatus; is_active: boolean; seats: number; hourly_rate: number | string | null } | null
   if (!p || !p.is_active) return fail("That pod isn't available.")
   if (p.status === "cleaning") return fail(`${p.code} needs to be sanitised first.`)
   if (p.status === "out_of_service") return fail(`${p.code} is out of service.`)
+  if (1 + guests > p.seats) return fail(`${p.code} seats ${p.seats}. A party of ${1 + guests} needs a bigger pod.`)
 
+  let zoneHourlyRate: number | null = null
   if (p.zone_id) {
-    const { data: zone } = await s.supabase.from("lounge_zones").select("is_active, session_limit").eq("tenant_id", s.tenantId).eq("id", p.zone_id).maybeSingle()
-    const z = zone as { is_active: boolean; session_limit: number | null } | null
+    const { data: zone } = await s.supabase.from("lounge_zones").select("is_active, session_limit, hourly_rate").eq("tenant_id", s.tenantId).eq("id", p.zone_id).maybeSingle()
+    const z = zone as { is_active: boolean; session_limit: number | null; hourly_rate: number | string | null } | null
     if (z && !z.is_active) return fail("That zone is closed.")
+    zoneHourlyRate = z?.hourly_rate === null || z?.hourly_rate === undefined ? null : Number(z.hourly_rate)
     if (z?.session_limit) {
       const { data: zp } = await s.supabase.from("lounge_pods").select("id").eq("tenant_id", s.tenantId).eq("zone_id", p.zone_id)
       const podIds = ((zp ?? []) as Array<{ id: string }>).map((x) => x.id)
@@ -162,12 +193,19 @@ export async function startSession(input: { podId: string; memberId: string; min
   const status = (mem as { status?: string } | null)?.status
   if (status !== "active") return fail("This member isn't active.")
 
+  if (guests > 0) {
+    const { count: here } = await s.supabase.from("lounge_guests").select("id", { count: "exact", head: true }).eq("tenant_id", s.tenantId).eq("checkin_id", checkinId).is("checked_out_at", null)
+    if (guests > (here ?? 0)) return fail(`Only ${here ?? 0} ${here === 1 ? "guest is" : "guests are"} inside with them. Add the others at the Door first.`)
+  }
+
   const { count: used } = await s.supabase.from("lounge_sessions").select("id", { count: "exact", head: true }).eq("tenant_id", s.tenantId).eq("checkin_id", checkinId)
   if ((used ?? 0) >= floor.maxSessionsPerVisit) return fail(`They've had ${floor.maxSessionsPerVisit} sessions this visit.`)
 
   const now = new Date()
+  // Fixed now, so a later price change or the peak window ending never alters a bill in progress.
+  const ratePerHour = rateAt(baseRate(p.hourly_rate === null ? null : Number(p.hourly_rate), zoneHourlyRate), floor, localClock(now, await tzOf(s)))
   const { error } = await s.supabase.from("lounge_sessions").insert([
-    { tenant_id: s.tenantId, pod_id: p.id, member_id: input.memberId, checkin_id: checkinId, party_size: 1, started_at: now.toISOString(), planned_minutes: minutes, ends_at: new Date(now.getTime() + minutes * 60_000).toISOString(), started_by: s.actorId },
+    { tenant_id: s.tenantId, pod_id: p.id, member_id: input.memberId, checkin_id: checkinId, party_size: 1 + guests, rate_per_hour: ratePerHour, started_at: now.toISOString(), planned_minutes: minutes, ends_at: new Date(now.getTime() + minutes * 60_000).toISOString(), started_by: s.actorId },
   ])
   if (error) return error.code === "23505" ? fail("That pod or that member already has a session running.") : fail(error.message)
   return { ok: true }
@@ -175,8 +213,8 @@ export async function startSession(input: { podId: string; memberId: string; min
 
 async function activeSession(s: S, id: string) {
   if (!UUID_RE.test(id)) return null
-  const { data } = await s.supabase.from("lounge_sessions").select("id, pod_id, ends_at, extended_minutes, extensions, status, settled_at").eq("tenant_id", s.tenantId).eq("id", id).maybeSingle()
-  return (data as { id: string; pod_id: string; ends_at: string; extended_minutes: number; extensions: number; status: string; settled_at: string | null } | null) ?? null
+  const { data } = await s.supabase.from("lounge_sessions").select("id, pod_id, started_at, planned_minutes, ends_at, extended_minutes, extensions, status, settled_at, rate_per_hour").eq("tenant_id", s.tenantId).eq("id", id).maybeSingle()
+  return (data as { id: string; pod_id: string; started_at: string; planned_minutes: number; ends_at: string; extended_minutes: number; extensions: number; status: string; settled_at: string | null; rate_per_hour: number | string | null } | null) ?? null
 }
 
 export async function extendSession(input: { sessionId: string }): Promise<LoungeActionResult> {
@@ -204,13 +242,21 @@ export async function endSession(input: { sessionId: string }): Promise<LoungeAc
   const sess = await activeSession(s, input?.sessionId)
   if (!sess) return fail("That session wasn't found.")
   const floor = await floorRules(s)
+  // Pod time is worked out once, here, from the rate fixed at the start and the minutes booked or used.
+  const endedAt = new Date()
+  const minutes = billableMinutes({ plannedMinutes: sess.planned_minutes, extendedMinutes: sess.extended_minutes, startedAt: sess.started_at, endsAt: sess.ends_at, endedAt, floor })
+  const charge = chargeFor(sess.rate_per_hour === null ? null : Number(sess.rate_per_hour), minutes)
   const { data, error } = await s.supabase
     .from("lounge_sessions")
-    .update({ status: "ended", ended_at: new Date().toISOString(), ended_by: s.actorId })
-    .eq("id", sess.id).eq("tenant_id", s.tenantId).eq("status", "active")
+    .update({ status: "ended", ended_at: endedAt.toISOString(), ended_by: s.actorId, time_charge: charge })
+    .eq("id", sess.id).eq("tenant_id", s.tenantId).eq("status", "active").eq("extensions", sess.extensions)
     .select("id")
   if (error) return fail(error.message)
-  if (!data || data.length === 0) return fail("That session has already ended.")
+  if (!data || data.length === 0) {
+    // Either it already ended, or someone extended it between our read and write (the charge would be stale).
+    const again = await activeSession(s, sess.id)
+    return fail(again && again.status === "active" ? "It was changed by someone else. Try again." : "That session has already ended.")
+  }
   // The cleaning gate: the pod can't be given to the next guest until it is sanitised.
   if (floor.requireSanitise) {
     await s.supabase.from("lounge_pods").update({ status: "cleaning", status_note: null }).eq("id", sess.pod_id).eq("tenant_id", s.tenantId).eq("status", "free")

@@ -11,6 +11,7 @@ export type ServerClient = NonNullable<ReturnType<typeof getSupabaseServerClient
 export type Scoped =
   | { ok: true; supabase: ServerClient; tenantId: string; actorId: string | null }
   | { ok: false; error: string }
+export type ScopedOk = Extract<Scoped, { ok: true }>
 export type LoungeActionResult = { ok: true } | { ok: false; error: string }
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

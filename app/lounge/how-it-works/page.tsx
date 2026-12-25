@@ -125,8 +125,8 @@ export default function HowItWorks() {
             </article>
             <article className={styles.panel}>
               <span className={styles.kicker}>Coming soon</span>
-              <h3>Reminders, guests and wallet<Soon /></h3>
-              <p>A “time nearly up” message on WhatsApp, guest passes and paying from a wallet are planned but not live. Today the pod flashes on the floor screen, guests are registered as walk-ins, and staff mark bills paid at the counter.</p>
+              <h3>Paying from a wallet<Soon /></h3>
+              <p>Members paying from a balance is planned but not live. Today staff mark the bill paid at the counter. Pod-time pricing, “time nearly up” reminders, guest passes, reports and the closing report are live.</p>
             </article>
           </div>
           <div className={styles.btnRow} style={{ justifyContent: "center", marginTop: 36 }}>

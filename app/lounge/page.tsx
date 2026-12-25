@@ -193,8 +193,8 @@ export default async function LoungeOverview() {
             <p>These are planned, not working today, so please don’t count on them.</p>
           </div>
           <div className={styles.cols3}>
-            <article className={styles.chan}><span className={styles.featIcon}><MessageCircle size={20} /></span><h3>Time nearly up on WhatsApp<Soon /></h3><p>A message to the member shortly before their session ends. For now the pod flashes on the floor screen and staff can extend it.</p></article>
-            <article className={styles.chan}><span className={styles.featIcon}><Users size={20} /></span><h3>Guest passes<Soon /></h3><p>Members bringing a guest, with the guest’s own pass and ID check. For now, register a guest as a walk-in at the door.</p></article>
+            <article className={styles.chan}><span className={styles.featIcon}><MessageCircle size={20} /></span><h3>Time nearly up on WhatsApp</h3><p>A message to the member shortly before their session ends, in your own wording, even if they haven’t messaged you today. The pod also flashes on the floor screen and staff can extend it.</p></article>
+            <article className={styles.chan}><span className={styles.featIcon}><Users size={20} /></span><h3>Guest passes</h3><p>Members bringing a guest: the guest’s ID is checked at the door, their plan decides how many guests they can bring, and guests count towards capacity.</p></article>
             <article className={styles.chan}><span className={styles.featIcon}><DoorOpen size={20} /></span><h3>Wallet payment<Soon /></h3><p>Members paying from a balance. For now, staff mark the bill paid at the counter.</p></article>
           </div>
         </div>

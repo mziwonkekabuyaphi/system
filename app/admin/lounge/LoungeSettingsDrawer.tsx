@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { saveLoungeSettings } from "./lounge-actions"
 import {
+  BILLING_BLOCK_VALUES,
   BUTTON_LABEL_MAX,
   EYEBROW_MAX,
   FOOTER_MAX,
@@ -21,7 +22,13 @@ import {
   type CheckMode,
   type LoungeSettings,
 } from "./lounge-types"
+import { LoungeTemplateStatus } from "./LoungeTemplateStatus"
 import { BTN, BTN_PRIMARY, FIELD, Field, Group, SidePanel, ToggleRow, ToggleRows } from "./lounge-ui"
+import { LOUNGE_TEMPLATES } from "@/lib/whatsapp/lounge-templates"
+
+/** One number per line -> digits only with the country code (a leading 0 means South Africa). */
+const parsePhones = (text: string): string[] =>
+  text.split(/[\n,]+/).map((l) => l.replace(/\D/g, "")).map((d) => (d.startsWith("0") ? `27${d.slice(1)}` : d)).filter(Boolean)
 
 export type LoungeSettingsSection = "general" | "door" | "pass" | "wording" | "floor"
 
@@ -63,6 +70,7 @@ export function LoungeSettingsDrawer({
   const [reasonsText, setReasonsText] = useState(settings.door.refusalReasons.join("\n"))
   const [checklistText, setChecklistText] = useState(settings.floor.cleaningChecklist.join("\n"))
   const [closingText, setClosingText] = useState(settings.floor.closingChecklist.join("\n"))
+  const [phonesText, setPhonesText] = useState(settings.floor.closingReportPhones.join("\n"))
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ kind: "success" | "error"; text: string } | null>(null)
 
@@ -73,6 +81,7 @@ export function LoungeSettingsDrawer({
     setReasonsText(settings.door.refusalReasons.join("\n"))
     setChecklistText(settings.floor.cleaningChecklist.join("\n"))
     setClosingText(settings.floor.closingChecklist.join("\n"))
+    setPhonesText(settings.floor.closingReportPhones.join("\n"))
   }, [open, settings])
 
   useEffect(() => {
@@ -88,9 +97,10 @@ export function LoungeSettingsDrawer({
         ...draft.floor,
         cleaningChecklist: checklistText.split("\n").map((r) => r.trim()).filter(Boolean),
         closingChecklist: closingText.split("\n").map((r) => r.trim()).filter(Boolean),
+        closingReportPhones: parsePhones(phonesText),
       },
     }),
-    [draft, reasonsText, checklistText, closingText],
+    [draft, reasonsText, checklistText, closingText, phonesText],
   )
   const problem = validateLoungeSettings(effective)
   const dirty = JSON.stringify(effective) !== JSON.stringify({ ...settings, rulesText: settings.rulesText.trim() })
@@ -382,17 +392,65 @@ export function LoungeSettingsDrawer({
             </Field>
           </Group>
 
+          <Group title="Pod pricing" hint="Charge for the time a pod is used. Each pod or zone has its own hourly rate (Floor, Set up). Hire items are billed either way.">
+            <ToggleRows>
+              <ToggleRow title="Charge for pod time" description="Off keeps pods free, as before." checked={d.floor.billPodTime} onChange={(v) => setIn("floor", "billPodTime", v)} />
+            </ToggleRows>
+            {d.floor.billPodTime && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Charge in blocks of" hint="Rounded up, e.g. 15 minutes.">
+                    <select className={FIELD} value={d.floor.billingIncrementMinutes} onChange={(e) => setIn("floor", "billingIncrementMinutes", Number(e.target.value))}>
+                      {BILLING_BLOCK_VALUES.map((v) => <option key={v} value={v}>{v === 60 ? "1 hour" : `${v} ${v === 1 ? "minute" : "minutes"}`}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="Overtime grace (minutes)" hint="Stay longer than this past the end and the time used is charged.">
+                    <input type="number" min={0} max={60} className={FIELD} value={shown(d.floor.overtimeGraceMinutes)} onChange={(e) => setIn("floor", "overtimeGraceMinutes", numOrNaN(e.target.value))} />
+                  </Field>
+                </div>
+                <Field label="When a session ends early">
+                  <select className={FIELD} value={d.floor.billEarlyEnd} onChange={(e) => setIn("floor", "billEarlyEnd", e.target.value as "booked" | "used")}>
+                    <option value="booked">Charge the booked time</option>
+                    <option value="used">Charge only the time used</option>
+                  </select>
+                </Field>
+                <ToggleRows>
+                  <ToggleRow title="Higher rate in busy hours" description="The multiplier is fixed when a session starts, so a session that begins at 19:55 is not repriced at 20:00." checked={d.floor.peakEnabled} onChange={(v) => setIn("floor", "peakEnabled", v)} />
+                </ToggleRows>
+                {d.floor.peakEnabled && (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap gap-3">
+                      {WEEKDAYS.map((day) => (
+                        <label key={day} className="flex items-center gap-1.5 text-sm text-ink">
+                          <input type="checkbox" checked={d.floor.peakDays.includes(day)} onChange={(e) => setIn("floor", "peakDays", e.target.checked ? WEEKDAYS.filter((w) => w === day || d.floor.peakDays.includes(w)) : d.floor.peakDays.filter((w) => w !== day))} />
+                          {DAY_LABEL[day].slice(0, 3)}
+                        </label>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                      <Field label="From"><input type="time" className={FIELD} value={d.floor.peakFrom} onChange={(e) => setIn("floor", "peakFrom", e.target.value)} /></Field>
+                      <Field label="Until" hint="Earlier than From means past midnight."><input type="time" className={FIELD} value={d.floor.peakTo} onChange={(e) => setIn("floor", "peakTo", e.target.value)} /></Field>
+                      <Field label="Rate ×" hint="1.5 = rate plus half."><input type="number" min={1} max={5} step="0.05" className={FIELD} value={shown(d.floor.peakMultiplier)} onChange={(e) => setIn("floor", "peakMultiplier", numOrNaN(e.target.value))} /></Field>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </Group>
+
           <Group title="Reminders" hint="A WhatsApp message to the member when their session is nearly over (at the warn time above). The message wording is under Wording and hours.">
             <ToggleRows>
               <ToggleRow
                 title="Message members when time is nearly up"
-                description="Only reaches people who have messaged your number in the last 24 hours (a WhatsApp rule). Members can always type &quot;time left&quot; to ask."
+                description="Members who messaged you in the last 24 hours get your own wording. Everyone else who opted in to WhatsApp gets the approved template below. Members can always type &quot;time left&quot; to ask."
                 checked={d.floor.reminderEnabled}
                 disabled={d.floor.warnMinutes === 0}
                 onChange={(v) => setIn("floor", "reminderEnabled", v)}
               />
             </ToggleRows>
           </Group>
+
+          <LoungeTemplateStatus keys={[LOUNGE_TEMPLATES.timeNearlyUp.key]} />
 
           <Group title="Closing for the night" hint="What staff go through before closing the lounge.">
             <ToggleRows>
@@ -401,6 +459,10 @@ export function LoungeSettingsDrawer({
             <Field label="Closing checklist" hint="One item per line, up to 10.">
               <textarea className={FIELD} rows={5} value={closingText} onChange={(e) => setClosingText(e.target.value)} />
             </Field>
+            <Field label="Send the closing report to" hint="WhatsApp numbers, one per line, up to 3 (for example 072 123 4567). They get the night's takings and figures when the lounge closes. Leave empty to turn it off.">
+              <textarea className={FIELD} rows={3} value={phonesText} onChange={(e) => setPhonesText(e.target.value)} />
+            </Field>
+            <LoungeTemplateStatus keys={[LOUNGE_TEMPLATES.closingReport.key]} />
           </Group>
 
           <Group title="Floor screen">

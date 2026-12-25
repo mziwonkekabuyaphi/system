@@ -83,10 +83,10 @@ export function LoungeFloorSetup({
                   <li key={z.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm">
                     <span className="text-ink">
                       {z.name}
-                      <span className="text-ink-muted">{z.smoking ? " · smoking" : " · non-smoking"}{z.sessionLimit ? ` · up to ${z.sessionLimit} sessions` : ""}{z.isActive ? "" : " · closed"}</span>
+                      <span className="text-ink-muted">{z.smoking ? " · smoking" : " · non-smoking"}{z.sessionLimit ? ` · up to ${z.sessionLimit} sessions` : ""}{z.hourlyRate !== null ? ` · ${money(z.hourlyRate, currency)}/hour` : ""}{z.isActive ? "" : " · closed"}</span>
                     </span>
                     <span className="flex gap-2">
-                      <button type="button" className={BTN_SMALL} onClick={() => setZoneForm({ id: z.id, name: z.name, smoking: z.smoking, sessionLimit: z.sessionLimit, isActive: z.isActive })}>Edit</button>
+                      <button type="button" className={BTN_SMALL} onClick={() => setZoneForm({ id: z.id, name: z.name, smoking: z.smoking, sessionLimit: z.sessionLimit, isActive: z.isActive, hourlyRate: z.hourlyRate })}>Edit</button>
                       <button type="button" className={BTN_SMALL} disabled={busy} onClick={() => window.confirm(`Archive "${z.name}"?`) && void run(() => archiveZone(z.id), "Archived.")}>Archive</button>
                     </span>
                   </li>
@@ -99,6 +99,9 @@ export function LoungeFloorSetup({
                 <Field label="Most sessions at once" hint="Empty = no limit.">
                   <input type="number" min={1} className={FIELD} value={zoneForm.sessionLimit ?? ""} onChange={(e) => setZoneForm({ ...zoneForm, sessionLimit: e.target.value === "" ? null : Number(e.target.value) })} />
                 </Field>
+                <Field label={`Hourly rate (${currency})`} hint={`Every ${labels.pod.toLowerCase()} here uses it unless it has its own. Empty = free. Only charged when "Charge for pod time" is on in Floor rules.`}>
+                  <input type="number" min={0} step="0.01" className={FIELD} value={zoneForm.hourlyRate ?? ""} onChange={(e) => setZoneForm({ ...zoneForm, hourlyRate: e.target.value === "" ? null : Number(e.target.value) })} />
+                </Field>
                 <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={zoneForm.smoking} onChange={(e) => setZoneForm({ ...zoneForm, smoking: e.target.checked })} />Smoking area</label>
                 <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={zoneForm.isActive} onChange={(e) => setZoneForm({ ...zoneForm, isActive: e.target.checked })} />Open</label>
                 <div className="flex gap-2">
@@ -107,7 +110,7 @@ export function LoungeFloorSetup({
                 </div>
               </div>
             ) : (
-              <button type="button" className={BTN} onClick={() => setZoneForm({ id: null, name: "", smoking: false, sessionLimit: null, isActive: true })}>Add a {labels.zone.toLowerCase()}</button>
+              <button type="button" className={BTN} onClick={() => setZoneForm({ id: null, name: "", smoking: false, sessionLimit: null, isActive: true, hourlyRate: null })}>Add a {labels.zone.toLowerCase()}</button>
             )}
           </section>
 
@@ -118,9 +121,9 @@ export function LoungeFloorSetup({
               <ul className="divide-y divide-line rounded-lg border border-line bg-card">
                 {pods.map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm">
-                    <span className="text-ink">{p.code}<span className="text-ink-muted"> · {zoneName(p.zoneId)} · {p.seats} seats{p.isActive ? "" : " · off"}</span></span>
+                    <span className="text-ink">{p.code}<span className="text-ink-muted"> · {zoneName(p.zoneId)} · {p.seats} seats{p.baseRate !== null ? ` · ${money(p.baseRate, currency)}/hour${p.hourlyRate === null ? " (zone rate)" : ""}` : ""}{p.isActive ? "" : " · off"}</span></span>
                     <span className="flex gap-2">
-                      <button type="button" className={BTN_SMALL} onClick={() => setPodForm({ id: p.id, code: p.code, zoneId: p.zoneId, seats: p.seats, isActive: p.isActive })}>Edit</button>
+                      <button type="button" className={BTN_SMALL} onClick={() => setPodForm({ id: p.id, code: p.code, zoneId: p.zoneId, seats: p.seats, isActive: p.isActive, hourlyRate: p.hourlyRate })}>Edit</button>
                       <button type="button" className={BTN_SMALL} disabled={busy} onClick={() => window.confirm(`Archive ${p.code}?`) && void run(() => archivePod(p.id), "Archived.")}>Archive</button>
                     </span>
                   </li>
@@ -139,6 +142,9 @@ export function LoungeFloorSetup({
                     {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
                   </select>
                 </Field>
+                <Field label={`Hourly rate (${currency})`} hint={`Empty = use the ${labels.zone.toLowerCase()}'s rate.`}>
+                  <input type="number" min={0} step="0.01" className={FIELD} value={podForm.hourlyRate ?? ""} onChange={(e) => setPodForm({ ...podForm, hourlyRate: e.target.value === "" ? null : Number(e.target.value) })} />
+                </Field>
                 <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={podForm.isActive} onChange={(e) => setPodForm({ ...podForm, isActive: e.target.checked })} />In use</label>
                 <div className="flex gap-2">
                   <button type="button" className={BTN_PRIMARY} disabled={busy || !podForm.code.trim() || Number.isNaN(podForm.seats)} onClick={() => { const { id, ...v } = podForm; void run(() => savePod(id, v), "Saved.", () => setPodForm(null)) }}>Save</button>
@@ -146,7 +152,7 @@ export function LoungeFloorSetup({
                 </div>
               </div>
             ) : (
-              <button type="button" className={BTN} onClick={() => setPodForm({ id: null, code: "", zoneId: zones[0]?.id ?? null, seats: 4, isActive: true })}>Add a {labels.pod.toLowerCase()}</button>
+              <button type="button" className={BTN} onClick={() => setPodForm({ id: null, code: "", zoneId: zones[0]?.id ?? null, seats: 4, isActive: true, hourlyRate: null })}>Add a {labels.pod.toLowerCase()}</button>
             )}
           </section>
         </div>

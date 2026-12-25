@@ -8,11 +8,13 @@
  * SAFE TO RE-RUN / OVERLAP: each session is CLAIMED first (reminder_sent_at set where it was still null), and only
  * the run that wins the claim sends. Extending a session clears the claim, so a new reminder fires before the new end.
  *
- * LIMITS, said plainly:
- *   - WhatsApp only lets a business send a free-form message within 24 hours of the customer's last message.
- *     A member who hasn't messaged the number today won't receive it; the attempt is recorded as
- *     reminder_status = 'failed' (not retried). Members can always type "time left" to ask. A guaranteed reminder
- *     needs an approved message template, which this codebase doesn't send yet.
+ * HOW IT SENDS (lib/whatsapp/lounge-notify.ts):
+ *   - Member messaged the number in the last ~23.5 hours -> the shop's own wording as a free-form message.
+ *   - Otherwise -> the shop's APPROVED "lounge_time_nearly_up" template (Settings > WhatsApp messages), but only to
+ *     members who opted in to WhatsApp updates.
+ *   - If neither is possible nothing is sent. The session records reminder_status = 'failed' with reminder_detail
+ *     saying why ("template isn't approved", "not opted in"…). It is not retried: it would fail the same way.
+ *     Members can always type "time left" to ask.
  *   - Only shops with the Lounge module on, the owner's terms accepted, reminders switched on and a warn time > 0.
  *
  * TRIGGER: like promote-bookings, call this URL every minute from your external scheduler with
@@ -23,7 +25,8 @@ import { NextResponse } from "next/server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
-import { sendWhatsAppTextMessage } from "@/lib/whatsapp/send-message"
+import { LOUNGE_TEMPLATES } from "@/lib/whatsapp/lounge-templates"
+import { businessName, sendLoungeNotice } from "@/lib/whatsapp/lounge-notify"
 import { rowToLoungeSettings } from "@/app/admin/lounge/lounge-types"
 
 export const dynamic = "force-dynamic"
@@ -35,8 +38,9 @@ interface Row {
   id: string
   tenant_id: string
   ends_at: string
-  lounge_members: { tenant_customers: { phone: string | null } | { phone: string | null }[] | null } | { tenant_customers: { phone: string | null } | { phone: string | null }[] | null }[] | null
+  lounge_members: { tenant_customers: Customer | Customer[] | null } | { tenant_customers: Customer | Customer[] | null }[] | null
 }
+type Customer = { phone: string | null; full_name: string | null }
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null))
 
 async function handle(request: Request) {
@@ -55,7 +59,7 @@ async function handle(request: Request) {
   const now = Date.now()
   const { data, error } = await supabase
     .from("lounge_sessions")
-    .select("id, tenant_id, ends_at, lounge_members(tenant_customers(phone))")
+    .select("id, tenant_id, ends_at, lounge_members(tenant_customers(phone, full_name))")
     .eq("status", "active")
     .is("reminder_sent_at", null)
     .gt("ends_at", new Date(now).toISOString())
@@ -74,6 +78,7 @@ async function handle(request: Request) {
     for (const r of (srows ?? []) as Array<Record<string, unknown> & { tenant_id: string }>) settingsByTenant.set(r.tenant_id, rowToLoungeSettings(r))
   }
   const moduleOn = new Map<string, boolean>()
+  const names = new Map<string, string>()
 
   const summary = { checked: rows.length, sent: 0, failed: 0, skipped: 0 }
   for (const r of rows) {
@@ -95,19 +100,25 @@ async function handle(request: Request) {
       .select("id")
     if (!claimed || claimed.length === 0) { summary.skipped++; continue }
 
-    const phone = one(one(r.lounge_members)?.tenant_customers)?.phone
-    let status: "sent" | "failed" = "failed"
+    const customer = one(one(r.lounge_members)?.tenant_customers)
+    const phone = customer?.phone
+    const minutes = Math.max(1, Math.round(msLeft / 60_000))
+    let result: Awaited<ReturnType<typeof sendLoungeNotice>> = { status: "skipped", mode: "none", detail: "the member has no phone number" }
     if (phone) {
-      const minutes = Math.max(1, Math.round(msLeft / 60_000))
-      try {
-        await sendWhatsAppTextMessage(r.tenant_id, phone, settings.messages.timeNearlyUp.replaceAll("{minutes}", String(minutes)))
-        status = "sent"
-      } catch (err) {
-        // Usually the 24-hour window. Not retried: it would fail the same way every minute.
-        console.warn("[lounge-reminders] not delivered", { tenantId: r.tenant_id, sessionId: r.id, error: err instanceof Error ? err.message : String(err) })
-      }
+      if (!names.has(r.tenant_id)) names.set(r.tenant_id, await businessName(r.tenant_id))
+      result = await sendLoungeNotice({
+        tenantId: r.tenant_id,
+        phone,
+        templateKey: LOUNGE_TEMPLATES.timeNearlyUp.key,
+        values: { member_name: customer?.full_name?.trim().split(/\s+/)[0] || "there", business_name: names.get(r.tenant_id) ?? "us", minutes: String(minutes) },
+        text: settings.messages.timeNearlyUp.replaceAll("{minutes}", String(minutes)),
+        requireOptIn: true,
+      })
     }
+    const status: "sent" | "failed" = result.status === "sent" ? "sent" : "failed"
     await supabase.from("lounge_sessions").update({ reminder_status: status }).eq("id", r.id).eq("tenant_id", r.tenant_id)
+    // Why, for the owner. Best effort: these columns come from the pricing/guests migration.
+    await supabase.from("lounge_sessions").update({ reminder_mode: result.mode, reminder_detail: result.detail.slice(0, 300) }).eq("id", r.id).eq("tenant_id", r.tenant_id)
     if (status === "sent") summary.sent++
     else summary.failed++
   }

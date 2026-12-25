@@ -8,15 +8,24 @@
  *   - anyone still inside must be checked out (explicitly, with "check everyone out"),
  *   - every checklist item must be ticked when the lounge requires it.
  * Unpaid bills and un-sanitised pods are recorded on the closing, not blocked, so a night is never stuck open.
+ * The night's figures (takings, sessions, door, guests) are stored on the closing as a summary and sent to the
+ * report numbers set in Floor rules (WhatsApp: free-form inside the 24-hour window, otherwise the approved template).
+ * Sending is best effort: a WhatsApp problem never stops the lounge closing.
  * Needs lounge.operate and the owner's accepted terms; scoped by tenant_id (service-role client).
  */
 
-import { fail, scopedAccepted, type LoungeActionResult } from "./lounge-scope"
+import { fail, scopedAccepted } from "./lounge-scope"
+import { closingReportText, formatMoney } from "./lounge-report"
+import { buildTonight, tenantClock } from "./lounge-report-data"
 import { INSIDE_WINDOW_HOURS, rowToLoungeSettings, type ClosingInfo } from "./lounge-types"
+import { LOUNGE_TEMPLATES } from "@/lib/whatsapp/lounge-templates"
+import { businessName, sendLoungeNotice } from "@/lib/whatsapp/lounge-notify"
 
 type S = Extract<Awaited<ReturnType<typeof scopedAccepted>>, { ok: true }>
 
-async function gather(s: S): Promise<ClosingInfo & { insideIds: string[] }> {
+export type CloseResult = { ok: true; closingId: string | null; reportSent: number; reportTried: number } | { ok: false; error: string }
+
+async function gather(s: S): Promise<Omit<ClosingInfo, "tonight"> & { insideIds: string[] }> {
   const sinceInside = new Date(Date.now() - INSIDE_WINDOW_HOURS * 3_600_000).toISOString()
   const sinceBills = new Date(Date.now() - 24 * 3_600_000).toISOString()
   const [inside, active, pods, unpaid, last] = await Promise.all([
@@ -45,14 +54,19 @@ export async function loadClosing(): Promise<{ ok: true; info: ClosingInfo } | {
   try {
     const { insideIds: _ids, ...info } = await gather(s)
     void _ids
-    return { ok: true, info }
+    // The night so far. If it can't be worked out the screen still works without it.
+    const tonight = await buildTonight(s, (await tenantClock(s)).tz).catch((e) => {
+      console.error("[lounge] tonight summary failed", { tenantId: s.tenantId, error: e instanceof Error ? e.message : String(e) })
+      return null
+    })
+    return { ok: true, info: { ...info, tonight } }
   } catch (err) {
     console.error("[lounge] loadClosing failed", { tenantId: s.tenantId, error: err instanceof Error ? err.message : String(err) })
     return fail("Couldn't load the closing details.")
   }
 }
 
-export async function closeLounge(input: { ticked: string[]; note?: string; checkOutEveryone: boolean }): Promise<LoungeActionResult> {
+export async function closeLounge(input: { ticked: string[]; note?: string; checkOutEveryone: boolean }): Promise<CloseResult> {
   const s = await scopedAccepted("lounge.operate")
   if (!s.ok) return s
   try {
@@ -68,18 +82,25 @@ export async function closeLounge(input: { ticked: string[]; note?: string; chec
     if (g.activeSessions > 0) return fail(`End the ${g.activeSessions} running ${g.activeSessions === 1 ? "session" : "sessions"} first.`)
     if (g.insideCount > 0 && input.checkOutEveryone !== true) return fail(`${g.insideCount} ${g.insideCount === 1 ? "person is" : "people are"} still inside. Check everyone out to close.`)
 
+    // Worked out before anyone is checked out, so the night's figures are what the screen showed.
+    const { tz, currency } = await tenantClock(s)
+    const tonight = await buildTonight(s, tz)
+
     if (g.insideIds.length > 0) {
+      const at = new Date().toISOString()
+      // Guests leave with their hosts; party_size goes back to 1 so a re-entry doesn't inherit them.
       const { error } = await s.supabase
         .from("lounge_checkins")
-        .update({ checked_out_at: new Date().toISOString() })
+        .update({ checked_out_at: at, party_size: 1 })
         .eq("tenant_id", s.tenantId)
         .in("id", g.insideIds)
         .is("checked_out_at", null)
       if (error) return fail(error.message)
+      await s.supabase.from("lounge_guests").update({ checked_out_at: at }).eq("tenant_id", s.tenantId).in("checkin_id", g.insideIds).is("checked_out_at", null)
     }
 
     const note = typeof input.note === "string" && input.note.trim() ? input.note.trim().replace(/\s+/g, " ").slice(0, 200) : null
-    const { error } = await s.supabase.from("lounge_closings").insert([
+    const { data: closing, error } = await s.supabase.from("lounge_closings").insert([
       {
         tenant_id: s.tenantId,
         closed_by: s.actorId,
@@ -88,10 +109,35 @@ export async function closeLounge(input: { ticked: string[]; note?: string; chec
         checked_out: g.insideCount,
         unpaid_sessions: g.unpaidSessions,
         unclean_pods: g.uncleanPods.length,
+        summary: tonight,
       },
-    ])
+    ]).select("id").single()
     if (error) return fail(error.message)
-    return { ok: true }
+    const closingId = (closing as { id: string } | null)?.id ?? null
+
+    // Tell the owner. Best effort: nothing below can stop the lounge from having closed.
+    let reportSent = 0
+    const phones = floor.closingReportPhones
+    if (phones.length > 0) {
+      try {
+        const business = await businessName(s.tenantId)
+        const text = closingReportText({ business, summary: tonight, currency, note, uncleanPods: g.uncleanPods.length })
+        const results = await Promise.all(
+          phones.map((phone) =>
+            sendLoungeNotice({
+              tenantId: s.tenantId, phone, templateKey: LOUNGE_TEMPLATES.closingReport.key, text, requireOptIn: false,
+              values: { owner_name: "there", business_name: business, takings: formatMoney(tonight.total, currency), sessions: String(tonight.sessions), unpaid_count: String(tonight.unpaidCount) },
+            }),
+          ),
+        )
+        reportSent = results.filter((r) => r.status === "sent").length
+        for (const r of results) if (r.status !== "sent") console.warn("[lounge] closing report not delivered", { tenantId: s.tenantId, detail: r.detail })
+        if (closingId) await s.supabase.from("lounge_closings").update({ report_sent_to: reportSent }).eq("id", closingId).eq("tenant_id", s.tenantId)
+      } catch (e) {
+        console.error("[lounge] closing report failed", { tenantId: s.tenantId, error: e instanceof Error ? e.message : String(e) })
+      }
+    }
+    return { ok: true, closingId, reportSent, reportTried: phones.length }
   } catch (err) {
     console.error("[lounge] closeLounge failed", { tenantId: s.tenantId, error: err instanceof Error ? err.message : String(err) })
     return fail("Couldn't close the lounge. Please try again.")

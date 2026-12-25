@@ -7,17 +7,18 @@
 import { useEffect, useState } from "react"
 
 import { closeLounge, loadClosing } from "./lounge-closing-actions"
+import { durationText } from "./lounge-report"
 import type { ClosingInfo, LoungeFloor } from "./lounge-types"
-import { BTN, BTN_PRIMARY, FIELD, Field, SidePanel } from "./lounge-ui"
+import { BTN, BTN_PRIMARY, FIELD, Field, SidePanel, money } from "./lounge-ui"
 
-export function LoungeClosePanel({ open, floor, onClose, onClosed }: { open: boolean; floor: LoungeFloor; onClose: () => void; onClosed: () => void }) {
+export function LoungeClosePanel({ open, floor, currency = "ZAR", canViewReport = false, onClose, onClosed }: { open: boolean; floor: LoungeFloor; currency?: string; canViewReport?: boolean; onClose: () => void; onClosed: () => void }) {
   const [info, setInfo] = useState<ClosingInfo | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [ticked, setTicked] = useState<string[]>([])
   const [note, setNote] = useState("")
   const [checkOut, setCheckOut] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState(false)
+  const [done, setDone] = useState<{ closingId: string | null; reportSent: number; reportTried: number } | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -26,7 +27,7 @@ export function LoungeClosePanel({ open, floor, onClose, onClosed }: { open: boo
     setTicked([])
     setNote("")
     setCheckOut(false)
-    setDone(false)
+    setDone(null)
     let alive = true
     loadClosing()
       .then((r) => {
@@ -44,7 +45,7 @@ export function LoungeClosePanel({ open, floor, onClose, onClosed }: { open: boo
   const blockedBySessions = (info?.activeSessions ?? 0) > 0
   const blockedByPeople = (info?.insideCount ?? 0) > 0 && !checkOut
   const blockedByChecklist = floor.requireAllClosingItems && !allTicked
-  const canClose = info !== null && !busy && !done && !blockedBySessions && !blockedByPeople && !blockedByChecklist
+  const canClose = info !== null && !busy && done === null && !blockedBySessions && !blockedByPeople && !blockedByChecklist
 
   async function close() {
     if (!canClose) return
@@ -53,7 +54,7 @@ export function LoungeClosePanel({ open, floor, onClose, onClosed }: { open: boo
     try {
       const r = await closeLounge({ ticked, note, checkOutEveryone: checkOut })
       if (r.ok) {
-        setDone(true)
+        setDone({ closingId: r.closingId, reportSent: r.reportSent, reportTried: r.reportTried })
         onClosed()
       } else setError(r.error)
     } catch {
@@ -72,10 +73,20 @@ export function LoungeClosePanel({ open, floor, onClose, onClosed }: { open: boo
       footer={
         <div className="space-y-2">
           {error && <p role="status" className="text-sm text-accent">{error}</p>}
-          {done && <p role="status" className="text-sm text-success">The lounge is closed. Good night.</p>}
+          {done && (
+            <div role="status" className="space-y-1 text-sm">
+              <p className="text-success">The lounge is closed. Good night.</p>
+              {done.reportTried > 0 && (
+                <p className="text-ink-muted">
+                  {done.reportSent === done.reportTried ? `Report sent to ${done.reportSent} ${done.reportSent === 1 ? "number" : "numbers"}.` : `Report reached ${done.reportSent} of ${done.reportTried} numbers. Check the WhatsApp templates in Floor rules.`}
+                </p>
+              )}
+              {canViewReport && done.closingId && <a className="text-ink underline" href={`/admin/lounge/closing/${done.closingId}`}>Download the closing report (PDF)</a>}
+            </div>
+          )}
           <div className="flex gap-2">
-            {!done && <button type="button" className={BTN_PRIMARY} disabled={!canClose} onClick={() => void close()}>{busy ? "Closing…" : "Close the lounge"}</button>}
-            <button type="button" className={BTN} disabled={busy} onClick={onClose}>{done ? "Done" : "Cancel"}</button>
+            {done === null && <button type="button" className={BTN_PRIMARY} disabled={!canClose} onClick={() => void close()}>{busy ? "Closing…" : "Close the lounge"}</button>}
+            <button type="button" className={BTN} disabled={busy} onClick={onClose}>{done !== null ? "Done" : "Cancel"}</button>
           </div>
         </div>
       }
@@ -84,6 +95,19 @@ export function LoungeClosePanel({ open, floor, onClose, onClosed }: { open: boo
         <p className="py-10 text-center text-sm text-ink-muted">{error ?? "Loading…"}</p>
       ) : (
         <>
+          {info.tonight && (
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold text-ink">Tonight so far</h3>
+              <ul className="divide-y divide-line rounded-lg border border-line bg-card text-sm">
+                <li className="flex justify-between px-4 py-2 text-ink"><span>Takings</span><span className="font-medium">{money(info.tonight.total, currency)}</span></li>
+                <li className="flex justify-between px-4 py-2 text-ink"><span>Paid / unpaid</span><span>{money(info.tonight.paid, currency)} / {money(info.tonight.unpaid, currency)}</span></li>
+                <li className="flex justify-between px-4 py-2 text-ink"><span>Sessions</span><span>{info.tonight.sessions}{info.tonight.sessions > 0 ? ` · avg ${durationText(info.tonight.avgSessionMinutes)}` : ""}</span></li>
+                <li className="flex justify-between px-4 py-2 text-ink"><span>Let in / refused / guests</span><span>{info.tonight.admitted} / {info.tonight.refused} / {info.tonight.guests}</span></li>
+              </ul>
+              {floor.closingReportPhones.length > 0 && <p className="text-xs text-ink-muted">A report goes to {floor.closingReportPhones.length} {floor.closingReportPhones.length === 1 ? "number" : "numbers"} when you close.</p>}
+            </section>
+          )}
+
           <section className="space-y-2">
             <h3 className="text-sm font-semibold text-ink">Still open</h3>
             <ul className="divide-y divide-line rounded-lg border border-line bg-card text-sm">

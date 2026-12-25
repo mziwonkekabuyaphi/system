@@ -9,10 +9,17 @@
 import { fail, scopedAccepted, UUID_RE, type LoungeActionResult } from "./lounge-scope"
 import { HIRE_BILLINGS, type HireBilling } from "./lounge-types"
 
+/** null = no rate (zone's rate applies to a pod; none at all means pod time is free). */
+function cleanRate(v: unknown): { ok: true; value: number | null } | { ok: false; error: string } {
+  if (v === null || v === undefined) return { ok: true, value: null }
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 100_000) return fail("Hourly rate must be between 0 and 100000, or empty.")
+  return { ok: true, value: Math.round(v * 100) / 100 }
+}
+
 const name = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "").slice(0, max + 1)
 
-export interface ZoneInput { name: string; smoking: boolean; sessionLimit: number | null; isActive: boolean }
-export interface PodInput { code: string; zoneId: string | null; seats: number; isActive: boolean }
+export interface ZoneInput { name: string; smoking: boolean; sessionLimit: number | null; isActive: boolean; hourlyRate: number | null }
+export interface PodInput { code: string; zoneId: string | null; seats: number; isActive: boolean; hourlyRate: number | null }
 export interface HireItemInput { name: string; price: number; billing: HireBilling; isActive: boolean }
 
 // ---- zones -----------------------------------------------------------------------------
@@ -21,7 +28,9 @@ function cleanZone(i: ZoneInput): { ok: true; row: Record<string, unknown> } | {
   const n = name(i?.name, 30)
   if (!n || n.length > 30) return fail("Zone name is 1 to 30 characters.")
   if (i.sessionLimit !== null && (!Number.isInteger(i.sessionLimit) || i.sessionLimit < 1 || i.sessionLimit > 500)) return fail("Session limit is 1 to 500, or empty for none.")
-  return { ok: true, row: { name: n, smoking: i.smoking === true, session_limit: i.sessionLimit, is_active: i.isActive === true } }
+  const rate = cleanRate(i.hourlyRate)
+  if (!rate.ok) return rate
+  return { ok: true, row: { name: n, smoking: i.smoking === true, session_limit: i.sessionLimit, is_active: i.isActive === true, hourly_rate: rate.value } }
 }
 
 export async function saveZone(id: string | null, input: ZoneInput): Promise<LoungeActionResult> {
@@ -61,7 +70,9 @@ async function cleanPod(s: Extract<Awaited<ReturnType<typeof scopedAccepted>>, {
     const { data } = await s.supabase.from("lounge_zones").select("id").eq("tenant_id", s.tenantId).eq("id", i.zoneId).is("archived_at", null).maybeSingle()
     if (!data) return fail("That zone wasn't found.")
   }
-  return { ok: true, row: { code, zone_id: i.zoneId, seats: i.seats, is_active: i.isActive === true } }
+  const rate = cleanRate(i.hourlyRate)
+  if (!rate.ok) return rate
+  return { ok: true, row: { code, zone_id: i.zoneId, seats: i.seats, is_active: i.isActive === true, hourly_rate: rate.value } }
 }
 
 export async function savePod(id: string | null, input: PodInput): Promise<LoungeActionResult> {

@@ -12,6 +12,7 @@ import { loadLoungeSettings } from "./lounge-actions"
 import {
   addSessionItem, endSession, extendSession, loadFloor, logTimeCheck, markPodSanitised, removeSessionItem, setPodService, settleSession, startSession,
 } from "./lounge-floor-actions"
+import { billableMinutes, round2, timeCharge as chargeFor } from "./lounge-billing"
 import { LoungeClosePanel } from "./LoungeClosePanel"
 import { LoungeFloorSetup } from "./LoungeFloorSetup"
 import {
@@ -55,6 +56,7 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
   const [minutes, setMinutes] = useState("")
   const [itemId, setItemId] = useState("")
   const [qty, setQty] = useState("1")
+  const [guests, setGuests] = useState("0")
   const [ticked, setTicked] = useState<string[]>([])
   const [note, setNote] = useState("")
 
@@ -114,7 +116,9 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
   function open(pod: FloorPod, mode: Mode) {
     setMsg(null)
     setOpenPod({ id: pod.id, mode })
-    setMemberId(mode === "start" && seating && state?.inside.some((m) => m.memberId === seating.id && !m.seated) ? seating.id : "")
+    const first = mode === "start" && seating ? state?.inside.find((m) => m.memberId === seating.id && !m.seated) : undefined
+    setMemberId(first ? first.memberId : "")
+    setGuests(String(first?.guestsInside ?? 0))
     setMinutes(String(floor.defaultMinutes))
     setItemId("")
     setQty("1")
@@ -162,6 +166,9 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
           <button type="button" className={BTN_SMALL} onClick={() => setSeating(null)}>Dismiss</button>
         </div>
       )}
+      {floor.billPodTime && state.peakFactorNow > 1 && (
+        <p className="rounded-lg border border-accent/40 bg-accent/10 px-4 py-2 text-sm text-ink">Peak rates are on right now (×{state.peakFactorNow}). New sessions are charged at the peak rate for their whole length.</p>
+      )}
       {error && <p className="text-sm text-accent">{error}</p>}
       {msg && <p role="status" className={`rounded-md border border-line bg-card px-3 py-2 text-sm ${msg.kind === "ok" ? "text-success" : "text-accent"}`}>{msg.text}</p>}
 
@@ -198,9 +205,11 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
                     <div className="space-y-1">
                       <p className="text-sm text-ink">{nameOf(s.memberName)}{s.memberNo !== null && <span className="text-ink-muted"> · {formatMemberNo(s.memberNo, settings.idPrefix)}</span>}</p>
                       <p className={`text-2xl font-semibold tabular-nums ${over ? "text-danger" : "text-ink"}`}>{over ? `Over by ${minutesText(-msLeft)}` : `${minutesText(msLeft)} left`}</p>
-                      <p className="text-xs text-ink-muted">Started {minutesText(serverNow - Date.parse(s.startedAt))} ago{s.extensions > 0 ? ` · extended ${s.extensions}×` : ""}</p>
+                      <p className="text-xs text-ink-muted">Started {minutesText(serverNow - Date.parse(s.startedAt))} ago{s.extensions > 0 ? ` · extended ${s.extensions}×` : ""}{s.partySize > 1 ? ` · party of ${s.partySize}` : ""}</p>
                       {checkDue && <p className="text-xs font-medium text-accent">Time to check on the guests (offer water)</p>}
-                      {s.items.length > 0 && <p className="text-xs text-ink-muted">{s.items.map((i) => `${i.name}${i.qty > 1 ? ` ×${i.qty}` : ""}`).join(", ")} · {money(s.total, currency)}</p>}
+                      {(s.items.length > 0 || s.timeCharge > 0) && (
+                        <p className="text-xs text-ink-muted">{[s.timeCharge > 0 ? `Pod time ${money(s.timeCharge, currency)}` : null, ...s.items.map((i) => `${i.name}${i.qty > 1 ? ` ×${i.qty}` : ""}`)].filter(Boolean).join(", ")} · {money(s.total, currency)}</p>
+                      )}
                     </div>
                   )}
                   {!s && p.status === "out_of_service" && p.statusNote && <p className="text-xs text-ink-muted">{p.statusNote}</p>}
@@ -235,14 +244,24 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
                       ) : (
                         <>
                           <Field label="Who is sitting here?">
-                            <select className={FIELD} value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+                            <select className={FIELD} value={memberId} onChange={(e) => { setMemberId(e.target.value); setGuests(String(seatable.find((m) => m.memberId === e.target.value)?.guestsInside ?? 0)) }}>
                               <option value="">Pick…</option>
                               {seatable.map((m) => <option key={m.memberId} value={m.memberId}>{nameOf(m.name)} ({formatMemberNo(m.memberNo, settings.idPrefix)})</option>)}
                             </select>
                           </Field>
                           <Field label="Minutes"><input type="number" min={15} max={600} className={FIELD} value={minutes} onChange={(e) => setMinutes(e.target.value)} /></Field>
+                          {(seatable.find((m) => m.memberId === memberId)?.guestsInside ?? 0) > 0 && (
+                            <Field label="Guests sitting with them" hint={`Fits ${p.seats} in this ${labels.pod.toLowerCase()}, them included.`}>
+                              <input type="number" min={0} max={Math.min(seatable.find((m) => m.memberId === memberId)?.guestsInside ?? 0, p.seats - 1)} className={FIELD} value={guests} onChange={(e) => setGuests(e.target.value)} />
+                            </Field>
+                          )}
+                          {floor.billPodTime && p.baseRate !== null && Number(minutes) >= 15 && (() => {
+                            const rate = round2(p.baseRate * state.peakFactorNow)
+                            const billed = billableMinutes({ plannedMinutes: Number(minutes), extendedMinutes: 0, startedAt: 0, endsAt: 0, endedAt: null, floor })
+                            return <p className="text-xs text-ink-muted">{money(rate, currency)} an hour{state.peakFactorNow > 1 ? " (peak)" : ""} · {money(chargeFor(rate, billed), currency)} for {billed} minutes, plus anything added.</p>
+                          })()}
                           <div className="flex gap-2">
-                            <button type="button" className={BTN_PRIMARY} disabled={busy || !memberId || !minutes} onClick={() => void run(() => startSession({ podId: p.id, memberId, minutes: Number(minutes) }), `Session started in ${p.code}.`)}>Start</button>
+                            <button type="button" className={BTN_PRIMARY} disabled={busy || !memberId || !minutes} onClick={() => void run(() => startSession({ podId: p.id, memberId, minutes: Number(minutes), guests: Number(guests) || 0 }), `Session started in ${p.code}.`)}>Start</button>
                             <button type="button" className={BTN} onClick={() => setOpenPod(null)}>Cancel</button>
                           </div>
                         </>
@@ -253,6 +272,12 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
 
                   {isOpen && openPod?.mode === "items" && s && (
                     <div className="space-y-2 rounded-md border border-line p-3">
+                      {s.timeCharge > 0 && s.ratePerHour !== null && (
+                        <p className="flex items-center justify-between text-sm text-ink">
+                          <span>Pod time <span className="text-ink-muted">{money(s.ratePerHour, currency)}/hour, {minutesText((s.plannedMinutes + s.extendedMinutes) * 60_000)} booked</span></span>
+                          <span>{money(s.timeCharge, currency)}</span>
+                        </p>
+                      )}
                       {s.items.length > 0 && (
                         <ul className="divide-y divide-line text-sm">
                           {s.items.map((i) => (
@@ -327,6 +352,8 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
       <LoungeClosePanel
         open={closeOpen}
         floor={floor}
+        currency={currency}
+        canViewReport={canManage}
         onClose={() => setCloseOpen(false)}
         onClosed={() => {
           setMsg({ kind: "ok", text: "The lounge is closed for the night." })

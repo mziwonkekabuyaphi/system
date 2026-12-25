@@ -15,6 +15,7 @@ import { BookingGettingStarted, QueueGettingStarted, type GettingStartedNav } fr
 import { LoungeManager } from "./lounge/LoungeManager"
 import { LoungeDoor } from "./lounge/LoungeDoor"
 import { LoungeFloor } from "./lounge/LoungeFloor"
+import { LoungeReports } from "./lounge/LoungeReports"
 import type { LoungePermissions } from "./lounge/lounge-types"
 import { EventsManager } from "./events/EventsManager"
 import type { EventsPermissions, EventsSection } from "./events/types"
@@ -62,6 +63,7 @@ type Tab =
   | "lounge"
   | "loungeDoor"
   | "loungeFloor"
+  | "loungeReports"
   | "passportOverview"
   | "passportAccounts"
   | "passportRefunds"
@@ -443,6 +445,7 @@ const TABS: Array<{ id: Tab; label: string; icon: (props: SVGProps<SVGSVGElement
   { id: "lounge", label: "Members", icon: LoungeIcon },
   { id: "loungeDoor", label: "Door", icon: LoungeIcon },
   { id: "loungeFloor", label: "Floor", icon: LoungeIcon },
+  { id: "loungeReports", label: "Reports", icon: LoungeIcon },
   { id: "passportOverview", label: "Wallet overview", icon: PassportOverviewIcon },
   { id: "passportAccounts", label: "Customer accounts", icon: PassportAccountsIcon },
   { id: "passportRefunds", label: "Refunds", icon: PassportRefundsIcon },
@@ -469,7 +472,7 @@ const NAV_GROUPS: Array<{ label: string; ids: Tab[] }> = [
   { label: "Shisha", ids: ["shishaCounter", "shishaFloor", "shishaSessions", "shishaHistory"] },
   { label: "Shisha setup", ids: ["shishaFlavours", "shishaHookahs", "shishaStations"] },
   // Shown only while Lounge is switched on (and the caller has lounge.view).
-  { label: "Lounge", ids: ["loungeFloor", "loungeDoor", "lounge"] },
+  { label: "Lounge", ids: ["loungeFloor", "loungeDoor", "loungeReports", "lounge"] },
   // Events needs the wallet (module_requires), so wherever Events is on the Customer accounts group is there too, but they
   // are two groups. Each entry shows only if its own module is on and the caller holds the matching permission.
   // The VVIP pages have their own switch (needs Events).
@@ -635,6 +638,9 @@ export function AdminView({
       case "loungeDoor":
       case "loungeFloor":
         return loungeEnabled && (loungePermissions.operate || loungePermissions.manage)
+      // Reports show money, so they need lounge.manage (the action re-checks it).
+      case "loungeReports":
+        return loungeEnabled && loungePermissions.manage
       // Events: module on + the permission for that page. Every action re-checks both server-side.
       case "eventsList":
         return eventsEnabled && eventsPermissions.eventsView
@@ -1131,6 +1137,7 @@ export function AdminView({
           {tab === "loungeFloor" && isTabVisible(tab) && (
             <LoungeFloor permissions={loungePermissions} currency={initialTenantSettings?.currency ?? "ZAR"} />
           )}
+          {tab === "loungeReports" && isTabVisible(tab) && <LoungeReports timezone={timezone} currency={initialTenantSettings?.currency ?? "ZAR"} />}
           {/* One Customer accounts page for the three sidebar entries, same idea as Shisha above. */}
           {passportSection && isTabVisible(tab) && (
             <PassportManager

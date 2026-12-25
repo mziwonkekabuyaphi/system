@@ -25,7 +25,8 @@ import {
   SEAT_HANDOFF_KEY,
 } from "./lounge-types"
 import { BTN, BTN_PRIMARY, BTN_SMALL, FIELD, Field, dateText } from "./lounge-ui"
-import { startCamera, preloadQrLibrary, type CameraHandle } from "@/lib/scanner/camera"
+import { LoungeGuestPanel } from "./LoungeGuestPanel"
+import { startCamera, preloadQrLibrary, type CameraHandle } from "@/app/scan/[slug]/camera"
 
 type Method = "qr" | "phone" | "walkin"
 type Banner = { kind: "ok" | "bad" | "info"; text: string }
@@ -57,6 +58,7 @@ export function LoungeDoor({ permissions, timezone, onNavigate }: { permissions:
   const [overriding, setOverriding] = useState(false)
   const [overrideReason, setOverrideReason] = useState("")
   const [verifyKind, setVerifyKind] = useState<IdCheckKind>("sa_id")
+  const [guestFor, setGuestFor] = useState<string | null>(null)
   const [walkIn, setWalkIn] = useState<{ name: string; phone: string; rulesAgreed: boolean } | null>(null)
   const [justIn, setJustIn] = useState<{ id: string; name: string } | null>(null)
 
@@ -418,8 +420,14 @@ export function LoungeDoor({ permissions, timezone, onNavigate }: { permissions:
               <ul className="divide-y divide-line">
                 {state.inside.map((p: DoorInside) => (
                   <li key={p.checkinId} className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
-                    <span className="min-w-0 truncate text-ink">{p.name} {p.memberNo !== null && <span className="text-ink-muted">{formatMemberNo(p.memberNo, settings.idPrefix)}</span>}</span>
-                    <button type="button" className={BTN_SMALL} disabled={busy} onClick={() => void act(() => doorCheckOut({ checkinId: p.checkinId }), `${p.name} checked out.`, "stay")}>Check out</button>
+                    <span className="min-w-0 truncate text-ink">
+                      {p.name} {p.memberNo !== null && <span className="text-ink-muted">{formatMemberNo(p.memberNo, settings.idPrefix)}</span>}
+                      {p.guests.some((g) => g.checkedOutAt === null) && <span className="text-ink-muted"> +{p.guests.filter((g) => g.checkedOutAt === null).length} {p.guests.filter((g) => g.checkedOutAt === null).length === 1 ? "guest" : "guests"}</span>}
+                    </span>
+                    <span className="flex shrink-0 gap-2">
+                      {settings.door.guestsAllowed && p.memberId && <button type="button" className={BTN_SMALL} disabled={busy} onClick={() => setGuestFor(p.checkinId)}>Guests</button>}
+                      <button type="button" className={BTN_SMALL} disabled={busy} onClick={() => void act(() => doorCheckOut({ checkinId: p.checkinId }), `${p.name} checked out.`, "stay")}>Check out</button>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -427,6 +435,13 @@ export function LoungeDoor({ permissions, timezone, onNavigate }: { permissions:
           </div>
         </div>
       </div>
+
+      <LoungeGuestPanel
+        person={state?.inside.find((p) => p.checkinId === guestFor) ?? null}
+        settings={settings}
+        onClose={() => setGuestFor(null)}
+        onChanged={() => void refreshState()}
+      />
     </div>
   )
 }

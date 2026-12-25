@@ -14,12 +14,15 @@
 import { scopedAccepted, fail, UUID_RE, type LoungeActionResult } from "./lounge-scope"
 import {
   INSIDE_WINDOW_HOURS,
+  NO_PLAN_GUEST_LIMIT,
   WEEKDAYS,
   evaluateEntry,
   parseMemberNo,
   rowToLoungeSettings,
   type DoorContext,
+  type DoorGuest,
   type DoorInside,
+  type IdCheckKind,
   type DoorLookup,
   type DoorMember,
   type DoorState,
@@ -199,6 +202,18 @@ export async function doorState(): Promise<{ ok: true; state: DoorState } | { ok
       names.set(r.id, { name: one(r.tenant_customers)?.full_name?.trim() || "No name yet", no: r.member_no })
     }
   }
+  // Guests of the visits that are open, and how many each host's plan lets them bring.
+  const checkinIds = inside.map((x) => x.id)
+  const guestRows = checkinIds.length
+    ? (((await s.supabase.from("lounge_guests").select("id, checkin_id, name, phone, id_kind, checked_in_at, checked_out_at").eq("tenant_id", s.tenantId).in("checkin_id", checkinIds).order("checked_in_at")).data ?? []) as Array<{ id: string; checkin_id: string; name: string; phone: string | null; id_kind: string | null; checked_in_at: string; checked_out_at: string | null }>)
+    : []
+  const limits = new Map<string, number>()
+  if (ids.length > 0) {
+    const { data } = await s.supabase.from("lounge_members").select("id, lounge_membership_plans(guests_allowed)").eq("tenant_id", s.tenantId).in("id", ids)
+    for (const r of (data ?? []) as unknown as Array<{ id: string; lounge_membership_plans: { guests_allowed: number } | { guests_allowed: number }[] | null }>) {
+      limits.set(r.id, one(r.lounge_membership_plans)?.guests_allowed ?? NO_PLAN_GUEST_LIMIT)
+    }
+  }
   // "Today" = since local midnight.
   const now = new Date()
   const p = localParts(now, tz)
@@ -222,6 +237,8 @@ export async function doorState(): Promise<{ ok: true; state: DoorState } | { ok
         name: x.member_id ? (names.get(x.member_id)?.name ?? "Member") : "Walk-in",
         memberNo: x.member_id ? (names.get(x.member_id)?.no ?? null) : null,
         since: x.checked_in_at,
+        guests: guestRows.filter((g) => g.checkin_id === x.id).map<DoorGuest>((g) => ({ id: g.id, name: g.name, phone: g.phone, idKind: g.id_kind as IdCheckKind | null, checkedInAt: g.checked_in_at, checkedOutAt: g.checked_out_at })),
+        guestLimit: x.member_id ? (limits.get(x.member_id) ?? NO_PLAN_GUEST_LIMIT) : 0,
       })),
       admittedToday: t.filter((r) => r.result === "admitted").length,
       refusedToday: t.filter((r) => r.result === "refused").length,
@@ -320,6 +337,9 @@ export async function doorCheckOut(input: { checkinId: string }): Promise<Lounge
     .select("id")
   if (error) return fail(error.message)
   if (!data || data.length === 0) return fail("They're already checked out.")
+  // Guests leave with their host, and the head-count goes back to 1 so a quick re-entry doesn't inherit them.
+  await s.supabase.from("lounge_guests").update({ checked_out_at: new Date().toISOString() }).eq("tenant_id", s.tenantId).eq("checkin_id", input.checkinId).is("checked_out_at", null)
+  await s.supabase.from("lounge_checkins").update({ party_size: 1 }).eq("id", input.checkinId).eq("tenant_id", s.tenantId)
   return { ok: true }
 }
 

@@ -43,6 +43,14 @@ const TEMPLATE_INFO: Record<string, { label: string; when: string }> = {
   },
   staff_swap_request: { label: "Shift swap asked", when: "Sent to the colleague who is asked to swap or cover a shift." },
   staff_swap_update: { label: "Shift swap decided", when: "Sent when a swap is approved or declined." },
+  lounge_time_nearly_up: {
+    label: "Lounge: session nearly over",
+    when: "Sent to a member shortly before their pod time ends, when they haven't messaged you in the last 24 hours.",
+  },
+  lounge_closing_report: {
+    label: "Lounge: closing report",
+    when: "Sent to the numbers you list under Lounge > Floor rules when the lounge closes for the night.",
+  },
   staff_payslip_paid: {
     label: "Pay processed",
     when: "Sent when their pay is marked as paid. It doesn't include the payslip itself; they're told to ask their manager.",
@@ -66,6 +74,8 @@ const TEMPLATE_MODULES: Record<string, string[]> = {
   staff_swap_request: ["shifts"],
   staff_swap_update: ["shifts"],
   staff_payslip_paid: ["payroll"],
+  lounge_time_nearly_up: ["lounge"],
+  lounge_closing_report: ["lounge"],
 }
 
 const VARIABLE_LABELS: Record<string, string> = {
@@ -83,6 +93,12 @@ const VARIABLE_LABELS: Record<string, string> = {
   shift_date: "shift date",
   shift_time: "shift time",
   outcome: "approved or declined",
+  member_name: "member's first name",
+  minutes: "minutes left",
+  owner_name: "who the report is for",
+  takings: "the night's takings",
+  sessions: "number of sessions",
+  unpaid_count: "unpaid bills",
 }
 
 const STATUS_STYLE: Record<WhatsAppTemplateStatus, { label: string; className: string }> = {

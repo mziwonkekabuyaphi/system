@@ -345,3 +345,40 @@ export async function sendWhatsAppButtonsMessage(tenantId: string, to: string, b
   }
   await logAccepted("Buttons", response, to, tenantId)
 }
+
+/**
+ * Sends an approved Meta template (the only kind of message a business may start outside the customer's
+ * 24-hour window). `bodyParams` fill {{1}}, {{2}}… in order. Throws if Meta refuses it (template not approved,
+ * wrong number of parameters, number not on WhatsApp…), so the caller can record why.
+ */
+export async function sendWhatsAppTemplateMessage(
+  tenantId: string,
+  to: string,
+  templateName: string,
+  language: string,
+  bodyParams: string[],
+): Promise<void> {
+  if (!templateName.trim()) throw new Error(`WhatsApp template send aborted: no template name (tenant ${tenantId})`)
+  const { phoneNumberId, accessToken } = await getTenantCredentials(tenantId)
+  const normalizedTo = normalizePhoneNumber(to)
+
+  const response = await fetch(graphMessagesUrl(phoneNumberId), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to: normalizedTo,
+      type: "template",
+      template: {
+        name: templateName,
+        language: { code: language },
+        components: bodyParams.length > 0 ? [{ type: "body", parameters: bodyParams.map((text) => ({ type: "text", text })) }] : [],
+      },
+    }),
+  })
+
+  if (!response.ok) {
+    await logAndThrowGraphError("Template", response, to, normalizedTo, tenantId)
+  }
+  await logAccepted("Template", response, to, tenantId)
+}

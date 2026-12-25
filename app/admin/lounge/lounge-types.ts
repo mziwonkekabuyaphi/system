@@ -117,6 +117,24 @@ export interface LoungeFloor {
   closingChecklist: string[]
   /** All closing items must be ticked to close. */
   requireAllClosingItems: boolean
+  /** Charge for pod time (hourly rate on the pod or its zone). false = pods are free and only hire items are billed. */
+  billPodTime: boolean
+  /** Pod time is charged in blocks of this many minutes, rounded up. */
+  billingIncrementMinutes: number
+  /** Staying past the booked end by more than this many minutes charges the time actually used. */
+  overtimeGraceMinutes: number
+  /** "booked": leaving early still pays the booked time. "used": pays only the time used. */
+  billEarlyEnd: "booked" | "used"
+  /** A higher rate in busy hours. The multiplier is fixed when a session starts. */
+  peakEnabled: boolean
+  peakDays: Weekday[]
+  /** "HH:MM". A window that ends before it starts runs past midnight (20:00 to 02:00). */
+  peakFrom: string
+  peakTo: string
+  /** 1 to 5, e.g. 1.5 = rate plus half. */
+  peakMultiplier: number
+  /** WhatsApp numbers (digits with country code) that get the report when the lounge closes. */
+  closingReportPhones: string[]
 }
 
 export interface LoungeSettings {
@@ -216,6 +234,16 @@ export const DEFAULT_FLOOR: LoungeFloor = {
   reminderEnabled: true,
   closingChecklist: DEFAULT_CLOSING_CHECKLIST,
   requireAllClosingItems: true,
+  billPodTime: false,
+  billingIncrementMinutes: 15,
+  overtimeGraceMinutes: 5,
+  billEarlyEnd: "booked",
+  peakEnabled: false,
+  peakDays: ["fri", "sat"],
+  peakFrom: "20:00",
+  peakTo: "02:00",
+  peakMultiplier: 1.5,
+  closingReportPhones: [],
 }
 
 export const DEFAULT_LOUNGE_SETTINGS: LoungeSettings = {
@@ -346,6 +374,14 @@ export function readMessages(raw: unknown): LoungeMessages {
   }
 }
 
+/** Allowed billing blocks, in minutes (same list as BILLING_BLOCKS in lounge-billing.ts, kept here so this file has no imports). */
+export const BILLING_BLOCK_VALUES: readonly number[] = [1, 5, 10, 15, 30, 60]
+/** WhatsApp-style number: country code first, digits only. */
+export const PHONE_RE = /^\d{10,15}$/
+export const REPORT_PHONES_MAX = 3
+/** A member with no plan may bring this many guests per visit. */
+export const NO_PLAN_GUEST_LIMIT = 1
+
 export const CHECKLIST_ITEM_MAX = 40
 export const CHECKLIST_MAX_COUNT = 10
 
@@ -373,6 +409,18 @@ export function readFloor(raw: unknown): LoungeFloor {
     reminderEnabled: bool(o.reminderEnabled, d.reminderEnabled),
     closingChecklist: closing.length > 0 ? closing : d.closingChecklist,
     requireAllClosingItems: bool(o.requireAllClosingItems, d.requireAllClosingItems),
+    billPodTime: bool(o.billPodTime, d.billPodTime),
+    billingIncrementMinutes: BILLING_BLOCK_VALUES.includes(o.billingIncrementMinutes as number) ? (o.billingIncrementMinutes as number) : d.billingIncrementMinutes,
+    overtimeGraceMinutes: int(o.overtimeGraceMinutes, d.overtimeGraceMinutes, 0, 60),
+    billEarlyEnd: pick(o.billEarlyEnd, ["booked", "used"], d.billEarlyEnd),
+    peakEnabled: bool(o.peakEnabled, d.peakEnabled),
+    peakDays: Array.isArray(o.peakDays) ? WEEKDAYS.filter((w) => (o.peakDays as unknown[]).includes(w)) : d.peakDays,
+    peakFrom: typeof o.peakFrom === "string" && HHMM.test(o.peakFrom) ? o.peakFrom : d.peakFrom,
+    peakTo: typeof o.peakTo === "string" && HHMM.test(o.peakTo) ? o.peakTo : d.peakTo,
+    peakMultiplier: typeof o.peakMultiplier === "number" && Number.isFinite(o.peakMultiplier) && o.peakMultiplier >= 1 && o.peakMultiplier <= 5 ? Math.round(o.peakMultiplier * 100) / 100 : d.peakMultiplier,
+    closingReportPhones: Array.isArray(o.closingReportPhones)
+      ? o.closingReportPhones.filter((p): p is string => typeof p === "string" && PHONE_RE.test(p)).slice(0, REPORT_PHONES_MAX)
+      : d.closingReportPhones,
   }
 }
 
@@ -442,6 +490,15 @@ export function validateLoungeSettings(s: LoungeSettings): string | null {
   if (f.cleaningChecklist.some((c) => !c.trim() || c.length > CHECKLIST_ITEM_MAX)) return `Each checklist item is 1 to ${CHECKLIST_ITEM_MAX} characters.`
   if (f.closingChecklist.length === 0 || f.closingChecklist.length > CHECKLIST_MAX_COUNT) return `Keep 1 to ${CHECKLIST_MAX_COUNT} closing checklist items.`
   if (f.closingChecklist.some((c) => !c.trim() || c.length > CHECKLIST_ITEM_MAX)) return `Each closing item is 1 to ${CHECKLIST_ITEM_MAX} characters.`
+  if (!BILLING_BLOCK_VALUES.includes(f.billingIncrementMinutes)) return "Billing block is 1, 5, 10, 15, 30 or 60 minutes."
+  if (!within(f.overtimeGraceMinutes, 0, 60)) return "Overtime grace is 0 to 60 minutes."
+  if (!["booked", "used"].includes(f.billEarlyEnd)) return "Pick how early finishes are charged."
+  if (f.peakEnabled) {
+    if (f.peakDays.length === 0) return "Pick at least one peak day."
+    if (!HHMM.test(f.peakFrom) || !HHMM.test(f.peakTo) || f.peakFrom === f.peakTo) return "Peak hours need a start and an end time that differ."
+    if (typeof f.peakMultiplier !== "number" || !Number.isFinite(f.peakMultiplier) || f.peakMultiplier < 1 || f.peakMultiplier > 5) return "Peak multiplier is 1 to 5."
+  }
+  if (f.closingReportPhones.length > REPORT_PHONES_MAX || f.closingReportPhones.some((p) => !PHONE_RE.test(p))) return `Report numbers: up to ${REPORT_PHONES_MAX}, digits only with the country code (for example 27721234567).`
   if (!s.messages.timeNearlyUp.includes("{minutes}")) return 'The "session nearly over" message must include {minutes}.'
   return null
 }
@@ -667,7 +724,14 @@ export interface DoorLookupOne { kind: "one"; member: DoorMember; verdict: DoorV
 export interface DoorLookupMany { kind: "many"; options: Array<{ id: string; memberNo: number; name: string; phone: string | null }> }
 export type DoorLookup = DoorLookupOne | DoorLookupMany | { kind: "none" }
 
-export interface DoorInside { checkinId: string; memberId: string | null; name: string; memberNo: number | null; since: string }
+export interface DoorGuest { id: string; name: string; phone: string | null; idKind: IdCheckKind | null; checkedInAt: string; checkedOutAt: string | null }
+export interface DoorInside {
+  checkinId: string; memberId: string | null; name: string; memberNo: number | null; since: string
+  /** Guests of this visit (inside now and already left). */
+  guests: DoorGuest[]
+  /** How many guests this member's plan lets them bring on one visit. */
+  guestLimit: number
+}
 export interface DoorState {
   insideCount: number
   capacity: number | null
@@ -685,7 +749,7 @@ export type PodStatus = "free" | "cleaning" | "out_of_service"
 export type HireBilling = "per_session" | "flat"
 export const HIRE_BILLINGS: readonly HireBilling[] = ["per_session", "flat"]
 
-export interface FloorZone { id: string; name: string; smoking: boolean; sessionLimit: number | null; isActive: boolean }
+export interface FloorZone { id: string; name: string; smoking: boolean; sessionLimit: number | null; isActive: boolean; hourlyRate: number | null }
 export interface FloorHireItem { id: string; name: string; price: number; billing: HireBilling; isActive: boolean }
 
 export interface FloorSessionItem { id: string; name: string; unitPrice: number; qty: number }
@@ -699,11 +763,19 @@ export interface FloorSession {
   startedAt: string
   endsAt: string
   plannedMinutes: number
+  /** Minutes added by extensions. */
+  extendedMinutes: number
   extensions: number
   lastTimeCheckAt: string | null
   settledAt: string | null
   items: FloorSessionItem[]
-  /** Sum of the items on the session. */
+  /** Hourly rate fixed when the session started (null = pod time not charged). */
+  ratePerHour: number | null
+  /** Pod time: an estimate for the booked time while running, final once ended. */
+  timeCharge: number
+  /** Sum of the hire items. */
+  itemsTotal: number
+  /** Pod time plus hire items. */
   total: number
 }
 
@@ -715,13 +787,17 @@ export interface FloorPod {
   status: PodStatus
   statusNote: string | null
   isActive: boolean
+  /** This pod's own hourly rate (null = uses its zone's). */
+  hourlyRate: number | null
+  /** The rate that applies to this pod before any peak multiplier (own, else zone's, else null). */
+  baseRate: number | null
   /** The running session, if any. */
   session: FloorSession | null
   /** Ended but not yet marked paid (so the bill isn't lost when the pod goes to cleaning). */
   unsettled: FloorSession | null
 }
 
-export interface FloorInsideMember { memberId: string; checkinId: string; name: string; memberNo: number; sessionsThisVisit: number; seated: boolean }
+export interface FloorInsideMember { memberId: string; checkinId: string; name: string; memberNo: number; sessionsThisVisit: number; seated: boolean; guestsInside: number }
 
 export interface FloorState {
   zones: FloorZone[]
@@ -729,6 +805,8 @@ export interface FloorState {
   items: FloorHireItem[]
   inside: FloorInsideMember[]
   serverNow: string
+  /** The multiplier a session started right now would get (1 = off-peak or peak pricing off). */
+  peakFactorNow: number
 }
 
 /** Money for a session's items. */
@@ -744,6 +822,8 @@ export function minutesText(ms: number): string {
 }
 
 
+import type { NightSummary } from "./lounge-report"
+
 // ---- closing the lounge ---------------------------------------------------------------------
 
 export interface ClosingInfo {
@@ -754,12 +834,14 @@ export interface ClosingInfo {
   /** Ended sessions with a bill nobody has marked paid. */
   unpaidSessions: number
   lastClosedAt: string | null
+  /** What the night looks like so far (since the last closing). */
+  tonight: NightSummary | null
 }
 
 // ---- getting started + moving between Lounge pages ----------------------------------------
 
 /** The Lounge pages a button can jump to (AdminView passes its tab setter). */
-export type LoungeTab = "loungeMembers" | "loungeDoor" | "loungeFloor"
+export type LoungeTab = "loungeMembers" | "loungeDoor" | "loungeFloor" | "loungeReports"
 
 export interface SetupProgress {
   pods: number
