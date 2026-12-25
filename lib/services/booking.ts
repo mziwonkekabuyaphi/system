@@ -183,6 +183,7 @@ import { getCardOption, startCardPayment } from "@/lib/payments/card"
 import { formatMoneyFor } from "@/lib/services/orders/orders.tenant"
 import { assertProductEnabled, assertWithinVisitLimit, isProductEnabled, PLAN_VISIT_LIMIT_REACHED } from "@/lib/services/plans"
 import { getTenantWebLinkNote } from "@/lib/whatsapp/utils/tenant-web-link"
+import { bookingTrackingNote } from "@/lib/services/booking.tracking"
 import { buildGoogleCalendarUrl } from "@/lib/services/shared/calendar-link"
 import { extractBookingRequest, hasBookingDetail, pickSlotByTime } from "@/lib/ai/booking-parser"
 import { isAiEnabledForTenant } from "@/lib/ai/settings"
@@ -2314,11 +2315,14 @@ async function handleConfirm(tenantId: string, state: ConversationState, message
           serviceName: result.services.map((s) => s.name).join(" + ") || NO_SERVICE_LABEL,
           slotLabel: selectedSlot.label,
           bookingReference: result.bookingReference,
-        }),
+        }) + (await bookingTrackingNote(getClientOrThrow(), tenantId, result.bookingId)),
         buttons: [],
         nextState: null,
       }
     }
+
+    // The live booking page link (/track/<token>), best effort: "" when it can't be built.
+    const pageNote = await bookingTrackingNote(getClientOrThrow(), tenantId, result.bookingId)
 
     // The web link goes on the confirmation only when we are NOT about to ask
     // for the customer's name (that prompt must stay the last thing they see;
@@ -2371,13 +2375,14 @@ async function handleConfirm(tenantId: string, state: ConversationState, message
         (data.locationName ? `\n${locationLine(data.locationName)}` : "") +
         // With the name prompt coming, the link waits for the "thanks" message (the prompt must stay last).
         (nameSettled && calendarUrl ? addToCalendarNote(calendarUrl) : "") +
+        (nameSettled ? pageNote : "") +
         webNote,
       // "Book again" would be a dead end right after booking (one upcoming
       // booking per customer), so offer the one useful next step instead.
       buttons: nameSettled ? CANCEL_OR_RESCHEDULE_BUTTONS : [],
       nextState: nameSettled
         ? null
-        : { state: BOOKING_STATE_AWAITING_NAME, data: calendarUrl ? { calendarUrl } : {} },
+        : { state: BOOKING_STATE_AWAITING_NAME, data: { ...(calendarUrl ? { calendarUrl } : {}), ...(pageNote ? { bookingNote: pageNote } : {}) } },
       ...(ticketUrl ? { followUp: [{ reply: "", image: { url: ticketUrl } }] } : {}),
     }
   } catch (error) {
@@ -2486,12 +2491,13 @@ async function handleNameCollection(tenantId: string, state: ConversationState, 
   const name = rawReplyText(message)
   // Carried from the confirmation: the link couldn't go there because the name prompt had to be last.
   const calendarUrl = (state.data as { calendarUrl?: string } | null | undefined)?.calendarUrl
+  const bookingNote = (state.data as { bookingNote?: string } | null | undefined)?.bookingNote ?? ""
 
   if (!name || name.length < 2) {
     return {
       reply: nameCollectionRetryMessage(),
       buttons: [],
-      nextState: { state: BOOKING_STATE_AWAITING_NAME, data: calendarUrl ? { calendarUrl } : {} },
+      nextState: { state: BOOKING_STATE_AWAITING_NAME, data: { ...(calendarUrl ? { calendarUrl } : {}), ...(bookingNote ? { bookingNote } : {}) } },
     }
   }
 
@@ -2502,7 +2508,7 @@ async function handleNameCollection(tenantId: string, state: ConversationState, 
   }
 
   return {
-    reply: nameCollectionThanksMessage(name) + (calendarUrl ? addToCalendarNote(calendarUrl) : "") + (await getTenantWebLinkNote(tenantId)),
+    reply: nameCollectionThanksMessage(name) + (calendarUrl ? addToCalendarNote(calendarUrl) : "") + bookingNote + (await getTenantWebLinkNote(tenantId)),
     buttons: CANCEL_OR_RESCHEDULE_BUTTONS,
     nextState: null,
   }

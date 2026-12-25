@@ -35,6 +35,7 @@ import { formatMoneyFor } from "@/lib/services/orders/orders.tenant"
 
 import type { StoredConnection } from "./credentials"
 import type { CardProvider, NormalisedWebhook } from "./providers"
+import { bookingTrackingNote } from "@/lib/services/booking.tracking"
 
 type Db = NonNullable<ReturnType<typeof getSupabaseServerClient>>
 
@@ -649,7 +650,7 @@ async function notifyBookingPaid(
           slotLabel,
           bookingReference: b.booking_reference as string,
           amountLabel,
-        }),
+        }) + (await bookingTrackingNote(db, tenantId, bookingId)),
       )
       await sendBalanceNote()
       return
@@ -665,7 +666,7 @@ async function notifyBookingPaid(
         bookingReference: b.booking_reference as string,
         ticketLabel,
         amountLabel,
-      }),
+      }) + (await bookingTrackingNote(db, tenantId, bookingId)),
     )
     await sendBalanceNote()
 

@@ -1,8 +1,9 @@
 // app/track/[token]/page.tsx
 //
 // Public, login-free live tracking: /track/<token>. The link goes out in the WhatsApp confirmation.
-// One route, two kinds of token: an ORDER (status steps, estimated time, driver) or a QUEUE entry (your ticket,
-// people ahead, estimated turn: see QueueTrack.tsx). Orders are looked up first, then the queue.
+// One route, three kinds of token: an ORDER (status steps, estimated time, driver), a QUEUE entry (your ticket,
+// people ahead, estimated turn: see QueueTrack.tsx) or a BOOKING (appointment time, status, change/cancel: see
+// BookingTrack.tsx). Orders are looked up first, then the queue, then bookings.
 // Never indexed, never cached, and the token never leaves in a Referer header.
 
 import type { Metadata, Viewport } from "next"
@@ -10,6 +11,8 @@ import { notFound } from "next/navigation"
 import { loadTracking } from "./data"
 import { loadQueueTracking } from "./queue-data"
 import { QueueTrack } from "./QueueTrack"
+import { loadBookingTracking } from "./booking-data"
+import { BookingTrack } from "./BookingTrack"
 import { AutoRefresh, LiveEta } from "./LiveStatus"
 import styles from "./track.module.css"
 
@@ -26,6 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   const { token } = await params
   if ((await loadTracking(token)).status !== "ok") {
     if ((await loadQueueTracking(token)).status === "ok") return { ...baseMetadata, title: "Your place in the queue" }
+    if ((await loadBookingTracking(token)).status === "ok") return { ...baseMetadata, title: "Your booking" }
   }
   return baseMetadata
 }
@@ -40,7 +44,10 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
     // Not an order (or the order lookup failed): it may be a queue entry.
     const queue = await loadQueueTracking(token)
     if (queue.status === "ok") return <QueueTrack model={queue.model} shop={queue.shop} serverNow={queue.serverNow} />
-    if (found.status === "not_found" && queue.status === "not_found") notFound()
+    // Not a queue entry either: it may be a booking.
+    const booking = await loadBookingTracking(token)
+    if (booking.status === "ok") return <BookingTrack model={booking.model} shop={booking.shop} calendarUrl={booking.calendarUrl} />
+    if (found.status === "not_found" && queue.status === "not_found" && booking.status === "not_found") notFound()
     return (
       <main className={styles.page}>
         <div className={styles.card}>
