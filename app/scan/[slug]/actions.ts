@@ -17,7 +17,11 @@
  * NO LOGIN YET: see authorizeScan() in data.ts for where login goes later.
  */
 
+import { cookies } from "next/headers"
+import { PAIRING_CODE_LENGTH, hashPairingCode, hashToken, newDeviceToken, normalizePairingCode } from "@/lib/clock/device"
+import { scannerCookieName, scannerDeviceAllowed } from "@/lib/scanner/device"
 import { authorizeScan, loadOpenEvents, type ScanLookup } from "./data"
+import { NOT_PAIRED } from "./types"
 import type { ActionResult, ScanEvent, ScanFeedRow, ScanOutcome, ScanResult, ScanSnapshot } from "./types"
 
 type Fail = { ok: false; error: string }
@@ -49,6 +53,14 @@ async function scoped(slug: string): Promise<Scope> {
   const found = await authorizeScan(typeof slug === "string" ? slug : "")
   if (found.status === "not_found") return fail("This scanner link isn't valid.")
   if (found.status === "unavailable") return fail(found.message)
+  // Checked on every request, outside authorizeScan's per-shop cache: it depends on WHICH phone is asking.
+  try {
+    const token = (await cookies()).get(scannerCookieName(found.tenantId))?.value
+    if (!(await scannerDeviceAllowed(found.db, found.tenantId, token))) return fail(NOT_PAIRED)
+  } catch (error) {
+    console.error("[scan] device check failed:", error)
+    return fail(GENERIC_ERROR)
+  }
   return { ok: true, db: found.db, tenantId: found.tenantId }
 }
 
@@ -230,5 +242,69 @@ export async function submitScan(slug: string, eventId: string, raw: string, gat
       lastScannedAt: (r.last_scanned_at as string | null | undefined) ?? undefined,
       ticketCount: r.ticket_count === undefined ? undefined : num(r.ticket_count),
     },
+  }
+}
+
+// ============================================================================
+// Pairing a phone
+// ============================================================================
+
+const PAIR_MAX_FAILS = 5
+const PAIR_FAIL_WINDOW_SECONDS = 600
+
+/** Public action: turns a one-time code (Settings > Event settings) into a paired phone. */
+export async function pairScannerDevice(slug: string, rawCode: string): Promise<{ ok: true } | Fail> {
+  const code = normalizePairingCode(typeof rawCode === "string" ? rawCode : "")
+  if (code.length !== PAIRING_CODE_LENGTH) return fail(`The pairing code is ${PAIRING_CODE_LENGTH} characters.`)
+
+  try {
+    const found = await authorizeScan(typeof slug === "string" ? slug : "")
+    if (found.status !== "ok") return fail("This scanner isn't available.")
+    const { db, tenantId } = found
+
+    const limit = { p_key: `scanpair:${tenantId}`, p_limit: PAIR_MAX_FAILS, p_window_seconds: PAIR_FAIL_WINDOW_SECONDS }
+    const { data: limited, error: limitError } = await db.rpc("is_rate_limited", limit)
+    if (limitError) throw new Error(limitError.message)
+    if (limited) return fail("Too many wrong codes. Please wait a few minutes.")
+
+    // One statement: only an unused, unexpired code for THIS shop can be consumed, and only once.
+    const { data: used, error: useError } = await db
+      .from("scanner_pairing_codes")
+      .update({ used_at: new Date().toISOString() })
+      .eq("tenant_id", tenantId)
+      .eq("code_hash", hashPairingCode(tenantId, code))
+      .is("used_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .select("device_name, created_by")
+      .maybeSingle()
+    if (useError) throw new Error(useError.message)
+    if (!used) {
+      await db.rpc("check_rate_limit", limit)
+      return fail("That code isn't valid or has expired. Ask a manager for a new one.")
+    }
+
+    const token = newDeviceToken()
+    const { error: insertError } = await db.from("scanner_devices").insert([
+      {
+        tenant_id: tenantId,
+        name: used.device_name,
+        token_hash: hashToken(token),
+        created_by: used.created_by ?? null,
+        last_seen_at: new Date().toISOString(),
+      },
+    ])
+    if (insertError) throw new Error(insertError.message)
+
+    ;(await cookies()).set(scannerCookieName(tenantId), token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 400, // browsers cap cookies at about 400 days
+    })
+    return { ok: true }
+  } catch (error) {
+    console.error("[scan] pairing failed:", error)
+    return fail(GENERIC_ERROR)
   }
 }

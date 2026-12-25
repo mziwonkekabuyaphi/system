@@ -20,6 +20,7 @@ import { useEffect, useRef, useState, useTransition } from "react"
 
 import { BRAND_SELECTED, BRAND_TEXT } from "@/components/admin/brand"
 import type { BoxOfficeOutput, BoxOfficePrintMode, BoxOfficeSettings, EventSalesRules, EventScannerSettings, EventTicketHeaderStyle, EventTicketSettings, ScannerStyle, VvipPassSettings, VvipTableSettings } from "@/lib/services/event-settings"
+import { ScannerDevicesPanel } from "./ScannerDevicesPanel"
 
 import {
   getEventSettings,
@@ -77,6 +78,7 @@ export function EventSettingsPanel() {
       <TablePassCard config={config} />
       <TicketCard config={config} />
       <ScannerCard config={config} />
+      <ScannerDevicesPanel />
       {config.boxOfficeEnabled && <BoxOfficeCard initial={config.boxOffice} />}
     </div>
   )
@@ -880,7 +882,7 @@ function ScannerCard({ config }: { config: EventSettingsConfig }) {
         })}
       </div>
 
-      <SubSection title="Scanner link" hint="Open it on a phone at the gate, or use Add to Home Screen. Anyone with the link can scan for your venue, so share it with door staff only.">
+      <SubSection title="Scanner link" hint="Open it on a phone at the gate, or use Add to Home Screen. Unless you turn on “Only paired phones can scan” below, anyone with the link can scan for your venue.">
         {path ? (
           <div className="flex flex-wrap items-center gap-2">
             <code className="min-w-0 flex-1 truncate rounded-md border border-line bg-canvas px-3 py-2 text-xs text-ink">{path}</code>

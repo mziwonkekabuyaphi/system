@@ -19,6 +19,7 @@ import { loadScanEvents, loadScanSnapshot, submitScan } from "./actions"
 import { ScanHeader, type SyncState } from "./ScanHeader"
 import { clockTime, eventStamp } from "./time"
 import type { ScanEvent, ScanOutcome, ScanResult, ScanSnapshot, ScanTenant } from "./types"
+import { NOT_PAIRED } from "./types"
 
 // ----------------------------------------------------------------------------
 // Settings
@@ -335,6 +336,7 @@ export function ScannerApp({ tenant, initialEvents }: { tenant: ScanTenant; init
     const request = ++snapRequest.current
     try {
       const res = await loadScanSnapshot(slug, eventId)
+      if (!res.ok && res.error === NOT_PAIRED) return window.location.reload()
       if (request !== snapRequest.current) return // a newer request is already in flight
       if (res.ok) {
         setSnap(res.data)
@@ -475,6 +477,7 @@ export function ScannerApp({ tenant, initialEvents }: { tenant: ScanTenant; init
       setPending((n) => n + 1)
       try {
         const res = await submitScan(slug, event.id, raw, gate)
+        if (!res.ok && res.error === NOT_PAIRED) return window.location.reload()
         if (res.ok) {
           feedback(res.data.success, scanner.sound, scanner.vibrate)
           showResult(describe(res.data, event.name, timezone))
