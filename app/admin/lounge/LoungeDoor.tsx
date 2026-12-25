@@ -26,7 +26,7 @@ import {
 } from "./lounge-types"
 import { BTN, BTN_PRIMARY, BTN_SMALL, FIELD, Field, dateText } from "./lounge-ui"
 import { LoungeGuestPanel } from "./LoungeGuestPanel"
-import { startCamera, preloadQrLibrary, type CameraHandle } from "@/app/scan/[slug]/camera"
+import { startCamera, preloadQrLibrary, type CameraHandle } from "@/lib/scanner/camera"
 
 type Method = "qr" | "phone" | "walkin"
 type Banner = { kind: "ok" | "bad" | "info"; text: string }
