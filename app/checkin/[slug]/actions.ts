@@ -5,6 +5,7 @@
 import { cookies } from "next/headers"
 import { PAIRING_CODE_LENGTH, hashPairingCode, hashToken, newDeviceToken, normalizePairingCode } from "@/lib/clock/device"
 import { canOverride, judge, type Verdict } from "@/lib/booking-checkin/rules"
+import { findStaffAccess } from "@/lib/staff-access"
 import { findStaffDevice, logStaffAction, redeemStaffCode } from "@/lib/staff-devices"
 import { checkInCookie, findShop, phoneName, type Found } from "./data"
 import { NOT_PAIRED, type Day, type Outcome, type Reply } from "./types"
@@ -19,7 +20,10 @@ async function scope(slug: string) {
   const found = await findShop(String(slug))
   if (!found || !found.open) return { ok: false as const, error: "Check-in isn't available for this shop." }
   const device = await phoneName(found)
-  if (!device) return { ok: false as const, error: NOT_PAIRED }
+  if (!device) {
+    const staff = await findStaffAccess(found.db, found.tenantId)
+    return { ok: false as const, error: staff ? "Booking check-in isn't ticked for you. Ask a manager." : NOT_PAIRED }
+  }
   return { ok: true as const, found, device }
 }
 
