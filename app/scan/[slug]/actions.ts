@@ -20,7 +20,8 @@
 import { cookies } from "next/headers"
 import { PAIRING_CODE_LENGTH, hashPairingCode, hashToken, newDeviceToken, normalizePairingCode } from "@/lib/clock/device"
 import { scannerCookieName, scannerDeviceAllowed } from "@/lib/scanner/device"
-import { findStaffDevice, logStaffAction, redeemStaffCode } from "@/lib/staff-devices"
+import { findStaffAccess } from "@/lib/staff-access"
+import { logStaffAction, redeemStaffCode } from "@/lib/staff-devices"
 import { authorizeScan, loadOpenEvents, type ScanLookup } from "./data"
 import { NOT_PAIRED } from "./types"
 import type { ActionResult, ScanEvent, ScanFeedRow, ScanOutcome, ScanResult, ScanSnapshot } from "./types"
@@ -57,7 +58,10 @@ async function scoped(slug: string): Promise<Scope> {
   // Checked on every request, outside authorizeScan's per-shop cache: it depends on WHICH phone is asking.
   let staffId: string | null = null
   try {
-    staffId = (await findStaffDevice(found.db, found.tenantId))?.staffId ?? null
+    const staff = await findStaffAccess(found.db, found.tenantId)
+    // A staff phone only gets what was ticked for that person, even if the shop lets any phone scan.
+    if (staff && !staff.screens.includes("gate")) return fail("The gate scanner isn't ticked for you. Ask a manager.")
+    staffId = staff?.staffId ?? null
     const token = (await cookies()).get(scannerCookieName(found.tenantId))?.value
     if (!staffId && !(await scannerDeviceAllowed(found.db, found.tenantId, token))) return fail(NOT_PAIRED)
   } catch (error) {
