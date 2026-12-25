@@ -58,7 +58,7 @@ export type CustomDomainRoute =
   | { kind: "not-found" }
 
 /** Public pages that exist per shop, as /{page}/[slug]. */
-const SLUG_PAGES = new Set(["web", "kiosk", "display", "clock", "scan", "site"])
+const SLUG_PAGES = new Set(["web", "kiosk", "display", "clock", "scan", "checkin", "site"])
 /** Shared routes that don't belong to one shop. */
 // "track" = order-tracking links (/track/<token>): the token already identifies the order, so it is not slug-scoped.
 const PASS_PREFIXES = new Set(["api", "pay", "refer", "track"])
@@ -75,6 +75,7 @@ const PLATFORM_PREFIXES = new Set(["admin", "platform", "login", "signup", "auth
  *   /display         -> /display/{slug}
  *   /display/shisha  -> /display/{slug}/shisha
  *   /clock, /scan    -> /clock/{slug}, /scan/{slug}
+ *   /checkin         -> /checkin/{slug}
  *   /api, /pay, /refer, /robots.txt, ...   unchanged
  *   /admin, /login, ... redirect to the platform domain
  *   anything else    404
