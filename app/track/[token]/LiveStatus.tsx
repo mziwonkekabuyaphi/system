@@ -9,18 +9,18 @@ import styles from "./track.module.css"
 
 const REFRESH_MS = 20_000
 
-export function AutoRefresh({ active }: { active: boolean }) {
+export function AutoRefresh({ active, everyMs = REFRESH_MS }: { active: boolean; everyMs?: number }) {
   const router = useRouter()
   useEffect(() => {
     if (!active) return
     const tick = () => { if (document.visibilityState === "visible") router.refresh() }
-    const id = window.setInterval(tick, REFRESH_MS)
+    const id = window.setInterval(tick, everyMs)
     document.addEventListener("visibilitychange", tick)
     return () => {
       window.clearInterval(id)
       document.removeEventListener("visibilitychange", tick)
     }
-  }, [active, router])
+  }, [active, everyMs, router])
   return null
 }
 

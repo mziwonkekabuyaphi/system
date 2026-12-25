@@ -110,3 +110,12 @@
 
 .pickedUp { margin: 10px 0 0; font-weight: 650; color: var(--accent); }
 .hero .pickedUp { color: var(--on-accent); }
+
+/* ---- Queue tracker: the big ticket number inside the hero ---- */
+.ticket {
+  margin-top: 16px; padding: 12px 16px; border-radius: 14px;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  background: color-mix(in srgb, var(--on-accent) 16%, transparent);
+}
+.ticketKey { font-size: .8rem; opacity: .85; }
+.ticketNo { font-size: 1.7rem; font-weight: 700; letter-spacing: .04em; font-variant-numeric: tabular-nums; }

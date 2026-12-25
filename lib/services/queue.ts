@@ -122,6 +122,7 @@ import { getBookingSettings, getTenantTimezone, todayInTimezone, type QueuePrior
 import { startOfTenantDay } from "@/lib/services/shared/queue-day"
 import { assertProductEnabled, assertWithinVisitLimit, isProductEnabled, PLAN_VISIT_LIMIT_REACHED } from "@/lib/services/plans"
 import { getTenantWebLinkNote } from "@/lib/whatsapp/utils/tenant-web-link"
+import { queueTrackingNote } from "@/lib/services/queue-tracking"
 import { buildServicesListMessage, MENU_ROW_IDS } from "@/lib/whatsapp/utils/services-list"
 
 import {
@@ -919,6 +920,8 @@ export interface JoinQueueParams {
 }
 
 export interface JoinQueueResult {
+  /** The new queue_entries row. Used to build the live-tracking link (lib/services/queue-tracking.ts). */
+  entryId: string
   customer: Customer
   /** The services actually saved on the entry, primary first. Empty when the
    *  walk-in joined without a service. */
@@ -1084,6 +1087,7 @@ export async function joinQueue(tenantId: string, params: JoinQueueParams): Prom
   // own fallback (service's real duration when we have one, otherwise the
   // same constant durationFromRow would have used).
   return {
+    entryId: inserted.id,
     customer,
     services: savedServices,
     position: own?.position ?? 1,
@@ -1168,7 +1172,7 @@ async function joinAndReply(
   }
 
   try {
-    const { position, etaMinutes } = await joinQueue(tenantId, {
+    const { position, etaMinutes, entryId } = await joinQueue(tenantId, {
       service: selectedService,
       extraServices,
       phone,
@@ -1180,7 +1184,9 @@ async function joinAndReply(
         locationPrefix(location) +
         (selectedService
           ? joinedQueueMessage(combineServices([selectedService, ...extraServices]), position, etaMinutes)
-          : joinedQueueNoServiceMessage(position, etaMinutes)) + (await getTenantWebLinkNote(tenantId)),
+          : joinedQueueNoServiceMessage(position, etaMinutes)) +
+        (await queueTrackingNote(getClientOrThrow(), tenantId, entryId)) +
+        (await getTenantWebLinkNote(tenantId)),
       buttons: [],
       nextState: null,
       followUp: [buildQueuedFollowUp()],

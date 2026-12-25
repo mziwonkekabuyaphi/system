@@ -34,21 +34,21 @@ const ORDER_SELECT = `tenant_id, order_number, status, fulfilment, scheduled_for
 
 const DEFAULT_TIMEZONE = "Africa/Johannesburg"
 /** WCAG relative luminance: dark text on light brand colours, white on dark ones. */
-function readableOn(hex: string | null): string {
+export function readableOn(hex: string | null): string {
   if (!hex) return "#ffffff"
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
   const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
   return lum > 0.4 ? "#111827" : "#ffffff"
 }
 /** Digits only, international. A local 0-prefixed 10-digit number is read as South African (+27). */
-function waDigits(v: unknown): string | null {
+export function waDigits(v: unknown): string | null {
   const raw = typeof v === "string" ? v.replace(/\D/g, "") : ""
   const d = raw.length === 10 && raw.startsWith("0") ? `27${raw.slice(1)}` : raw
   return d.length >= 9 && d.length <= 15 ? d : null
 }
-const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null)
+export const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null)
 
-function safeTimezone(tz: unknown): string {
+export function safeTimezone(tz: unknown): string {
   const t = text(tz)
   if (!t) return DEFAULT_TIMEZONE
   try {
