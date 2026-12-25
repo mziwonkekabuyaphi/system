@@ -1,5 +1,7 @@
 // app/admin/shisha/shisha-types.ts
 //
+import type { HappyHourBanner } from "@/lib/services/shisha-happy-hour"
+//
 // Types + pure helpers shared by the server loader/actions and ShishaManager.
 // No "use server" and no server-only imports, so the client can import it.
 
@@ -21,6 +23,24 @@ export const SHISHA_BILLING_TIMEZONE = "Africa/Johannesburg"
 
 export const DEFAULT_COAL_DURATION_MINUTES = 60
 export const DEFAULT_REFILL_THRESHOLD_MINUTES = 15
+/** Tips are offered at close unless the shop switches them off. */
+export const DEFAULT_TIPS_ENABLED = true
+/** The coal-refill WhatsApp reminder is opt-in: nothing is sent until a manager switches it on. */
+export const DEFAULT_REFILL_REMINDER_ENABLED = false
+/** Hour (shop time) at which the lounge "day" starts for Today and the close-out report. 6 = a session
+ *  at 1am still belongs to the night before. */
+export const DEFAULT_BUSINESS_DAY_START_HOUR = 6
+/** Quick-pick tip percentages on the End session screens. */
+export const TIP_PERCENT_PRESETS = [10, 15, 20] as const
+/** Upper limit for one tip (same ceiling as prices). */
+export const TIP_MAX = 100_000
+
+/** A tip taken when a session is closed. `method` = how the tip was paid; when omitted it follows the
+ *  session's own payment method. */
+export interface ShishaTipInput {
+  amount: number
+  method?: string | null
+}
 /** Shops that never saved settings behave as if "Require a station" is on. */
 export const DEFAULT_REQUIRE_STATION = true
 
@@ -56,6 +76,12 @@ export interface ShishaSettings {
   /** Every session must have a station (explicit pick, else the device's usual
    *  one). Only enforced while the shop has at least one active station. */
   requireStation: boolean
+  /** Offer a tip when a session is closed. */
+  tipsEnabled: boolean
+  /** Message customers on WhatsApp when their coal is about to run out (needs the refill warning time above). */
+  refillReminderEnabled: boolean
+  /** Hour of the day (0-23, shop time) the lounge "day" starts. Used by Today and the close-out report. */
+  businessDayStartHour: number
 }
 
 export interface ShishaStation {
@@ -67,12 +93,43 @@ export interface ShishaStation {
 export interface ShishaFlavour {
   id: string
   name: string
-  /** What a new session costs. */
+  /** The normal price of a new session (what the flavour form edits). */
   price: number
+  /** What a new session costs RIGHT NOW: `price` less any happy hour discount. Screens that sell show this. */
+  currentPrice: number
+  /** Happy hour discount on this flavour right now, in percent (0 = none). */
+  discountPercent: number
+  /** Stock tracking (grams). When off, the flavour is just in / out of stock by hand. */
+  trackStock: boolean
+  stockGrams: number
+  /** Tobacco used by one session. */
+  gramsPerSession: number
+  /** Size of one tin in grams, and what a tin costs (both needed for profit figures). */
+  tinGrams: number | null
+  costPerTin: number | null
+  /** Stock at or below this shows "running low". */
+  lowStockGrams: number
   /** What each refill costs (0 = refills are free). */
   refillPrice: number
   isAvailable: boolean
 }
+
+export type FlavourStockState = "untracked" | "ok" | "low" | "out"
+
+/** Where a flavour's tobacco stands. Untracked flavours have no stock figure. */
+export function flavourStockState(f: Pick<ShishaFlavour, "trackStock" | "stockGrams" | "lowStockGrams">): FlavourStockState {
+  if (!f.trackStock) return "untracked"
+  if (f.stockGrams <= 0) return "out"
+  return f.stockGrams <= f.lowStockGrams ? "low" : "ok"
+}
+
+/** Grams as the screens show them: "1.2 kg" from 1000 g, else "350 g". */
+export function formatGrams(grams: number): string {
+  const g = Math.round(grams * 10) / 10
+  return Math.abs(g) >= 1000 ? `${(g / 1000).toFixed(2).replace(/\.?0+$/, "")} kg` : `${g} g`
+}
+
+export const STOCK_GRAMS_MAX = 1_000_000
 
 export interface ShishaDevice {
   id: string
@@ -211,6 +268,8 @@ export interface ShishaSnapshot {
   /** Approving a session request sends the customer a payment link (the shop turned online payment on
    *  AND has an active Yoco connection). Undefined/false = approving works at the counter as before. */
   onlinePayment?: boolean
+  /** A happy hour is on right now (the biggest running discount). null = normal prices. Counts down to endsAt. */
+  happyHour: HappyHourBanner | null
   today: ShishaTodaySummary
   /** Only loaded for callers with shisha.manage; null for everyone else, and
    *  null if the ledger couldn't be read (the tab still works without it). */

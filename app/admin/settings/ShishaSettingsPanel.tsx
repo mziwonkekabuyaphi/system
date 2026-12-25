@@ -89,17 +89,29 @@ function ShishaSettingsForm({ initial, canManage }: { initial: ShishaSettings; c
   const [duration, setDuration] = useState(String(initial.coalDurationMinutes))
   const [threshold, setThreshold] = useState(String(initial.refillThresholdMinutes))
   const [requireStation, setRequireStation] = useState(initial.requireStation)
+  const [tipsEnabled, setTipsEnabled] = useState(initial.tipsEnabled)
+  const [reminderEnabled, setReminderEnabled] = useState(initial.refillReminderEnabled)
+  const [dayStart, setDayStart] = useState(String(initial.businessDayStartHour))
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null)
   const [isPending, startTransition] = useTransition()
 
   const d = Number(duration)
   const t = Number(threshold)
-  const valid = Number.isInteger(d) && d >= 5 && d <= 480 && Number.isInteger(t) && t >= 1 && t <= 120 && t < d
+  const h = Number(dayStart)
+  const valid =
+    Number.isInteger(d) && d >= 5 && d <= 480 && Number.isInteger(t) && t >= 1 && t <= 120 && t < d && Number.isInteger(h) && h >= 0 && h <= 23
 
   function save() {
     setMessage(null)
     startTransition(async () => {
-      const result = await updateShishaSettings({ coalDurationMinutes: d, refillThresholdMinutes: t, requireStation })
+      const result = await updateShishaSettings({
+        coalDurationMinutes: d,
+        refillThresholdMinutes: t,
+        requireStation,
+        tipsEnabled,
+        refillReminderEnabled: reminderEnabled,
+        businessDayStartHour: h,
+      })
       setMessage(result.ok ? { text: "Saved.", ok: true } : { text: result.error, ok: false })
     })
   }
@@ -144,9 +156,55 @@ function ShishaSettingsForm({ initial, canManage }: { initial: ShishaSettings; c
             Link hookahs to a usual station in the Hookahs page to have it selected automatically.
           </p>
         </div>
+        <div className="space-y-1 border-t border-stone-200 pt-4">
+          <label className="flex items-center gap-2 text-sm text-stone-800">
+            <input
+              type="checkbox"
+              checked={reminderEnabled}
+              onChange={(e) => setReminderEnabled(e.target.checked)}
+              disabled={!canManage}
+            />
+            Remind customers on WhatsApp when their coal is almost done
+          </label>
+          <p className="text-xs text-stone-500">
+            Sent once per coal round, at the warning time above, with a Coal refill button. Only customers whose phone
+            number is on the session get it, and WhatsApp only delivers it if they messaged you in the last 24 hours
+            (customers who ordered on WhatsApp always qualify). Needs the reminder job running every minute.
+          </p>
+        </div>
+        <div className="space-y-1 border-t border-stone-200 pt-4">
+          <label className="flex items-center gap-2 text-sm text-stone-800">
+            <input
+              type="checkbox"
+              checked={tipsEnabled}
+              onChange={(e) => setTipsEnabled(e.target.checked)}
+              disabled={!canManage}
+            />
+            Offer a tip when a session is closed
+          </label>
+          <p className="text-xs text-stone-500">
+            Tips are recorded on the session, credited to the staff member who closed it, and shown in History and the
+            end-of-day report. They are kept separate from the session price.
+          </p>
+        </div>
+        <label className="block space-y-1 border-t border-stone-200 pt-4 text-sm">
+          <span className="text-stone-600">Business day starts at (hour, 0–23)</span>
+          <input
+            value={dayStart}
+            onChange={(e) => setDayStart(e.target.value)}
+            inputMode="numeric"
+            disabled={!canManage}
+            className={inputClass}
+          />
+          <span className="block text-xs text-stone-500">
+            Used by “Today” and the end-of-day report. With 6, a session at 1am still counts for the night before.
+            Use 0 for a normal midnight-to-midnight day.
+          </span>
+        </label>
         {!valid && canManage && (
           <p className="text-xs text-red-700">
-            Session length is 5–480 minutes, the warning is 1–120 minutes and must be shorter than the session.
+            Session length is 5–480 minutes, the warning is 1–120 minutes and must be shorter than the session. The
+            business day starts at a whole hour from 0 to 23.
           </p>
         )}
         {canManage ? (

@@ -24,6 +24,7 @@ import * as messages from "@/lib/services/messages/shisha"
 import type { ActionResult } from "@/lib/types/action"
 import type { ConversationState } from "@/lib/services/state"
 import { buildChoiceList, type ChoiceSection } from "@/lib/whatsapp/utils/choice-list"
+import { loadPriceRules, loadShopTimezone, quoteFromRules } from "@/lib/services/shisha-happy-hour"
 
 // Local logger so this module has no dependency on a utils/logger path.
 export const logger = {
@@ -65,8 +66,10 @@ export const SHISHA_STATE_NAMES: ReadonlySet<string> = new Set([
 
 export interface NamedRow {
   name: string
-  /** Shown under a flavour in the tap list. Not set for stations. */
+  /** Shown under a flavour in the tap list (the price right now, happy hour included). Not set for stations. */
   price?: number | null
+  /** The normal price, set only while a happy hour discount is on (so the list can say "was R100"). */
+  listPrice?: number | null
 }
 
 export interface ActiveShishaSession {
@@ -193,7 +196,7 @@ export async function getActiveLocations(db: SupabaseClient, tenantId: string): 
 export async function getAvailableFlavours(db: SupabaseClient, tenantId: string): Promise<NamedRow[]> {
   const { data, error } = await db
     .from("shisha_products")
-    .select("name, price")
+    .select("id, name, price")
     .eq("tenant_id", tenantId)
     .eq("is_available", true)
     .is("archived_at", null)
@@ -202,27 +205,33 @@ export async function getAvailableFlavours(db: SupabaseClient, tenantId: string)
     logger.error("[shisha] failed to fetch flavours", { tenantId, error: error.message })
     return []
   }
-  return ((data ?? []) as Array<{ name: string; price: number | string | null }>).map((row) => ({
-    name: row.name,
-    price: row.price != null ? Number(row.price) : null,
-  }))
+  // Happy hour: show the price the customer would pay right now.
+  const [rules, timezone] = await Promise.all([loadPriceRules(db, tenantId), loadShopTimezone(db, tenantId)])
+  const now = new Date()
+  return ((data ?? []) as Array<{ id: string; name: string; price: number | string | null }>).map((row) => {
+    if (row.price == null) return { name: row.name, price: null }
+    const quote = quoteFromRules(rules, row.id, Number(row.price), now, timezone)
+    return { name: row.name, price: quote.price, ...(quote.discount > 0 ? { listPrice: quote.listPrice } : {}) }
+  })
 }
 
 /** The flavour's live price, or null if it can't be read (callers must handle null — no silent default). */
 export async function getFlavourPrice(db: SupabaseClient, tenantId: string, flavourName: string): Promise<number | null> {
   const { data, error } = await db
     .from("shisha_products")
-    .select("price")
+    .select("id, price")
     .eq("tenant_id", tenantId)
     .eq("name", flavourName)
     .is("archived_at", null)
     .limit(1)
-    .maybeSingle<{ price: number }>()
+    .maybeSingle<{ id: string; price: number }>()
   if (error || !data) {
     logger.error("[shisha] failed to fetch flavour price", { tenantId, flavourName, error: error?.message })
     return null
   }
-  return Number(data.price)
+  // Happy hour: the price right now.
+  const [rules, timezone] = await Promise.all([loadPriceRules(db, tenantId), loadShopTimezone(db, tenantId)])
+  return quoteFromRules(rules, data.id, Number(data.price), new Date(), timezone).price
 }
 
 // ============================================================================

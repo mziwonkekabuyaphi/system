@@ -30,14 +30,18 @@ import * as messages from "@/lib/services/messages/shisha"
 import { notifyShishaCustomer } from "@/lib/services/shisha-notify"
 import { getCardOption } from "@/lib/payments/card"
 import { startShishaCardCheckout } from "@/lib/payments/shisha-checkout"
+import { quoteFlavourPrice } from "@/lib/services/shisha-happy-hour"
 import { loadShishaSettings, loadShishaSnapshot } from "./shisha-data"
 import {
   PAYMENT_METHODS,
   SHISHA_LIVE_STATUSES,
+  STOCK_GRAMS_MAX,
+  TIP_MAX,
   liveRemainingSeconds,
   type ShishaActionResult,
   type ShishaFloorRecent,
   type ShishaSnapshot,
+  type ShishaTipInput,
 } from "./shisha-types"
 
 type ServerClient = NonNullable<ReturnType<typeof getSupabaseServerClient>>
@@ -220,6 +224,8 @@ interface StartInput {
   /** Taken at the counter when the customer pays up front. Optional: the
    *  Sessions panel still records it when the session ends instead. */
   paymentMethod?: string | null
+  /** The moment the price is worked out for (happy hour). Default: now. A customer's request uses the time they asked. */
+  pricingAt?: Date
 }
 
 type StartCore =
@@ -263,6 +269,9 @@ async function startSessionCore(
   if (!device) return fail("Hookah not found.")
   if (device.status === "maintenance") return fail("That hookah is under maintenance.")
   if (!product || !product.is_available) return fail("That flavour isn't available.")
+
+  // Happy hour: the price is the flavour's normal price less any discount running at the pricing moment.
+  const quote = await quoteFlavourPrice(ctx.supabase, ctx.tenantId, product.id, Number(product.price), input.pricingAt ?? new Date())
 
   let settings
   try {
@@ -324,7 +333,9 @@ async function startSessionCore(
         product_id: product.id,
         location_id: locationId,
         remaining_time_seconds: settings.coalDurationMinutes * 60,
-        total_amount: Number(product.price),
+        total_amount: quote.price,
+        discount_amount: quote.discount,
+        price_rule_name: quote.rule ? quote.rule.name : null,
         status: "active",
         payment_method: paymentMethod,
       },
@@ -342,7 +353,7 @@ async function startSessionCore(
   return {
     ok: true,
     sessionId: (inserted as Array<{ id: string }> | null)?.[0]?.id ?? null,
-    totalAmount: Number(product.price),
+    totalAmount: quote.price,
     deviceCode: device.device_code,
     stationName: locationId ? (activeStations.get(locationId) ?? null) : null,
   }
@@ -365,12 +376,13 @@ interface LiveSessionRow {
   refill_count: number
   total_amount: number | string
   refill_total: number | string
+  payment_method: string | null
 }
 
 async function loadLiveSession(supabase: ServerClient, tenantId: string, id: string) {
   const { data, error } = await supabase
     .from("shisha_sessions")
-    .select("id, device_id, product_id, remaining_time_seconds, last_refill_time, paused, refill_count, total_amount, refill_total")
+    .select("id, device_id, product_id, remaining_time_seconds, last_refill_time, paused, refill_count, total_amount, refill_total, payment_method")
     .eq("id", id)
     .eq("tenant_id", tenantId)
     .in("status", SHISHA_LIVE_STATUSES)
@@ -478,6 +490,9 @@ async function refillSessionCore(ctx: Ctx, id: string): Promise<RefillCore> {
       total_amount: round2(Number(row.total_amount) + charge),
       refill_total: round2(Number(row.refill_total) + charge),
       status: "active",
+      // A fresh coal round gets its own "coal almost done" reminder.
+      reminder_sent_at: null,
+      reminder_status: null,
     })
     .eq("id", id)
     .eq("tenant_id", ctx.tenantId)
@@ -505,11 +520,43 @@ export async function refillSession(id: string): Promise<ShishaActionResult> {
   }
 }
 
-type EndCore = { ok: true; totalAmount: number } | { ok: false; error: string }
+type EndCore = { ok: true; totalAmount: number; tipAmount: number } | { ok: false; error: string }
+
+/** Checks a tip from the screen and works out how it is stored. Returns null for "no tip".
+ *  The tip's payment method defaults to how the session itself was paid. */
+async function resolveTip(
+  ctx: Ctx,
+  tip: ShishaTipInput | null | undefined,
+  sessionMethod: string | null,
+): Promise<{ ok: true; tip: { amount: number; method: string | null } | null } | { ok: false; error: string }> {
+  if (!tip) return { ok: true, tip: null }
+  const amount = cleanPrice(tip.amount)
+  if (amount === null || amount > TIP_MAX) return fail("Enter a valid tip amount.")
+  if (amount === 0) return { ok: true, tip: null }
+
+  let settings
+  try {
+    settings = await loadShishaSettings(ctx.supabase, ctx.tenantId)
+  } catch {
+    return fail("Couldn't load shisha settings.")
+  }
+  if (!settings.tipsEnabled) return fail("Tips are switched off for this shop.")
+
+  const chosen = tip.method ? PAYMENT_METHODS.find((m) => m.value === tip.method)?.value : undefined
+  if (tip.method && !chosen) return fail("Pick a valid payment method for the tip.")
+  return { ok: true, tip: { amount, method: chosen ?? sessionMethod } }
+}
 
 /** Closes a live session (the device is freed by the shisha_sessions_sync_device trigger).
- *  Used by the counter's End AND by accepting an end_session request. */
-async function endSessionCore(ctx: Ctx, id: string, paymentMethod: string | null): Promise<EndCore> {
+ *  Used by the counter's End AND by accepting an end_session request.
+ *  `tip`: optional tip taken at close, credited to `tipStaffId` (default: whoever is closing it). */
+async function endSessionCore(
+  ctx: Ctx,
+  id: string,
+  paymentMethod: string | null,
+  tip?: ShishaTipInput | null,
+  tipStaffId?: string | null,
+): Promise<EndCore> {
   const method = PAYMENT_METHODS.find((m) => m.value === paymentMethod)?.value ?? null
   if (paymentMethod && !method) return fail("Pick a valid payment method.")
 
@@ -517,10 +564,19 @@ async function endSessionCore(ctx: Ctx, id: string, paymentMethod: string | null
   if (error) return fail(error)
   if (!row) return fail("That session has already ended.")
 
+  // The method the money was taken with: the one chosen now, else the one recorded earlier at the counter.
+  const resolved = await resolveTip(ctx, tip, method ?? row.payment_method)
+  if (!resolved.ok) return resolved
+
   // Only write payment_method when one was chosen: "Not recorded" must not
   // wipe a payment already taken at the counter when the session started.
   const update: Record<string, unknown> = { status: "completed", ended_at: new Date().toISOString() }
   if (method) update.payment_method = method
+  if (resolved.tip) {
+    update.tip_amount = resolved.tip.amount
+    update.tip_payment_method = resolved.tip.method
+    update.tip_staff_id = tipStaffId !== undefined ? tipStaffId : ctx.actorId
+  }
 
   const { data, error: updateError } = await ctx.supabase
     .from("shisha_sessions")
@@ -532,13 +588,17 @@ async function endSessionCore(ctx: Ctx, id: string, paymentMethod: string | null
   if (updateError) return fail(updateError.message)
   if (!data || data.length === 0) return fail(STALE)
 
-  return { ok: true, totalAmount: Number(row.total_amount) }
+  return { ok: true, totalAmount: Number(row.total_amount), tipAmount: resolved.tip?.amount ?? 0 }
 }
 
-export async function endSession(id: string, paymentMethod: string | null): Promise<ShishaActionResult> {
+export async function endSession(
+  id: string,
+  paymentMethod: string | null,
+  tip?: ShishaTipInput | null,
+): Promise<ShishaActionResult> {
   const s = await scoped("shisha.operate")
   if (!s.ok) return s
-  const result = await endSessionCore(s, id, paymentMethod)
+  const result = await endSessionCore(s, id, paymentMethod, tip)
   return result.ok ? { ok: true } : result
 }
 
@@ -546,11 +606,76 @@ export async function endSession(id: string, paymentMethod: string | null): Prom
 // Flavours (shisha.manage)
 // ============================================================================
 
+/** Stock settings sent with a flavour. Every field is optional so older callers keep working. */
+export interface FlavourStockInput {
+  trackStock?: boolean
+  /** Tobacco one session uses. */
+  gramsPerSession?: number
+  /** Size of one tin (g) and what it costs: both are needed for profit figures. null = not set. */
+  tinGrams?: number | null
+  costPerTin?: number | null
+  lowStockGrams?: number
+  /** Add only: how much is on the shelf now. */
+  startingGrams?: number
+}
+
+type CleanStock = { ok: true; columns: Record<string, unknown>; startingGrams: number } | { ok: false; error: string }
+
+function gramsValue(raw: unknown, min: number, max: number): number | null {
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw < min || raw > max) return null
+  return Math.round(raw * 10) / 10
+}
+
+/** Checks the stock part of the flavour form and turns it into column values (only the fields that were sent). */
+function cleanStock(input: FlavourStockInput | undefined): CleanStock {
+  const columns: Record<string, unknown> = {}
+  let startingGrams = 0
+  if (!input) return { ok: true, columns, startingGrams }
+
+  if (input.trackStock !== undefined) {
+    if (typeof input.trackStock !== "boolean") return fail("Stock tracking must be on or off.")
+    columns.track_stock = input.trackStock
+  }
+  if (input.gramsPerSession !== undefined) {
+    const g = gramsValue(input.gramsPerSession, 0, 1000)
+    if (g === null) return fail("Grams per session must be between 0 and 1000.")
+    columns.grams_per_session = g
+  }
+  if (input.tinGrams !== undefined) {
+    if (input.tinGrams === null) columns.tin_grams = null
+    else {
+      const g = gramsValue(input.tinGrams, 0.1, 100_000)
+      if (g === null) return fail("Tin size must be more than 0 grams.")
+      columns.tin_grams = g
+    }
+  }
+  if (input.costPerTin !== undefined) {
+    if (input.costPerTin === null) columns.cost_per_tin = null
+    else {
+      const c = cleanPrice(input.costPerTin)
+      if (c === null) return fail("Tin cost must be 0 or more.")
+      columns.cost_per_tin = c
+    }
+  }
+  if (input.lowStockGrams !== undefined) {
+    const g = gramsValue(input.lowStockGrams, 0, STOCK_GRAMS_MAX)
+    if (g === null) return fail("The low-stock warning must be 0 grams or more.")
+    columns.low_stock_grams = g
+  }
+  if (input.startingGrams !== undefined) {
+    const g = gramsValue(input.startingGrams, 0, STOCK_GRAMS_MAX)
+    if (g === null) return fail("Stock on hand must be 0 grams or more.")
+    startingGrams = g
+  }
+  return { ok: true, columns, startingGrams }
+}
+
 export async function addFlavour(input: {
   name: string
   price: number
   /** What each refill costs. Omitted = 0 (free refills). */
   refillPrice?: number
+  stock?: FlavourStockInput
 }): Promise<ShishaActionResult> {
   const s = await scoped("shisha.manage")
   if (!s.ok) return s
@@ -560,17 +685,35 @@ export async function addFlavour(input: {
   if (price === null) return fail("Price must be 0 or more.")
   const refillPrice = cleanPrice(input.refillPrice ?? 0)
   if (refillPrice === null) return fail("Refill price must be 0 or more.")
+  const stock = cleanStock(input.stock)
+  if (!stock.ok) return stock
 
-  const { error } = await s.supabase
+  const { data: inserted, error } = await s.supabase
     .from("shisha_products")
-    .insert([{ tenant_id: s.tenantId, name, price, refill_price: refillPrice }])
+    .insert([{ tenant_id: s.tenantId, name, price, refill_price: refillPrice, ...stock.columns }])
+    .select("id")
   if (error) return fail(error.code === UNIQUE_VIOLATION ? `"${name}" already exists.` : error.message)
+
+  // Opening stock goes through the same function as a restock, so the ledger shows where the number came from.
+  const newId = (inserted as Array<{ id: string }> | null)?.[0]?.id
+  if (newId && stock.startingGrams > 0) {
+    const { error: stockError } = await s.supabase.rpc("shisha_adjust_flavour_stock", {
+      p_tenant: s.tenantId,
+      p_product: newId,
+      p_mode: "restock",
+      p_grams: stock.startingGrams,
+      p_cost_per_tin: null,
+      p_note: "Opening stock",
+      p_by: s.actorId,
+    })
+    if (stockError) return { ok: true, warning: "The flavour was added, but its opening stock couldn't be saved. Use Restock to add it." }
+  }
   return { ok: true }
 }
 
 export async function updateFlavour(
   id: string,
-  input: { name: string; price: number; /** Omitted = leave the stored refill price alone. */ refillPrice?: number },
+  input: { name: string; price: number; /** Omitted = leave the stored refill price alone. */ refillPrice?: number; stock?: FlavourStockInput },
 ): Promise<ShishaActionResult> {
   const s = await scoped("shisha.manage")
   if (!s.ok) return s
@@ -578,12 +721,15 @@ export async function updateFlavour(
   if (!name) return fail("Flavour name is required (80 characters max).")
   const price = cleanPrice(input.price)
   if (price === null) return fail("Price must be 0 or more.")
-  const changes: { name: string; price: number; refill_price?: number } = { name, price }
+  const changes: Record<string, unknown> = { name, price }
   if (input.refillPrice !== undefined) {
     const refillPrice = cleanPrice(input.refillPrice)
     if (refillPrice === null) return fail("Refill price must be 0 or more.")
     changes.refill_price = refillPrice
   }
+  const stock = cleanStock(input.stock)
+  if (!stock.ok) return stock
+  Object.assign(changes, stock.columns)
 
   const { data, error } = await s.supabase
     .from("shisha_products")
@@ -594,6 +740,50 @@ export async function updateFlavour(
     .select("id")
   if (error) return fail(error.code === UNIQUE_VIOLATION ? `"${name}" already exists.` : error.message)
   if (!data || data.length === 0) return fail("Flavour not found.")
+  return { ok: true }
+}
+
+/**
+ * Adds tobacco to a flavour's stock, or corrects the count.
+ *   mode "restock": `grams` is ADDED (the screen turns "3 tins" into grams). `costPerTin` (optional) becomes the flavour's
+ *                   tin price from now on.
+ *   mode "count":   `grams` is the NEW total on the shelf; the difference is recorded as a correction.
+ * A restock that lifts a sold-out flavour above zero puts it back on sale.
+ */
+export async function restockFlavour(input: {
+  id: string
+  mode: "restock" | "count"
+  grams: number
+  costPerTin?: number | null
+  note?: string | null
+}): Promise<ShishaActionResult> {
+  const s = await scoped("shisha.manage")
+  if (!s.ok) return s
+  if (typeof input.id !== "string" || !UUID_RE.test(input.id)) return fail("Flavour not found.")
+  if (input.mode !== "restock" && input.mode !== "count") return fail("Something went wrong. Please try again.")
+  const grams = gramsValue(input.grams, input.mode === "restock" ? 0.1 : 0, STOCK_GRAMS_MAX)
+  if (grams === null) {
+    return fail(input.mode === "restock" ? "Enter how much you are adding (more than 0 grams)." : "Enter the grams on the shelf (0 or more).")
+  }
+  let costPerTin: number | null = null
+  if (input.mode === "restock" && input.costPerTin !== undefined && input.costPerTin !== null) {
+    costPerTin = cleanPrice(input.costPerTin)
+    if (costPerTin === null) return fail("Tin cost must be 0 or more.")
+  }
+  const note = cleanText(input.note, 200)
+
+  const { error } = await s.supabase.rpc("shisha_adjust_flavour_stock", {
+    p_tenant: s.tenantId,
+    p_product: input.id,
+    p_mode: input.mode === "restock" ? "restock" : "adjustment",
+    p_grams: grams,
+    p_cost_per_tin: costPerTin,
+    p_note: note,
+    p_by: s.actorId,
+  })
+  if (error) {
+    return fail(/flavour not found/i.test(error.message) ? "Flavour not found." : "Couldn't update the stock. Please try again.")
+  }
   return { ok: true }
 }
 
@@ -793,6 +983,9 @@ export async function updateShishaSettings(input: {
   refillThresholdMinutes: number
   /** Optional so older callers keep working; when omitted the stored value is left alone. */
   requireStation?: boolean
+  tipsEnabled?: boolean
+  refillReminderEnabled?: boolean
+  businessDayStartHour?: number
 }): Promise<ShishaActionResult> {
   const s = await scoped("shisha.manage")
   if (!s.ok) return s
@@ -806,6 +999,13 @@ export async function updateShishaSettings(input: {
     return fail("Station requirement must be on or off.")
   }
 
+  for (const flag of [input.tipsEnabled, input.refillReminderEnabled]) {
+    if (flag !== undefined && typeof flag !== "boolean") return fail("Those options must be on or off.")
+  }
+  if (input.businessDayStartHour !== undefined && cleanInt(input.businessDayStartHour, 0, 23) === null) {
+    return fail("The business day must start at a whole hour between 0 and 23.")
+  }
+
   // Upsert writes only the columns present, so an omitted require_station keeps
   // its stored value (or the column default for a brand-new row).
   const row: Record<string, unknown> = {
@@ -814,6 +1014,9 @@ export async function updateShishaSettings(input: {
     refill_threshold_minutes: threshold,
   }
   if (input.requireStation !== undefined) row.require_station = input.requireStation
+  if (input.tipsEnabled !== undefined) row.tips_enabled = input.tipsEnabled
+  if (input.refillReminderEnabled !== undefined) row.refill_reminder_enabled = input.refillReminderEnabled
+  if (input.businessDayStartHour !== undefined) row.business_day_start_hour = input.businessDayStartHour
 
   const { error } = await s.supabase.from("shisha_settings").upsert([row], { onConflict: "tenant_id" })
   if (error) return fail(error.message)
@@ -864,6 +1067,7 @@ interface RequestRow {
   device_code: string | null
   amount: number | string | null
   request_data: Record<string, unknown> | null
+  created_at: string
 }
 
 /** Requests filed by floor staff (the mobile POS) carry request_data.source = "floor_pos", and the payment
@@ -894,7 +1098,7 @@ async function loadPendingRequest(
   if (typeof id !== "string" || !UUID_RE.test(id)) return { error: "Request not found." }
   const { data, error } = await ctx.supabase
     .from("shisha_requests")
-    .select("id, request_type, status, session_id, customer_id, customer_phone, location_name, flavour_name, device_code, amount, request_data")
+    .select("id, request_type, status, session_id, customer_id, customer_phone, location_name, flavour_name, device_code, amount, request_data, created_at")
     .eq("id", id)
     .eq("tenant_id", ctx.tenantId)
     .maybeSingle()
@@ -1001,6 +1205,8 @@ export async function acceptShishaRequest(input: {
   locationId?: string | null
   /** order_session / end_session: how the customer paid, if known. */
   paymentMethod?: string | null
+  /** end_session: a tip taken at the table / counter. Credited to the floor staff who filed the close, else the person accepting. */
+  tip?: ShishaTipInput | null
 }): Promise<ShishaActionResult> {
   const s = await scoped("shisha.operate")
   if (!s.ok) return s
@@ -1017,7 +1223,12 @@ export async function acceptShishaRequest(input: {
     case "end_session":
       // undefined = the screen didn't say: fall back to what floor staff collected at the table.
       // null = the screen said "already paid", which must not be overwritten.
-      return acceptEndRequest(s, req, input.paymentMethod !== undefined ? input.paymentMethod : floorInfo(req).paymentMethod)
+      return acceptEndRequest(
+        s,
+        req,
+        input.paymentMethod !== undefined ? input.paymentMethod : floorInfo(req).paymentMethod,
+        input.tip ?? null,
+      )
     case "issue_report":
       return acceptIssueReport(s, req)
     default:
@@ -1072,7 +1283,8 @@ async function tryApproveForPayment(ctx: Ctx, req: RequestRow): Promise<ShishaAc
   }
   if (!product.is_available) return fail(`"${product.name}" is out of stock. Mark it in stock, or reject this request.`)
 
-  const price = round2(Number(product.price))
+  // Happy hour: the discount running when the customer asked is the one they get.
+  const price = (await quoteFlavourPrice(ctx.supabase, ctx.tenantId, product.id, Number(product.price), new Date(req.created_at))).price
   // Under the card provider's minimum (or free): no card link is possible, so use the normal counter flow.
   if (!(price >= online.minAmount)) return null
 
@@ -1198,6 +1410,7 @@ async function acceptOrderSession(
     customerIdOverride: req.customer_id,
     locationId,
     paymentMethod,
+    pricingAt: new Date(req.created_at),
   })
   if (!started.ok) {
     await releaseRequest(ctx, req.id, "approved", alreadyPaid ? "paid" : "pending")
@@ -1251,7 +1464,12 @@ async function acceptRefillRequest(ctx: Ctx, req: RequestRow): Promise<ShishaAct
   }
 }
 
-async function acceptEndRequest(ctx: Ctx, req: RequestRow, paymentMethod: string | null): Promise<ShishaActionResult> {
+async function acceptEndRequest(
+  ctx: Ctx,
+  req: RequestRow,
+  paymentMethod: string | null,
+  tip: ShishaTipInput | null,
+): Promise<ShishaActionResult> {
   const target = await findTargetSession(ctx, req)
   if (target.error) return fail(target.error)
   if (!target.row) return fail("That session has already ended. Reject the request to clear it.")
@@ -1259,14 +1477,18 @@ async function acceptEndRequest(ctx: Ctx, req: RequestRow, paymentMethod: string
   const claimError = await claimRequest(ctx, req.id)
   if (claimError) return fail(claimError)
 
-  const ended = await endSessionCore(ctx, target.row.id, paymentMethod)
+  // A tip belongs to the floor staff member who served the table, when the close was filed from the mobile POS.
+  const floorStaffId = floorInfo(req).isFloor ? (req.request_data?.staffId ?? null) : null
+  const tipStaffId = typeof floorStaffId === "string" && UUID_RE.test(floorStaffId) ? floorStaffId : ctx.actorId
+
+  const ended = await endSessionCore(ctx, target.row.id, paymentMethod, tip, tipStaffId)
   if (!ended.ok) {
     await releaseRequest(ctx, req.id)
     return ended
   }
 
   await linkRequestToSession(ctx, req.id, target.row.id)
-  const warning = await notifyRequest(ctx, req, messages.requestAcceptedEnd(ended.totalAmount))
+  const warning = await notifyRequest(ctx, req, messages.requestAcceptedEnd(ended.totalAmount, ended.tipAmount))
   return { ok: true, message: "Session ended.", ...(warning ? { warning } : {}) }
 }
 
@@ -1439,7 +1661,7 @@ export async function submitFloorOrder(input: {
       customer_phone: phone || null,
       location_name: stationName,
       flavour_name: product.name,
-      amount: round2(Number(product.price)),
+      amount: (await quoteFlavourPrice(s.supabase, s.tenantId, product.id, Number(product.price))).price,
     },
     { paymentMethod: method, clientRef: input.clientRef },
   )

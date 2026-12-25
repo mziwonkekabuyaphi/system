@@ -644,7 +644,7 @@ export function ShishaFloorPos({
                             }`}
                           >
                             <span className={`block truncate text-base font-semibold ${on ? "" : HEADING}`}>{f.name}</span>
-                            <span className="mt-1 block text-sm opacity-80">{formatMoney(f.price, snap.currency)}</span>
+                            <span className="mt-1 block text-sm opacity-80">{formatMoney(f.currentPrice, snap.currency)}</span>
                           </button>
                         )
                       })}
@@ -662,7 +662,7 @@ export function ShishaFloorPos({
                     <p className="truncate text-xs text-ink-soft">{orderStation ? orderStation.name : "No table picked"}</p>
                     <p className={`${HEADING} truncate text-base font-semibold`}>{flavour ? `${flavour.name} × 1` : "Pick a flavour"}</p>
                   </div>
-                  <p className={`${HEADING} shrink-0 text-2xl font-bold tabular-nums`}>{flavour ? formatMoney(flavour.price, snap.currency) : "–"}</p>
+                  <p className={`${HEADING} shrink-0 text-2xl font-bold tabular-nums`}>{flavour ? formatMoney(flavour.currentPrice, snap.currency) : "–"}</p>
                 </div>
 
                 <div className="space-y-2">
@@ -698,7 +698,7 @@ export function ShishaFloorPos({
                       ? "Pick a flavour"
                       : stationMissing
                         ? "Pick a table"
-                        : `Send to counter · ${formatMoney(flavour.price, snap.currency)}`}
+                        : `Send to counter · ${formatMoney(flavour.currentPrice, snap.currency)}`}
                 </button>
                 <p className="text-center text-xs text-ink-muted">
                   {payment ? "The counter sees the payment and just approves." : "The counter collects payment when it approves."}

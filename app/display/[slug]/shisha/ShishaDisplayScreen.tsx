@@ -255,7 +255,9 @@ export function ShishaDisplayScreen({ slug, initialData }: { slug: string; initi
 
   const tickerItems = useMemo(() => {
     const items: string[] = [settings.tickerText?.trim() || DISPLAY_TICKER_DEFAULT]
-    if (settings.showMenu) for (const m of data.menu) items.push(`${m.name}  ${formatPrice(m.price, data.currency)}`)
+    if (settings.showMenu) {
+      for (const m of data.menu) items.push(`${m.name}  ${formatPrice(m.price, data.currency)}${m.listPrice !== null ? ` (was ${formatPrice(m.listPrice, data.currency)})` : ""}`)
+    }
     return items
   }, [settings.tickerText, settings.showMenu, data.menu, data.currency])
 
@@ -417,6 +419,8 @@ export function ShishaDisplayScreen({ slug, initialData }: { slug: string; initi
             )}
           </div>
         </header>
+
+        <HappyHourBar banner={data.happyHour} nowMs={nowMs} accent={accent} />
 
         {settings.showStats && (
           <section className="stats" aria-label="Summary">
@@ -934,6 +938,42 @@ function Fade({ children }: { children: ReactNode }) {
           }
         }
       `}</style>
+    </div>
+  )
+}
+
+/** "Happy hour: 20% off · ends in 40 min" strip shown under the header while a discount is running. */
+function HappyHourBar({ banner, nowMs, accent }: { banner: ShishaDisplayData["happyHour"]; nowMs: number; accent: string }) {
+  if (!banner) return null
+  const leftSeconds = Math.floor((Date.parse(banner.endsAt) - nowMs) / 1000)
+  if (!(leftSeconds > 0)) return null
+  const minutes = Math.ceil(leftSeconds / 60)
+  const left =
+    leftSeconds < 120
+      ? `${leftSeconds}s`
+      : minutes < 60
+        ? `${minutes} min`
+        : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`
+  return (
+    <div
+      role="status"
+      style={{
+        margin: "0 0 clamp(8px, 1.2vh, 16px)",
+        padding: "clamp(6px, 1vh, 14px) clamp(12px, 2vw, 28px)",
+        borderRadius: 14,
+        background: accent,
+        color: "#111",
+        display: "flex",
+        justifyContent: "center",
+        gap: "1.2em",
+        flexWrap: "wrap",
+        fontWeight: 700,
+        fontSize: "clamp(16px, 2.4vh, 34px)",
+        letterSpacing: "0.02em",
+      }}
+    >
+      <span>🎉 {banner.name}: {banner.percentOff % 1 === 0 ? banner.percentOff.toFixed(0) : banner.percentOff}% off{banner.allFlavours ? "" : " selected flavours"}</span>
+      <span style={{ fontVariantNumeric: "tabular-nums" }}>Ends in {left}</span>
     </div>
   )
 }
