@@ -14,3 +14,16 @@
 .st button{font-weight:700;background:var(--accent,#2563eb);color:var(--accent-on,#fff);border-color:transparent}
 .st button:disabled{opacity:.5}
 .st [role=alert]{color:#b91c1c}
+.st-head a{color:inherit;text-decoration:none;font-size:32px;line-height:1;min-width:44px;min-height:44px;display:grid;place-items:center}
+.st-counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.st-counts span{background:#fff;border-radius:14px;padding:10px;text-align:center;font-size:12px}
+.st-counts b{display:block;font-size:28px}
+.st .st-big{min-height:72px;font-size:20px}
+.st-serving{border:2px solid #15803d}
+.st-card em{font-style:normal;font-weight:700;color:#b91c1c}
+.st-row{display:flex;gap:8px}
+.st-row>*{flex:1}
+.st button.st-plain{background:#fff;color:#0f172a;border-color:#94a3b8}
+.st button.st-danger{background:#b91c1c;color:#fff}
+.st-sheet{position:fixed;inset:0;background:rgba(15,23,42,.6);display:flex;align-items:flex-end;padding:14px;z-index:5}
+.st-sheet .st-card{width:100%;max-width:480px;margin:0 auto}

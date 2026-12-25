@@ -50,7 +50,8 @@ import {
 import { getBookingSettings, getTenantTimezone } from "@/lib/services/shared/tenant-scheduling"
 import { sendWhatsAppImageMessage, sendWhatsAppTextMessage } from "@/lib/whatsapp/send-message"
 import { bookingApprovedMessage, bookingDeclinedMessage } from "@/lib/services/messages/booking"
-import { joinQueue, formatQueueTicketNumber, getQueueSimulation } from "@/lib/services/queue"
+import { joinQueue, formatQueueTicketNumber } from "@/lib/services/queue"
+import { autoCallNext, callEntry, finishEntry, removeEntry } from "@/lib/services/queue-actions"
 import { updateCustomer } from "@/lib/services/tenant-customer"
 import { getBookableServices } from "@/lib/services/shared/services-catalog"
 import { PLAN_VISIT_LIMIT_REACHED } from "@/lib/services/plans"
@@ -795,19 +796,7 @@ export async function deleteService(id: string): Promise<ActionResult> {
 // Queue
 // ============================================================================
 
-// Status transitions are guarded in the UPDATE's own WHERE clause (same
-// pattern cancelBooking() uses with .eq("status", "confirmed")): the write
-// only lands if the row is still in the expected state, so two staff members
-// clicking "Call" on the same customer at once can't both succeed — the
-// loser matches zero rows and gets a clear message. The database has no
-// transition constraint of its own (queue_entries_status_check only limits
-// the allowed values), so this is the guard.
-//
-// The status-change triggers on queue_entries (notify + billing) still fire
-// exactly as before: nothing here writes anywhere new.
-
-const QUEUE_ENTRY_CHANGED =
-  "This queue entry was already changed by someone else — the list has been refreshed."
+// The status changes themselves live in lib/services/queue-actions.ts, shared with the staff phones.
 
 /** Who gets credit for serving a queue entry (this is what commission is paid on).
  *  An explicit staff id wins (it must be an active member of this shop). Otherwise
@@ -844,62 +833,9 @@ async function resolveServedBy(
   return { ok: true, staffId: (data?.id as string | undefined) ?? null, explicit: false }
 }
 
-/** queue_settings.auto_call_next. Runs after a slot frees up (a called customer is marked
- *  done or removed). If the tenant has it on, and fewer people are being served than there
- *  are active staff, the next waiting customer is called — "next" per getQueueSimulation(),
- *  so it honours the tenant's fifo / priority / hybrid mode, same as the list on screen.
- *
- *  Never throws and never fails the caller: marking someone done has already succeeded, so
- *  a problem here is logged and the admin can still press "Call next" by hand.
- *  The customer is called with no staff_id; whoever marks them done is credited then
- *  (see markQueueEntryDone), same as a manual call from a login without a staff record. */
 async function autoCallNextIfEnabled(supabase: ServerClient, tenantId: string): Promise<void> {
-  try {
-    const { data: settings, error: settingsError } = await supabase
-      .from("queue_settings")
-      .select("auto_call_next")
-      .eq("tenant_id", tenantId)
-      .maybeSingle()
-    if (settingsError || !settings?.auto_call_next) return
-
-    const [calledRes, staffRes, waitingRes] = await Promise.all([
-      supabase.from("queue_entries").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("status", "called"),
-      supabase.from("staff").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("active", true),
-      supabase.from("queue_entries").select("id").eq("tenant_id", tenantId).eq("status", "waiting"),
-    ])
-    if (calledRes.error || staffRes.error || waitingRes.error) return
-
-    // A "slot" is one active staff member who isn't already serving someone.
-    // (At least 1, so a shop with no staff records can still use auto-call.)
-    const capacity = Math.max(1, staffRes.count ?? 0)
-    if ((calledRes.count ?? 0) >= capacity) return
-
-    const waitingIds = new Set((waitingRes.data ?? []).map((r: { id: string }) => r.id))
-    if (waitingIds.size === 0) return
-
-    const simulation = await getQueueSimulation(tenantId)
-    let nextId: string | null = null
-    let nextPosition = Number.MAX_SAFE_INTEGER
-    for (const [id, entry] of simulation) {
-      if (waitingIds.has(id) && entry.position < nextPosition) {
-        nextId = id
-        nextPosition = entry.position
-      }
-    }
-    if (!nextId) return
-
-    const { data: updated, error: updateError } = await supabase
-      .from("queue_entries")
-      .update({ status: "called", called_at: new Date().toISOString() })
-      .eq("id", nextId)
-      .eq("tenant_id", tenantId)
-      .eq("status", "waiting") // someone may have called them by hand a moment ago
-      .select("id")
-    if (updateError || !updated || updated.length === 0) return
-
+  if (await autoCallNext(supabase, tenantId)) {
     await logActivity(supabase, tenantId, { category: "queue", action: "Auto-called the next queue entry" })
-  } catch (err) {
-    console.error("[admin] autoCallNextIfEnabled failed", { tenantId, err })
   }
 }
 
@@ -911,19 +847,8 @@ export async function callQueueEntry(id: string, servedByStaffId?: string | null
   const servedBy = await resolveServedBy(supabase, tenantId!, servedByStaffId)
   if (!servedBy.ok) return { ok: false, error: servedBy.error }
 
-  const patch: Record<string, unknown> = { status: "called", called_at: new Date().toISOString() }
-  if (servedBy.staffId) patch.staff_id = servedBy.staffId
-
-  const { data: updated, error: updateError } = await supabase
-    .from("queue_entries")
-    .update(patch)
-    .eq("id", id)
-    .eq("tenant_id", tenantId)
-    .eq("status", "waiting") // only a waiting customer can be called
-    .select("id")
-
-  if (updateError) return { ok: false, error: updateError.message }
-  if (!updated || updated.length === 0) return { ok: false, error: QUEUE_ENTRY_CHANGED }
+  const result = await callEntry(supabase, tenantId!, id, { staffId: servedBy.staffId, overwrite: true })
+  if (!result.ok) return result
 
   await logActivity(supabase, tenantId!, { category: "queue", action: "Called a queue entry" })
 
@@ -934,8 +859,7 @@ export async function callQueueEntry(id: string, servedByStaffId?: string | null
 /** @param servedByStaffId Optional. If given it replaces whoever was recorded when the
  *  customer was called (e.g. the receptionist who called them isn't the barber who
  *  cut). If omitted, an entry that has nobody yet gets the signed-in user's staff
- *  record, and an entry that already has someone keeps them. Staff must be settled
- *  BEFORE the status flips to done, because the commission trigger runs on that flip. */
+ *  record, and an entry that already has someone keeps them. */
 export async function markQueueEntryDone(id: string, servedByStaffId?: string | null): Promise<ActionResult> {
   const { supabase, tenantId, error } = await getTenantScopedClient(undefined, "queue")
   if (!supabase) return { ok: false, error: error! }
@@ -943,28 +867,8 @@ export async function markQueueEntryDone(id: string, servedByStaffId?: string | 
   const servedBy = await resolveServedBy(supabase, tenantId!, servedByStaffId)
   if (!servedBy.ok) return { ok: false, error: servedBy.error }
 
-  if (servedBy.staffId) {
-    let assign = supabase
-      .from("queue_entries")
-      .update({ staff_id: servedBy.staffId })
-      .eq("id", id)
-      .eq("tenant_id", tenantId)
-      .eq("status", "called")
-    if (!servedBy.explicit) assign = assign.is("staff_id", null)
-    const { error: assignError } = await assign
-    if (assignError) return { ok: false, error: assignError.message }
-  }
-
-  const { data: updated, error: updateError } = await supabase
-    .from("queue_entries")
-    .update({ status: "done", completed_at: new Date().toISOString() })
-    .eq("id", id)
-    .eq("tenant_id", tenantId)
-    .eq("status", "called") // only a called customer can be marked done
-    .select("id")
-
-  if (updateError) return { ok: false, error: updateError.message }
-  if (!updated || updated.length === 0) return { ok: false, error: QUEUE_ENTRY_CHANGED }
+  const result = await finishEntry(supabase, tenantId!, id, { staffId: servedBy.staffId, overwrite: servedBy.explicit })
+  if (!result.ok) return result
 
   await logActivity(supabase, tenantId!, { category: "queue", action: "Marked a queue entry done" })
 
@@ -978,26 +882,13 @@ export async function removeFromQueue(id: string): Promise<ActionResult> {
   const { supabase, tenantId, error } = await getTenantScopedClient(undefined, "queue")
   if (!supabase) return { ok: false, error: error! }
 
-  // Still a hard delete, exactly as before — but only for entries that are
-  // still in the live queue. Previously any id in this tenant could be
-  // deleted, including a 'done' row (visit history).
-  const { data: deleted, error: deleteError } = await supabase
-    .from("queue_entries")
-    .delete()
-    .eq("id", id)
-    .eq("tenant_id", tenantId)
-    .in("status", ["waiting", "called"])
-    .select("id, status")
-
-  if (deleteError) return { ok: false, error: deleteError.message }
-  if (!deleted || deleted.length === 0) return { ok: false, error: QUEUE_ENTRY_CHANGED }
+  const result = await removeEntry(supabase, tenantId!, id)
+  if (!result.ok) return result
 
   await logActivity(supabase, tenantId!, { category: "queue", action: "Removed a queue entry" })
 
   // Removing someone who was being served frees a slot just like Done does.
-  if (deleted.some((d: { status: string }) => d.status === "called")) {
-    await autoCallNextIfEnabled(supabase, tenantId!)
-  }
+  if (result.wasCalled) await autoCallNextIfEnabled(supabase, tenantId!)
 
   revalidatePath("/admin")
   return { ok: true }

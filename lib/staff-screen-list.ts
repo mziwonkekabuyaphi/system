@@ -1,6 +1,7 @@
 // The standalone screens a manager can tick for a staff member. Safe to import in the browser.
 // Add a screen here when it is built, and check it on the server with findStaffAccess().
 export const STAFF_SCREENS = [
+  { key: "queue", label: "Live queue", path: "queue", about: "Call, finish and remove customers" },
   { key: "gate", label: "Gate scanner", path: "scan", about: "Scan event tickets" },
   { key: "checkin", label: "Booking check-in", path: "checkin", about: "Check in today's bookings" },
 ] as const

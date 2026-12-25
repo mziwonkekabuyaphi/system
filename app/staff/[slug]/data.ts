@@ -1,5 +1,8 @@
 // Server-only: find the shop for the staff home from its slug.
 import { cache } from "react"
+import { headers } from "next/headers"
+import { isPlatformHostname, normalizeHost } from "@/lib/domains/custom-domain-routing"
+import { isSitesHostname } from "@/lib/domains/sites-domain"
 import { isProductEnabled } from "@/lib/services/plans"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { buildBrandVars } from "../../scan/[slug]/branding"
@@ -28,3 +31,15 @@ export const findStaffShop = cache(async (slug: string) => {
     open: row.status === "active" && enabled,
   }
 })
+
+/** On a shop's own domain the address already names the shop: /scan, not /scan/{slug}. */
+export async function staffLinks(slug: string) {
+  const host = normalizeHost((await headers()).get("host") ?? "")
+  const own = !!host && (isSitesHostname(host) || !isPlatformHostname(host))
+  const home = own ? "/staff" : `/staff/${slug}`
+  return {
+    home,
+    /** The queue lives under /staff; the two scanners keep their own addresses. */
+    screen: (path: string) => (path === "queue" ? `${home}/queue` : own ? `/${path}` : `/${path}/${slug}`),
+  }
+}

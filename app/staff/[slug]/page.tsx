@@ -1,14 +1,11 @@
 // The staff home, e.g. /staff/your-shop. An unpaired phone sees only the pairing form;
 // a paired staff member sees only the screens their manager ticked. ?pair=1 pairs again.
 import type { Metadata, Viewport } from "next"
-import { headers } from "next/headers"
 import { notFound } from "next/navigation"
 import type { CSSProperties } from "react"
-import { normalizeHost, isPlatformHostname } from "@/lib/domains/custom-domain-routing"
-import { isSitesHostname } from "@/lib/domains/sites-domain"
 import { findStaffAccess } from "@/lib/staff-access"
 import { STAFF_SCREENS } from "@/lib/staff-screen-list"
-import { findStaffShop } from "./data"
+import { findStaffShop, staffLinks } from "./data"
 import { PairForm } from "./PairForm"
 import "./staff.css"
 
@@ -16,22 +13,14 @@ export const dynamic = "force-dynamic"
 export const metadata: Metadata = { title: "Staff", robots: { index: false, follow: false } }
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" }
 
-/** On a shop's own domain the address already names the shop: /scan, not /scan/{slug}. */
-async function screenHref(path: string, slug: string) {
-  const host = normalizeHost((await headers()).get("host") ?? "")
-  const ownDomain = !!host && (isSitesHostname(host) || !isPlatformHostname(host))
-  return ownDomain ? `/${path}` : `/${path}/${slug}`
-}
-
 export default async function StaffHomePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ pair?: string }> }) {
   const shop = await findStaffShop((await params).slug)
   if (!shop) notFound()
 
   const pairing = (await searchParams).pair === "1"
   const staff = shop.open && !pairing ? await findStaffAccess(shop.db, shop.tenantId) : null
-  const screens = await Promise.all(
-    STAFF_SCREENS.filter((s) => staff?.screens.includes(s.key)).map(async (s) => ({ ...s, href: await screenHref(s.path, shop.slug) })),
-  )
+  const links = await staffLinks(shop.slug)
+  const screens = STAFF_SCREENS.filter((s) => staff?.screens.includes(s.key)).map((s) => ({ ...s, href: links.screen(s.path) }))
 
   return (
     <div className="st" style={shop.brandVars as CSSProperties}>

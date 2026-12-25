@@ -13,6 +13,7 @@ export type StaffAccess = { staffId: string; name: string; screens: StaffScreen[
 /** The screens whose module this shop has switched on. */
 export async function shopScreens(db: ServerClient, tenantId: string): Promise<StaffScreen[]> {
   const on: Record<StaffScreen, boolean> = {
+    queue: await isProductEnabled(db, tenantId, "queue"),
     gate: await isModuleEnabled(tenantId, "events"),
     checkin: await isProductEnabled(db, tenantId, "booking"),
   }
