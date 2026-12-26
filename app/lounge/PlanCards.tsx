@@ -4,6 +4,7 @@ import { Check } from "lucide-react"
 
 import { randsFromCents } from "@/lib/services/lounge-pricing"
 import type { LoungePlan } from "@/lib/services/product-billing"
+import { tvSummary } from "@/lib/services/lounge-tv"
 import styles from "./lounge.module.css"
 
 const nf = (n: number) => n.toLocaleString("en-ZA")
@@ -24,6 +25,7 @@ export function PlanCards({ plans }: { plans: LoungePlan[] }) {
               <li><Check /><span><b style={{ color: "var(--ink)" }}>{nf(p.includedMembers)} active members</b> included, then {f(p.memberOverageCents)} each</span></li>
               <li><Check /><span><b style={{ color: "var(--ink)" }}>{nf(p.includedStaff)} staff</b> included, then {f(p.extraStaffPriceCents)} each</span></li>
               <li><Check /><span>Door, floor, plans, cleaning gate and closing checklist on every plan</span></li>
+              {tvSummary(p.includedAddons) && <li><Check /><span><b style={{ color: "var(--ink)" }}>TV display:</b> {tvSummary(p.includedAddons)}</span></li>}
             </ul>
           </article>
         )

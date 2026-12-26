@@ -9,6 +9,7 @@ import { redirect } from "next/navigation"
 
 import { requirePlatformAdmin } from "@/lib/sales/auth"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
+import { LOUNGE_TV_ADDON_KEYS } from "@/lib/services/lounge-tv"
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const PLAN_KEY_RE = /^[a-z][a-z0-9_]{1,30}$/
@@ -75,6 +76,8 @@ export async function saveLoungePlanAction(formData: FormData): Promise<void> {
     extra_staff_price_cents: randsField(formData, "extraStaffPrice", "Extra staff price"),
     included_members: countField(formData, "includedMembers", "Included active members"),
     member_overage_cents: randsField(formData, "memberOverage", "Price per extra member"),
+    // Only known add-on keys are stored, so a tampered form can't write anything else.
+    included_addons: formData.getAll("includedAddons").map(String).filter((k) => LOUNGE_TV_ADDON_KEYS.includes(k)),
     is_active: formData.get("isActive") === "on",
   }
 

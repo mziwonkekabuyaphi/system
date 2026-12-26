@@ -13,9 +13,9 @@ import { LOUNGE_PLAN_COLUMNS, rowToLoungePlan, type LoungePlan } from "./product
 
 /** Used only when the database can't be read. */
 export const LOUNGE_PLANS_FALLBACK: LoungePlan[] = [
-  { key: "starter", name: "Starter", description: "", priceCents: 0, includedStaff: 3, extraStaffPriceCents: 3000, includedMembers: 50, memberOverageCents: 500, currency: "ZAR", sortOrder: 10, isActive: true },
-  { key: "standard", name: "Standard", description: "", priceCents: 59900, includedStaff: 8, extraStaffPriceCents: 3000, includedMembers: 300, memberOverageCents: 300, currency: "ZAR", sortOrder: 20, isActive: true },
-  { key: "club", name: "Club", description: "", priceCents: 129900, includedStaff: 20, extraStaffPriceCents: 2500, includedMembers: 1000, memberOverageCents: 200, currency: "ZAR", sortOrder: 30, isActive: true },
+  { key: "starter", name: "Starter", description: "", priceCents: 0, includedStaff: 3, extraStaffPriceCents: 3000, includedMembers: 50, memberOverageCents: 500, includedAddons: [], currency: "ZAR", sortOrder: 10, isActive: true },
+  { key: "standard", name: "Standard", description: "", priceCents: 59900, includedStaff: 8, extraStaffPriceCents: 3000, includedMembers: 300, memberOverageCents: 300, includedAddons: ["lounge_tv_floor"], currency: "ZAR", sortOrder: 20, isActive: true },
+  { key: "club", name: "Club", description: "", priceCents: 129900, includedStaff: 20, extraStaffPriceCents: 2500, includedMembers: 1000, memberOverageCents: 200, includedAddons: ["lounge_tv_floor", "lounge_tv_door"], currency: "ZAR", sortOrder: 30, isActive: true },
 ]
 
 export async function getLoungePublicPlans(): Promise<LoungePlan[]> {

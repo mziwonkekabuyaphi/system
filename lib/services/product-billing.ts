@@ -52,6 +52,8 @@ export interface LoungePlan {
   extraStaffPriceCents: number
   includedMembers: number
   memberOverageCents: number
+  /** Add-ons this plan includes at no extra charge, e.g. "lounge_tv_floor" (see lib/services/lounge-tv.ts). */
+  includedAddons: string[]
   currency: string
   sortOrder: number
   isActive: boolean
@@ -61,7 +63,7 @@ export const SHISHA_PLAN_COLUMNS =
   "key, name, description, is_pay_as_you_go, price_cents, included_staff, extra_staff_price_cents, included_uses, session_overage_cents, refill_overage_cents, currency, sort_order, is_active"
 
 export const LOUNGE_PLAN_COLUMNS =
-  "key, name, description, price_cents, included_staff, extra_staff_price_cents, included_members, member_overage_cents, currency, sort_order, is_active"
+  "key, name, description, price_cents, included_staff, extra_staff_price_cents, included_members, member_overage_cents, included_addons, currency, sort_order, is_active"
 
 const int = (v: unknown): number => {
   const n = Math.round(Number(v))
@@ -96,6 +98,7 @@ export function rowToLoungePlan(row: any): LoungePlan {
     extraStaffPriceCents: int(row.extra_staff_price_cents),
     includedMembers: int(row.included_members),
     memberOverageCents: int(row.member_overage_cents),
+    includedAddons: Array.isArray(row.included_addons) ? row.included_addons.map(String) : [],
     currency: String(row.currency ?? "ZAR"),
     sortOrder: int(row.sort_order),
     isActive: row.is_active !== false,

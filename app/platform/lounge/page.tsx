@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 import { PageHeader } from "@/components/platform/PageHeader"
 import { requirePlatformAdmin } from "@/lib/sales/auth"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
+import { LOUNGE_TV_ADDONS } from "@/lib/services/lounge-tv"
 import { LOUNGE_PLAN_COLUMNS, calculateLoungeBilling, rowToLoungePlan, type LoungePlan } from "@/lib/services/product-billing"
 
 import { addLoungePlanAction, saveLoungePlanAction, setLoungePlanAction } from "./actions"
@@ -173,6 +174,16 @@ export default async function PlatformLounge({ searchParams }: { searchParams: P
               <div><label className={label}>Active members included</label><input name="includedMembers" inputMode="numeric" defaultValue={p.includedMembers} className={input} /></div>
               <div><label className={label}>Extra member (R each)</label><input name="memberOverage" inputMode="decimal" defaultValue={rands(p.memberOverageCents)} className={input} /></div>
             </div>
+            <fieldset className="space-y-1">
+              <legend className={label}>TV display included in this plan</legend>
+              <div className="flex flex-wrap gap-x-6 gap-y-1">
+                {LOUNGE_TV_ADDONS.map((a) => (
+                  <label key={a.key} className="flex items-center gap-2 text-sm text-stone-700">
+                    <input type="checkbox" name="includedAddons" value={a.key} defaultChecked={p.includedAddons.includes(a.key)} /> {a.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <button type="submit" className="rounded-full bg-stone-900 px-4 py-1.5 text-sm text-white hover:bg-stone-700">Save plan</button>
           </form>
         ))}

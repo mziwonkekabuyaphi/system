@@ -14,6 +14,7 @@ import {
 } from "./lounge-floor-actions"
 import { billableMinutes, round2, timeCharge as chargeFor } from "./lounge-billing"
 import { LoungeClosePanel } from "./LoungeClosePanel"
+import { LoungeDisplayDrawer } from "./LoungeDisplayDrawer"
 import { LoungeFloorSetup } from "./LoungeFloorSetup"
 import {
   DEFAULT_LOUNGE_SETTINGS, SEAT_HANDOFF_KEY, formatMemberNo, minutesText, type FloorPod, type FloorState, type LoungePermissions, type LoungeSettings,
@@ -36,6 +37,7 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
   const [msg, setMsg] = useState<{ kind: "ok" | "bad"; text: string } | null>(null)
   const [openPod, setOpenPod] = useState<{ id: string; mode: Mode } | null>(null)
   const [setupOpen, setSetupOpen] = useState(false)
+  const [tvOpen, setTvOpen] = useState(false)
   const [closeOpen, setCloseOpen] = useState(false)
   // Sent over from the Door right after a check-in: "seat this person first".
   const [seating, setSeating] = useState<{ id: string; name: string } | null>(null)
@@ -156,6 +158,7 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
         <div className="flex gap-2">
           <button type="button" className={BTN} onClick={() => void refresh()}>Refresh</button>
           {canManage && <button type="button" className={BTN} onClick={() => setSetupOpen(true)}>Floor setup</button>}
+          {canManage && <button type="button" className={BTN} onClick={() => setTvOpen(true)}>TV display</button>}
           <button type="button" className={BTN} onClick={() => setCloseOpen(true)}>Close for the night</button>
         </div>
       </div>
@@ -360,6 +363,8 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
           void refresh()
         }}
       />
+
+      {canManage && <LoungeDisplayDrawer open={tvOpen} onClose={() => setTvOpen(false)} />}
 
       {canManage && (
         <LoungeFloorSetup
