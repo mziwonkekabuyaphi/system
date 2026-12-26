@@ -39,7 +39,7 @@ export async function staffLinks(slug: string) {
   const home = own ? "/staff" : `/staff/${slug}`
   return {
     home,
-    /** The queue lives under /staff; the two scanners keep their own addresses. */
-    screen: (path: string) => (path === "queue" ? `${home}/queue` : own ? `/${path}` : `/${path}/${slug}`),
+    /** The scanners keep their own addresses; every other screen lives under /staff. */
+    screen: (path: string) => (path !== "scan" && path !== "checkin" ? `${home}/${path}` : own ? `/${path}` : `/${path}/${slug}`),
   }
 }

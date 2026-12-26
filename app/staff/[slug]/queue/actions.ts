@@ -5,7 +5,7 @@
 import { loadDisplayContext, loadQueueEntries } from "@/app/admin/admin-data"
 import type { AdminQueueEntry } from "@/app/admin/types"
 import { autoCallNext, callEntry, finishEntry, QUEUE_ENTRY_CHANGED, removeEntry, type QueueResult } from "@/lib/services/queue-actions"
-import { findStaffAccess } from "@/lib/staff-access"
+import { findStaffAccess, staffBranches } from "@/lib/staff-access"
 import { logStaffAction } from "@/lib/staff-devices"
 import { findStaffShop } from "../data"
 import type { QueueReply, StaffQueue, StaffQueueEntry } from "./types"
@@ -18,9 +18,8 @@ async function scope(slug: string) {
   const staff = shop?.open ? await findStaffAccess(shop.db, shop.tenantId) : null
   if (!shop || !staff || !staff.screens.includes("queue")) return null
   // Someone assigned to branches sees only those. Nobody assigned = the whole shop.
-  const { data, error } = await shop.db.from("staff_locations").select("location_id").eq("tenant_id", shop.tenantId).eq("staff_id", staff.staffId)
-  if (error && !["42P01", "PGRST205"].includes(error.code ?? "")) throw new Error(error.message)
-  return { db: shop.db, tenantId: shop.tenantId, staffId: staff.staffId, locations: (data ?? []).map((r) => String(r.location_id)) }
+  const locations = await staffBranches(shop.db, shop.tenantId, staff.staffId)
+  return { db: shop.db, tenantId: shop.tenantId, staffId: staff.staffId, locations }
 }
 
 type Scope = NonNullable<Awaited<ReturnType<typeof scope>>>

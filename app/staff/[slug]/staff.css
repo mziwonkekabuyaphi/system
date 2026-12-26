@@ -27,3 +27,8 @@
 .st button.st-danger{background:#b91c1c;color:#fff}
 .st-sheet{position:fixed;inset:0;background:rgba(15,23,42,.6);display:flex;align-items:flex-end;padding:14px;z-index:5}
 .st-sheet .st-card{width:100%;max-width:480px;margin:0 auto}
+.st-booking[data-state=completed]{opacity:.6}
+.st-booking[data-state=checked_in]{border:2px solid #15803d}
+.st-state{font-weight:700;color:#1d4ed8}
+.st-booking[data-state=checked_in] .st-state{color:#15803d}
+.st-booking[data-state=unpaid] .st-state{color:#b91c1c}

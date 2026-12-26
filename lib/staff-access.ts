@@ -8,11 +8,18 @@ import { isModuleEnabled } from "@/lib/tenant/modules"
 
 type ServerClient = NonNullable<ReturnType<typeof getSupabaseServerClient>>
 
-export type StaffAccess = { staffId: string; name: string; screens: StaffScreen[] }
+export type StaffAccess = {
+  staffId: string
+  name: string
+  screens: StaffScreen[]
+  /** Appointments: everyone's bookings rather than only their own. */
+  allAppointments: boolean
+}
 
 /** The screens whose module this shop has switched on. */
 export async function shopScreens(db: ServerClient, tenantId: string): Promise<StaffScreen[]> {
   const on: Record<StaffScreen, boolean> = {
+    appointments: await isProductEnabled(db, tenantId, "booking"),
     queue: await isProductEnabled(db, tenantId, "queue"),
     gate: await isModuleEnabled(tenantId, "events"),
     checkin: await isProductEnabled(db, tenantId, "booking"),
@@ -24,9 +31,17 @@ export async function shopScreens(db: ServerClient, tenantId: string): Promise<S
 export async function findStaffAccess(db: ServerClient, tenantId: string): Promise<StaffAccess | null> {
   const device = await findStaffDevice(db, tenantId)
   if (!device || !(await isProductEnabled(db, tenantId, "staff"))) return null
-  const { data, error } = await db.from("staff_screen_access").select("screen").eq("tenant_id", tenantId).eq("staff_id", device.staffId)
+  const { data, error } = await db.from("staff_screen_access").select("*").eq("tenant_id", tenantId).eq("staff_id", device.staffId)
   // Table not there yet: nothing is ticked.
   if (error && !["42P01", "PGRST205"].includes(error.code ?? "")) throw new Error(error.message)
   const ticked = new Set((data ?? []).map((row) => String(row.screen)))
-  return { ...device, screens: (await shopScreens(db, tenantId)).filter((key) => ticked.has(key)) }
+  const allAppointments = (data ?? []).some((row) => row.screen === "appointments" && row.everyone === true)
+  return { ...device, screens: (await shopScreens(db, tenantId)).filter((key) => ticked.has(key)), allAppointments }
+}
+
+/** The branches this person is assigned to. Empty = not tied to a branch. */
+export async function staffBranches(db: ServerClient, tenantId: string, staffId: string): Promise<string[]> {
+  const { data, error } = await db.from("staff_locations").select("location_id").eq("tenant_id", tenantId).eq("staff_id", staffId)
+  if (error && !["42P01", "PGRST205"].includes(error.code ?? "")) throw new Error(error.message)
+  return (data ?? []).map((r) => String(r.location_id))
 }
