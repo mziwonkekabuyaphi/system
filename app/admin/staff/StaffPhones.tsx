@@ -3,7 +3,7 @@
 // Workforce: link one phone to each staff member.
 import { useCallback, useEffect, useState } from "react"
 import { STAFF_SCREENS, type StaffScreen } from "@/lib/staff-screen-list"
-import { createStaffPairingCode, getStaffPhones, setStaffScreen, unpairStaffPhone, type StaffPhone } from "./staff-device-actions"
+import { createStaffPairingCode, getStaffPhones, setStaffAppointmentsScope, setStaffScreen, unpairStaffPhone, type StaffPhone } from "./staff-device-actions"
 
 const BTN = "rounded-lg border border-line px-3 py-1.5 text-sm font-semibold text-ink disabled:opacity-50"
 
@@ -54,6 +54,15 @@ export function StaffPhones({ slug }: { slug: string }) {
     setBusy(false)
   }
 
+  async function showBookings(staffId: string, everyone: boolean) {
+    setBusy(true)
+    setError(null)
+    const res = await setStaffAppointmentsScope(staffId, everyone)
+    if (!res.ok) setError(res.error)
+    await load()
+    setBusy(false)
+  }
+
   return (
     <details className="mt-6 rounded-xl border border-line bg-dialog p-4" onToggle={(e) => e.currentTarget.open && void load()}>
       <summary className="cursor-pointer text-base font-semibold text-ink">Staff phones</summary>
@@ -87,6 +96,20 @@ export function StaffPhones({ slug }: { slug: string }) {
                   </label>
                 ))}
               </fieldset>
+              {available.includes("appointments") && s.screens.includes("appointments") && (
+                <label className="mt-1 flex flex-wrap items-center gap-2 text-ink">
+                  Appointments shows
+                  <select
+                    className="rounded-lg border border-line bg-dialog px-2 py-1.5 text-ink"
+                    value={s.allAppointments ? "all" : "own"}
+                    disabled={busy}
+                    onChange={(e) => void showBookings(s.staffId, e.target.value === "all")}
+                  >
+                    <option value="own">Only their own bookings</option>
+                    <option value="all">Everyone&apos;s bookings</option>
+                  </select>
+                </label>
+              )}
             </div>
             <div className="flex gap-2">
               <button type="button" className={BTN} disabled={busy} onClick={() => void pair(s.staffId)}>{s.paired ? "Replace phone" : "Pair phone"}</button>

@@ -9,7 +9,7 @@ import { isStaffScreen, type StaffScreen } from "@/lib/staff-screen-list"
 import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
 
 type Fail = { ok: false; error: string }
-export type StaffPhone = { staffId: string; name: string; paired: boolean; lastSeenAt: string | null; screens: string[] }
+export type StaffPhone = { staffId: string; name: string; paired: boolean; lastSeenAt: string | null; screens: string[]; allAppointments: boolean }
 const FAILED = "Something went wrong. Has the latest database migration been applied?"
 
 async function scope() {
@@ -28,7 +28,7 @@ export async function getStaffPhones(): Promise<{ ok: true; slug: string; availa
   const [staff, devices, ticks, tenant, available] = await Promise.all([
     c.db.from("staff").select("id,name").eq("tenant_id", c.tenantId).eq("active", true).order("name"),
     c.db.from("staff_devices").select("staff_id,last_seen_at").eq("tenant_id", c.tenantId).is("revoked_at", null),
-    c.db.from("staff_screen_access").select("staff_id,screen").eq("tenant_id", c.tenantId),
+    c.db.from("staff_screen_access").select("*").eq("tenant_id", c.tenantId),
     c.db.from("tenants").select("slug").eq("id", c.tenantId).single(),
     shopScreens(c.db, c.tenantId),
   ])
@@ -44,6 +44,7 @@ export async function getStaffPhones(): Promise<{ ok: true; slug: string; availa
       paired: phones.has(String(s.id)),
       lastSeenAt: phones.get(String(s.id)) ?? null,
       screens: (ticks.data ?? []).filter((t) => String(t.staff_id) === String(s.id)).map((t) => String(t.screen)),
+      allAppointments: (ticks.data ?? []).some((t) => String(t.staff_id) === String(s.id) && t.screen === "appointments" && t.everyone === true),
     })),
   }
 }
@@ -84,5 +85,18 @@ export async function setStaffScreen(staffId: string, screen: string, on: boolea
   const { error } = on
     ? await table.upsert([{ tenant_id: c.tenantId, staff_id: staff.data.id, screen, created_by: c.userId }], { onConflict: "staff_id,screen" })
     : await table.delete().eq("tenant_id", c.tenantId).eq("staff_id", staff.data.id).eq("screen", screen)
+  return error ? { ok: false, error: FAILED } : { ok: true }
+}
+
+/** Appointments: everyone's bookings, or only their own. Only applies while Appointments is ticked. */
+export async function setStaffAppointmentsScope(staffId: string, everyone: boolean): Promise<{ ok: true } | Fail> {
+  const c = await scope()
+  if (!c.ok) return c
+  const { error } = await c.db
+    .from("staff_screen_access")
+    .update({ everyone: everyone === true })
+    .eq("tenant_id", c.tenantId)
+    .eq("staff_id", String(staffId))
+    .eq("screen", "appointments")
   return error ? { ok: false, error: FAILED } : { ok: true }
 }
