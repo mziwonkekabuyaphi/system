@@ -1,6 +1,14 @@
 {
   "crons": [
     {
+      "path": "/api/cron/table-balances",
+      "schedule": "10 8 * * *"
+    },
+    {
+      "path": "/api/cron/event-reminders",
+      "schedule": "0 8 * * *"
+    },
+    {
       "path": "/api/cron/sweep-stale-queue",
       "schedule": "30 0 * * *"
     },

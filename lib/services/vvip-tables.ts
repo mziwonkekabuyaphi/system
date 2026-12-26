@@ -34,16 +34,23 @@ import { formatPassportMoney } from "@/lib/services/passport"
 import { getTenantTimezone } from "@/lib/services/shared/tenant-scheduling"
 import { loadTableNames, loadVvipPassSettings, loadVvipTableSettings, tableNamesOf, type TableNames } from "@/lib/services/event-settings"
 import { getTenantDisplayName, scheduleTablePassImage } from "@/lib/whatsapp/ticket-image"
-import { getTableBookingQr } from "@/lib/whatsapp/qr-generator"
+import { generateTicketQrCode, getTableBookingQr } from "@/lib/whatsapp/qr-generator"
+import { loadVvipExtras } from "@/lib/services/vvip-extras"
 import { buildChoiceList, clip } from "@/lib/whatsapp/utils/choice-list"
 import { getEventPaymentOptions } from "@/lib/payments/event-checkout"
 import {
   buyTableWithPassport,
+  loadDepositPlan,
   loadFreeTables,
+  loadOwedTables,
   loadTablePackages,
+  payBalanceWithPassport,
   quoteTablePurchase,
+  startBalanceCardCheckout,
   startTableCardCheckout,
+  type DepositPlan,
   type FreeTable,
+  type OwedTable,
   type TablePackage,
   type TableQuote,
 } from "@/lib/payments/vvip-checkout"
@@ -56,6 +63,9 @@ export const TABLE_STATE_EVENT = "events_tbl_event"
 export const TABLE_STATE_PACKAGE = "events_tbl_package"
 export const TABLE_STATE_TABLE = "events_tbl_table"
 export const TABLE_STATE_PAYMENT = "events_tbl_payment"
+export const TABLE_STATE_BALANCE_PICK = "events_tbl_balpick"
+export const TABLE_STATE_BALANCE_PAY = "events_tbl_balpay"
+export const TABLE_STATE_GUESTS_PICK = "events_tbl_guestpick"
 
 /** The "🍾 VVIP tables" row in an event's ticket list. */
 export const ID_TABLES = "evt_tables:"
@@ -64,6 +74,10 @@ const ID_PACKAGE = "evt_pkg:"
 const ID_TABLE = "evt_tbl:"
 const ID_ANY_TABLE = "evt_tblany"
 const ID_MORE_TABLES = "evt_tblmore"
+const ID_BALANCE_BOOKING = "evt_balbk:"
+const ID_GUEST_BOOKING = "evt_guestbk:"
+/** Guest passes sent in one go; a bigger table is told to ask again for the rest. */
+const MAX_PASSES_SENT = 10
 /** Tables per page: 8 tables + "Any free table" + "More tables" = the 10 rows WhatsApp allows. */
 const TABLES_PER_PAGE = 8
 
@@ -244,7 +258,20 @@ async function readExtras(supabase: SupabaseClient, tenantId: string, packageId:
   }
 }
 
-function summaryLines(quote: TableQuote, extras: PackageExtras, timeZone: string, note?: string, tableLabel?: string | null, names: TableNames = tableNamesOf(null)): string[] {
+function depositLines(quote: TableQuote, plan: DepositPlan | null, timeZone: string, one: string): string[] {
+  if (!plan) return [`*Total: ${priceLabel(quote.price)}*`, ""]
+  const rest = Math.max(0, quote.price - plan.deposit)
+  return [
+    `*Total: ${money(quote.price)}*`,
+    `💰 *Pay now (deposit): ${money(plan.deposit)}*`,
+    plan.dueAt
+      ? `⏳ Balance of ${money(rest)} is due by *${formatWhen(plan.dueAt, timeZone)}*. After that the ${one} goes back on sale.`
+      : `⏳ Balance of ${money(rest)} is paid at the venue.`,
+    "",
+  ]
+}
+
+function summaryLines(quote: TableQuote, extras: PackageExtras, timeZone: string, note?: string, tableLabel?: string | null, names: TableNames = tableNamesOf(null), plan: DepositPlan | null = null): string[] {
   return [
     ...(note ? [note, ""] : []),
     `🧾 *${names.singular} summary*`,
@@ -257,8 +284,7 @@ function summaryLines(quote: TableQuote, extras: PackageExtras, timeZone: string
     ...(extras.description ? [`ℹ️ ${clip(extras.description, 200)}`] : []),
     ...extras.benefits.slice(0, 6).map((b) => `✔️ ${clip(b, 100)}`),
     "",
-    `*Total: ${priceLabel(quote.price)}*`,
-    "",
+    ...depositLines(quote, plan, timeZone, names.singular.toLowerCase()),
   ]
 }
 
@@ -269,8 +295,9 @@ async function cardCheckoutReply(
   quote: TableQuote,
   lines: string[],
   tableId: string | null,
+  plan: DepositPlan | null = null,
 ): Promise<ActionResult> {
-  const card = await startTableCardCheckout({ supabase, tenantId, customerId, quote, tableId })
+  const card = await startTableCardCheckout({ supabase, tenantId, customerId, quote, tableId, deposit: plan })
   if (!card.ok) return finish(card.message, ["Events", "Main Menu"])
   const names = await loadTableNames(supabase, tenantId)
   const testNote = card.mode === "test" ? "\n\n_Test mode: no real money is charged._" : ""
@@ -280,7 +307,7 @@ async function cardCheckoutReply(
       "💳 Tap the link to pay securely:",
       card.url,
       "",
-      `Your ${names.singular.toLowerCase()} is booked and confirmed here as soon as the payment goes through.`,
+      `Your ${names.singular.toLowerCase()} is booked and confirmed here as soon as the ${plan ? "deposit " : ""}payment goes through.`,
     ].join("\n") + testNote,
   )
 }
@@ -383,11 +410,13 @@ async function proceedToTablePayment(
     return await confirmedReply(supabase, tenantId, res.bookingId, customerId)
   }
 
-  const options = await getEventPaymentOptions(supabase, tenantId, customerId, quote.price)
-  const lines = summaryLines(quote, extras, timeZone, note, chosen?.label, await loadTableNames(supabase, tenantId))
+  const plan = await loadDepositPlan(supabase, tenantId, packageId)
+  const dueNow = plan ? plan.deposit : quote.price
+  const options = await getEventPaymentOptions(supabase, tenantId, customerId, dueNow)
+  const lines = summaryLines(quote, extras, timeZone, note, chosen?.label, await loadTableNames(supabase, tenantId), plan)
 
   // Card is the only way to pay: summary + link straight away.
-  if (options.card && !options.passport.ok) return await cardCheckoutReply(supabase, tenantId, customerId, quote, lines, tableId)
+  if (options.card && !options.passport.ok) return await cardCheckoutReply(supabase, tenantId, customerId, quote, lines, tableId, plan)
 
   const choices: string[] = []
   if (options.passport.ok) {
@@ -409,7 +438,7 @@ async function proceedToTablePayment(
   lines.push("", "How would you like to pay?")
   return stay(
     TABLE_STATE_PAYMENT,
-    { packageId, tableId, tableLabel: chosen?.label ?? null, total: quote.price, nonce: randomUUID(), buttons },
+    { packageId, tableId, tableLabel: chosen?.label ?? null, total: quote.price, deposit: plan?.deposit ?? null, nonce: randomUUID(), buttons },
     lines.join("\n"),
     buttons,
   )
@@ -430,7 +459,7 @@ export async function buildTableConfirmation(
 ): Promise<string> {
   const { data: booking, error } = await supabase
     .from("vvip_bookings")
-    .select("reference, package_id, table_id, price_paid, tab_credit_issued, payment_method")
+    .select("reference, package_id, table_id, price_paid, tab_credit_issued, payment_method, price_total, balance_due, balance_due_at")
     .eq("tenant_id", tenantId)
     .eq("id", bookingId)
     .maybeSingle()
@@ -442,6 +471,9 @@ export async function buildTableConfirmation(
     price_paid: number | string
     tab_credit_issued: number | string
     payment_method: string
+    price_total: number | string | null
+    balance_due: number | string | null
+    balance_due_at: string | null
   }
 
   const [pkgRes, tableRes, timeZone, pass] = await Promise.all([
@@ -473,7 +505,15 @@ export async function buildTableConfirmation(
     lines.push(`ℹ️ The ${names.singular.toLowerCase()} you picked was taken just before your payment cleared, so we gave you the next free one.`)
   }
   lines.push(`🔖 Reference: *${b.reference}*`)
-  if (paid > 0) lines.push(`💳 Paid: ${money(paid)}`)
+  const owing = Number(b.balance_due) || 0
+  if (paid > 0) lines.push(owing > 0 ? `💳 Deposit paid: ${money(paid)} of ${money(Number(b.price_total) || paid + owing)}` : `💳 Paid: ${money(paid)}`)
+  if (owing > 0) {
+    lines.push(
+      b.balance_due_at
+        ? `⏳ Balance of *${money(owing)}* is due by *${formatWhen(b.balance_due_at, timeZone)}*. Reply *Pay balance* to settle it, or the ${names.singular.toLowerCase()} goes back on sale.`
+        : `⏳ Balance of *${money(owing)}* is paid at the venue. You can also reply *Pay balance* to settle it now.`,
+    )
+  }
   if (credit > 0) lines.push(`🥂 Bar tab: ${money(credit)} loaded and ready to use`)
   lines.push("", "Show your QR code or reference at the venue and the team will take you to your table.")
   if (pass.enabled) {
@@ -512,13 +552,13 @@ export async function readMyTableLines(
   try {
     const { data } = await supabase
       .from("vvip_bookings")
-      .select("reference, package_id, table_id, status, tab_balance")
+      .select("reference, package_id, table_id, status, tab_balance, balance_due, balance_due_at")
       .eq("tenant_id", tenantId)
       .eq("customer_id", customerId)
       .in("status", ["confirmed", "checked_in", "seated"])
       .order("created_at", { ascending: false })
       .limit(5)
-    const bookings = (data ?? []) as Array<{ reference: string; package_id: string; table_id: string | null; tab_balance: number | string }>
+    const bookings = (data ?? []) as Array<{ reference: string; package_id: string; table_id: string | null; tab_balance: number | string; balance_due: number | string | null; balance_due_at: string | null }>
     if (bookings.length === 0) return []
 
     const packageIds = [...new Set(bookings.map((b) => b.package_id))]
@@ -535,6 +575,7 @@ export async function readMyTableLines(
 
     const now = Date.now()
     const lines: string[] = []
+    let owes = false
     for (const b of bookings) {
       const pkg = pkgs.get(b.package_id)
       const event = pkg ? events.get(pkg.event_id) : undefined
@@ -548,11 +589,166 @@ export async function readMyTableLines(
         `   ${event.name} · ${formatWhen(event.start_time, timeZone)}`,
         `   Ref *${b.reference}*${tab > 0 ? ` · tab ${money(tab)}` : ""}`,
       )
+      const owing = Number(b.balance_due) || 0
+      if (owing > 0) {
+        owes = true
+        lines.push(`   ⏳ Balance ${money(owing)}${b.balance_due_at ? ` due ${formatWhen(b.balance_due_at, timeZone)}` : " at the venue"}`)
+      }
+    }
+    if (lines.length > 0) {
+      if (owes) lines.push("", "Reply *Pay balance* to settle what's owing.")
+      if ((await loadVvipExtras(supabase, tenantId)).guestPassesEnabled) lines.push("Reply *Guest passes* to send a pass to each guest.")
     }
     return lines
   } catch (error) {
     console.error("[vvip-tables] my tables failed", { tenantId, error: error instanceof Error ? error.message : String(error) })
     return []
+  }
+}
+
+// ============================================================================
+// PAY THE BALANCE (tables booked with a deposit)
+// ============================================================================
+
+async function balancePayScreen(
+  supabase: SupabaseClient,
+  tenantId: string,
+  customerId: string,
+  owed: OwedTable,
+  timeZone: string,
+  note?: string,
+): Promise<ActionResult> {
+  const options = await getEventPaymentOptions(supabase, tenantId, customerId, owed.balanceDue)
+  const lines = [
+    ...(note ? [note, ""] : []),
+    "💳 *Table balance*",
+    `🍾 *${owed.packageName}*${owed.tableLabel ? ` · ${owed.tableLabel}` : ""}`,
+    `🎪 ${owed.eventName}`,
+    `📅 ${formatWhen(owed.eventStart, timeZone)}`,
+    `🔖 Reference: *${owed.reference}*`,
+    "",
+    `*Balance: ${money(owed.balanceDue)}*`,
+    ...(owed.dueAt ? [`⏳ Due by ${formatWhen(owed.dueAt, timeZone)}`] : []),
+    "",
+  ]
+  const choices: string[] = []
+  if (options.passport.ok) {
+    choices.push("Passport")
+    lines.push(`💰 *Passport* (balance ${formatPassportMoney(options.passport.balance, options.passport.currency)})`)
+  } else if (options.passport.reason === "low_balance") {
+    lines.push(`Your Passport balance (${formatPassportMoney(options.passport.balance, options.passport.currency)}) is too low for this payment.`)
+  }
+  if (options.card) {
+    choices.push(PAY_NOW_BUTTON)
+    lines.push("💳 *Online Payment* (Secure Payment page)")
+  }
+  if (choices.length === 0) {
+    return finish([...lines, "", "Online payment isn't available right now. You can pay the balance at the venue."].join("\n"), ["Events", "Main Menu"])
+  }
+  const buttons = [...choices, "Cancel"]
+  lines.push("", "How would you like to pay?")
+  return stay(TABLE_STATE_BALANCE_PAY, { bookingId: owed.bookingId, amount: owed.balanceDue, buttons }, lines.join("\n"), buttons)
+}
+
+/** "Pay balance": the customer's tables that still owe money. One -> pay screen; several -> a list. */
+export async function beginBalancePayment(supabase: SupabaseClient, tenantId: string, customerId: string, timeZone: string): Promise<ActionResult> {
+  const owed = await loadOwedTables(supabase, tenantId, customerId)
+  if (owed.length === 0) return finish("You don't have a table with a balance to pay. 🎉", ["Events", "Main Menu"])
+  if (owed.length === 1) return await balancePayScreen(supabase, tenantId, customerId, owed[0], timeZone)
+  const shown = owed.slice(0, MAX_ROWS)
+  return {
+    ...stay(TABLE_STATE_BALANCE_PICK, { bookingIds: shown.map((o) => o.bookingId) }, ""),
+    followUp: [
+      buildChoiceList("💳 *Table balance*\n\nWhich table would you like to pay for?", "Choose table", [
+        {
+          title: "Tables",
+          rows: shown.map((o) => ({
+            id: `${ID_BALANCE_BOOKING}${o.bookingId}`,
+            title: clip(`${o.packageName}${o.tableLabel ? ` · ${o.tableLabel}` : ""}`, 24),
+            description: clip(`${money(o.balanceDue)} · ${o.eventName}`, 72),
+          })),
+        },
+      ]),
+    ],
+  }
+}
+
+// ============================================================================
+// GUEST PASSES (one QR per seat; the host's own seat is the table QR)
+// ============================================================================
+
+async function guestPassesReply(supabase: SupabaseClient, tenantId: string, customerId: string, bookingId: string): Promise<ActionResult> {
+  const { data, error } = await supabase.rpc("vvip_guest_passes_whatsapp", { p_tenant_id: tenantId, p_customer_id: customerId, p_booking_id: bookingId })
+  if (error) {
+    console.error("[vvip-tables] guest passes failed", { tenantId, error: error.message })
+    return finish(/not switched on|no longer active|not found/i.test(error.message) ? "Guest passes aren't available for that table." : UNAVAILABLE_REPLY, ["Events", "Main Menu"])
+  }
+  const rows = (data ?? []) as Array<{ seat_no: number; qr_token: string; status: string; reference: string; table_label: string | null; package_name: string; event_name: string; event_start: string; seats: number }>
+  if (rows.length === 0) return finish("Your table has one seat, so there are no guest passes. Use your table QR code.", ["Events", "Main Menu"])
+
+  const first = rows[0]
+  const waiting = rows.filter((r) => r.status === "issued")
+  const arrived = rows.length - waiting.length
+  const send = waiting.slice(0, MAX_PASSES_SENT)
+  const media: { url: string; caption?: string }[] = []
+  for (const r of send) {
+    try {
+      const url = await generateTicketQrCode(tenantId, `${bookingId}-guest-${r.seat_no}`, r.qr_token)
+      media.push({ url, caption: `Guest pass ${r.seat_no - 1} of ${rows.length} · ${first.package_name}${first.table_label ? ` · ${first.table_label}` : ""} · ${first.event_name}` })
+    } catch (err) {
+      console.error("[vvip-tables] guest pass QR failed", { tenantId, error: err instanceof Error ? err.message : String(err) })
+    }
+  }
+  if (media.length === 0) return finish(waiting.length === 0 ? "All your guests have already arrived. 🎉" : UNAVAILABLE_REPLY, ["Events", "Main Menu"])
+
+  const text = [
+    `🎟️ *Guest passes* · ${first.package_name}${first.table_label ? ` · ${first.table_label}` : ""}`,
+    `🎪 ${first.event_name}`,
+    "",
+    `Forward one pass to each guest. A pass lets in one person, once. Your own seat uses your table QR code (${first.reference}).`,
+    ...(arrived > 0 ? [`✅ ${arrived} of ${rows.length} guests have already arrived.`] : []),
+    ...(waiting.length > media.length ? [`Showing ${media.length} of ${waiting.length}. Reply *Guest passes* again for the rest.`] : []),
+  ].join("\n")
+  return { ...finish(text, ["Events", "Main Menu"]), media }
+}
+
+/** "Guest passes": the customer's live tables. One -> the passes; several -> a list. */
+export async function beginGuestPasses(supabase: SupabaseClient, tenantId: string, customerId: string, timeZone: string): Promise<ActionResult> {
+  if (!(await loadVvipExtras(supabase, tenantId)).guestPassesEnabled) {
+    return finish("Guest passes aren't available at this venue. Show your table QR code at the door.", ["Events", "Main Menu"])
+  }
+  const { data } = await supabase
+    .from("vvip_bookings")
+    .select("id, reference, package_id, table_id")
+    .eq("tenant_id", tenantId)
+    .eq("customer_id", customerId)
+    .in("status", ["confirmed", "checked_in", "seated"])
+    .order("created_at", { ascending: false })
+    .limit(10)
+  const rows = (data ?? []) as Array<{ id: string; reference: string; package_id: string; table_id: string | null }>
+  if (rows.length === 0) return finish("You don't have a table booked. Reply *tables* to book one.", ["Events", "Main Menu"])
+  if (rows.length === 1) return await guestPassesReply(supabase, tenantId, customerId, rows[0].id)
+
+  const { data: pkgs } = await supabase.from("vvip_packages").select("id, name").eq("tenant_id", tenantId).in("id", [...new Set(rows.map((r) => r.package_id))])
+  const pkgName = new Map(((pkgs ?? []) as Array<{ id: string; name: string }>).map((p) => [p.id, p.name]))
+  const tableIds = rows.map((r) => r.table_id).filter((v): v is string => Boolean(v))
+  const { data: tbls } = tableIds.length ? await supabase.from("vvip_tables").select("id, label").eq("tenant_id", tenantId).in("id", tableIds) : { data: [] }
+  const label = new Map(((tbls ?? []) as Array<{ id: string; label: string }>).map((t) => [t.id, t.label]))
+  void timeZone
+  return {
+    ...stay(TABLE_STATE_GUESTS_PICK, { bookingIds: rows.map((r) => r.id) }, ""),
+    followUp: [
+      buildChoiceList("🎟️ *Guest passes*\n\nWhich table are the passes for?", "Choose table", [
+        {
+          title: "Tables",
+          rows: rows.map((r) => ({
+            id: `${ID_GUEST_BOOKING}${r.id}`,
+            title: clip(`${pkgName.get(r.package_id) ?? "Table"}${r.table_id && label.get(r.table_id) ? ` · ${label.get(r.table_id)}` : ""}`, 24),
+            description: r.reference,
+          })),
+        },
+      ]),
+    ],
   }
 }
 
@@ -627,6 +823,7 @@ export async function handleTableState(args: {
         const tableId = (data.tableId as string | null | undefined) ?? null
         const tableLabel = (data.tableLabel as string | null | undefined) ?? null
         const shownTotal = Number(data.total)
+        const shownDeposit = data.deposit === null || data.deposit === undefined ? null : Number(data.deposit)
         const nonce = data.nonce as string
         const buttons = (data.buttons as string[] | undefined) ?? ["Cancel"]
         const choice = typed.toLowerCase()
@@ -639,7 +836,10 @@ export async function handleTableState(args: {
         // Re-ask the database right before taking money: price and availability may have moved.
         const q = await quoteTablePurchase(supabase, tenantId, customerId, packageId)
         if (!q.ok) return finish(q.message, ["Events", "Main Menu"])
-        if (Math.abs(q.quote.price - shownTotal) > 0.001) {
+        const plan = await loadDepositPlan(supabase, tenantId, packageId)
+        const nowDeposit = plan?.deposit ?? null
+        const termsMoved = (nowDeposit === null) !== (shownDeposit === null) || (nowDeposit !== null && shownDeposit !== null && Math.abs(nowDeposit - shownDeposit) > 0.001)
+        if (Math.abs(q.quote.price - shownTotal) > 0.001 || termsMoved) {
           return await proceedToTablePayment(
             supabase,
             tenantId,
@@ -647,7 +847,7 @@ export async function handleTableState(args: {
             packageId,
             timeZone,
             tableId && tableLabel ? { tableId, label: tableLabel } : null,
-            "⚠️ The price changed, so here is your updated order.",
+            "⚠️ The price or payment terms changed, so here is your updated order.",
           )
         }
 
@@ -659,14 +859,57 @@ export async function handleTableState(args: {
 
         if (wantsPassport) {
           if (!buttons.includes("Passport")) return stay(state.state, data, "Passport isn't available for this table. Please choose another option.", buttons)
-          const res = await buyTableWithPassport({ supabase, tenantId, customerId, packageId, tableId, idempotencyKey: nonce })
+          const res = await buyTableWithPassport({ supabase, tenantId, customerId, packageId, tableId, idempotencyKey: nonce, deposit: plan !== null })
           if (!res.ok) return finish(res.message, ["Events", "Main Menu"])
           return await confirmedReply(supabase, tenantId, res.bookingId, customerId)
         }
 
         if (!buttons.includes(PAY_NOW_BUTTON)) return stay(state.state, data, "Online payment isn't available for this table. Please choose another option.", buttons)
         const extras = await readExtras(supabase, tenantId, packageId)
-        return await cardCheckoutReply(supabase, tenantId, customerId, q.quote, summaryLines(q.quote, extras, timeZone, undefined, tableLabel, await loadTableNames(supabase, tenantId)), tableId)
+        return await cardCheckoutReply(supabase, tenantId, customerId, q.quote, summaryLines(q.quote, extras, timeZone, undefined, tableLabel, await loadTableNames(supabase, tenantId), plan), tableId, plan)
+      }
+
+      case TABLE_STATE_BALANCE_PICK: {
+        const ids = (data.bookingIds as string[] | undefined) ?? []
+        const n = parseChoice(typed, ids.length)
+        const bookingId = tappedId(message, ID_BALANCE_BOOKING) ?? (n !== null ? ids[n - 1] : null)
+        if (!bookingId) return stay(state.state, data, "Please pick a table from the list above (tap *Choose table*), or reply *cancel*.")
+        const owed = (await loadOwedTables(supabase, tenantId, customerId)).find((o) => o.bookingId === bookingId)
+        if (!owed) return finish("Nothing is owing on that table any more. 🎉", ["Events", "Main Menu"])
+        return await balancePayScreen(supabase, tenantId, customerId, owed, timeZone)
+      }
+
+      case TABLE_STATE_BALANCE_PAY: {
+        const bookingId = data.bookingId as string
+        const buttons = (data.buttons as string[] | undefined) ?? ["Cancel"]
+        const choice = typed.toLowerCase()
+        const wantsPassport = choice.includes("passport")
+        const wantsCard = choice.includes("pay now") || choice.includes("card") || choice.includes("online")
+        if (!wantsPassport && !wantsCard) return stay(state.state, data, `Please tap *Passport* or *${PAY_NOW_BUTTON}* (or reply *cancel*).`, buttons)
+
+        // The amount can have changed (paid at the door, cancelled): ask the database right before taking money.
+        const owed = (await loadOwedTables(supabase, tenantId, customerId)).find((o) => o.bookingId === bookingId)
+        if (!owed) return finish("Nothing is owing on that table any more. 🎉", ["Events", "Main Menu"])
+        if (Math.abs(owed.balanceDue - Number(data.amount)) > 0.001) return await balancePayScreen(supabase, tenantId, customerId, owed, timeZone, "⚠️ The amount changed, so here is your updated balance.")
+
+        if (wantsPassport) {
+          if (!buttons.includes("Passport")) return stay(state.state, data, "Passport isn't available for this payment. Please choose another option.", buttons)
+          const res = await payBalanceWithPassport({ supabase, tenantId, customerId, bookingId })
+          if (!res.ok) return finish(res.message, ["Events", "Main Menu"])
+          return finish(`✅ *Balance paid*\n\n🍾 *${owed.packageName}*${owed.tableLabel ? ` · ${owed.tableLabel}` : ""}\n🎪 ${owed.eventName}\n💳 ${money(owed.balanceDue)} paid. Your table is fully paid. See you there!`, ["Events", "Main Menu"])
+        }
+        if (!buttons.includes(PAY_NOW_BUTTON)) return stay(state.state, data, "Online payment isn't available for this payment. Please choose another option.", buttons)
+        const card = await startBalanceCardCheckout({ supabase, tenantId, customerId, owed })
+        if (!card.ok) return finish(card.message, ["Events", "Main Menu"])
+        return finish(`💳 Tap the link to pay your ${money(owed.balanceDue)} balance securely:\n${card.url}\n\nYour table is marked fully paid here as soon as the payment goes through.${card.mode === "test" ? "\n\n_Test mode: no real money is charged._" : ""}`)
+      }
+
+      case TABLE_STATE_GUESTS_PICK: {
+        const ids = (data.bookingIds as string[] | undefined) ?? []
+        const n = parseChoice(typed, ids.length)
+        const bookingId = tappedId(message, ID_GUEST_BOOKING) ?? (n !== null ? ids[n - 1] : null)
+        if (!bookingId) return stay(state.state, data, "Please pick a table from the list above (tap *Choose table*), or reply *cancel*.")
+        return await guestPassesReply(supabase, tenantId, customerId, bookingId)
       }
 
       default:

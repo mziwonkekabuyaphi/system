@@ -9,6 +9,7 @@
 // they print automatically, on request or not at all are the business's choice, set in
 // Settings > Event settings > Box Office and passed in as `settings`.
 
+import { isOnSaleNow } from "@/lib/services/event-windows"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { printEventTickets, printEventWristbands, type EventPrintJob } from "@/lib/kiosk/printTicket"
 import { DEFAULT_BOX_OFFICE_SETTINGS, type BoxOfficeSettings } from "@/lib/services/event-settings"
@@ -90,7 +91,14 @@ export function BoxOffice({
   // One key per attempt: a retry after a dropped connection can't sell twice.
   const keyRef = useRef<string>(crypto.randomUUID())
 
-  const tiers = useMemo(() => (event?.ticketTypes ?? []).filter((t) => t.isActive), [event])
+  const tiers = useMemo(
+    () =>
+      (event?.ticketTypes ?? []).filter(
+        // Closed early-bird tiers are hidden, except when giving complimentary tickets.
+        (t) => t.isActive && (method === "complimentary" || isOnSaleNow({ sales_starts_at: t.salesStartsAt, sales_ends_at: t.salesEndsAt })),
+      ),
+    [event, method],
+  )
   const tier = tiers.find((t) => t.id === tierId) ?? null
   const left = tier ? Math.max(tier.capacity - tier.sold, 0) : 0
 

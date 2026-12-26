@@ -44,6 +44,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { getCustomer } from "@/lib/services/tenant-customer"
 import { getTenantTimezone } from "@/lib/services/shared/tenant-scheduling"
 import { isModuleEnabled } from "@/lib/tenant/modules"
+import { isOnSaleNow } from "@/lib/services/event-windows"
 import { formatPassportMoney } from "@/lib/services/passport"
 import { getCardOption } from "@/lib/payments/card"
 import { generateTicketQrCode, getOrderTicketQrs } from "@/lib/whatsapp/qr-generator"
@@ -59,6 +60,8 @@ import {
 import { loadTablePackages, type TablePackage } from "@/lib/payments/vvip-checkout"
 import { normName, parseTicketMessage, type ParsedCart } from "@/lib/site/ticket-cart"
 import {
+  beginBalancePayment,
+  beginGuestPasses,
   beginTables,
   handleTableState,
   ID_TABLES,
@@ -90,6 +93,8 @@ export const EVENT_STATE_CHOOSE_PAYMENT = "events_choose_payment"
 const MAX_PER_PURCHASE = 10
 const BUY_PATTERN = /\bbuy\b/
 /** "tables", "book a table", "vip tables", "vvip": the customer wants a VVIP table, not a ticket. */
+const BALANCE_PATTERN = /^pay (my |the )?(table )?balance$/
+const GUEST_PASS_PATTERN = /^(guest passes?|my guests)$/
 const TABLE_PATTERN = /\b(tables?|vip|vvip)\b/
 /** Button label for paying on the secure online payment page (older chats may still hold a "Card" button). */
 const PAY_NOW_BUTTON = "Pay Now"
@@ -124,6 +129,8 @@ interface EventRow {
 }
 
 interface TierRow {
+  sales_starts_at?: string | null
+  sales_ends_at?: string | null
   id: string
   event_id: string
   name: string
@@ -244,13 +251,13 @@ async function buildEventsReply(supabase: SupabaseClient, tenantId: string, time
 
   const { data: tierData, error } = await supabase
     .from("event_ticket_types")
-    .select("id, event_id, name, price, capacity, sold")
+    .select("id, event_id, name, price, capacity, sold, sales_starts_at, sales_ends_at")
     .eq("tenant_id", tenantId)
     .eq("is_active", true)
     .in("event_id", events.map((e) => e.id))
     .order("sort_order", { ascending: true })
   if (error) throw new Error(`Failed to read ticket types: ${error.message}`)
-  const tiers = (tierData ?? []) as TierRow[]
+  const tiers = ((tierData ?? []) as TierRow[]).filter((t) => isOnSaleNow(t))
 
   const blocks = events.map((event, i) => {
     const lines = [`${i + 1}. *${event.name}*`, `   📅 ${formatWhen(event.start_time, timeZone)}`]
@@ -474,25 +481,25 @@ function parseChoice(raw: string, max: number): number | null {
 async function readTier(supabase: SupabaseClient, tenantId: string, tierId: string): Promise<TierRow | null> {
   const { data, error } = await supabase
     .from("event_ticket_types")
-    .select("id, event_id, name, price, capacity, sold, is_active")
+    .select("id, event_id, name, price, capacity, sold, is_active, sales_starts_at, sales_ends_at")
     .eq("tenant_id", tenantId)
     .eq("id", tierId)
     .maybeSingle()
   if (error) throw new Error(`Failed to read ticket type: ${error.message}`)
   const row = data as (TierRow & { is_active: boolean }) | null
-  return row && row.is_active ? row : null
+  return row && row.is_active && isOnSaleNow(row) ? row : null
 }
 
 async function readSellableTiers(supabase: SupabaseClient, tenantId: string, eventId: string): Promise<TierRow[]> {
   const { data, error } = await supabase
     .from("event_ticket_types")
-    .select("id, event_id, name, price, capacity, sold")
+    .select("id, event_id, name, price, capacity, sold, sales_starts_at, sales_ends_at")
     .eq("tenant_id", tenantId)
     .eq("event_id", eventId)
     .eq("is_active", true)
     .order("sort_order", { ascending: true })
   if (error) throw new Error(`Failed to read ticket types: ${error.message}`)
-  return ((data ?? []) as TierRow[]).filter((t) => t.capacity > t.sold)
+  return ((data ?? []) as TierRow[]).filter((t) => t.capacity > t.sold && isOnSaleNow(t))
 }
 
 /** The id of a tapped list row with this prefix, or null (typed text, or some other tap). */
@@ -921,6 +928,10 @@ async function handle(tenantId: string, _intent: RoutedIntent, message: Incoming
         if (purchase) return purchase
       }
     }
+
+    // "pay balance" / "guest passes": a table booked with a deposit, and passes for the host's guests (vvip-tables.ts).
+    if (customer && BALANCE_PATTERN.test(typed)) return await beginBalancePayment(supabase, tenantId, customer.id, timeZone)
+    if (customer && GUEST_PASS_PATTERN.test(typed)) return await beginGuestPasses(supabase, tenantId, customer.id, timeZone)
 
     // "tables" / "book a table" / "vip tables": straight to the tables (module and stock are checked inside).
     if (TABLE_PATTERN.test(typed) && customer) {

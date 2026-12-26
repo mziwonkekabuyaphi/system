@@ -142,6 +142,15 @@ export interface VvipBooking {
   cancelReason: string | null
   notes: string | null
   createdAt: string
+  /** Full price of the table; pricePaid is what has been paid so far. */
+  priceTotal: number
+  /** Still owed (a deposit booking). 0 = paid in full. */
+  balanceDue: number
+  /** Deadline for the balance; null = at the venue. */
+  balanceDueAt: string | null
+  /** Guest passes asked for by the host, and how many of those guests are in. */
+  guestPasses: number
+  guestsIn: number
 }
 
 export interface VvipEventOption {
@@ -167,6 +176,8 @@ export interface VvipData {
   bookings: VvipBooking[]
   events: VvipEventOption[]
   summary: VvipSummary
+  /** The shop's deposit rule, so the booking dialog can preview it. The database applies the real rule. */
+  deposits: { enabled: boolean; percent: number; mode: "deadline" | "door" }
 }
 
 export interface VvipLedgerEntry {
@@ -210,6 +221,8 @@ export interface BookTableInput {
   customerId: string
   paymentMethod: BookablePayment
   notes: string
+  /** Take only the deposit now (when the shop has deposits on). */
+  deposit?: boolean
   /** Same key on a retry returns the same booking instead of selling twice. */
   idempotencyKey: string
 }

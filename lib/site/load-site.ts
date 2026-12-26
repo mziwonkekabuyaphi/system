@@ -8,6 +8,7 @@
 // published. Otherwise this returns null and the page falls back to the old /web page.
 // Only the PUBLISHED template's data is loaded (shisha: menu + areas; events: events + packages).
 
+import { isOnSaleNow, type SalesWindow } from "@/lib/services/event-windows"
 import { safeTimezone } from "@/app/admin/tz"
 import type { SiteBookingPolicy } from "./policy"
 import type { HourRow } from "./open-now"
@@ -170,7 +171,7 @@ async function loadShisha(db: Db, tenantId: string) {
 async function loadEvents(db: Db, tenantId: string, withPackages: boolean) {
   const { data } = await db
     .from("events")
-    .select("id, name, description, location, start_time, end_time, image_url, event_ticket_types(id, name, price, capacity, sold, is_active, sort_order)")
+    .select("id, name, description, location, start_time, end_time, image_url, event_ticket_types(id, name, price, capacity, sold, is_active, sort_order, sales_starts_at, sales_ends_at)")
     .eq("tenant_id", tenantId)
     .eq("status", "active")
     .order("start_time", { ascending: true })
@@ -194,7 +195,7 @@ async function loadEvents(db: Db, tenantId: string, withPackages: boolean) {
     endTime: e.end_time ? String(e.end_time) : null,
     imageUrl: typeof e.image_url === "string" && e.image_url.startsWith("https://") ? e.image_url : null,
     tickets: ((e.event_ticket_types as Row[] | null) ?? [])
-      .filter((t) => t.is_active)
+      .filter((t) => t.is_active && isOnSaleNow(t as SalesWindow))
       .sort((a, b) => Number(a.sort_order) - Number(b.sort_order) || Number(a.price) - Number(b.price))
       .map((t) => ({
         id: String(t.id),

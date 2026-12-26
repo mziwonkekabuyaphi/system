@@ -41,6 +41,9 @@ export interface EventTicketType {
   entriesAllowed: number
   isActive: boolean
   sortOrder: number
+  /** Timed tiers. null = no limit on that side. ISO timestamps. */
+  salesStartsAt: string | null
+  salesEndsAt: string | null
 }
 
 export interface EventStats {
@@ -130,6 +133,8 @@ export interface TicketTypeInput {
   capacity: number
   entriesAllowed: number
   isActive: boolean
+  salesStartsAt: string | null
+  salesEndsAt: string | null
 }
 
 export interface EventInput {

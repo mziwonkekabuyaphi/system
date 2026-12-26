@@ -30,6 +30,7 @@ export function BookTableDialog({
   currency,
   canComplimentary,
   canChargePassport,
+  deposits,
   onClose,
   onBooked,
 }: {
@@ -37,6 +38,7 @@ export function BookTableDialog({
   currency: string
   canComplimentary: boolean
   canChargePassport: boolean
+  deposits: { enabled: boolean; percent: number; mode: "deadline" | "door" }
   onClose: () => void
   onBooked: (receipt: BookingReceipt) => void
 }) {
@@ -47,6 +49,7 @@ export function BookTableDialog({
   const [tableId, setTableId] = useState("")
   const [method, setMethod] = useState<BookablePayment>("cash")
   const [notes, setNotes] = useState("")
+  const [depositOnly, setDepositOnly] = useState(false)
   const [customer, setCustomer] = useState<CustomerHit | null>(null)
   const [query, setQuery] = useState("")
   const [hits, setHits] = useState<CustomerHit[]>([])
@@ -58,12 +61,17 @@ export function BookTableDialog({
 
   const pkg = bookable.find((p) => p.id === packageId) ?? null
   const freeTables = useMemo(() => (pkg ? pkg.tables.filter((t) => !t.booked) : []), [pkg])
-  const price = pkg ? (method === "complimentary" ? 0 : pkg.price) : 0
+  const fullPrice = pkg ? (method === "complimentary" ? 0 : pkg.price) : 0
+  // Preview only: the database decides whether a deposit still applies (it doesn't close to the event) and says so.
+  const canDeposit = deposits.enabled && method !== "complimentary" && fullPrice > 0
+  const depositAmount = canDeposit ? Math.round(fullPrice * deposits.percent) / 100 : 0
+  const useDeposit = canDeposit && depositOnly
+  const price = useDeposit ? depositAmount : fullPrice
 
   // A different booking is a different attempt: new key.
   useEffect(() => {
     keyRef.current = crypto.randomUUID()
-  }, [packageId, tableId, method, customer?.id, notes])
+  }, [packageId, tableId, method, customer?.id, notes, depositOnly])
 
   // Changing package invalidates a chosen table.
   useEffect(() => { setTableId("") }, [packageId])
@@ -111,6 +119,7 @@ export function BookTableDialog({
       customerId: customer.id,
       paymentMethod: method,
       notes,
+      deposit: useDeposit,
       idempotencyKey: keyRef.current,
     })
     setBusy(false)
@@ -225,6 +234,14 @@ export function BookTableDialog({
                 </button>
               ))}
             </div>
+            {canDeposit && (
+              <label className="mt-2 flex cursor-pointer items-start gap-2 text-sm text-stone-700">
+                <input type="checkbox" className="mt-1" checked={depositOnly} onChange={(e) => setDepositOnly(e.target.checked)} />
+                <span>
+                  Take the {deposits.percent}% deposit only ({formatMoney(depositAmount, currency)} now, {formatMoney(Math.max(0, fullPrice - depositAmount), currency)} {deposits.mode === "deadline" ? "by the deadline" : "at the venue"}).
+                </span>
+              </label>
+            )}
             {method === "complimentary" && <p className="mt-2 text-xs text-stone-500">The table is given away: no charge, and the tab still opens with its credit.</p>}
             {method === "wallet" && (
               <div className={`${WELL} mt-2 px-3 py-2 text-sm`} aria-live="polite">

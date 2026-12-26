@@ -23,6 +23,8 @@ interface TierRow {
   entries: string
   active: boolean
   sold: number
+  from: string
+  until: string
 }
 
 const PRESETS = [
@@ -40,6 +42,8 @@ const newRow = (over: Partial<TierRow> = {}): TierRow => ({
   entries: "1",
   active: true,
   sold: 0,
+  from: "",
+  until: "",
   ...over,
 })
 
@@ -74,6 +78,8 @@ export function EventFormDialog({
             entries: String(t.entriesAllowed),
             active: t.isActive,
             sold: t.sold,
+            from: isoToLocalInput(t.salesStartsAt, timezone),
+            until: isoToLocalInput(t.salesEndsAt, timezone),
           }),
         )
       : [newRow()],
@@ -114,6 +120,8 @@ export function EventFormDialog({
       capacity: t.capacity.trim() === "" ? 0 : Number(t.capacity),
       entriesAllowed: t.entries.trim() === "" ? 1 : Number(t.entries),
       isActive: t.active,
+      salesStartsAt: t.from ? localInputToIso(t.from, timezone) : null,
+      salesEndsAt: t.until ? localInputToIso(t.until, timezone) : null,
     }))
 
     setBusy(true)
@@ -230,6 +238,16 @@ export function EventFormDialog({
                   <div>
                     <label className={LABEL} htmlFor={`${t.key}-e`} title="How many times one ticket can be scanned in">Entries</label>
                     <input id={`${t.key}-e`} type="number" min={1} step={1} inputMode="numeric" className={INPUT} value={t.entries} onChange={(e) => patchTier(t.key, { entries: e.target.value })} />
+                  </div>
+                </div>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <label className={LABEL} htmlFor={`${t.key}-from`}>Sales open (optional)</label>
+                    <input id={`${t.key}-from`} type="datetime-local" className={INPUT} value={t.from} onChange={(e) => patchTier(t.key, { from: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className={LABEL} htmlFor={`${t.key}-until`}>Sales close (optional)</label>
+                    <input id={`${t.key}-until`} type="datetime-local" className={INPUT} value={t.until} min={t.from} onChange={(e) => patchTier(t.key, { until: e.target.value })} />
                   </div>
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-2 text-xs text-stone-500">

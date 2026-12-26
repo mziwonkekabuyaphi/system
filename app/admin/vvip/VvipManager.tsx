@@ -182,6 +182,7 @@ export function VvipManager({ section, onSectionChange, permissions, timezone, c
           currency={currency}
           canComplimentary={permissions.manage}
           canChargePassport={canChargePassport}
+          deposits={data.deposits}
           onClose={() => setBooking(false)}
           onBooked={(receipt) => {
             setBooking(false)

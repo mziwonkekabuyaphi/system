@@ -11,6 +11,8 @@
 import { revalidatePath } from "next/cache"
 
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
+import { loadEventMessageSettings, type EventMessageSettings } from "@/lib/services/event-messages"
+import { loadVvipExtras, type VvipExtraSettings } from "@/lib/services/vvip-extras"
 import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import { renderEventTicketPreview, renderTablePassPreview } from "@/lib/whatsapp/ticket-image"
@@ -47,6 +49,8 @@ type ServerClient = NonNullable<ReturnType<typeof getSupabaseServerClient>>
 
 export interface EventSettingsConfig {
   rules: EventSalesRules
+  messages: EventMessageSettings
+  vvipExtras: VvipExtraSettings
   /** VVIP tables on WhatsApp: do customers pick their own table? */
   tables: VvipTableSettings
   /** The QR code + branded pass a table buyer is sent. */
@@ -112,6 +116,8 @@ export async function getEventSettings(): Promise<Result<{ config: EventSettings
       success: true,
       config: {
         rules: salesRulesFromRow(rulesRes.data),
+        messages: await loadEventMessageSettings(supabase, tenantId),
+        vvipExtras: await loadVvipExtras(supabase, tenantId),
         tables: vvipTableSettingsFromRow(rulesRes.data),
         // A database without the table pass migration yet reads as the defaults (both on).
         pass: vvipPassSettingsFromRow(passRes.error ? null : passRes.data),
@@ -301,6 +307,71 @@ export async function updateBoxOfficeSettings(input: BoxOfficeSettings): Promise
     return { success: true }
   } catch (err) {
     console.error("[event-settings] save box office failed", err)
+    return { success: false, error: GENERIC }
+  }
+}
+
+export async function updateEventMessageSettings(input: EventMessageSettings): Promise<Result> {
+  try {
+    const name = (v: string | null) => (v ?? "").trim() || null
+    const reminder = name(input.reminderTemplate)
+    const cancel = name(input.cancelTemplate)
+    const language = (input.templateLanguage ?? "").trim() || "en"
+    // Meta template names are lowercase letters, digits and underscores.
+    if ([reminder, cancel].some((t) => t && !/^[a-z0-9_]{1,512}$/.test(t))) return { success: false, error: "Template names use lowercase letters, numbers and underscores only." }
+    if (!/^[a-z]{2}(_[A-Z]{2})?$/.test(language)) return { success: false, error: "Use a language code like en or en_US." }
+    const s = await scope()
+    if (!s.ok) return { success: false, error: s.error }
+    const { error } = await s.supabase.from("tenant_event_settings").upsert(
+      { tenant_id: s.tenantId, reminders_enabled: input.remindersEnabled === true, reminder_template: reminder, cancel_template: cancel, template_language: language, updated_at: new Date().toISOString() },
+      { onConflict: "tenant_id" },
+    )
+    if (error) {
+      console.error("[event-settings] save messages failed", error.message)
+      return { success: false, error: GENERIC }
+    }
+    revalidatePath("/admin")
+    return { success: true }
+  } catch (err) {
+    console.error("[event-settings] save messages failed", err)
+    return { success: false, error: GENERIC }
+  }
+}
+
+export async function updateVvipExtraSettings(input: VvipExtraSettings): Promise<Result> {
+  try {
+    const percent = Math.round(Number(input.depositPercent))
+    const hours = Math.round(Number(input.balanceDueHours))
+    if (!Number.isFinite(percent) || percent < 5 || percent > 95) return { success: false, error: "The deposit must be between 5% and 95%." }
+    if (!Number.isFinite(hours) || hours < 1 || hours > 720) return { success: false, error: "The balance deadline must be between 1 and 720 hours before the event." }
+    if (input.balanceMode !== "deadline" && input.balanceMode !== "door") return { success: false, error: "Choose when the balance is due." }
+    const template = (input.balanceTemplate ?? "").trim() || null
+    if (template && !/^[a-z0-9_]{1,512}$/.test(template)) return { success: false, error: "Template names use lowercase letters, numbers and underscores only." }
+    const s = await scope()
+    if (!s.ok) return { success: false, error: s.error }
+    const { error } = await s.supabase.from("tenant_event_settings").upsert(
+      {
+        tenant_id: s.tenantId,
+        guest_passes_enabled: input.guestPassesEnabled === true,
+        deposits_enabled: input.depositsEnabled === true,
+        deposit_percent: percent,
+        balance_mode: input.balanceMode,
+        balance_due_hours: hours,
+        forfeit_deposit: input.forfeitDeposit !== false,
+        balance_reminders: input.balanceReminders !== false,
+        balance_template: template,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "tenant_id" },
+    )
+    if (error) {
+      console.error("[event-settings] save vvip extras failed", error.message)
+      return { success: false, error: GENERIC }
+    }
+    revalidatePath("/admin")
+    return { success: true }
+  } catch (err) {
+    console.error("[event-settings] save vvip extras failed", err)
     return { success: false, error: GENERIC }
   }
 }

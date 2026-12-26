@@ -15,6 +15,8 @@
 // which re-check events.manage and the module switch on every call.
 "use client"
 
+import type { VvipExtraSettings } from "@/lib/services/vvip-extras"
+import type { EventMessageSettings } from "@/lib/services/event-messages"
 import { LayoutPicker } from "./LayoutPicker"
 import { useEffect, useRef, useState, useTransition } from "react"
 
@@ -28,6 +30,8 @@ import {
   previewTablePass,
   updateBoxOfficeSettings,
   updateEventSalesRules,
+  updateEventMessageSettings,
+  updateVvipExtraSettings,
   updateEventScannerSettings,
   updateEventTicketSettings,
   updateVvipPassSettings,
@@ -74,6 +78,8 @@ export function EventSettingsPanel() {
   return (
     <div className="space-y-4">
       <SalesRulesCard initial={config.rules} />
+      <MessagesCard initial={config.messages} />
+      <TableExtrasCard initial={config.vvipExtras} />
       <TablesCard initial={config.tables} />
       <TablePassCard config={config} />
       <TicketCard config={config} />
@@ -235,6 +241,145 @@ function SalesRulesCard({ initial }: { initial: EventSalesRules }) {
         >
           <input type="number" min={0} max={10080} className={inputClass} value={stopMinutes} onChange={(e) => setStopMinutes(e.target.value)} />
         </FieldRow>
+      </div>
+    </SettingsCard>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Reminders and notices
+// ---------------------------------------------------------------------------
+
+function MessagesCard({ initial }: { initial: EventMessageSettings }) {
+  const [saved, setSaved] = useState(initial)
+  const [draft, setDraft] = useState(initial)
+  const [isPending, startTransition] = useTransition()
+  const [message, setMessage] = useState<Message>(null)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
+
+  function save() {
+    setMessage(null)
+    startTransition(async () => {
+      const res = await updateEventMessageSettings(draft)
+      if (res.success) {
+        setSaved(draft)
+        setMessage({ ok: true, text: "Saved." })
+      } else {
+        setMessage({ ok: false, text: res.error })
+      }
+    })
+  }
+
+  return (
+    <SettingsCard
+      title="Reminders and notices"
+      description="WhatsApp messages to people holding tickets or tables."
+      footer={<CardSaveRow dirty={dirty} isPending={isPending} onSave={save} onDiscard={() => { setDraft(saved); setMessage(null) }} message={message} />}
+    >
+      <div className="space-y-4">
+        <ToggleRow
+          title="Day-before reminder"
+          description="Sent once, the day before the event. Off by default."
+          checked={draft.remindersEnabled}
+          disabled={isPending}
+          onChange={(v) => setDraft((d) => ({ ...d, remindersEnabled: v }))}
+        />
+        <FieldRow label="Reminder template name (optional)" hint="An approved WhatsApp template with {{1}} event, {{2}} date and time, {{3}} location. Without one, only people who messaged you in the last 24 hours receive it.">
+          <input className={inputClass} value={draft.reminderTemplate ?? ""} placeholder="event_reminder" onChange={(e) => setDraft((d) => ({ ...d, reminderTemplate: e.target.value || null }))} />
+        </FieldRow>
+        <FieldRow label="Cancellation template name (optional)" hint="Template with {{1}} event, {{2}} date and time, {{3}} your business name. The same 24-hour rule applies without it.">
+          <input className={inputClass} value={draft.cancelTemplate ?? ""} placeholder="event_cancelled" onChange={(e) => setDraft((d) => ({ ...d, cancelTemplate: e.target.value || null }))} />
+        </FieldRow>
+        <FieldRow label="Template language" hint="The code the template was approved in, e.g. en or en_US.">
+          <input className={inputClass} value={draft.templateLanguage} onChange={(e) => setDraft((d) => ({ ...d, templateLanguage: e.target.value }))} />
+        </FieldRow>
+      </div>
+    </SettingsCard>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Guest passes and table deposits
+// ---------------------------------------------------------------------------
+
+function TableExtrasCard({ initial }: { initial: VvipExtraSettings }) {
+  const [saved, setSaved] = useState(initial)
+  const [draft, setDraft] = useState(initial)
+  const [isPending, startTransition] = useTransition()
+  const [message, setMessage] = useState<Message>(null)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
+
+  function save() {
+    setMessage(null)
+    startTransition(async () => {
+      const res = await updateVvipExtraSettings(draft)
+      if (res.success) {
+        setSaved(draft)
+        setMessage({ ok: true, text: "Saved." })
+      } else {
+        setMessage({ ok: false, text: res.error })
+      }
+    })
+  }
+
+  return (
+    <SettingsCard
+      title="Guest passes and deposits"
+      description="Two optional extras for VIP tables. Both are off until you switch them on."
+      footer={<CardSaveRow dirty={dirty} isPending={isPending} onSave={save} onDiscard={() => { setDraft(saved); setMessage(null) }} message={message} />}
+    >
+      <div className="space-y-4">
+        <ToggleRow
+          title="Guest passes"
+          description="The host can ask for one QR pass per seat on WhatsApp (reply Guest passes) and forward them. Door staff scan each guest in, and you see who has arrived."
+          checked={draft.guestPassesEnabled}
+          disabled={isPending}
+          onChange={(v) => setDraft((d) => ({ ...d, guestPassesEnabled: v }))}
+        />
+        <ToggleRow
+          title="Table deposits"
+          description="Customers pay part of the price now and the rest later. A deposit only applies while there is still time before the balance deadline; otherwise they pay in full."
+          checked={draft.depositsEnabled}
+          disabled={isPending}
+          onChange={(v) => setDraft((d) => ({ ...d, depositsEnabled: v }))}
+        />
+        {draft.depositsEnabled && (
+          <>
+            <FieldRow label="Deposit (% of the table price)" hint="5 to 95.">
+              <input type="number" min={5} max={95} className={inputClass} value={draft.depositPercent} onChange={(e) => setDraft((d) => ({ ...d, depositPercent: Number(e.target.value) }))} />
+            </FieldRow>
+            <FieldRow label="The balance is paid" hint="Staff can always take it at the door. Nobody is seated, and no tab spent, while a balance is owed.">
+              <select className={inputClass} value={draft.balanceMode} onChange={(e) => setDraft((d) => ({ ...d, balanceMode: e.target.value as VvipExtraSettings["balanceMode"] }))}>
+                <option value="deadline">By a deadline before the event</option>
+                <option value="door">At the venue</option>
+              </select>
+            </FieldRow>
+            {draft.balanceMode === "deadline" && (
+              <>
+                <FieldRow label="Deadline (hours before the event)" hint="Tables still unpaid then go back on sale automatically, within about 5 minutes.">
+                  <input type="number" min={1} max={720} className={inputClass} value={draft.balanceDueHours} onChange={(e) => setDraft((d) => ({ ...d, balanceDueHours: Number(e.target.value) }))} />
+                </FieldRow>
+                <ToggleRow
+                  title="Keep the deposit when a table is released"
+                  description="Off = the deposit is refunded (to the Passport, or recorded as a refund you pay by hand)."
+                  checked={draft.forfeitDeposit}
+                  disabled={isPending}
+                  onChange={(v) => setDraft((d) => ({ ...d, forfeitDeposit: v }))}
+                />
+                <ToggleRow
+                  title="WhatsApp balance reminders"
+                  description="One message when the deadline is near and one if the table is released."
+                  checked={draft.balanceReminders}
+                  disabled={isPending}
+                  onChange={(v) => setDraft((d) => ({ ...d, balanceReminders: v }))}
+                />
+                <FieldRow label="Balance reminder template (optional)" hint="An approved WhatsApp template with {{1}} event, {{2}} amount, {{3}} due date. Without one, only people who messaged you in the last 24 hours receive it.">
+                  <input className={inputClass} value={draft.balanceTemplate ?? ""} placeholder="table_balance_due" onChange={(e) => setDraft((d) => ({ ...d, balanceTemplate: e.target.value || null }))} />
+                </FieldRow>
+              </>
+            )}
+          </>
+        )}
       </div>
     </SettingsCard>
   )

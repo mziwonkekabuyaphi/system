@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { formatClock, formatMoney, formatShortDate } from "../events/format"
 import { ACCENT_TEXT, BTN_DANGER, BTN_GHOST, BTN_PRIMARY, Chip, FOCUS, INPUT, Icon, LABEL, Modal, ProgressBar, WELL } from "../events/ui"
-import { cancelBooking, loadTabLedger, setBookingStatus, tabAdjust, tabSpend, tabTopup } from "./actions"
+import { cancelBooking, collectBalance, loadTabLedger, setBookingStatus, tabAdjust, tabSpend, tabTopup } from "./actions"
 import {
   BOOKING_STATUS_LABEL,
   BOOKING_STATUS_TONE,
@@ -76,6 +76,8 @@ export function BuyerPanel({
   const [moving, setMoving] = useState<string | null>(null)
   const [moveError, setMoveError] = useState<string | null>(null)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [payMethod, setPayMethod] = useState<"cash" | "card" | "eft" | "wallet">("cash")
+  const [collecting, setCollecting] = useState(false)
 
   const panelRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -133,6 +135,17 @@ export function BuyerPanel({
     await Promise.all([onChanged(), reloadLedger()])
   }
 
+  async function takeBalance() {
+    setCollecting(true)
+    setMoveError(null)
+    const res = await collectBalance(booking.id, payMethod)
+    setCollecting(false)
+    if (!res.ok) return setMoveError(res.error)
+    flash("good", `Balance of ${formatMoney(booking.balanceDue, currency)} collected.`)
+    await onChanged()
+  }
+
+  const owes = booking.balanceDue > 0 && ["confirmed", "checked_in", "seated"].includes(booking.status)
   const name = booking.customerName ?? "Unknown buyer"
   const used = Math.max(0, Math.min(booking.tabCreditIssued, booking.tabCreditIssued - booking.tabBalance))
   const usedPct = booking.tabCreditIssued > 0 ? Math.round((used / booking.tabCreditIssued) * 100) : 0
@@ -199,6 +212,38 @@ export function BuyerPanel({
                     <dd className="mt-1"><Chip tone={BOOKING_STATUS_TONE[booking.status]}>{BOOKING_STATUS_LABEL[booking.status]}</Chip></dd>
                   </div>
                 </dl>
+
+                {owes && (
+                  <section className="space-y-2 rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-3" aria-labelledby="buyer-balance-h">
+                    <h3 id="buyer-balance-h" className="text-sm font-bold text-stone-900">
+                      Balance owed: {formatMoney(booking.balanceDue, currency)}
+                    </h3>
+                    <p className="text-xs text-stone-600">
+                      {formatMoney(booking.pricePaid, currency)} of {formatMoney(booking.priceTotal, currency)} paid.{" "}
+                      {booking.balanceDueAt ? `Due by ${formatShortDate(booking.balanceDueAt, tz)} ${formatClock(booking.balanceDueAt, tz)}, then the table is released.` : "Paid at the venue."} Nobody can be checked in, and the tab can't be spent, until it is paid.
+                    </p>
+                    {permissions.operate && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select aria-label="How the balance is paid" className={`${INPUT} !w-auto`} value={payMethod} onChange={(e) => setPayMethod(e.target.value as typeof payMethod)} disabled={collecting}>
+                          <option value="cash">Cash</option>
+                          <option value="card">Card</option>
+                          <option value="eft">EFT</option>
+                          <option value="wallet">Passport</option>
+                        </select>
+                        <button type="button" className={BTN_PRIMARY} disabled={collecting} onClick={() => void takeBalance()}>
+                          {collecting ? "Collecting…" : `Collect ${formatMoney(booking.balanceDue, currency)}`}
+                        </button>
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {booking.guestPasses > 0 && (
+                  <div className={`${WELL} px-3 py-2.5`}>
+                    <p className="text-[0.68rem] text-stone-500">Guest passes</p>
+                    <p className="mt-1 text-sm text-stone-700">{booking.guestsIn} of {booking.guestPasses} guests have arrived</p>
+                  </div>
+                )}
 
                 <div className={`${WELL} px-3 py-3`}>
                   <p className="text-[0.68rem] text-stone-500">Tab utilisation</p>

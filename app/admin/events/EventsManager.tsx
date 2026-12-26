@@ -15,6 +15,7 @@ import { cancelTicket, deleteEvent, loadBoxOfficeSettings, loadEventOrders, load
 import { DEFAULT_BOX_OFFICE_SETTINGS, type BoxOfficeSettings } from "@/lib/services/event-settings"
 import { AnalyticsPanel } from "./AnalyticsPanel"
 import { BoxOffice } from "./BoxOffice"
+import { CancelEventDialog } from "./CancelEventDialog"
 import { EventFormDialog } from "./EventFormDialog"
 import { GatePanel } from "./GatePanel"
 import { formatEventDate, formatMoney, safeTimezone } from "./format"
@@ -85,6 +86,7 @@ export function EventsManager({ section, onSectionChange, permissions, timezone,
   const [form, setForm] = useState<{ event: EventSummary | null } | null>(null)
   const [confirm, setConfirm] = useState<{ title: string; body: string; label: string; run: () => Promise<void> } | null>(null)
   const [showAnalytics, setShowAnalytics] = useState(false)
+  const [cancelEvent, setCancelEvent] = useState<EventSummary | null>(null)
   const [notice, setNotice] = useState<Flash>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -278,6 +280,7 @@ export function EventsManager({ section, onSectionChange, permissions, timezone,
               canSell={boxOfficeEnabled && permissions.ticketsIssue}
               onStatus={(status, done) => void changeStatus(selected, status, done)}
               onConfirm={setConfirm}
+              onCancelEvent={setCancelEvent}
               flash={flash}
               onChanged={refresh}
             />
@@ -300,6 +303,8 @@ export function EventsManager({ section, onSectionChange, permissions, timezone,
           }}
         />
       )}
+
+      {cancelEvent && <CancelEventDialog event={cancelEvent} currency={currency} onClose={() => setCancelEvent(null)} onChanged={refresh} />}
 
       {confirm && (
         <ConfirmDialog
@@ -386,6 +391,7 @@ function EventDetails({
   canSell,
   onStatus,
   onConfirm,
+  onCancelEvent,
   flash,
   onChanged,
 }: {
@@ -401,6 +407,7 @@ function EventDetails({
   canSell: boolean
   onStatus: (status: "draft" | "active" | "ended" | "cancelled", done: string) => void
   onConfirm: (c: { title: string; body: string; label: string; run: () => Promise<void> }) => void
+  onCancelEvent: (event: EventSummary) => void
   flash: (tone: "good" | "bad", text: string) => void
   onChanged: () => Promise<void>
 }) {
@@ -493,11 +500,17 @@ function EventDetails({
             <button
               type="button"
               className={BTN_GHOST}
-              onClick={() => onConfirm({ title: "Cancel event", body: "Ticket sales and the gate close. Tickets already sold aren't refunded automatically. Refund them from Recent purchases.", label: "Cancel event", run: async () => onStatus("cancelled", "Event cancelled.") })}
+              onClick={() => onCancelEvent(event)}
             >
               <Icon name="ban" /> Cancel event
             </button>
           </div>
+        )}
+
+        {permissions.eventsManage && event.status === "cancelled" && (
+          <button type="button" className={BTN_GHOST} onClick={() => onCancelEvent(event)}>
+            <Icon name="ban" /> Refunds and notices
+          </button>
         )}
 
         {permissions.ticketsView && (

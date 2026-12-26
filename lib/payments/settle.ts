@@ -40,7 +40,7 @@ import { bookingTrackingNote } from "@/lib/services/booking.tracking"
 type Db = NonNullable<ReturnType<typeof getSupabaseServerClient>>
 
 /** Messages the ticket function raises for rules the customer can't beat (not outages). */
-const BUSINESS_FAILURE = /Only \d+ left|price_changed|not on sale|n't on sale|No tables left|Package not found|has ended|Invalid ticket|Event not found|Customer not found/i
+const BUSINESS_FAILURE = /Only \d+ left|price_changed|not on sale|n't on sale|No tables left|Package not found|has ended|Invalid ticket|Event not found|Customer not found|Nothing left to pay|Booking not found/i
 
 export async function recordProblem(db: Db, integrationId: string, message: string): Promise<void> {
   await db
@@ -153,6 +153,20 @@ export async function settleSucceeded(args: {
       (paymentMeta.table_id as string | undefined) ?? null,
     )
     return "table_booked"
+  }
+
+  if (payment.purpose === "vvip_balance") {
+    const { error: balanceError } = await db.rpc("vvip_fulfil_card_balance_whatsapp", { p_payment_id: payment.id, p_provider_reference: providerRef })
+    if (balanceError) {
+      // The table was cancelled or the balance was paid at the door meanwhile: refund. Anything else is on us: retry.
+      if (BUSINESS_FAILURE.test(balanceError.message ?? "")) {
+        return await refundAfterFailedFulfilment(db, provider, connection, payment, balanceError.message ?? "", "balance")
+      }
+      throw new Error(`vvip_fulfil_card_balance_whatsapp failed: ${balanceError.message}`)
+    }
+    await markSucceeded(db, payment.id as string, event.providerPaymentId)
+    await notifyBalancePaid(db, provider, tenantId, (payment.metadata as Record<string, unknown> | null) ?? {}, Number(payment.amount))
+    return "table_balance_paid"
   }
 
   if (payment.purpose === "shisha_request") {
@@ -297,7 +311,7 @@ async function refundAfterFailedFulfilment(
   connection: StoredConnection,
   payment: { id: unknown; provider_checkout_id: unknown; metadata: unknown; purpose_id?: unknown },
   reason: string,
-  kind: "tickets" | "shisha" | "order" | "booking" | "table" = "tickets",
+  kind: "tickets" | "shisha" | "order" | "booking" | "table" | "balance" = "tickets",
 ): Promise<string> {
   const paymentId = payment.id as string
   const checkoutId = payment.provider_checkout_id as string
@@ -333,6 +347,8 @@ async function refundAfterFailedFulfilment(
         ? `A shisha payment came in but the request could no longer be served, and it could not be refunded automatically. Please refund it in your ${provider.label} portal.`
         : kind === "order"
         ? `An order payment came in but the order had already been cancelled, and it could not be refunded automatically. Please refund it in your ${provider.label} portal.`
+        : kind === "balance"
+        ? `A table balance payment came in but there was nothing left to pay on that table, and it could not be refunded automatically. Please refund it in your ${provider.label} portal.`
         : kind === "table"
         ? `A table payment came in but the table could no longer be booked, and it could not be refunded automatically. Please refund it in your ${provider.label} portal.`
         : kind === "booking"
@@ -344,6 +360,10 @@ async function refundAfterFailedFulfilment(
   if (kind === "shisha") {
     await notifyShishaRefund(db, provider, connection.tenantId, payment.purpose_id as string | undefined, refunded)
     return refunded ? "refunded_shisha_request_closed" : "refund_needed_shisha_request_closed"
+  }
+  if (kind === "balance") {
+    await notifyBalanceRefund(db, provider, connection.tenantId, payment.metadata as Record<string, unknown>, refunded)
+    return refunded ? "refunded_balance_not_owed" : "refund_needed_balance_not_owed"
   }
   if (kind === "table") {
     await notifyTableRefund(db, provider, connection.tenantId, payment.metadata as Record<string, unknown>, refunded)
@@ -419,6 +439,34 @@ async function notifyTable(db: Db, provider: CardProvider, tenantId: string, boo
       tenantId,
       error: error instanceof Error ? error.message : String(error),
     })
+  }
+}
+
+/** Best effort: the balance is already applied to the table whether or not this message goes. */
+async function notifyBalancePaid(db: Db, provider: CardProvider, tenantId: string, metadata: Record<string, unknown>, amount: number) {
+  try {
+    const phone = await phoneForCustomer(db, tenantId, metadata.customer_id as string | undefined)
+    if (!phone) return
+    await sendWhatsAppTextMessage(tenantId, phone, `✅ *Payment received*\n\nYour table balance of R${amount.toFixed(Math.abs(amount % 1) < 0.005 ? 0 : 2)} is paid. Your table is fully paid. See you there!`)
+  } catch (error) {
+    console.error(`[${provider.id}-webhook] balance message failed (balance is already applied)`, { tenantId, error: error instanceof Error ? error.message : String(error) })
+  }
+}
+
+/** Best effort: tells the customer why their balance payment is being refunded. */
+async function notifyBalanceRefund(db: Db, provider: CardProvider, tenantId: string, metadata: Record<string, unknown> | null, refunded: boolean) {
+  try {
+    const phone = await phoneForCustomer(db, tenantId, (metadata?.customer_id as string | undefined) ?? undefined)
+    if (!phone) return
+    await sendWhatsAppTextMessage(
+      tenantId,
+      phone,
+      refunded
+        ? "Your table balance had already been paid (or the table was released), so this payment has been refunded in full. It can take a few days to show on your statement."
+        : "Your table balance had already been paid (or the table was released), so you will be refunded in full. The shop has been told and will sort it out with you.",
+    )
+  } catch (error) {
+    console.error(`[${provider.id}-webhook] balance refund message failed`, { tenantId, error: error instanceof Error ? error.message : String(error) })
   }
 }
 

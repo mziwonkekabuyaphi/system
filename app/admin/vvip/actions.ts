@@ -24,6 +24,7 @@ import { createSessionClient } from "@/lib/supabase/session-server"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { requireTenantPermission, type PermissionKey } from "@/lib/tenant/require-tenant-permission"
 import { isModuleEnabled } from "@/lib/tenant/modules"
+import { loadVvipExtras } from "@/lib/services/vvip-extras"
 import { checkImage, checkThumb, removeImageByUrl, removeStoredImage, uploadTenantImage } from "@/lib/storage/upload-image"
 import type { CustomerHit, PassportBalance } from "../events/types"
 import {
@@ -201,7 +202,7 @@ export async function loadVvip(): Promise<ActionResult<VvipData>> {
       read
         .from("vvip_bookings")
         .select(
-          "id,package_id,table_id,customer_id,reference,status,price_paid,tab_credit_issued,tab_balance,payment_method,refunded_amount,refund_method,cancel_reason,notes,created_at",
+          "id,package_id,table_id,customer_id,reference,status,price_paid,price_total,balance_due,balance_due_at,tab_credit_issued,tab_balance,payment_method,refunded_amount,refund_method,cancel_reason,notes,created_at",
         )
         .eq("tenant_id", tenantId)
         .order("created_at", { ascending: false })
@@ -212,6 +213,17 @@ export async function loadVvip(): Promise<ActionResult<VvipData>> {
       read.from("events").select("id,name,start_time,status").eq("tenant_id", tenantId).order("start_time", { ascending: false }).order("id").range(a, b),
     ),
   ])
+  // Guest passes are an extra: if they can't be read the page still loads, without the counts.
+  const passRead = await fetchAll<Row>((a, b) => read.from("vvip_guest_passes").select("id,booking_id,status").eq("tenant_id", tenantId).order("id").range(a, b))
+  const passesByBooking = new Map<string, { total: number; in: number }>()
+  for (const g of passRead.error ? [] : passRead.rows) {
+    const entry = passesByBooking.get(String(g.booking_id)) ?? { total: 0, in: 0 }
+    entry.total++
+    if (g.status === "checked_in") entry.in++
+    passesByBooking.set(String(g.booking_id), entry)
+  }
+  const extras = await loadVvipExtras(read, tenantId)
+
   // A partial read would show wrong totals, so any failed page fails the whole load.
   const broken = pkgs.error ?? tbls.error ?? bks.error ?? evs.error
   if (broken) {
@@ -284,6 +296,11 @@ export async function loadVvip(): Promise<ActionResult<VvipData>> {
       cancelReason: str(b.cancel_reason),
       notes: str(b.notes),
       createdAt: String(b.created_at),
+      priceTotal: num(b.price_total) || num(b.price_paid),
+      balanceDue: num(b.balance_due),
+      balanceDueAt: str(b.balance_due_at),
+      guestPasses: passesByBooking.get(String(b.id))?.total ?? 0,
+      guestsIn: passesByBooking.get(String(b.id))?.in ?? 0,
     }
   })
 
@@ -318,7 +335,7 @@ export async function loadVvip(): Promise<ActionResult<VvipData>> {
     revenue: cents(bookings.filter((b) => b.status !== "cancelled").reduce((n, b) => n + b.pricePaid - b.refundedAmount, 0)),
   }
 
-  return { ok: true, data: { packages, bookings, events, summary } }
+  return { ok: true, data: { packages, bookings, events, summary, deposits: { enabled: extras.depositsEnabled, percent: extras.depositPercent, mode: extras.balanceMode } } }
 }
 
 /** One tab's history, newest first. Ordered by seq (the database's own sequence), never by time. */
@@ -570,6 +587,7 @@ export async function bookTable(input: BookTableInput): Promise<ActionResult<Boo
     p_payment_method: input.paymentMethod,
     p_notes: text(input.notes, 500) || null,
     p_idempotency_key: key,
+    p_deposit: input.deposit === true,
   })
   if (error) return fail(friendly(error))
   const booking = oneRow(data)
@@ -598,6 +616,8 @@ export async function setBookingStatus(bookingId: string, status: BookingStatus,
 }
 
 export interface TableScanResult {
+  /** Set when the code was a guest pass rather than the table QR. */
+  guest?: { seat: number; already: boolean; guestsIn: number; guestsTotal: number }
   bookingId: string
   reference: string
   customerName: string | null
@@ -618,6 +638,29 @@ export async function checkInTableByCode(code: string): Promise<ActionResult<Tab
   if (!c.ok) return c
   const value = text(code, 80).trim()
   if (!value) return fail("Scan or type a code first.")
+
+  // A guest pass first. The database says {found:false} for anything that isn't one.
+  if (UUID_RE.test(value)) {
+    const sessionClient = await sessionDb()
+    const { data: g, error: gError } = await sessionClient.rpc("vvip_check_in_guest", { p_code: value })
+    if (gError) return fail(friendly(gError))
+    const gr = g as { found?: boolean; already?: boolean; seat_no?: number; reference?: string; table_label?: string | null; package_name?: string; host?: string | null; guests_in?: number; guests_total?: number; booking_id?: string } | null
+    if (gr?.found) {
+      return {
+        ok: true,
+        data: {
+          guest: { seat: Number(gr.seat_no) - 1, already: gr.already === true, guestsIn: Number(gr.guests_in) || 0, guestsTotal: Number(gr.guests_total) || 0 },
+          bookingId: String(gr.booking_id ?? ""),
+          reference: String(gr.reference ?? ""),
+          customerName: gr.host ?? null,
+          packageName: String(gr.package_name ?? ""),
+          tableLabel: gr.table_label ?? null,
+          was: "confirmed",
+          checkedIn: gr.already !== true,
+        },
+      }
+    }
+  }
 
   const q = c.read
     .from("vvip_bookings")
@@ -650,6 +693,22 @@ export async function checkInTableByCode(code: string): Promise<ActionResult<Tab
   const { error: rpcError } = await write.rpc("vvip_set_booking_status", { p_booking_id: b.id, p_status: "checked_in", p_note: "Checked in by QR scan" })
   if (rpcError) return fail(friendly(rpcError))
   return { ok: true, data: { ...base, checkedIn: true } }
+}
+
+/** Take the balance of a table booked with a deposit (at the door or over the phone). */
+export async function collectBalance(bookingId: string, method: "cash" | "card" | "eft" | "wallet"): Promise<ActionResult> {
+  const c = await scoped("vvip.operate")
+  if (!c.ok) return c
+  if (!isUuid(bookingId)) return fail(NOT_FOUND_BOOKING)
+  if (!["cash", "card", "eft", "wallet"].includes(method)) return fail("Choose how the balance is being paid.")
+  if (method === "wallet") {
+    if (!(await mayChargePassport())) return fail("Not authorized to charge customer Passports")
+    if (!(await isModuleEnabled(c.tenantId, "wallet"))) return fail("Passport isn't switched on for your business.")
+  }
+  const write = await sessionDb()
+  const { error } = await write.rpc("vvip_collect_balance", { p_booking_id: bookingId, p_method: method })
+  if (error) return fail(friendly(error))
+  return { ok: true, data: undefined }
 }
 
 /** Cancel a booking. Refused by the database when the tab has had any activity. The refund goes to

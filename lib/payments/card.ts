@@ -61,7 +61,7 @@ export async function startCardPayment(args: {
   supabase: SupabaseClient
   tenantId: string
   option: CardOption
-  purpose: "wallet_topup" | "event_order" | "order_payment" | "booking_payment" | "vvip_booking"
+  purpose: "wallet_topup" | "event_order" | "order_payment" | "booking_payment" | "vvip_booking" | "vvip_balance"
   /** The thing being paid for (the top-up id, or the orders payment attempt id). Omit for event orders: the payment is its own purpose id. */
   purposeId?: string
   amount: number

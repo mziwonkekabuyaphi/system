@@ -18,7 +18,7 @@ import { loadTableNames, type TableNames } from "@/lib/services/event-settings"
 import { cardFailureMessage, getCardOption, startCardPayment } from "./card"
 
 /** Database messages that are written for customers; anything else becomes a generic apology. */
-const FRIENDLY_DB_MESSAGE = /No tables left|already booked|Table not found|n't on sale|has ended|Passport|balance|Customer not found|not enabled|Package not found|Event not found/i
+const FRIENDLY_DB_MESSAGE = /payment terms|Nothing left to pay|Booking not found|No tables left|already booked|Table not found|n't on sale|has ended|Passport|balance|Customer not found|not enabled|Package not found|Event not found/i
 const GENERIC = "I couldn't complete that. Please try again in a moment."
 
 function friendly(message: string | undefined): string {
@@ -104,6 +104,30 @@ export async function loadFreeTables(supabase: SupabaseClient, tenantId: string,
 }
 
 // ----------------------------------------------------------------------------
+// Deposit terms (only when the shop switched deposits on and the event is far enough away)
+// ----------------------------------------------------------------------------
+
+export interface DepositPlan {
+  /** Paid now. */
+  deposit: number
+  /** Deadline for the rest (ISO), or null = pay at the venue. */
+  dueAt: string | null
+}
+
+/** null = no deposit applies: the customer pays the full price. Never throws. */
+export async function loadDepositPlan(supabase: SupabaseClient, tenantId: string, packageId: string): Promise<DepositPlan | null> {
+  try {
+    const { data, error } = await supabase.rpc("vvip_deposit_plan_whatsapp", { p_tenant_id: tenantId, p_package_id: packageId }).maybeSingle()
+    if (error || !data) return null
+    const r = data as { deposit: number | string | null; due_at: string | null }
+    const deposit = Number(r.deposit)
+    return Number.isFinite(deposit) && deposit > 0 ? { deposit, dueAt: r.due_at ?? null } : null
+  } catch {
+    return null
+  }
+}
+
+// ----------------------------------------------------------------------------
 // Quote
 // ----------------------------------------------------------------------------
 
@@ -163,6 +187,8 @@ export async function buyTableWithPassport(args: {
   tableId?: string | null
   /** Generated once per confirmation screen: a double tap returns the same booking instead of taking a second table. */
   idempotencyKey: string
+  /** Pay the deposit only (the database re-checks that a deposit still applies). */
+  deposit?: boolean
 }): Promise<TablePurchaseResult> {
   const { data, error } = await args.supabase.rpc("vvip_purchase_table_whatsapp", {
     p_tenant_id: args.tenantId,
@@ -170,6 +196,7 @@ export async function buyTableWithPassport(args: {
     p_package_id: args.packageId,
     p_idempotency_key: args.idempotencyKey,
     p_table_id: args.tableId ?? null,
+    p_deposit: args.deposit === true,
   })
   const row = Array.isArray(data) ? data[0] : data
   if (error || !row) {
@@ -192,12 +219,15 @@ export async function startTableCardCheckout(args: {
   quote: TableQuote
   /** The table the customer picked, kept with the payment. If it is taken before the payment clears they get the next free one. */
   tableId?: string | null
+  /** Charge only this deposit now. The webhook books the table and checks the amount against the live terms. */
+  deposit?: DepositPlan | null
 }): Promise<StartTableCardResult> {
   const { supabase, tenantId, customerId, quote } = args
+  const charge = args.deposit ? args.deposit.deposit : quote.price
 
   const option = await getCardOption(supabase, tenantId)
   if (!option) return { ok: false, message: "Card payment isn't set up for this shop yet." }
-  if (quote.price < option.minAmount) return { ok: false, message: `Card payments start at R${option.minAmount}.` }
+  if (charge < option.minAmount) return { ok: false, message: `Card payments start at R${option.minAmount}.` }
 
   // The attempt is recorded BEFORE the provider is asked, with everything needed to book the table later.
   const attempt = await startCardPayment({
@@ -205,18 +235,109 @@ export async function startTableCardCheckout(args: {
     tenantId,
     option,
     purpose: "vvip_booking",
-    amount: quote.price,
-    description: `${quote.packageName} table, ${quote.eventName}`,
+    amount: charge,
+    description: `${quote.packageName} table${args.deposit ? " deposit" : ""}, ${quote.eventName}`,
     recordMetadata: {
       customer_id: customerId,
       package_id: quote.packageId,
       event_id: quote.eventId,
       ...(args.tableId ? { table_id: args.tableId } : {}),
+      ...(args.deposit ? { deposit: true } : {}),
     },
     idempotencyPrefix: "vvip",
   })
   if (!attempt.ok) {
     return { ok: false, message: attempt.stage === "record" ? GENERIC : cardFailureMessage(attempt.error, GENERIC) }
   }
+  return { ok: true, url: attempt.url, mode: attempt.mode }
+}
+
+// ----------------------------------------------------------------------------
+// Paying the balance of a table that was booked with a deposit
+// ----------------------------------------------------------------------------
+
+export interface OwedTable {
+  bookingId: string
+  reference: string
+  packageName: string
+  tableLabel: string | null
+  eventName: string
+  eventStart: string
+  balanceDue: number
+  dueAt: string | null
+}
+
+/** The customer's live tables that still owe a balance, soonest event first. Never throws; [] on any problem. */
+export async function loadOwedTables(supabase: SupabaseClient, tenantId: string, customerId: string): Promise<OwedTable[]> {
+  try {
+    const { data, error } = await supabase
+      .from("vvip_bookings")
+      .select("id, reference, package_id, table_id, balance_due, balance_due_at")
+      .eq("tenant_id", tenantId)
+      .eq("customer_id", customerId)
+      .in("status", ["confirmed", "checked_in"])
+      .gt("balance_due", 0)
+      .order("created_at", { ascending: false })
+      .limit(10)
+    if (error || !data || data.length === 0) return []
+    const rows = data as Array<{ id: string; reference: string; package_id: string; table_id: string | null; balance_due: number | string; balance_due_at: string | null }>
+    const { data: pkgs } = await supabase.from("vvip_packages").select("id, name, event_id").eq("tenant_id", tenantId).in("id", [...new Set(rows.map((r) => r.package_id))])
+    const pkgById = new Map(((pkgs ?? []) as Array<{ id: string; name: string; event_id: string }>).map((p) => [p.id, p]))
+    const { data: evs } = await supabase.from("events").select("id, name, start_time").eq("tenant_id", tenantId).in("id", [...new Set([...pkgById.values()].map((p) => p.event_id))])
+    const evById = new Map(((evs ?? []) as Array<{ id: string; name: string; start_time: string }>).map((e) => [e.id, e]))
+    const tableIds = rows.map((r) => r.table_id).filter((v): v is string => Boolean(v))
+    const { data: tbls } = tableIds.length ? await supabase.from("vvip_tables").select("id, label").eq("tenant_id", tenantId).in("id", tableIds) : { data: [] }
+    const labelById = new Map(((tbls ?? []) as Array<{ id: string; label: string }>).map((t) => [t.id, t.label]))
+    const now = Date.now()
+    return rows
+      .map((r): OwedTable | null => {
+        const pkg = pkgById.get(r.package_id)
+        const ev = pkg ? evById.get(pkg.event_id) : undefined
+        if (!pkg || !ev || Date.parse(ev.start_time) + 12 * 3_600_000 < now) return null
+        return {
+          bookingId: r.id,
+          reference: r.reference,
+          packageName: pkg.name,
+          tableLabel: r.table_id ? labelById.get(r.table_id) ?? null : null,
+          eventName: ev.name,
+          eventStart: ev.start_time,
+          balanceDue: Number(r.balance_due) || 0,
+          dueAt: r.balance_due_at,
+        }
+      })
+      .filter((v): v is OwedTable => v !== null)
+      .sort((a, b) => Date.parse(a.eventStart) - Date.parse(b.eventStart))
+  } catch (error) {
+    console.error("[vvip-checkout] owed tables lookup failed", { tenantId, error: error instanceof Error ? error.message : String(error) })
+    return []
+  }
+}
+
+export async function payBalanceWithPassport(args: { supabase: SupabaseClient; tenantId: string; customerId: string; bookingId: string }): Promise<{ ok: true } | { ok: false; message: string }> {
+  const { error } = await args.supabase.rpc("vvip_pay_balance_whatsapp", { p_tenant_id: args.tenantId, p_customer_id: args.customerId, p_booking_id: args.bookingId })
+  if (error) {
+    console.error("[vvip-checkout] balance passport payment failed", { tenantId: args.tenantId, error: error.message })
+    return { ok: false, message: friendly(error.message) }
+  }
+  return { ok: true }
+}
+
+/** Starts a card checkout for the balance. The webhook applies it (vvip_fulfil_card_balance_whatsapp). */
+export async function startBalanceCardCheckout(args: { supabase: SupabaseClient; tenantId: string; customerId: string; owed: OwedTable }): Promise<StartTableCardResult> {
+  const { supabase, tenantId, customerId, owed } = args
+  const option = await getCardOption(supabase, tenantId)
+  if (!option) return { ok: false, message: "Card payment isn't set up for this shop yet." }
+  if (owed.balanceDue < option.minAmount) return { ok: false, message: `Card payments start at R${option.minAmount}.` }
+  const attempt = await startCardPayment({
+    supabase,
+    tenantId,
+    option,
+    purpose: "vvip_balance",
+    amount: owed.balanceDue,
+    description: `${owed.packageName} table balance, ${owed.eventName}`,
+    recordMetadata: { customer_id: customerId, booking_id: owed.bookingId },
+    idempotencyPrefix: "vvip",
+  })
+  if (!attempt.ok) return { ok: false, message: attempt.stage === "record" ? GENERIC : cardFailureMessage(attempt.error, GENERIC) }
   return { ok: true, url: attempt.url, mode: attempt.mode }
 }

@@ -377,6 +377,13 @@ const EVENT_PHRASES = new Set([
   "buy table",
   "vip",
   "vvip",
+  // Table balances and guest passes: event-tickets.ts hands these to vvip-tables.ts
+  "pay balance",
+  "pay my balance",
+  "pay table balance",
+  "guest passes",
+  "guest pass",
+  "my guests",
 ])
 
 // Exact phrases for ordering from the shop's menu (and managing such an order). Exact on purpose.

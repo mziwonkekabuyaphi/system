@@ -207,7 +207,10 @@ function BuyerRow({ booking: b, currency, onOpen }: { booking: VvipBooking; tz: 
       </td>
       <td className="px-3 py-3 text-stone-700">{b.packageName}</td>
       <td className="px-3 py-3 text-stone-700">{b.tableLabel ?? "–"}</td>
-      <td className="px-3 py-3 text-stone-700">{b.pricePaid === 0 ? "Free" : formatMoney(b.pricePaid, currency)}</td>
+      <td className="px-3 py-3 text-stone-700">
+        {b.pricePaid === 0 ? "Free" : formatMoney(b.pricePaid, currency)}
+        {b.balanceDue > 0 && <span className="block text-xs font-medium text-amber-600">{formatMoney(b.balanceDue, currency)} owed</span>}
+      </td>
       <td className="px-3 py-3">
         <span className="block font-semibold text-stone-900">{formatMoney(b.tabBalance, currency)}</span>
         <span className="mt-1 block w-28">
@@ -277,7 +280,9 @@ function TableScanBox({ onChecked }: { onChecked: () => void }) {
           role="status"
           className={`mt-3 rounded-xl px-3 py-2 text-sm font-medium ${good ? "bg-emerald-600 text-white" : info ? "bg-amber-500 text-black" : "bg-red-600 text-white"}`}
         >
-          {result.ok
+          {result.ok && result.data.guest
+            ? `${result.data.guest.already ? "Already in" : "Let them in"}: guest ${result.data.guest.seat} of ${result.data.guest.guestsTotal} · ${result.data.packageName}${result.data.tableLabel ? ` · Table ${result.data.tableLabel}` : ""} · ${result.data.reference} · ${result.data.guest.guestsIn} of ${result.data.guest.guestsTotal} guests in`
+            : result.ok
             ? `${result.data.checkedIn ? "Let them in" : `Already ${BOOKING_STATUS_LABEL[result.data.was].toLowerCase()}`}: ${result.data.customerName ?? "Guest"} · ${result.data.packageName}${result.data.tableLabel ? ` · Table ${result.data.tableLabel}` : ""} · ${result.data.reference}`
             : result.error}
         </p>

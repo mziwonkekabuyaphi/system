@@ -140,6 +140,8 @@ function mapType(r: Record<string, unknown>): EventTicketType {
     entriesAllowed: num(r.entries_allowed) || 1,
     isActive: Boolean(r.is_active),
     sortOrder: num(r.sort_order),
+    salesStartsAt: (r.sales_starts_at as string | null) ?? null,
+    salesEndsAt: (r.sales_ends_at as string | null) ?? null,
   }
 }
 
@@ -159,7 +161,7 @@ export async function loadEvents(): Promise<ActionResult<EventSummary[]>> {
     .from("events")
     .select(
       "id,name,description,location,start_time,end_time,status,image_url," +
-        "event_ticket_types(id,event_id,name,description,price,capacity,sold,entries_allowed,is_active,sort_order)",
+        "event_ticket_types(id,event_id,name,description,price,capacity,sold,entries_allowed,is_active,sort_order,sales_starts_at,sales_ends_at)",
     )
     .eq("tenant_id", tenantId)
     .order("start_time", { ascending: false })
@@ -256,6 +258,7 @@ function validateEvent(input: EventInput, soldByTier: Map<string, number>): stri
     if (!Number.isFinite(t.price) || t.price < 0 || t.price > 1_000_000) return `Set a price of 0 or more for ${name}.`
     if (!Number.isInteger(t.capacity) || t.capacity < 0 || t.capacity > 1_000_000) return `Capacity for ${name} must be a whole number.`
     if (!Number.isInteger(t.entriesAllowed) || t.entriesAllowed < 1 || t.entriesAllowed > 100) return `${name} must allow between 1 and 100 entries.`
+    if (t.salesStartsAt && t.salesEndsAt && !(Date.parse(t.salesEndsAt) > Date.parse(t.salesStartsAt))) return `${name}: sales must close after they open.`
     const sold = t.id ? soldByTier.get(t.id) ?? 0 : 0
     if (t.capacity < sold) return `${name} has already sold ${sold}, so its capacity can't go below that.`
   }
@@ -322,6 +325,8 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
       entries_allowed: t.entriesAllowed,
       is_active: t.isActive,
       sort_order: index,
+      sales_starts_at: t.salesStartsAt,
+      sales_ends_at: t.salesEndsAt,
     }
     const { error } = t.id
       ? await write.from("event_ticket_types").update(row).eq("id", t.id).eq("event_id", eventId).eq("tenant_id", tenantId)
