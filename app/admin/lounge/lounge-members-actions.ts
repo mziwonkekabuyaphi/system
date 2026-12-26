@@ -11,19 +11,16 @@
  */
 
 import { fail, scoped, scopedAccepted, UUID_RE, type LoungeActionResult } from "./lounge-scope"
-import { notifyMemberActivated } from "@/lib/services/lounge-bot"
+import { loadMember, planPeriod, verifyId } from "./lounge-door-core"
 import {
-  ID_CHECK_KINDS,
   addPeriod,
   type IdCheckKind,
   type LoungeMemberRow,
   type LoungeMemberStatus,
   type MemberStatusAction,
-  type PlanPeriod,
 } from "./lounge-types"
 
 const STATUSES: readonly LoungeMemberStatus[] = ["pending", "active", "expired", "suspended", "banned", "left"]
-const PERIODS: readonly PlanPeriod[] = ["day", "week", "month", "year"]
 
 type MemberJoin = {
   id: string
@@ -90,64 +87,10 @@ export async function listLoungeMembers(): Promise<
   return { ok: true, members, truncated: rows.length > LIMIT }
 }
 
-async function loadMember(s: Extract<Awaited<ReturnType<typeof scoped>>, { ok: true }>, id: string) {
-  if (!UUID_RE.test(id)) return null
-  const { data } = await s.supabase
-    .from("lounge_members")
-    .select("id, status, plan_id, id_verified_at, expires_at")
-    .eq("id", id)
-    .eq("tenant_id", s.tenantId)
-    .maybeSingle()
-  return (data as { id: string; status: string; plan_id: string | null; id_verified_at: string | null; expires_at: string | null } | null) ?? null
-}
-
-async function planPeriod(
-  s: Extract<Awaited<ReturnType<typeof scoped>>, { ok: true }>,
-  planId: string | null,
-): Promise<{ ok: true; period: PlanPeriod | null } | { ok: false; error: string }> {
-  if (!planId) return { ok: true, period: null }
-  if (!UUID_RE.test(planId)) return fail("That plan wasn't found.")
-  const { data } = await s.supabase
-    .from("lounge_membership_plans")
-    .select("period")
-    .eq("id", planId)
-    .eq("tenant_id", s.tenantId)
-    .is("archived_at", null)
-    .maybeSingle()
-  const period = (data as { period?: string } | null)?.period
-  if (!period || !(PERIODS as readonly string[]).includes(period)) return fail("That plan wasn't found.")
-  return { ok: true, period: period as PlanPeriod }
-}
-
 /** Door staff checked the person's ID in person: activates the member (and starts their plan, if any). */
 export async function verifyMemberId(input: { memberId: string; kind: IdCheckKind }): Promise<LoungeActionResult> {
   const s = await scopedAccepted("lounge.operate")
-  if (!s.ok) return s
-  if (!(ID_CHECK_KINDS as readonly string[]).includes(input?.kind)) return fail("Pick the kind of ID you checked.")
-  const m = await loadMember(s, input.memberId)
-  if (!m) return fail("That member wasn't found.")
-  if (m.status === "banned" || m.status === "left") return fail("This member can't be activated.")
-
-  const plan = await planPeriod(s, m.plan_id)
-  if (!plan.ok) return plan
-  const expiresAt = m.expires_at ?? (plan.period ? addPeriod(new Date(), plan.period).toISOString() : null)
-
-  const { error } = await s.supabase
-    .from("lounge_members")
-    .update({
-      status: "active",
-      age_confirmed: true,
-      id_verified_at: new Date().toISOString(),
-      id_verified_by: s.actorId,
-      id_check_kind: input.kind,
-      expires_at: expiresAt,
-    })
-    .eq("id", m.id)
-    .eq("tenant_id", s.tenantId)
-  if (error) return fail(error.message)
-  // Tell them on WhatsApp (best-effort; never blocks the door).
-  if (m.status !== "active") await notifyMemberActivated(s.tenantId, m.id)
-  return { ok: true }
+  return s.ok ? verifyId(s, input) : s
 }
 
 /** Put a member on a plan and start a fresh period from today (also how renewals are recorded). */

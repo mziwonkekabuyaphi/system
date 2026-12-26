@@ -3,6 +3,7 @@
 export const STAFF_SCREENS = [
   { key: "queue", label: "Live queue", path: "queue", about: "Call, finish and remove customers" },
   { key: "appointments", label: "Appointments", path: "appointments", about: "Today's bookings" },
+  { key: "door", label: "Lounge door", path: "door", about: "Check people in and out" },
   { key: "gate", label: "Gate scanner", path: "scan", about: "Scan event tickets" },
   { key: "checkin", label: "Booking check-in", path: "checkin", about: "Check in today's bookings" },
 ] as const

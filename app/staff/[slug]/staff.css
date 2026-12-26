@@ -32,3 +32,21 @@
 .st-state{font-weight:700;color:#1d4ed8}
 .st-booking[data-state=checked_in] .st-state{color:#15803d}
 .st-booking[data-state=unpaid] .st-state{color:#b91c1c}
+.st select{font:inherit;min-height:52px;border-radius:14px;border:1px solid #94a3b8;background:#fff;color:#0f172a;padding:0 12px}
+.st .st-row input{min-width:0;text-align:left;font-size:16px;letter-spacing:normal;flex:3}
+.st .st-banner{padding:14px;border-radius:14px;font-weight:700;background:#fee2e2;color:#991b1b}
+.st .st-banner[data-ok=true]{background:#dcfce7;color:#166534}
+.st-camera{position:relative;aspect-ratio:1;overflow:hidden;border-radius:22px;background:#000}
+.st-hidden{display:none}
+.st .st-check{display:flex;gap:10px;align-items:center}
+.st .st-check input{min-height:24px;width:24px}
+.st-person{border:3px solid #b91c1c}
+.st-person[data-admit=true]{border-color:#15803d}
+.st-checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.st-checks li{display:flex;gap:10px}
+.st-checks li b{width:16px;color:#15803d}
+.st-checks li[data-state=warn] b{color:#b45309}
+.st-checks li[data-state=fail] b{color:#b91c1c}
+.st .st-bad{color:#b91c1c;font-weight:700}
+.st-idcheck{display:flex;flex-direction:column;gap:8px;background:#f1f5f9;border-radius:14px;padding:12px}
+.st-inside{flex-direction:row;align-items:center;justify-content:space-between}
