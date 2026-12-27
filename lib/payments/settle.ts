@@ -40,7 +40,7 @@ import { bookingTrackingNote } from "@/lib/services/booking.tracking"
 type Db = NonNullable<ReturnType<typeof getSupabaseServerClient>>
 
 /** Messages the ticket function raises for rules the customer can't beat (not outages). */
-const BUSINESS_FAILURE = /Only \d+ left|price_changed|not on sale|n't on sale|No tables left|Package not found|has ended|Invalid ticket|Event not found|Customer not found|Nothing left to pay|Booking not found/i
+const BUSINESS_FAILURE = /seats were just taken|Not enough seats|Only \d+ left|price_changed|not on sale|n't on sale|No tables left|Package not found|has ended|Invalid ticket|Event not found|Customer not found|Nothing left to pay|Booking not found/i
 
 export async function recordProblem(db: Db, integrationId: string, message: string): Promise<void> {
   await db
@@ -113,7 +113,7 @@ export async function settleSucceeded(args: {
   }
 
   if (payment.purpose === "event_order") {
-    const { data: order, error: fulfilError } = await db.rpc("event_fulfil_card_order_whatsapp", {
+    const { data: order, error: fulfilError } = await db.rpc("event_fulfil_card_seated_whatsapp", {
       p_payment_id: payment.id,
       p_provider_reference: providerRef,
     })

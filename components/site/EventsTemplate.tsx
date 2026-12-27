@@ -170,6 +170,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
                         </div>
                         {link && onSale.length > 0 ? (
                           <TicketCart
+                            slug={site.slug}
                             eventName={e.name}
                             tickets={e.tickets}
                             currency={site.currency}

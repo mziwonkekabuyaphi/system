@@ -9,6 +9,9 @@
 // Only the PUBLISHED template's data is loaded (shisha: menu + areas; events: events + packages).
 
 import { isOnSaleNow, type SalesWindow } from "@/lib/services/event-windows"
+import { applyDayRules, daysText, loadEventDays } from "@/lib/services/event-days"
+import { loadEventSalesRules } from "@/lib/services/event-settings"
+import { getTenantTimezone } from "@/lib/services/shared/tenant-scheduling"
 import { safeTimezone } from "@/app/admin/tz"
 import type { SiteBookingPolicy } from "./policy"
 import type { HourRow } from "./open-now"
@@ -24,6 +27,8 @@ export interface SiteTicketType {
   soldOut: boolean
   /** Tickets still available, or null when the tier has no capacity limit. */
   left: number | null
+  /** Reserved seating: this section has a seat map, so visitors pick seats instead of a quantity. */
+  seated: boolean
 }
 export interface SiteEvent {
   id: string
@@ -169,22 +174,36 @@ async function loadShisha(db: Db, tenantId: string) {
 }
 
 async function loadEvents(db: Db, tenantId: string, withPackages: boolean) {
-  const { data } = await db
-    .from("events")
-    .select("id, name, description, location, start_time, end_time, image_url, event_ticket_types(id, name, price, capacity, sold, is_active, sort_order, sales_starts_at, sales_ends_at)")
-    .eq("tenant_id", tenantId)
-    .eq("status", "active")
-    .order("start_time", { ascending: true })
-    .limit(30)
+  const TIER_OLD = "id, name, price, capacity, sold, is_active, sort_order, sales_starts_at, sales_ends_at"
+  const base = "id, name, description, location, start_time, end_time, image_url"
+  const query = (select: string) =>
+    db.from("events").select(select).eq("tenant_id", tenantId).eq("status", "active").order("start_time", { ascending: true }).limit(30)
+  // Seat maps add two columns. If the database doesn't have them yet, the site still loads (just without seat maps).
+  let { data, error } = await query(`${base}, reserved_seating, event_ticket_types(${TIER_OLD}, seated)`)
+  if (error) ({ data } = await query(`${base}, event_ticket_types(${TIER_OLD})`))
 
   const now = Date.now()
-  const upcoming = ((data ?? []) as Row[])
+  const upcoming = ((data ?? []) as unknown as Row[])
     .filter((e) => {
       const start = Date.parse(String(e.start_time))
       const end = e.end_time ? Date.parse(String(e.end_time)) : start + SIX_HOURS
       return Number.isFinite(end) && end >= now
     })
     .slice(0, 12)
+
+  const eventDays = await loadEventDays(db, tenantId, upcoming.map((e) => String(e.id)))
+  if (eventDays.size > 0) {
+    const zone = (await getTenantTimezone(db, tenantId)) || "Africa/Johannesburg"
+    const { stopSalesMinutesBefore } = await loadEventSalesRules(db, tenantId)
+    for (const e of upcoming) {
+      const days = eventDays.get(String(e.id))
+      if (!days) continue
+      e.description = [daysText(days, zone), e.description].filter(Boolean).join("\n")
+      const tiers = ((e.event_ticket_types as Row[] | null) ?? []).map((t) => ({ ...t, id: String(t.id), event_id: String(e.id), capacity: Number(t.capacity), sold: Number(t.sold) }))
+      // capacity 0 means "no limit shown" below, so a full pass with nothing left keeps capacity = sold >= 1.
+      e.event_ticket_types = (await applyDayRules(db, tenantId, tiers, stopSalesMinutesBefore)).map((t) => ({ ...t, sold: Math.max(t.sold, t.capacity === 0 ? 1 : 0), capacity: Math.max(t.capacity, 1) }))
+    }
+  }
 
   const events: SiteEvent[] = upcoming.map((e) => ({
     id: String(e.id),
@@ -203,6 +222,7 @@ async function loadEvents(db: Db, tenantId: string, withPackages: boolean) {
         price: Number(t.price) || 0,
         soldOut: Number(t.capacity) > 0 && Number(t.sold) >= Number(t.capacity),
         left: Number(t.capacity) > 0 ? Math.max(0, Number(t.capacity) - (Number(t.sold) || 0)) : null,
+        seated: e.reserved_seating === true && t.seated === true,
       })),
   }))
 

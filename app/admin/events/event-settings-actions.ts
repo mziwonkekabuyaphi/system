@@ -13,6 +13,7 @@ import { revalidatePath } from "next/cache"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { loadEventMessageSettings, type EventMessageSettings } from "@/lib/services/event-messages"
 import { loadVvipExtras, type VvipExtraSettings } from "@/lib/services/vvip-extras"
+import { loadEventExtras, type EventExtraSettings } from "@/lib/services/event-extras"
 import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import { renderEventTicketPreview, renderTablePassPreview } from "@/lib/whatsapp/ticket-image"
@@ -51,6 +52,7 @@ export interface EventSettingsConfig {
   rules: EventSalesRules
   messages: EventMessageSettings
   vvipExtras: VvipExtraSettings
+  eventExtras: EventExtraSettings
   /** VVIP tables on WhatsApp: do customers pick their own table? */
   tables: VvipTableSettings
   /** The QR code + branded pass a table buyer is sent. */
@@ -118,6 +120,7 @@ export async function getEventSettings(): Promise<Result<{ config: EventSettings
         rules: salesRulesFromRow(rulesRes.data),
         messages: await loadEventMessageSettings(supabase, tenantId),
         vvipExtras: await loadVvipExtras(supabase, tenantId),
+        eventExtras: await loadEventExtras(supabase, tenantId),
         tables: vvipTableSettingsFromRow(rulesRes.data),
         // A database without the table pass migration yet reads as the defaults (both on).
         pass: vvipPassSettingsFromRow(passRes.error ? null : passRes.data),
@@ -372,6 +375,31 @@ export async function updateVvipExtraSettings(input: VvipExtraSettings): Promise
     return { success: true }
   } catch (err) {
     console.error("[event-settings] save vvip extras failed", err)
+    return { success: false, error: GENERIC }
+  }
+}
+
+export async function updateEventExtraSettings(input: EventExtraSettings): Promise<Result> {
+  try {
+    const s = await scope()
+    if (!s.ok) return { success: false, error: s.error }
+    const { error } = await s.supabase.from("tenant_event_settings").upsert(
+      {
+        tenant_id: s.tenantId,
+        seating_enabled: input.seatingEnabled === true,
+        attendee_names_enabled: input.attendeeNamesEnabled === true,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "tenant_id" },
+    )
+    if (error) {
+      console.error("[event-settings] save event extras failed", error.message)
+      return { success: false, error: GENERIC }
+    }
+    revalidatePath("/admin")
+    return { success: true }
+  } catch (err) {
+    console.error("[event-settings] save event extras failed", err)
     return { success: false, error: GENERIC }
   }
 }

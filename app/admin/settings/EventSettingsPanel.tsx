@@ -15,6 +15,7 @@
 // which re-check events.manage and the module switch on every call.
 "use client"
 
+import type { EventExtraSettings } from "@/lib/services/event-extras"
 import type { VvipExtraSettings } from "@/lib/services/vvip-extras"
 import type { EventMessageSettings } from "@/lib/services/event-messages"
 import { LayoutPicker } from "./LayoutPicker"
@@ -32,6 +33,7 @@ import {
   updateEventSalesRules,
   updateEventMessageSettings,
   updateVvipExtraSettings,
+  updateEventExtraSettings,
   updateEventScannerSettings,
   updateEventTicketSettings,
   updateVvipPassSettings,
@@ -79,6 +81,7 @@ export function EventSettingsPanel() {
     <div className="space-y-4">
       <SalesRulesCard initial={config.rules} />
       <MessagesCard initial={config.messages} />
+      <FeaturesCard initial={config.eventExtras} />
       <TableExtrasCard initial={config.vvipExtras} />
       <TablesCard initial={config.tables} />
       <TablePassCard config={config} />
@@ -293,6 +296,56 @@ function MessagesCard({ initial }: { initial: EventMessageSettings }) {
         <FieldRow label="Template language" hint="The code the template was approved in, e.g. en or en_US.">
           <input className={inputClass} value={draft.templateLanguage} onChange={(e) => setDraft((d) => ({ ...d, templateLanguage: e.target.value }))} />
         </FieldRow>
+      </div>
+    </SettingsCard>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Optional ticket features (reserved seating, attendee names)
+// ---------------------------------------------------------------------------
+
+function FeaturesCard({ initial }: { initial: EventExtraSettings }) {
+  const [saved, setSaved] = useState(initial)
+  const [draft, setDraft] = useState(initial)
+  const [isPending, startTransition] = useTransition()
+  const [message, setMessage] = useState<Message>(null)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
+
+  function save() {
+    setMessage(null)
+    startTransition(async () => {
+      const res = await updateEventExtraSettings(draft)
+      if (res.success) {
+        setSaved(draft)
+        setMessage({ ok: true, text: "Saved." })
+      } else {
+        setMessage({ ok: false, text: res.error })
+      }
+    })
+  }
+
+  return (
+    <SettingsCard
+      title="Seating and attendee names"
+      description="For theatres, conferences and other events that need them. Off means your events work exactly as they do now. Once on, you choose per event."
+      footer={<CardSaveRow dirty={dirty} isPending={isPending} onSave={save} onDiscard={() => { setDraft(saved); setMessage(null) }} message={message} />}
+    >
+      <div className="space-y-4">
+        <ToggleRow
+          title="Reserved seating"
+          description="Lay out seat maps per event. Customers get a seat on WhatsApp: best available, or they choose their own seats."
+          checked={draft.seatingEnabled}
+          disabled={isPending}
+          onChange={(v) => setDraft((d) => ({ ...d, seatingEnabled: v }))}
+        />
+        <ToggleRow
+          title="Attendee names"
+          description="Ask for the name of whoever will use each ticket, so you get an attendee list and see the name at the gate."
+          checked={draft.attendeeNamesEnabled}
+          disabled={isPending}
+          onChange={(v) => setDraft((d) => ({ ...d, attendeeNamesEnabled: v }))}
+        />
       </div>
     </SettingsCard>
   )

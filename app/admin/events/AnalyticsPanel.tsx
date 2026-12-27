@@ -7,6 +7,7 @@
 // the page needs no chart library. Sales figures need tickets.view; without it
 // the panel still shows tickets and capacity (those come from the tier counters).
 
+import { DayList } from "./DayList"
 import { useEffect, useMemo, useState } from "react"
 import { loadRevenueTrend } from "./actions"
 import { formatEventDate, formatMoney, formatShortDate } from "./format"
@@ -189,7 +190,8 @@ export function AnalyticsPanel({
                   <li key={e.id} className={`${WELL} flex items-center justify-between gap-3 px-3 py-2 text-sm`}>
                     <span className="min-w-0">
                       <span className="block truncate font-medium text-stone-900">{e.name}</span>
-                      <span className="block text-xs text-stone-500">{formatEventDate(e.startTime, timezone)}</span>
+                      <span className="block text-xs text-stone-500">{e.days.length ? `${e.days.length} days` : formatEventDate(e.startTime, timezone)}</span>
+                      <DayList days={e.days} timezone={timezone} className="text-stone-500" />
                     </span>
                     <span className={`shrink-0 font-bold ${ACCENT_TEXT}`}>{formatMoney(e.stats.gross - e.stats.refunded, currency)}</span>
                   </li>

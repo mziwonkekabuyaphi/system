@@ -15,6 +15,7 @@
 // viewfinder with a draining timer bar, then it hands back to the sweeping line.
 // Tapping the verdict dismisses it early.
 
+import { DayList } from "./DayList"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { checkInTicket, loadGate } from "./actions"
 import { formatClock, formatEventDate } from "./format"
@@ -27,6 +28,7 @@ const VERDICT: Record<ScanResult, { label: string; note: string; icon: string; t
   valid: { label: "ADMIT", note: "Let them through", icon: "check", tone: "admit" },
   duplicate: { label: "ALREADY USED", note: "All entries on this ticket are used", icon: "rotate-left", tone: "warn" },
   invalid: { label: "NOT FOUND", note: "No ticket matches this code", icon: "xmark", tone: "alarm" },
+  wrong_day: { label: "NOT VALID TODAY", note: "This pass doesn't cover today", icon: "calendar-xmark", tone: "alarm" },
   wrong_event: { label: "WRONG EVENT", note: "This ticket is for another event", icon: "calendar-xmark", tone: "alarm" },
   cancelled: { label: "CANCELLED", note: "Ticket was cancelled or refunded", icon: "ban", tone: "alarm" },
   event_closed: { label: "GATES CLOSED", note: "Event has ended, no entry", icon: "lock", tone: "closed" },
@@ -195,7 +197,7 @@ export function GatePanel({
                   <option key={e.id} value={e.id} className="text-zinc-900">{e.name}</option>
                 ))}
               </select>
-              <p className="text-xs text-zinc-400">{formatEventDate(event.startTime, timezone)}</p>
+              {event.days.length ? <DayList days={event.days} timezone={timezone} className="text-zinc-400" /> : <p className="text-xs text-zinc-400">{formatEventDate(event.startTime, timezone)}</p>}
             </div>
             <span
               className={`flex shrink-0 items-center gap-1.5 rounded-full bg-zinc-800 px-2.5 py-1 text-xs font-medium ${online ? "text-emerald-300" : "text-orange-300"}`}
@@ -437,7 +439,7 @@ function Viewfinder({
             <p className="text-pretty text-sm text-white/85">{result!.message || verdict!.note}</p>
           )}
 
-          {result && (result.ticketNumber || result.ticketType || result.holder) && (
+          {result && (result.ticketNumber || result.ticketType || result.holder || result.seat) && (
             <dl className="mt-2 flex w-full flex-col gap-1 rounded-xl bg-black/20 p-3 text-left text-sm">
               {result.ticketNumber && (
                 <div className="flex justify-between gap-2"><dt className="text-white/70">Ticket</dt><dd className="font-mono font-medium">{result.ticketNumber}</dd></div>
@@ -447,6 +449,9 @@ function Viewfinder({
               )}
               {result.holder && (
                 <div className="flex justify-between gap-2"><dt className="text-white/70">Holder</dt><dd className="truncate font-medium">{result.holder}</dd></div>
+              )}
+              {result.seat && (
+                <div className="flex justify-between gap-2"><dt className="text-white/70">Seat</dt><dd className="font-medium">{result.seat}</dd></div>
               )}
               {result.result === "duplicate" && result.lastScannedAt && (
                 <div className="flex justify-between gap-2"><dt className="text-white/70">First scanned</dt><dd className="font-mono font-medium">{formatClock(result.lastScannedAt, timezone)}</dd></div>

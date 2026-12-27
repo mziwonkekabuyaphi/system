@@ -30,7 +30,7 @@ type Fail = { ok: false; error: string }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const GENERIC_ERROR = "Something went wrong. Please try again."
-const RESULTS: ScanResult[] = ["valid", "invalid", "duplicate", "wrong_event", "cancelled", "event_closed"]
+const RESULTS: ScanResult[] = ["valid", "invalid", "duplicate", "wrong_event", "wrong_day", "cancelled", "event_closed"]
 
 const fail = (error: string): Fail => ({ ok: false, error })
 const num = (v: unknown): number => {
@@ -236,6 +236,20 @@ export async function submitScan(slug: string, eventId: string, raw: string, gat
   const r = (data ?? {}) as Record<string, unknown>
   const result = RESULTS.includes(r.result as ScanResult) ? (r.result as ScanResult) : "invalid"
   if (c.staffId && r.success === true) await logStaffAction(c.db, c.tenantId, c.staffId, "gate", String(r.ticket_number ?? ""))
+  // The name on the ticket and its reserved seat (if any), for one ticket. A phone number that checked in several tickets has none to show.
+  let holderName: string | null = null
+  let seat: string | null = null
+  if (typeof r.ticket_number === "string" && !(num(r.ticket_count) > 1)) {
+    const { data: t } = await c.db
+      .from("event_tickets")
+      .select("holder_name,seat_label")
+      .eq("tenant_id", c.tenantId)
+      .eq("event_id", eventId)
+      .eq("ticket_number", r.ticket_number)
+      .maybeSingle()
+    holderName = (t?.holder_name as string | null | undefined) ?? null
+    seat = (t?.seat_label as string | null | undefined) ?? null
+  }
   return {
     ok: true,
     data: {
@@ -244,7 +258,8 @@ export async function submitScan(slug: string, eventId: string, raw: string, gat
       message: String(r.message ?? ""),
       ticketNumber: (r.ticket_number as string | undefined) ?? undefined,
       ticketType: (r.ticket_type as string | null | undefined) ?? undefined,
-      holder: (r.holder as string | null | undefined) ?? undefined,
+      holder: holderName ?? (r.holder as string | null | undefined) ?? undefined,
+      seat,
       entriesUsed: r.entries_used === undefined ? undefined : num(r.entries_used),
       entriesAllowed: r.entries_allowed === undefined ? undefined : num(r.entries_allowed),
       lastScannedAt: (r.last_scanned_at as string | null | undefined) ?? undefined,

@@ -71,6 +71,7 @@ const P = {
 function describe(o: ScanOutcome, eventName: string, tz: string, showHolder: boolean, successMs: number, refusalMs: number): ResultView {
   const tone: Tone = o.success ? "ok" : o.result === "duplicate" ? "used" : "err"
   const rows: ResultView["rows"] = []
+  if (o.seat) rows.push(["Seat", o.seat])
   if (o.ticketNumber) rows.push(["Ticket", o.ticketNumber])
   if (o.entriesAllowed && o.entriesAllowed > 1 && o.entriesUsed !== undefined) rows.push(["Entries", `${o.entriesUsed} of ${o.entriesAllowed}`])
   if (o.result === "duplicate" && o.lastScannedAt) rows.push(["Last scan", clockTime(o.lastScannedAt, tz)])

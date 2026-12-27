@@ -116,7 +116,7 @@ export async function authorizeScan(slug: string): Promise<ScanLookup> {
 export async function loadOpenEvents(db: ServerClient, tenantId: string): Promise<ScanEvent[]> {
   const { data, error } = await db
     .from("events")
-    .select("id,name,location,start_time,end_time")
+    .select("id,name,location,start_time,end_time,event_days(starts_at,ends_at)")
     .eq("tenant_id", tenantId)
     .eq("status", "active")
     .order("start_time", { ascending: true })
@@ -131,5 +131,6 @@ export async function loadOpenEvents(db: ServerClient, tenantId: string): Promis
     location: (e.location as string | null) ?? null,
     startTime: String(e.start_time),
     endTime: (e.end_time as string | null) ?? null,
+    days: ((e.event_days as Array<{ starts_at: string; ends_at: string }> | null) ?? []).map((d) => ({ startsAt: d.starts_at, endsAt: d.ends_at })),
   }))
 }

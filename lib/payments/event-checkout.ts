@@ -10,6 +10,7 @@
  * Everything the customer is shown (price, availability) comes from event_quote_whatsapp, the database's own answer.
  */
 
+import { randomUUID } from "node:crypto"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import { isModuleEnabled } from "@/lib/tenant/modules"
@@ -17,7 +18,7 @@ import { readPassportSummary } from "@/lib/services/passport"
 import { cardFailureMessage, getCardOption, startCardPayment } from "./card"
 
 /** Database messages that are written for customers; anything else becomes a generic apology. */
-const FRIENDLY_DB_MESSAGE = /Only \d+ left|not on sale|has ended|between 1 and|1 ticket at a time|Limit of \d+ tickets|sales for this event have closed|Passport|balance|Invalid ticket|Customer not found|not enabled/i
+const FRIENDLY_DB_MESSAGE = /seats were just taken|Not enough seats|Choose \d+ seat|Choose different seats|Only \d+ left|not on sale|has ended|between 1 and|1 ticket at a time|Limit of \d+ tickets|sales for this event have closed|Passport|balance|Invalid ticket|Customer not found|not enabled/i
 const GENERIC = "I couldn't complete that. Please try again in a moment."
 
 function friendly(message: string | undefined): string {
@@ -119,13 +120,17 @@ export async function buyWithPassport(args: {
   quantity: number
   /** Generated once per confirmation screen: a double tap returns the same order instead of charging twice. */
   idempotencyKey: string
+  /** Reserved seating: the seats the customer was shown. Without them the database seats them best-available. */
+  seatIds?: string[]
 }): Promise<PurchaseResult> {
-  const { data, error } = await args.supabase.rpc("event_purchase_ticket_whatsapp", {
+  const seated = args.seatIds && args.seatIds.length > 0
+  const { data, error } = await args.supabase.rpc(seated ? "event_purchase_seated_whatsapp" : "event_purchase_ticket_whatsapp", {
     p_tenant_id: args.tenantId,
     p_customer_id: args.customerId,
     p_ticket_type_id: args.ticketTypeId,
     p_quantity: args.quantity,
     p_idempotency_key: args.idempotencyKey,
+    ...(seated ? { p_seat_ids: args.seatIds } : {}),
   })
   if (error || !data) {
     console.error("[event-checkout] passport purchase failed", { tenantId: args.tenantId, error: error?.message })
@@ -147,12 +152,26 @@ export async function startEventCardCheckout(args: {
   tenantId: string
   customerId: string
   quote: EventQuote
+  /** Reserved seating: held for 15 minutes while the customer pays; the webhook gives them these seats. */
+  seatIds?: string[]
 }): Promise<StartCardResult> {
   const { supabase, tenantId, customerId, quote } = args
 
   const option = await getCardOption(supabase, tenantId)
   if (!option) return { ok: false, message: "Card payment isn't set up for this shop yet." }
   if (quote.total < option.minAmount) return { ok: false, message: `Card payments start at R${option.minAmount}.` }
+
+  // Seats are held before the link goes out, so nobody else can take them while this customer pays.
+  const holdKey = args.seatIds && args.seatIds.length > 0 ? randomUUID() : null
+  if (holdKey) {
+    const { error: holdError } = await supabase.rpc("event_hold_seats_whatsapp", {
+      p_tenant_id: tenantId,
+      p_ticket_type_id: quote.ticketTypeId,
+      p_seat_ids: args.seatIds,
+      p_hold_key: holdKey,
+    })
+    if (holdError) return { ok: false, message: friendly(holdError.message) }
+  }
 
   // The attempt is recorded BEFORE the provider is asked, with everything needed to issue the tickets later.
   const attempt = await startCardPayment({
@@ -167,6 +186,7 @@ export async function startEventCardCheckout(args: {
       ticket_type_id: quote.ticketTypeId,
       event_id: quote.eventId,
       quantity: quote.quantity,
+      ...(holdKey ? { seat_ids: args.seatIds, seat_hold_key: holdKey } : {}),
     },
     idempotencyPrefix: "event",
   })

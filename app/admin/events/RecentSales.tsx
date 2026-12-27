@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { printEventTickets } from "@/lib/kiosk/printTicket"
 import { cancelTicket, loadEventOrders, loadReprint } from "./actions"
 import { formatEventDate, formatMoney } from "./format"
+import { daysShort } from "@/lib/services/event-days"
 import type { EventOrder, EventSummary, EventTicket } from "./types"
 import { Icon } from "./ui"
 
@@ -77,7 +78,7 @@ export function RecentSales({
       jobId,
       shopName: d.shopName,
       eventName: d.eventName,
-      eventDate: formatEventDate(d.startTime, timezone),
+      eventDate: d.days ? daysShort(d.days, timezone) : formatEventDate(d.startTime, timezone),
       location: d.location ?? "",
       tierName: d.tierName,
       priceLabel: d.unitPrice === 0 ? "No charge" : formatMoney(d.unitPrice, currency),
@@ -174,7 +175,10 @@ export function RecentSales({
                       return (
                         <li key={t.id} className="rounded-xl bg-[#0e1014] px-3.5 py-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-mono text-sm font-semibold">{t.ticketNumber}</span>
+                            <span className="font-mono text-sm font-semibold">
+                              {t.ticketNumber}
+                              {(t.seatLabel || t.holderName) && <span className="ml-2 font-sans text-xs font-normal text-[#a3a9b6]">{[t.seatLabel, t.holderName].filter(Boolean).join(" · ")}</span>}
+                            </span>
                             <span className="flex items-center gap-3">
                               <span className={`text-xs font-semibold ${state.tone}`}>{state.label}</span>
                               {canRefund && refundable && (

@@ -45,11 +45,13 @@ import { getCustomer } from "@/lib/services/tenant-customer"
 import { getTenantTimezone } from "@/lib/services/shared/tenant-scheduling"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import { isOnSaleNow } from "@/lib/services/event-windows"
+import { applyDayRules, daysShort, daysText, loadEventDays, mapDay, type EventDay } from "@/lib/services/event-days"
 import { formatPassportMoney } from "@/lib/services/passport"
 import { getCardOption } from "@/lib/payments/card"
 import { generateTicketQrCode, getOrderTicketQrs } from "@/lib/whatsapp/qr-generator"
 import { getTenantDisplayName, scheduleOrderTicketImages } from "@/lib/whatsapp/ticket-image"
 import { loadEventSalesRules, loadEventTicketDelivery, loadTableNames } from "@/lib/services/event-settings"
+import { bestSeats, freeNumbersText, loadSeatAvailability, parseSeatNumbers, seatsText, type SeatRow } from "@/lib/services/event-extras"
 import { buildChoiceList, clip } from "@/lib/whatsapp/utils/choice-list"
 import {
   buyWithPassport,
@@ -89,6 +91,10 @@ export const EVENT_STATE_CHOOSE_EVENT = "events_choose_event"
 export const EVENT_STATE_CHOOSE_TIER = "events_choose_tier"
 export const EVENT_STATE_QUANTITY = "events_quantity"
 export const EVENT_STATE_CHOOSE_PAYMENT = "events_choose_payment"
+export const EVENT_STATE_SEAT_MODE = "events_seat_mode"
+export const EVENT_STATE_SEAT_ROW = "events_seat_row"
+export const EVENT_STATE_SEAT_PICK = "events_seat_pick"
+export const EVENT_STATE_NAMES = "events_names"
 
 const MAX_PER_PURCHASE = 10
 const BUY_PATTERN = /\bbuy\b/
@@ -104,6 +110,11 @@ const PAY_NOW_BUTTON = "Pay Now"
 const ID_EVENT = "evt_event:"
 const ID_TIER = "evt_tier:"
 const ID_MY_TICKETS = "evt_my"
+const ID_SEAT_ROW = "evt_seatrow:"
+const BEST_SEATS_BUTTON = "Best available"
+const CHOOSE_SEATS_BUTTON = "Choose seats"
+/** "ticket names": the customer adds the name of whoever will use each ticket (only events that ask for names). */
+const NAMES_PATTERN = /^(ticket names?|attendee names?|name my tickets?|add names?)$/
 /** One list holds 10 rows; one is kept for "My tickets". */
 const MAX_TIER_ROWS = 9
 /** Third quantity button when more than 3 tickets can be bought; the customer then types the number. */
@@ -126,6 +137,15 @@ interface EventRow {
   location: string | null
   start_time: string
   end_time: string | null
+  collect_attendee_names?: boolean
+  /** Multi-day events only. */
+  days?: EventDay[]
+}
+
+/** Seats the customer chose (or was shown as best available) for this purchase. */
+interface SeatChoice {
+  ids: string[]
+  text: string
 }
 
 interface TierRow {
@@ -148,6 +168,8 @@ interface TicketRow {
   status: string
   entries_allowed: number
   entries_used: number
+  seat_label: string | null
+  holder_name: string | null
 }
 
 // ============================================================================
@@ -178,6 +200,9 @@ function formatWhen(iso: string, timeZone: string): string {
   }
 }
 
+const whenText = (e: { start_time: string; days?: EventDay[] }, timeZone: string) =>
+  e.days ? daysText(e.days, timeZone).split("\n").join("\n   ") : formatWhen(e.start_time, timeZone)
+
 function formatPrice(price: number): string {
   if (price <= 0) return "Free"
   const whole = Math.abs(price % 1) < 0.005
@@ -188,11 +213,12 @@ function formatPrice(price: number): string {
 async function readOnSaleEvents(supabase: SupabaseClient, tenantId: string): Promise<EventRow[]> {
   const { data, error } = await supabase
     .from("events")
-    .select("id, name, location, start_time, end_time")
+    .select("id, name, location, start_time, end_time, collect_attendee_names")
     .eq("tenant_id", tenantId)
     .eq("status", "active")
     // A day of slack so a long-running event that started yesterday still shows; isStillOn does the exact cut.
-    .gte("start_time", new Date(Date.now() - 24 * 3_600_000).toISOString())
+    // Multi-day events started long ago can still be on, so the end counts too.
+    .or(`start_time.gte.${new Date(Date.now() - 24 * 3_600_000).toISOString()},end_time.gte.${new Date().toISOString()}`)
     .order("start_time", { ascending: true })
     .limit(20)
   if (error) throw new Error(`Failed to read events: ${error.message}`)
@@ -201,7 +227,12 @@ async function readOnSaleEvents(supabase: SupabaseClient, tenantId: string): Pro
   // database refuses the sale too, this just stops us offering what can't be bought).
   const { stopSalesMinutesBefore } = await loadEventSalesRules(supabase, tenantId)
   const cutoffMs = stopSalesMinutesBefore * 60_000
-  return ((data ?? []) as EventRow[]).filter((e) => isStillOn(e, now) && (cutoffMs === 0 || now < Date.parse(e.start_time) - cutoffMs))
+  const rows = (data ?? []) as EventRow[]
+  const days = await loadEventDays(supabase, tenantId, rows.map((e) => e.id))
+  // A multi-day event's cut-off applies per pass (applyDayRules), not to the whole event.
+  return rows
+    .map((e) => ({ ...e, days: days.get(e.id) }))
+    .filter((e) => isStillOn(e, now) && (!!e.days || cutoffMs === 0 || now < Date.parse(e.start_time) - cutoffMs))
 }
 
 /** How many more tickets this customer may buy for the event under the shop's per-customer limit (null = no limit). */
@@ -257,10 +288,10 @@ async function buildEventsReply(supabase: SupabaseClient, tenantId: string, time
     .in("event_id", events.map((e) => e.id))
     .order("sort_order", { ascending: true })
   if (error) throw new Error(`Failed to read ticket types: ${error.message}`)
-  const tiers = ((tierData ?? []) as TierRow[]).filter((t) => isOnSaleNow(t))
+  const tiers = await dayAware(supabase, tenantId, ((tierData ?? []) as TierRow[]).filter((t) => isOnSaleNow(t)))
 
   const blocks = events.map((event, i) => {
-    const lines = [`${i + 1}. *${event.name}*`, `   📅 ${formatWhen(event.start_time, timeZone)}`]
+    const lines = [`${i + 1}. *${event.name}*`, `   📅 ${whenText(event, timeZone)}`]
     if (event.location) lines.push(`   📍 ${event.location}`)
     const eventTiers = tiers.filter((t) => t.event_id === event.id)
     if (eventTiers.length > 0) lines.push(...eventTiers.map((t) => `   🎟️ ${tierLine(t)}`))
@@ -297,7 +328,7 @@ async function readUpcomingTickets(
 
   const { data, error } = await supabase
     .from("event_tickets")
-    .select("id, qr_token, ticket_number, event_id, ticket_type_id, status, entries_allowed, entries_used")
+    .select("id, qr_token, ticket_number, event_id, ticket_type_id, status, entries_allowed, entries_used, seat_label, holder_name")
     .eq("tenant_id", tenantId)
     .eq("status", "issued")
     .or(filters.join(","))
@@ -310,7 +341,7 @@ async function readUpcomingTickets(
   const eventIds = [...new Set(rows.map((t) => t.event_id))]
   const typeIds = [...new Set(rows.map((t) => t.ticket_type_id))]
   const [eventRes, typeRes] = await Promise.all([
-    supabase.from("events").select("id, name, location, start_time, end_time, status").eq("tenant_id", tenantId).in("id", eventIds),
+    supabase.from("events").select("id, name, location, start_time, end_time, status, collect_attendee_names").eq("tenant_id", tenantId).in("id", eventIds),
     supabase.from("event_ticket_types").select("id, name").eq("tenant_id", tenantId).in("id", typeIds),
   ])
   if (eventRes.error) throw new Error(`Failed to read ticket events: ${eventRes.error.message}`)
@@ -318,9 +349,10 @@ async function readUpcomingTickets(
 
   const now = Date.now()
   const events = new Map<string, EventRow>()
+  const eventDays = await loadEventDays(supabase, tenantId, eventIds)
   for (const e of (eventRes.data ?? []) as Array<EventRow & { status: string }>) {
     // A cancelled or finished event's tickets are not "upcoming".
-    if (e.status !== "cancelled" && isStillOn(e, now)) events.set(e.id, e)
+    if (e.status !== "cancelled" && isStillOn(e, now)) events.set(e.id, { ...e, days: eventDays.get(e.id) })
   }
   const types = new Map<string, string>(((typeRes.data ?? []) as Array<{ id: string; name: string }>).map((t) => [t.id, t.name]))
 
@@ -349,6 +381,7 @@ async function buildMyTicketsReply(
   timeZone: string,
 ): Promise<ActionResult> {
   const { tickets, events, types } = await readUpcomingTickets(supabase, tenantId, customerId, phone)
+  const ticketDays = await ticketDaysFor(supabase, tenantId, tickets.map((t) => t.id))
   const delivery = await loadEventTicketDelivery(supabase, tenantId)
   // Upcoming VVIP tables of this customer (a table has a reference, not a QR; [] when none or VVIP is off).
   const tableLines = customerId ? await readMyTableLines(supabase, tenantId, customerId, timeZone) : []
@@ -370,13 +403,16 @@ async function buildMyTicketsReply(
     const event = events.get(t.event_id)!
     const lines = [
       `${i + 1}. ${types.get(t.ticket_type_id) ?? "Ticket"} — *${event.name}*`,
-      `   📅 ${formatWhen(event.start_time, timeZone)}`,
+      `   📅 ${whenText({ ...event, days: ticketDays.get(t.id) ?? event.days }, timeZone)}`,
       `   Ticket #: ${t.ticket_number} • Valid`,
     ]
+    if (t.seat_label) lines.push(`   🎭 ${t.seat_label}`)
+    if (t.holder_name) lines.push(`   👤 ${t.holder_name}`)
     if (t.entries_allowed > 1) lines.push(`   Entries used: ${t.entries_used} of ${t.entries_allowed}`)
     return lines.join("\n")
   })
   const more = tickets.length > shown.length ? `\n\n…and ${tickets.length - shown.length} more.` : ""
+  const needNames = tickets.some((t) => events.get(t.event_id)?.collect_attendee_names && !t.holder_name)
 
   // QR images for the first few tickets (best effort; the numbers above always work at the gate).
   // Skipped when the shop only sends the ticket image: that image is in the chat from when they bought.
@@ -384,7 +420,7 @@ async function buildMyTicketsReply(
   for (const t of delivery.qr ? shown.slice(0, MAX_QR_IN_LIST) : []) {
     if (!t.qr_token) continue
     try {
-      media.push({ url: await generateTicketQrCode(tenantId, t.id, t.qr_token), caption: `Ticket #${t.ticket_number}` })
+      media.push({ url: await generateTicketQrCode(tenantId, t.id, t.qr_token), caption: `Ticket #${t.ticket_number}${t.seat_label ? ` · ${t.seat_label}` : ""}${t.holder_name ? ` · ${t.holder_name}` : ""}` })
     } catch (error) {
       console.error("[event-tickets] QR failed in My Tickets", { tenantId, error: error instanceof Error ? error.message : String(error) })
     }
@@ -397,6 +433,7 @@ async function buildMyTicketsReply(
       blocks.join("\n\n") + more,
       "",
       delivery.qr ? "Show the QR code (or the ticket number) at the gate." : "Show your ticket image (or the ticket number) at the gate.",
+      ...(needNames ? ["", "📝 Reply *Ticket names* to add who is coming on each ticket."] : []),
       ...(tableLines.length > 0 ? ["", `🍾 *Your ${tablesTitle.toLowerCase()}*`, ...tableLines, "", "Show your QR code or reference at the venue."] : []),
     ].join("\n"),
     buttons: ["Events", "Main Menu"],
@@ -427,11 +464,11 @@ async function beginCartPurchase(
   const rules = await loadEventSalesRules(supabase, tenantId)
   const remaining = await remainingForCustomer(supabase, tenantId, event.id, customerId, rules.maxPerCustomer)
 
-  const found: { tier: TierRow; qty: number }[] = []
+  const found: { tier: TierRow; qty: number; seats?: { row: string; seat: string }[] }[] = []
   const unmatched: string[] = []
   for (const line of cart.lines) {
     const tier = tiers.find((t) => normName(t.name) === normName(line.name))
-    if (tier) found.push({ tier, qty: line.qty })
+    if (tier) found.push({ tier, qty: line.qty, seats: line.seats })
     else unmatched.push(`${line.qty} × ${line.name}`)
   }
   if (found.length === 0) return null
@@ -451,7 +488,24 @@ async function beginCartPurchase(
       `Still to buy: ${rest.join(", ")}. Reply *buy tickets* after this one to do the next.`,
     )
   }
-  return await proceedToPayment(supabase, tenantId, phone, customerId, first.tier.id, qty, notes.length > 0 ? notes.join("\n") : undefined)
+  const note = notes.length > 0 ? notes.join("\n") : undefined
+
+  // Seats picked on the website's seat map. They are only believed if they are all still free; otherwise the customer
+  // goes through the normal seat step (best available or choose) with a heads-up. A section without a seat map ignores them.
+  const rows = await loadSeatAvailability(supabase, tenantId, first.tier.id)
+  if (rows.length > 0) {
+    const wanted = first.seats ?? []
+    if (wanted.length > 0 && wanted.length === qty) {
+      const ids = wanted.map((w) => rows.find((r) => r.rowLabel.toLowerCase() === w.row.toLowerCase() && r.seatLabel === w.seat && r.available)?.id)
+      if (ids.every((id): id is string => Boolean(id)) && new Set(ids).size === ids.length) {
+        return await proceedToPayment(supabase, tenantId, phone, customerId, first.tier.id, qty, note, { ids, text: seatsText(rows, ids) })
+      }
+      const lost = "⚠️ Some of the seats you picked on the website were just taken, so here are the best ones left."
+      return seatModeStep(rows, first.tier.id, qty, note ? `${lost}\n\n${note}` : lost)
+    }
+    return seatModeStep(rows, first.tier.id, qty, note)
+  }
+  return await proceedToPayment(supabase, tenantId, phone, customerId, first.tier.id, qty, note)
 }
 
 // ============================================================================
@@ -487,7 +541,24 @@ async function readTier(supabase: SupabaseClient, tenantId: string, tierId: stri
     .maybeSingle()
   if (error) throw new Error(`Failed to read ticket type: ${error.message}`)
   const row = data as (TierRow & { is_active: boolean }) | null
-  return row && row.is_active && isOnSaleNow(row) ? row : null
+  return row && row.is_active && isOnSaleNow(row) ? ((await dayAware(supabase, tenantId, [row]))[0] ?? null) : null
+}
+
+/** The days each ticket holds (multi-day events only). */
+async function ticketDaysFor(supabase: SupabaseClient, tenantId: string, ticketIds: string[]): Promise<Map<string, EventDay[]>> {
+  const out = new Map<string, EventDay[]>()
+  if (ticketIds.length === 0) return out
+  const { data, error } = await supabase.from("event_ticket_days").select("ticket_id, event_days(id, starts_at, ends_at, label, capacity, sold)").eq("tenant_id", tenantId).in("ticket_id", ticketIds)
+  if (error) throw new Error(`Failed to read ticket days: ${error.message}`)
+  for (const r of (data ?? []) as unknown as Array<{ ticket_id: string; event_days: Record<string, unknown> }>) {
+    out.set(r.ticket_id, [...(out.get(r.ticket_id) ?? []), mapDay(r.event_days)])
+  }
+  return out
+}
+
+async function dayAware(supabase: SupabaseClient, tenantId: string, tiers: TierRow[]): Promise<TierRow[]> {
+  const { stopSalesMinutesBefore } = await loadEventSalesRules(supabase, tenantId)
+  return applyDayRules(supabase, tenantId, tiers, stopSalesMinutesBefore)
 }
 
 async function readSellableTiers(supabase: SupabaseClient, tenantId: string, eventId: string): Promise<TierRow[]> {
@@ -499,7 +570,8 @@ async function readSellableTiers(supabase: SupabaseClient, tenantId: string, eve
     .eq("is_active", true)
     .order("sort_order", { ascending: true })
   if (error) throw new Error(`Failed to read ticket types: ${error.message}`)
-  return ((data ?? []) as TierRow[]).filter((t) => t.capacity > t.sold && isOnSaleNow(t))
+  const open = await dayAware(supabase, tenantId, ((data ?? []) as TierRow[]).filter((t) => isOnSaleNow(t)))
+  return open.filter((t) => t.capacity > t.sold)
 }
 
 /** The id of a tapped list row with this prefix, or null (typed text, or some other tap). */
@@ -528,7 +600,7 @@ function beginTierStep(event: EventRow, tiers: TierRow[], timeZone: string, pack
   const shown = tiers.slice(0, MAX_TIER_ROWS - (tablesRow ? 1 : 0))
   const header = [
     `🎟️ *${event.name}*`,
-    `📅 ${formatWhen(event.start_time, timeZone)}`,
+    `📅 ${whenText(event, timeZone)}`,
     ...(event.location ? [`📍 ${event.location}`] : []),
   ].join("\n")
   return {
@@ -597,7 +669,7 @@ async function beginPurchase(
           rows: withTiers.map(({ event }) => ({
             id: `${ID_EVENT}${event.id}`,
             title: event.name,
-            description: [formatWhen(event.start_time, timeZone), event.location].filter(Boolean).join(" · "),
+            description: [event.days ? daysShort(event.days, timeZone) : formatWhen(event.start_time, timeZone), event.location].filter(Boolean).join(" · "),
           })),
         },
         MY_TICKETS_ROW,
@@ -622,16 +694,17 @@ export async function buildOrderConfirmation(
   if (error || !order) throw new Error("order not found for confirmation")
 
   const [eventRes, typeRes, ticketRes, timeZone, shopName, delivery] = await Promise.all([
-    supabase.from("events").select("name, start_time, location").eq("tenant_id", tenantId).eq("id", order.event_id).maybeSingle(),
+    supabase.from("events").select("name, start_time, location, collect_attendee_names").eq("tenant_id", tenantId).eq("id", order.event_id).maybeSingle(),
     supabase.from("event_ticket_types").select("name").eq("tenant_id", tenantId).eq("id", order.ticket_type_id).maybeSingle(),
-    supabase.from("event_tickets").select("ticket_number").eq("tenant_id", tenantId).eq("order_id", orderId).order("created_at", { ascending: true }),
+    supabase.from("event_tickets").select("id, ticket_number, seat_label, holder_name").eq("tenant_id", tenantId).eq("order_id", orderId).order("created_at", { ascending: true }),
     getTenantTimezone(supabase, tenantId).catch(() => DEFAULT_TZ),
     getTenantDisplayName(supabase, tenantId),
     loadEventTicketDelivery(supabase, tenantId),
   ])
-  const event = eventRes.data as { name: string; start_time: string; location: string | null } | null
+  const event = eventRes.data as { name: string; start_time: string; location: string | null; collect_attendee_names?: boolean } | null
   const tier = (typeRes.data as { name: string } | null)?.name ?? "Ticket"
-  const numbers = ((ticketRes.data ?? []) as Array<{ ticket_number: string }>).map((t) => t.ticket_number)
+  const ticketRows = (ticketRes.data ?? []) as Array<{ ticket_number: string; seat_label: string | null; holder_name: string | null }>
+  const numbers = ticketRows.map((t) => `${t.ticket_number}${t.seat_label ? ` · ${t.seat_label}` : ""}${t.holder_name ? ` · ${t.holder_name}` : ""}`)
 
   const paid =
     Number(order.total) <= 0
@@ -644,11 +717,15 @@ export async function buildOrderConfirmation(
 
   const lines = [heading, ""]
   if (event) {
-    lines.push(`*${event.name}*`, `📅 ${formatWhen(event.start_time, timeZone)}`)
+    const days = await ticketDaysFor(supabase, tenantId, ((ticketRes.data ?? []) as Array<{ id: string }>).map((t) => t.id))
+    lines.push(`*${event.name}*`, `📅 ${whenText({ ...event, days: days.values().next().value }, timeZone)}`)
     if (event.location) lines.push(`📍 ${event.location}`)
     lines.push("")
   }
   lines.push(`${order.quantity} × ${tier}`, paid, "", "*Your ticket numbers*", ...numbers.map((n, i) => `${i + 1}. ${n}`), "")
+  if (event?.collect_attendee_names && ticketRows.some((t) => !t.holder_name)) {
+    lines.push("📝 *Who is coming?* Reply *Ticket names* to add the name of the person using each ticket.", "")
+  }
   // Wording follows what this shop sends (Event settings > Ticket): QR only, image only, or both.
   lines.push(delivery.qr ? "Show the QR code (or a ticket number) at the gate." : "Show your ticket image (or a ticket number) at the gate.")
   // The branded ticket image takes about 30 seconds, so tell the customer it is coming (see ticket-image.ts).
@@ -680,8 +757,9 @@ async function cardCheckoutReply(
   customerId: string,
   quote: Parameters<typeof startEventCardCheckout>[0]["quote"],
   note?: string,
+  seat?: SeatChoice,
 ): Promise<ActionResult> {
-  const card = await startEventCardCheckout({ supabase, tenantId, customerId, quote })
+  const card = await startEventCardCheckout({ supabase, tenantId, customerId, quote, seatIds: seat?.ids })
   if (!card.ok) return finish(card.message, ["Events", "Main Menu"])
   const testNote = card.mode === "test" ? "\n\n_Test mode: no real money is charged._" : ""
   return finish(
@@ -689,6 +767,7 @@ async function cardCheckoutReply(
       ...(note ? [note, ""] : []),
       "🧾 *Order summary*",
       `${quote.quantity} × ${quote.ticketTypeName} — ${quote.eventName}`,
+      ...(seat ? [`🎭 ${seat.text}`] : []),
       `*Total: ${formatPrice(quote.total)}*`,
       "",
       "💳 Tap the link to pay securely:",
@@ -708,6 +787,7 @@ async function proceedToPayment(
   tierId: string,
   quantity: number,
   note?: string,
+  seat?: SeatChoice,
 ): Promise<ActionResult> {
   const q = await quoteEventPurchase(supabase, tenantId, customerId, tierId, quantity)
   if (!q.ok) return finish(q.message, ["Events", "Main Menu"])
@@ -715,7 +795,7 @@ async function proceedToPayment(
 
   // Free tier: no payment step. The database issues it directly.
   if (quote.total <= 0) {
-    const res = await buyWithPassport({ supabase, tenantId, customerId, ticketTypeId: tierId, quantity, idempotencyKey: randomUUID() })
+    const res = await buyWithPassport({ supabase, tenantId, customerId, ticketTypeId: tierId, quantity, idempotencyKey: randomUUID(), seatIds: seat?.ids })
     if (!res.ok) return finish(res.message, ["Events", "Main Menu"])
     return await confirmedOrderReply(supabase, tenantId, res.orderId, phone)
   }
@@ -724,7 +804,7 @@ async function proceedToPayment(
 
   // Card is the only way to pay: no menu, send summary + link straight away.
   if (options.card && !options.passport.ok) {
-    return await cardCheckoutReply(supabase, tenantId, customerId, quote, note)
+    return await cardCheckoutReply(supabase, tenantId, customerId, quote, note, seat)
   }
 
   const choices: string[] = []
@@ -732,6 +812,7 @@ async function proceedToPayment(
     ...(note ? [note, ""] : []),
     "🧾 *Order summary*",
     `${quote.quantity} × ${quote.ticketTypeName} — ${quote.eventName}`,
+    ...(seat ? [`🎭 ${seat.text}`] : []),
     `*Total: ${formatPrice(quote.total)}*`,
     "",
   ]
@@ -758,10 +839,150 @@ async function proceedToPayment(
   lines.push("", "How would you like to pay?")
   return stay(
     EVENT_STATE_CHOOSE_PAYMENT,
-    { tierId, quantity, total: quote.total, nonce: randomUUID(), buttons },
+    { tierId, quantity, total: quote.total, nonce: randomUUID(), buttons, ...(seat ? { seatIds: seat.ids, seatText: seat.text } : {}) },
     lines.join("\n"),
     buttons,
   )
+}
+
+// ============================================================================
+// RESERVED SEATING (only for events the shop set up with a seat map)
+// ============================================================================
+
+
+/** The "best available or choose" screen. */
+function seatModeStep(rows: SeatRow[], tierId: string, quantity: number, note?: string): ActionResult {
+  const best = bestSeats(rows, quantity)
+  if (!best) return finish(`Sorry, only ${rows.filter((r) => r.available).length} seat(s) are left in this section.`, ["Events", "Main Menu"])
+  const text = seatsText(rows, best)
+  const buttons = [BEST_SEATS_BUTTON, CHOOSE_SEATS_BUTTON, "Cancel"]
+  return stay(
+    EVENT_STATE_SEAT_MODE,
+    { tierId, quantity, seatIds: best, seatText: text },
+    [...(note ? [note, ""] : []), "🎭 *Your seats*", "", `Best available for ${quantity}: *${text}*`, "", "Keep these, or choose your own?"].join("\n"),
+    buttons,
+  )
+}
+
+/** Rows that still have `quantity` free seats (a party sits in one row when it chooses). */
+function rowsWithRoom(rows: SeatRow[], quantity: number): Array<{ rowNo: number; label: string; free: number }> {
+  const byRow = new Map<number, { rowNo: number; label: string; free: number }>()
+  for (const r of rows) {
+    const entry = byRow.get(r.rowNo) ?? { rowNo: r.rowNo, label: r.rowLabel, free: 0 }
+    if (r.available) entry.free++
+    byRow.set(r.rowNo, entry)
+  }
+  return [...byRow.values()].filter((r) => r.free >= quantity).sort((a, b) => a.rowNo - b.rowNo)
+}
+
+function seatRowStep(rows: SeatRow[], tierId: string, quantity: number, note?: string): ActionResult {
+  const candidates = rowsWithRoom(rows, quantity)
+  if (candidates.length === 0) {
+    return stay(
+      EVENT_STATE_SEAT_MODE,
+      { tierId, quantity, seatIds: bestSeats(rows, quantity) ?? [], seatText: "" },
+      `No single row has ${quantity} free seats together. Tap *${BEST_SEATS_BUTTON}* and I'll seat you as close together as I can.`,
+      [BEST_SEATS_BUTTON, "Cancel"],
+    )
+  }
+  const shown = candidates.slice(0, 9)
+  const more = candidates.length > shown.length ? `\nMore rows are free: ${candidates.slice(9).map((r) => r.label).join(", ")}. Type a row to pick one of those.` : ""
+  return {
+    ...stay(EVENT_STATE_SEAT_ROW, { tierId, quantity }, ""),
+    followUp: [
+      buildChoiceList(`${note ? `${note}\n\n` : ""}🎭 *Choose a row*\nRows with ${quantity} or more free seats.${more}`, "Choose row", [
+        { title: "Rows", rows: shown.map((r) => ({ id: `${ID_SEAT_ROW}${r.rowNo}`, title: `Row ${r.label}`, description: `${r.free} free` })) },
+      ]),
+    ],
+  }
+}
+
+/** Quantity chosen: sections with a seat map get the seat step first, everything else goes straight to payment. */
+async function seatStepOrPay(supabase: SupabaseClient, tenantId: string, phone: string, customerId: string, tierId: string, quantity: number, note?: string): Promise<ActionResult> {
+  const rows = await loadSeatAvailability(supabase, tenantId, tierId)
+  if (rows.length === 0) return await proceedToPayment(supabase, tenantId, phone, customerId, tierId, quantity, note)
+  return seatModeStep(rows, tierId, quantity, note)
+}
+
+// ============================================================================
+// ATTENDEE NAMES (only for events that ask for them)
+// ============================================================================
+
+interface NameItem {
+  id: string
+  label: string
+}
+
+function nameStepReply(items: NameItem[], i: number, saved: number, myName: string | null, note?: string): ActionResult {
+  const item = items[i]
+  const buttons = [...(myName ? ["Me"] : []), "Skip"]
+  return stay(
+    EVENT_STATE_NAMES,
+    { items, i, saved, myName },
+    [
+      ...(note ? [note, ""] : []),
+      `🎟️ *Ticket ${i + 1} of ${items.length}*`,
+      item.label,
+      "",
+      `Who will use this ticket? Reply with their full name${myName ? `, *me* to use yours (${myName})` : ""}, or *skip*.`,
+    ].join("\n"),
+    buttons,
+  )
+}
+
+/** "Ticket names": walks through the customer's upcoming tickets that still have no name. */
+async function beginTicketNames(
+  supabase: SupabaseClient,
+  tenantId: string,
+  customer: { id: string; name: string | null },
+  phone: string,
+  timeZone: string,
+): Promise<ActionResult> {
+  void timeZone
+  const { tickets, events, types } = await readUpcomingTickets(supabase, tenantId, customer.id, phone)
+  const asking = tickets.filter((t) => events.get(t.event_id)?.collect_attendee_names)
+  const todo = asking.filter((t) => !t.holder_name)
+  if (todo.length === 0) {
+    return finish(asking.length > 0 ? "All your tickets already have names. ✅" : "None of your upcoming events ask for names on the tickets.", ["My Tickets", "Main Menu"])
+  }
+  const items: NameItem[] = todo.slice(0, 20).map((t) => ({
+    id: t.id,
+    label: `${types.get(t.ticket_type_id) ?? "Ticket"} · *${events.get(t.event_id)!.name}*${t.seat_label ? ` · ${t.seat_label}` : ""} (${t.ticket_number})`,
+  }))
+  return nameStepReply(items, 0, 0, customer.name?.trim() || null)
+}
+
+async function nameTicketStep(
+  supabase: SupabaseClient,
+  tenantId: string,
+  customer: { id: string; name: string | null },
+  state: ConversationState,
+  typed: string,
+): Promise<ActionResult> {
+  const data = (state.data ?? {}) as { items?: NameItem[]; i?: number; saved?: number; myName?: string | null }
+  const items = data.items ?? []
+  const i = Number(data.i) || 0
+  let saved = Number(data.saved) || 0
+  const myName = data.myName ?? null
+  if (!items[i]) return finish("All done. ✅", ["My Tickets", "Main Menu"])
+
+  const answer = typed.trim()
+  const lower = answer.toLowerCase()
+  if (lower !== "skip") {
+    const name = lower === "me" ? myName : answer
+    if (!name) return nameStepReply(items, i, saved, myName, "I don't have your name yet, so please type the name for this ticket.")
+    const { error } = await supabase.rpc("event_set_ticket_holder_whatsapp", { p_tenant_id: tenantId, p_customer_id: customer.id, p_ticket_id: items[i].id, p_name: name })
+    if (error) {
+      const tooShortOrLong = /2 to 80/.test(error.message)
+      if (!tooShortOrLong) console.error("[event-tickets] set holder failed", { tenantId, error: error.message })
+      return nameStepReply(items, i, saved, myName, tooShortOrLong ? "A name needs 2 to 80 characters. Please try again." : "I couldn't save that name. Please try again, or reply *skip*.")
+    }
+    saved++
+  }
+  if (i + 1 >= items.length) {
+    return finish(`✅ Done. ${saved} name${saved === 1 ? "" : "s"} saved. Reply *My Tickets* to see them.`, ["My Tickets", "Main Menu"])
+  }
+  return nameStepReply(items, i + 1, saved, myName)
 }
 
 // ============================================================================
@@ -848,7 +1069,7 @@ async function handleState(tenantId: string, state: ConversationState, message: 
         }
         const quantity = parseChoice(typed, max)
         if (quantity === null) return stay(state.state, data, `Please type a number from 1 to ${max}, or *cancel*.`)
-        return await proceedToPayment(supabase, tenantId, message.from, customer.id, tierId, quantity)
+        return await seatStepOrPay(supabase, tenantId, message.from, customer.id, tierId, quantity)
       }
 
       case EVENT_STATE_CHOOSE_PAYMENT: {
@@ -857,6 +1078,7 @@ async function handleState(tenantId: string, state: ConversationState, message: 
         const shownTotal = Number(data.total)
         const nonce = data.nonce as string
         const buttons = (data.buttons as string[] | undefined) ?? ["Cancel"]
+        const seat: SeatChoice | undefined = Array.isArray(data.seatIds) && data.seatIds.length > 0 ? { ids: data.seatIds as string[], text: String(data.seatText ?? "") } : undefined
         const choice = typed.toLowerCase()
         const wantsPassport = choice.includes("passport")
         const wantsCard = choice.includes("pay now") || choice.includes("card") || choice.includes("online")
@@ -868,19 +1090,79 @@ async function handleState(tenantId: string, state: ConversationState, message: 
         const q = await quoteEventPurchase(supabase, tenantId, customer.id, tierId, quantity)
         if (!q.ok) return finish(q.message, ["Events", "Main Menu"])
         if (Math.abs(q.quote.total - shownTotal) > 0.001) {
-          return await proceedToPayment(supabase, tenantId, message.from, customer.id, tierId, quantity, "⚠️ The price changed, so here is your updated order.")
+          return await proceedToPayment(supabase, tenantId, message.from, customer.id, tierId, quantity, "⚠️ The price changed, so here is your updated order.", seat)
         }
 
         if (wantsPassport) {
           if (!buttons.includes("Passport")) return stay(state.state, data, "Passport isn't available for this order. Please choose another option.", buttons)
-          const res = await buyWithPassport({ supabase, tenantId, customerId: customer.id, ticketTypeId: tierId, quantity, idempotencyKey: nonce })
+          const res = await buyWithPassport({ supabase, tenantId, customerId: customer.id, ticketTypeId: tierId, quantity, idempotencyKey: nonce, seatIds: seat?.ids })
           if (!res.ok) return finish(res.message, ["Events", "Main Menu"])
           return await confirmedOrderReply(supabase, tenantId, res.orderId, message.from)
         }
 
         if (!buttons.includes(PAY_NOW_BUTTON) && !buttons.includes("Card")) return stay(state.state, data, "Online payment isn't available for this order. Please choose another option.", buttons)
-        return await cardCheckoutReply(supabase, tenantId, customer.id, q.quote)
+        return await cardCheckoutReply(supabase, tenantId, customer.id, q.quote, undefined, seat)
       }
+
+      case EVENT_STATE_SEAT_MODE: {
+        const tierId = data.tierId as string
+        const quantity = Number(data.quantity)
+        const choice = typed.toLowerCase()
+        const rows = await loadSeatAvailability(supabase, tenantId, tierId)
+        if (rows.length === 0) return await proceedToPayment(supabase, tenantId, message.from, customer.id, tierId, quantity)
+
+        if (choice.includes("choose")) return seatRowStep(rows, tierId, quantity)
+        if (!choice.includes("best")) return stay(state.state, data, `Please tap *${BEST_SEATS_BUTTON}* or *${CHOOSE_SEATS_BUTTON}* (or reply *cancel*).`, [BEST_SEATS_BUTTON, CHOOSE_SEATS_BUTTON, "Cancel"])
+
+        // The seats shown a moment ago may have gone: confirm they are still free, else offer the new best.
+        const ids = (data.seatIds as string[] | undefined) ?? []
+        const free = new Set(rows.filter((r) => r.available).map((r) => r.id))
+        if (ids.length === quantity && ids.every((id) => free.has(id))) {
+          return await proceedToPayment(supabase, tenantId, message.from, customer.id, tierId, quantity, undefined, { ids, text: String(data.seatText ?? seatsText(rows, ids)) })
+        }
+        return seatModeStep(rows, tierId, quantity, "⚠️ Those seats were just taken, so here are the best ones left.")
+      }
+
+      case EVENT_STATE_SEAT_ROW: {
+        const tierId = data.tierId as string
+        const quantity = Number(data.quantity)
+        const rows = await loadSeatAvailability(supabase, tenantId, tierId)
+        if (rows.length === 0) return await proceedToPayment(supabase, tenantId, message.from, customer.id, tierId, quantity)
+        const tapped = tappedId(message, ID_SEAT_ROW)
+        const candidates = rowsWithRoom(rows, quantity)
+        const row = tapped ? candidates.find((r) => String(r.rowNo) === tapped) : candidates.find((r) => r.label.toLowerCase() === typed.toLowerCase())
+        if (!row) return seatRowStep(rows, tierId, quantity, "I couldn't find that row. Tap a row from the list or type its letter or number.")
+        const nums = rows.filter((r) => r.rowNo === row.rowNo && r.available).map((r) => r.seatNo)
+        return stay(
+          EVENT_STATE_SEAT_PICK,
+          { tierId, quantity, rowNo: row.rowNo },
+          `🎭 *Row ${row.label}*\nFree seats: ${freeNumbersText(nums)}\n\nWhich ${quantity === 1 ? "seat" : `${quantity} seats`}? Reply with the seat number${quantity === 1 ? "" : "s"}, e.g. *${nums.slice(0, quantity).join(" ")}*.`,
+        )
+      }
+
+      case EVENT_STATE_SEAT_PICK: {
+        const tierId = data.tierId as string
+        const quantity = Number(data.quantity)
+        const rowNo = Number(data.rowNo)
+        const rows = await loadSeatAvailability(supabase, tenantId, tierId)
+        if (rows.length === 0) return await proceedToPayment(supabase, tenantId, message.from, customer.id, tierId, quantity)
+        const inRow = rows.filter((r) => r.rowNo === rowNo)
+        const freeNums = inRow.filter((r) => r.available).map((r) => r.seatNo)
+        const wanted = [...new Set(parseSeatNumbers(typed))]
+        const ok = wanted.length === quantity && wanted.every((n) => freeNums.includes(n))
+        if (!ok) {
+          return stay(
+            state.state,
+            data,
+            `Please reply with ${quantity === 1 ? "one free seat number" : `${quantity} different free seat numbers`} from row ${inRow[0]?.rowLabel ?? ""}: ${freeNumbersText(freeNums) || "none left"}. Or reply *cancel*.`,
+          )
+        }
+        const ids = wanted.map((n) => inRow.find((r) => r.seatNo === n)!.id)
+        return await proceedToPayment(supabase, tenantId, message.from, customer.id, tierId, quantity, undefined, { ids, text: seatsText(rows, ids) })
+      }
+
+      case EVENT_STATE_NAMES:
+        return await nameTicketStep(supabase, tenantId, customer, state, typed)
 
       default:
         return null
@@ -928,6 +1210,9 @@ async function handle(tenantId: string, _intent: RoutedIntent, message: Incoming
         if (purchase) return purchase
       }
     }
+
+    // "ticket names": add who is coming on each ticket (only events that ask for names).
+    if (customer && NAMES_PATTERN.test(typed)) return await beginTicketNames(supabase, tenantId, customer, message.from, timeZone)
 
     // "pay balance" / "guest passes": a table booked with a deposit, and passes for the host's guests (vvip-tables.ts).
     if (customer && BALANCE_PATTERN.test(typed)) return await beginBalancePayment(supabase, tenantId, customer.id, timeZone)

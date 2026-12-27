@@ -12,6 +12,7 @@
 //     used to find out which shops or events exist. Rate-limited per visitor address.
 import { NextRequest, NextResponse } from "next/server"
 
+import { loadEventDays } from "@/lib/services/event-days"
 import { buildIcs, icsFileName } from "@/lib/site/ics"
 import { sanitizeContent } from "@/lib/site/types"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
@@ -82,7 +83,9 @@ export async function GET(request: NextRequest) {
     const start = new Date(String(ev.start_time))
     if (Number.isNaN(start.getTime())) return notFound()
     const end = ev.end_time ? new Date(String(ev.end_time)) : null
+    const days = (await loadEventDays(db, tenantId, [String(ev.id)])).get(String(ev.id))
     const body = buildIcs({
+      days: days?.map((d) => ({ start: new Date(d.startsAt), end: new Date(d.endsAt), label: d.label })),
       id: String(ev.id),
       name: String(ev.name),
       description: (ev.description as string | null) ?? null,
