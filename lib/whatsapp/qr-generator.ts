@@ -61,20 +61,20 @@ export async function getOrderTicketQrs(supabase: SupabaseClient, tenantId: stri
   try {
     const { data, error } = await supabase
       .from("event_tickets")
-      .select("id, ticket_number, qr_token")
+      .select("id, ticket_number, qr_token, seat_label, holder_name")
       .eq("tenant_id", tenantId)
       .eq("order_id", orderId)
       .order("created_at", { ascending: true })
       .limit(MAX_QR_PER_ORDER)
     if (error || !data) return []
 
-    const rows = data as Array<{ id: string; ticket_number: string; qr_token: string | null }>
+    const rows = data as Array<{ id: string; ticket_number: string; qr_token: string | null; seat_label: string | null; holder_name: string | null }>
     const results = await Promise.all(
       rows.map(async (t): Promise<OrderQr | null> => {
         if (!t.qr_token) return null
         try {
           const url = await generateTicketQrCode(tenantId, t.id, t.qr_token)
-          return { url, caption: `Ticket #${t.ticket_number}` }
+          return { url, caption: `Ticket #${t.ticket_number}${t.seat_label ? ` · ${t.seat_label}` : ""}${t.holder_name ? ` · ${t.holder_name}` : ""}` }
         } catch (err) {
           console.error("[qr-generator] QR failed for a ticket", { tenantId, ticketId: t.id, error: err instanceof Error ? err.message : String(err) })
           return null

@@ -40,6 +40,7 @@
  * SETUP: create a PUBLIC Storage bucket called `ticket-images` (same settings as `ticket-qrcodes`).
  */
 
+import { coveredDays, daysShort, loadCoverage, loadEventDays, type EventDay } from "@/lib/services/event-days"
 import { after } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
@@ -288,12 +289,14 @@ async function resolveTenantLook(
 // Order data + sending
 // ----------------------------------------------------------------------------
 
-type TicketRow = { id: string; ticket_number: string; qr_token: string | null; entries_allowed: number | null }
+type TicketRow = { id: string; ticket_number: string; qr_token: string | null; entries_allowed: number | null; seat_label?: string | null; holder_name?: string | null }
 
 interface OrderTicketContext {
   eventName: string
   startTime: string
   endTime: string | null
+  /** Multi-day: the dates this pass covers. */
+  days?: EventDay[]
   location: string | null
   tierName: string
   price: number
@@ -322,7 +325,11 @@ async function loadOrderContext(supabase: SupabaseClient, tenantId: string, orde
   if (!event) throw new Error("event not found")
   const type = typeRes.data as { name?: string; price?: number | string } | null
 
+  const days = (await loadEventDays(supabase, tenantId, [order.event_id])).get(order.event_id)
+  const cover = days ? (await loadCoverage(supabase, tenantId, [order.ticket_type_id])).get(order.ticket_type_id) : undefined
+
   return {
+    days: days && cover ? coveredDays(days, cover) : undefined,
     eventName: event.name,
     startTime: event.start_time,
     endTime: event.end_time,
@@ -349,12 +356,15 @@ function toRenderable(
   return {
     eventName: ctx.eventName,
     priceLabel: formatMoney(ctx.price, currency),
-    dateLabel: formatDate(ctx.startTime, timeZone),
-    timeLabel: start && end && end !== start ? `${start} - ${end}` : start,
+    dateLabel: ctx.days ? daysShort(ctx.days, timeZone) : formatDate(ctx.startTime, timeZone),
+    timeLabel: ctx.days
+      ? [...new Set(ctx.days.map((d) => `${formatTime(d.startsAt, timeZone)} - ${formatTime(d.endsAt, timeZone)}`))].join(" / ")
+      : start && end && end !== start ? `${start} - ${end}` : start,
     location: ctx.location,
-    tierName: ctx.tierName,
+    // A reserved seat is part of what the ticket is for; a named ticket shows the name of whoever will use it.
+    tierName: ticket.seat_label ? `${ctx.tierName} · ${ticket.seat_label}` : ctx.tierName,
     entriesLabel: entries > 1 ? `Admits ${entries}` : null,
-    customerName: ctx.customerName,
+    customerName: ticket.holder_name || ctx.customerName,
     phone: displayPhone(phone) || null,
     ticketLabel: `#${ticket.ticket_number}${ctx.quantity > 1 ? ` · ${index + 1} of ${ctx.quantity}` : ""}`,
     // Same value as the plain QR code sent earlier, so the gate screen accepts either.
@@ -397,7 +407,7 @@ export function scheduleOrderTicketImages(tenantId: string, orderId: string, pho
 
         const { data, error } = await supabase
           .from("event_tickets")
-          .select("id, ticket_number, qr_token, entries_allowed")
+          .select("id, ticket_number, qr_token, entries_allowed, seat_label, holder_name")
           .eq("tenant_id", tenantId)
           .eq("order_id", orderId)
           .order("created_at", { ascending: true })

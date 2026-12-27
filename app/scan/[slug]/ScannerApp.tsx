@@ -14,6 +14,7 @@
 //   - the live feed and counts are refreshed by polling (the old page used a public realtime
 //     subscription, which the new row-level security rightly doesn't allow)
 
+import { daysWindow } from "@/lib/services/event-days"
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react"
 import { loadScanEvents, loadScanSnapshot, submitScan } from "./actions"
 import { ScanHeader, type SyncState } from "./ScanHeader"
@@ -81,6 +82,7 @@ function loadQrLibrary(): Promise<void> {
 type EventWindow = "live" | "upcoming" | "past"
 
 function windowOf(ev: ScanEvent, now: number, opensBeforeMs: number): EventWindow {
+  if (ev.days?.length) return daysWindow(ev.days, now, opensBeforeMs)
   const start = Date.parse(ev.startTime)
   const end = ev.endTime ? Date.parse(ev.endTime) : NaN
   if (Number.isFinite(start) && now < start - opensBeforeMs) return "upcoming"
@@ -117,6 +119,7 @@ const TITLES: Record<ScanResult, string> = {
   duplicate: "ALREADY CHECKED IN",
   invalid: "INVALID TICKET",
   wrong_event: "WRONG EVENT",
+  wrong_day: "NOT VALID TODAY",
   cancelled: "TICKET CANCELLED",
   event_closed: "GATE CLOSED",
 }
@@ -131,6 +134,7 @@ function describe(o: ScanOutcome, eventName: string, tz: string): ResultView {
   const tone: Tone = o.success ? "success" : o.result === "duplicate" ? "used" : "error"
   const rows: ResultView["rows"] = []
   if (o.holder) rows.push(["Guest", o.holder])
+  if (o.seat) rows.push(["Seat", o.seat])
   if (o.ticketType) rows.push(["Ticket", o.ticketType + (o.ticketCount && o.ticketCount > 1 ? ` ×${o.ticketCount}` : "")])
   if (o.ticketNumber) rows.push(["Number", o.ticketNumber])
   if (o.entriesAllowed && o.entriesAllowed > 1 && o.entriesUsed !== undefined) {

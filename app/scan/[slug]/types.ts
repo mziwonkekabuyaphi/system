@@ -4,7 +4,7 @@ import type { EventScannerSettings } from "@/lib/services/event-settings"
 
 // Shapes shared by the scanner page, the client app and the server actions.
 
-export type ScanResult = "valid" | "invalid" | "duplicate" | "wrong_event" | "cancelled" | "event_closed"
+export type ScanResult = "valid" | "invalid" | "duplicate" | "wrong_event" | "wrong_day" | "cancelled" | "event_closed"
 
 /** What the page needs to dress itself as the tenant. Nothing secret, nothing per-user. */
 export interface ScanTenant {
@@ -28,6 +28,8 @@ export interface ScanEvent {
   /** ISO timestamps */
   startTime: string
   endTime: string | null
+  /** Multi-day events only. */
+  days?: Array<{ startsAt: string; endsAt: string }>
 }
 
 export interface ScanFeedRow {
@@ -57,6 +59,8 @@ export interface ScanOutcome {
   ticketNumber?: string
   ticketType?: string | null
   holder?: string | null
+  /** Reserved seat on the ticket, when it has one. */
+  seat?: string | null
   entriesUsed?: number
   entriesAllowed?: number
   lastScannedAt?: string | null

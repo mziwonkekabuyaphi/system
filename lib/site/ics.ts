@@ -14,6 +14,8 @@ export interface IcsEvent {
   start: Date
   /** null = the shop didn't set an end time: we add DEFAULT_EVENT_MINUTES (4 hours). */
   end?: Date | null
+  /** Multi-day: one calendar entry per day. */
+  days?: Array<{ start: Date; end: Date; label?: string | null }>
 }
 
 /** Calendar times are written in UTC: 20260108T180000Z. */
@@ -54,13 +56,8 @@ export function eventEnd(e: IcsEvent): Date {
   return e.end && e.end.getTime() > e.start.getTime() ? e.end : new Date(e.start.getTime() + DEFAULT_EVENT_MINUTES * 60_000)
 }
 
-export function buildIcs(e: IcsEvent, now: Date = new Date()): string {
+function vevent(e: IcsEvent, now: Date): string[] {
   const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//ZozoWeb//Events//EN",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
     "BEGIN:VEVENT",
     `UID:${clean(e.id).replace(/[^A-Za-z0-9_-]/g, "")}@zozoweb`,
     `DTSTAMP:${icsDate(now)}`,
@@ -70,7 +67,15 @@ export function buildIcs(e: IcsEvent, now: Date = new Date()): string {
   ]
   if (e.location?.trim()) lines.push(`LOCATION:${icsEscape(e.location.trim())}`)
   if (e.description?.trim()) lines.push(`DESCRIPTION:${icsEscape(e.description.trim())}`)
-  lines.push("END:VEVENT", "END:VCALENDAR")
+  lines.push("END:VEVENT")
+  return lines
+}
+
+export function buildIcs(e: IcsEvent, now: Date = new Date()): string {
+  const sessions: IcsEvent[] = e.days?.length
+    ? e.days.map((d, i) => ({ ...e, days: undefined, id: `${e.id}-${i + 1}`, name: d.label ? `${e.name} · ${d.label}` : e.name, start: d.start, end: d.end }))
+    : [e]
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ZozoWeb//Events//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", ...sessions.flatMap((s) => vevent(s, now)), "END:VCALENDAR"]
   return lines.map(foldLine).join("\r\n") + "\r\n"
 }
 

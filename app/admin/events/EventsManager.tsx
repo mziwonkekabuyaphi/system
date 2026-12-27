@@ -9,13 +9,17 @@
 // Gate) so the event list stays loaded when you move between them, the same way
 // ShishaManager serves its six pages.
 
+import { DayList } from "./DayList"
+import { daysShort } from "@/lib/services/event-days"
 import { thumbUrl } from "@/lib/images/variants"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { cancelTicket, deleteEvent, loadBoxOfficeSettings, loadEventOrders, loadEvents, setEventStatus } from "./actions"
 import { DEFAULT_BOX_OFFICE_SETTINGS, type BoxOfficeSettings } from "@/lib/services/event-settings"
 import { AnalyticsPanel } from "./AnalyticsPanel"
 import { BoxOffice } from "./BoxOffice"
+import { AttendeesDialog } from "./AttendeesDialog"
 import { CancelEventDialog } from "./CancelEventDialog"
+import { SeatingEditor } from "./SeatingEditor"
 import { EventFormDialog } from "./EventFormDialog"
 import { GatePanel } from "./GatePanel"
 import { formatEventDate, formatMoney, safeTimezone } from "./format"
@@ -355,7 +359,7 @@ function EventCard({ event, tz, selected, onSelect }: { event: EventSummary; tz:
         <h3 className="line-clamp-2 text-lg font-bold leading-snug text-stone-900">{event.name}</h3>
         <div className="space-y-1.5 text-sm text-stone-500">
           <p className="flex items-center gap-2">
-            <Icon name="calendar-days" className={`w-4 ${ACCENT_TEXT}`} /> {formatEventDate(event.startTime, tz)}
+            <Icon name="calendar-days" className={`w-4 ${ACCENT_TEXT}`} /> {event.days.length ? `${event.days.length} days: ${daysShort(event.days, tz)}` : formatEventDate(event.startTime, tz)}
           </p>
           {event.location && (
             <p className="flex items-center gap-2">
@@ -428,12 +432,17 @@ function EventDetails({
   }, [event.id, permissions.ticketsView])
   useEffect(() => { void reloadOrders() }, [reloadOrders])
 
+  const [seatingOpen, setSeatingOpen] = useState(false)
+  const [attendeesOpen, setAttendeesOpen] = useState(false)
+
   const { sold, capacity } = totals(event)
   const net = event.stats.gross - event.stats.refunded
   const live = event.status === "active"
 
   return (
     <div className={`${PANEL} overflow-hidden`}>
+      {seatingOpen && <SeatingEditor event={event} canManage={permissions.eventsManage} onClose={() => setSeatingOpen(false)} onChanged={onChanged} />}
+      {attendeesOpen && <AttendeesDialog event={event} canEdit={permissions.ticketsView && (permissions.ticketsIssue || permissions.eventsManage)} onClose={() => setAttendeesOpen(false)} />}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-5 py-3.5">
         <h2 className="flex items-center gap-2 text-sm font-bold text-stone-900">
           <Icon name="crown" className={ACCENT_TEXT} /> Event management
@@ -442,6 +451,16 @@ function EventDetails({
           {permissions.eventsManage && (
             <button type="button" className={BTN_GHOST} onClick={onEdit}>
               <Icon name="pencil" /> Edit
+            </button>
+          )}
+          {event.reservedSeating && (permissions.eventsManage || permissions.eventsView) && (
+            <button type="button" className={BTN_GHOST} onClick={() => setSeatingOpen(true)}>
+              <Icon name="couch" /> Seating
+            </button>
+          )}
+          {event.collectAttendeeNames && permissions.ticketsView && (
+            <button type="button" className={BTN_GHOST} onClick={() => setAttendeesOpen(true)}>
+              <Icon name="users" /> Attendees
             </button>
           )}
           {live && canSell && (
@@ -466,7 +485,7 @@ function EventDetails({
         <div className={`${WELL} border-l-[3px] border-l-[var(--sb-accent,var(--color-admin-accent))] p-4`}>
           <p className="text-base font-bold text-stone-900">{event.name}</p>
           <p className="mt-2 flex items-center gap-2 text-xs text-stone-500">
-            <Icon name="calendar-days" className={`w-4 ${ACCENT_TEXT}`} /> {formatEventDate(event.startTime, tz)}
+            <Icon name="calendar-days" className={`w-4 ${ACCENT_TEXT}`} /> {event.days.length ? `${event.days.length} days: ${daysShort(event.days, tz)}` : formatEventDate(event.startTime, tz)}
             {event.endTime ? ` to ${formatEventDate(event.endTime, tz)}` : ""}
           </p>
           {event.location && (
@@ -475,6 +494,7 @@ function EventDetails({
             </p>
           )}
           {event.description && <p className="mt-3 text-sm text-stone-600">{event.description}</p>}
+          <DayList days={event.days} timezone={tz} className="mt-3 text-stone-600" />
         </div>
 
         {permissions.eventsManage && (event.status === "draft" || event.status === "active") && (

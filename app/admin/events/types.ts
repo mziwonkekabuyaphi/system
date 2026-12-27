@@ -1,4 +1,5 @@
 // app/admin/events/types.ts
+import type { EventDay } from "@/lib/services/event-days"
 //
 // Shapes shared by the Events admin (EventsManager and its panels) and its
 // server actions. Mirrors the events_module_multitenant migration:
@@ -44,6 +45,11 @@ export interface EventTicketType {
   /** Timed tiers. null = no limit on that side. ISO timestamps. */
   salesStartsAt: string | null
   salesEndsAt: string | null
+  /** Has a seat map: its capacity follows the seats, not this form. */
+  seated: boolean
+  /** Multi-day events: a full pass (true) or only the days in dayIds. */
+  allDays: boolean
+  dayIds: string[]
 }
 
 export interface EventStats {
@@ -65,7 +71,13 @@ export interface EventSummary {
   endTime: string | null
   status: EventStatus
   imageUrl: string | null
+  /** Reserved seating: this event has a seat map (set up under Seating). */
+  reservedSeating: boolean
+  /** Each ticket asks for the name of whoever will use it. */
+  collectAttendeeNames: boolean
   ticketTypes: EventTicketType[]
+  /** Empty for a single-day event. */
+  days: EventDay[]
   stats: EventStats
 }
 
@@ -79,6 +91,8 @@ export interface EventTicket {
   entriesAllowed: number
   pricePaid: number
   refundMethod: "wallet" | "manual" | null
+  holderName: string | null
+  seatLabel: string | null
 }
 
 export interface EventOrder {
@@ -95,7 +109,7 @@ export interface EventOrder {
   tickets: EventTicket[]
 }
 
-export type ScanResult = "valid" | "invalid" | "duplicate" | "wrong_event" | "cancelled" | "event_closed"
+export type ScanResult = "valid" | "invalid" | "duplicate" | "wrong_event" | "wrong_day" | "cancelled" | "event_closed"
 
 export interface EventScan {
   id: string
@@ -113,6 +127,8 @@ export interface CheckInResult {
   ticketNumber?: string
   ticketType?: string | null
   holder?: string | null
+  /** Reserved seat, when the ticket has one. */
+  seat?: string | null
   entriesUsed?: number
   entriesAllowed?: number
   lastScannedAt?: string | null
@@ -135,6 +151,23 @@ export interface TicketTypeInput {
   isActive: boolean
   salesStartsAt: string | null
   salesEndsAt: string | null
+  allDays?: boolean
+  /** Positions in EventInput.days. */
+  dayIndexes?: number[]
+}
+
+export interface EventDayInput {
+  id?: string
+  startsAt: string
+  endsAt: string
+  label: string
+  capacity: number
+}
+
+export interface SaveEventResult {
+  id: string
+  /** Set when nothing was saved because tickets already sold are affected. */
+  confirm?: { warnings: string[]; askExtend: boolean }
 }
 
 export interface EventInput {
@@ -146,7 +179,14 @@ export interface EventInput {
   startTime: string
   endTime: string | null
   status: "draft" | "active"
+  /** Only honoured when the shop has switched the feature on in Event settings. */
+  reservedSeating?: boolean
+  collectAttendeeNames?: boolean
   ticketTypes: TicketTypeInput[]
+  /** Empty or omitted = single day. */
+  days?: EventDayInput[]
+  confirm?: boolean
+  extendFull?: boolean | null
 }
 
 export interface SellTicketsInput {
@@ -164,6 +204,8 @@ export interface SellTicketsInput {
 
 /** Everything needed to print an order's slips again. */
 export interface ReprintData {
+  /** Multi-day: the days this pass covers. */
+  days?: EventDay[]
   shopName: string
   eventName: string
   startTime: string

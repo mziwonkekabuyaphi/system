@@ -4,6 +4,7 @@
  * Runs daily (see vercel.json). Safe to re-run: each number is messaged once per event.
  * Without an approved template name, WhatsApp only delivers to people who messaged in the last 24 hours.
  */
+import { daysShort, loadEventDays } from "@/lib/services/event-days"
 import { NextResponse } from "next/server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
@@ -52,7 +53,8 @@ export async function GET(request: Request) {
 
       const settings = await loadEventMessageSettings(supabase, e.tenant_id)
       const shop = await getTenantDisplayName(supabase, e.tenant_id)
-      const when = eventWhen(e.start_time, timeZone)
+      const days = (await loadEventDays(supabase, e.tenant_id, [e.id])).get(e.id)
+      const when = days ? daysShort(days, timeZone) : eventWhen(e.start_time, timeZone)
       const where = e.location || shop
 
       await queueEventMessages(supabase, e.tenant_id, e.id, "reminder", await eventRecipients(supabase, e.tenant_id, e.id))

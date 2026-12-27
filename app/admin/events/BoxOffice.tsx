@@ -9,6 +9,8 @@
 // they print automatically, on request or not at all are the business's choice, set in
 // Settings > Event settings > Box Office and passed in as `settings`.
 
+import { DayList } from "./DayList"
+import { coveredDays, daysShort, passesLeft, passOpen } from "@/lib/services/event-days"
 import { isOnSaleNow } from "@/lib/services/event-windows"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { printEventTickets, printEventWristbands, type EventPrintJob } from "@/lib/kiosk/printTicket"
@@ -96,7 +98,11 @@ export function BoxOffice({
       (event?.ticketTypes ?? []).filter(
         // Closed early-bird tiers are hidden, except when giving complimentary tickets.
         (t) => t.isActive && (method === "complimentary" || isOnSaleNow({ sales_starts_at: t.salesStartsAt, sales_ends_at: t.salesEndsAt })),
-      ),
+      ).flatMap((t) => {
+        if (!event?.days.length) return [t]
+        // Capacity is shown so that capacity - sold is what can really be sold today.
+        return passOpen(event.days, t, false, 0) ? [{ ...t, capacity: t.sold + passesLeft(event.days, t, t.capacity - t.sold) }] : []
+      }),
     [event, method],
   )
   const tier = tiers.find((t) => t.id === tierId) ?? null
@@ -202,7 +208,7 @@ export function BoxOffice({
       soldAt: formatEventDate(new Date().toISOString(), timezone),
       reprint: false,
       eventName: event.name,
-      eventDate: formatEventDate(event.startTime, timezone),
+      eventDate: event.days.length && tier ? daysShort(coveredDays(event.days, tier), timezone) : formatEventDate(event.startTime, timezone),
       tierName: tier.name,
       priceLabel: res.data.total === 0 ? "No charge" : formatMoney(res.data.total / res.data.tickets.length, currency),
       entriesAllowed: tier.entriesAllowed,
@@ -314,7 +320,8 @@ export function BoxOffice({
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#272b34] pb-4">
         <div>
           <h2 className="text-2xl font-bold">Box Office</h2>
-          <p className="text-sm text-[#a3a9b6]">{event.name} · {formatEventDate(event.startTime, timezone)}</p>
+          <p className="text-sm text-[#a3a9b6]">{event.name} · {event.days.length ? daysShort(event.days, timezone) : formatEventDate(event.startTime, timezone)}</p>
+          <DayList days={event.days} timezone={timezone} className="mt-1 text-[#a3a9b6]" />
         </div>
         <label className="w-full text-xs text-[#a3a9b6] sm:w-80">
           Event

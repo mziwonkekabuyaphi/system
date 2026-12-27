@@ -378,6 +378,9 @@ const EVENT_PHRASES = new Set([
   "vip",
   "vvip",
   // Table balances and guest passes: event-tickets.ts hands these to vvip-tables.ts
+  "ticket names",
+  "attendee names",
+  "name my tickets",
   "pay balance",
   "pay my balance",
   "pay table balance",

@@ -21,6 +21,8 @@
  * counter, the ticket state and any Passport charge all change inside the database.
  */
 
+import { loadEventExtras } from "@/lib/services/event-extras"
+import { coveredDays, DAY_COLUMNS, loadCoverage, loadEventDays, mapDay, sortDays } from "@/lib/services/event-days"
 import { createSessionClient } from "@/lib/supabase/session-server"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { requireTenantPermission, type PermissionKey } from "@/lib/tenant/require-tenant-permission"
@@ -46,6 +48,7 @@ import type {
   ScanResult,
   SellTicketsInput,
   TicketStatus,
+  SaveEventResult,
 } from "./types"
 
 export type ActionResult<T = void> = { ok: true; data: T } | { ok: false; error: string }
@@ -142,6 +145,9 @@ function mapType(r: Record<string, unknown>): EventTicketType {
     sortOrder: num(r.sort_order),
     salesStartsAt: (r.sales_starts_at as string | null) ?? null,
     salesEndsAt: (r.sales_ends_at as string | null) ?? null,
+    seated: r.seated === true,
+    allDays: r.all_days !== false,
+    dayIds: ((r.event_ticket_type_days as Array<{ day_id: string }> | null) ?? []).map((d) => d.day_id),
   }
 }
 
@@ -160,8 +166,8 @@ export async function loadEvents(): Promise<ActionResult<EventSummary[]>> {
   const eventsQuery = read
     .from("events")
     .select(
-      "id,name,description,location,start_time,end_time,status,image_url," +
-        "event_ticket_types(id,event_id,name,description,price,capacity,sold,entries_allowed,is_active,sort_order,sales_starts_at,sales_ends_at)",
+      "id,name,description,location,start_time,end_time,status,image_url,reserved_seating,collect_attendee_names," +
+        "event_ticket_types(id,event_id,name,description,price,capacity,sold,entries_allowed,is_active,sort_order,sales_starts_at,sales_ends_at,seated,all_days,event_ticket_type_days(day_id)),event_days(" + DAY_COLUMNS + ")",
     )
     .eq("tenant_id", tenantId)
     .order("start_time", { ascending: false })
@@ -230,7 +236,10 @@ export async function loadEvents(): Promise<ActionResult<EventSummary[]>> {
         endTime: (e.end_time as string | null) ?? null,
         status: e.status as EventSummary["status"],
         imageUrl: (e.image_url as string | null) ?? null,
+        reservedSeating: e.reserved_seating === true,
+        collectAttendeeNames: e.collect_attendee_names === true,
         ticketTypes: types,
+        days: sortDays(((e.event_days as Array<Record<string, unknown>> | null) ?? []).map(mapDay)),
         // Tiers carry an exact sold count even for a caller who can't see sales.
         stats: s ?? { ticketsSold: fallbackSold, ticketsAdmitted: 0, gross: 0, refunded: 0, failedScans: 0 },
       }
@@ -265,7 +274,7 @@ function validateEvent(input: EventInput, soldByTier: Map<string, number>): stri
   return null
 }
 
-export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: string }>> {
+export async function saveEvent(input: EventInput): Promise<ActionResult<SaveEventResult>> {
   const c = await scoped("events.manage")
   if (!c.ok) return c
   const { read, tenantId } = c
@@ -273,17 +282,36 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
   if (input.ticketTypes.some((t) => t.id !== undefined && !isUuid(t.id))) return fail("One of the tiers wasn't found. Reload and try again.")
 
   // Existing tiers (for the capacity-vs-sold check and for removals).
-  let existing: Array<{ id: string; name: string; sold: number }> = []
+  let existing: Array<{ id: string; name: string; sold: number; seated: boolean }> = []
   if (input.id) {
-    const { data, error } = await read.from("event_ticket_types").select("id,name,sold").eq("event_id", input.id).eq("tenant_id", tenantId)
+    const { data, error } = await read.from("event_ticket_types").select("id,name,sold,seated").eq("event_id", input.id).eq("tenant_id", tenantId)
     if (error) return fail(friendly(error))
-    existing = (data ?? []).map((r: Record<string, unknown>) => ({ id: String(r.id), name: String(r.name), sold: num(r.sold) }))
+    existing = (data ?? []).map((r: Record<string, unknown>) => ({ id: String(r.id), name: String(r.name), sold: num(r.sold), seated: r.seated === true }))
   }
   const soldByTier = new Map(existing.map((t) => [t.id, t.sold]))
   const invalid = validateEvent(input, soldByTier)
   if (invalid) return fail(invalid)
 
+  // Seating and attendee names exist only for shops that switched them on (Event settings). Otherwise the form
+  // can't set them, and an event's existing value is left alone.
+  const extras = await loadEventExtras(read, tenantId)
+  const featureFields: Record<string, boolean> = {}
+  if (extras.seatingEnabled && typeof input.reservedSeating === "boolean") featureFields.reserved_seating = input.reservedSeating
+  if (extras.attendeeNamesEnabled && typeof input.collectAttendeeNames === "boolean") featureFields.collect_attendee_names = input.collectAttendeeNames
+  if (input.id && featureFields.reserved_seating === false) {
+    // Switching seating off while seated tickets are live would leave tickets pointing at seats nobody manages.
+    const { count } = await read
+      .from("event_tickets")
+      .select("id", { count: "exact", head: true })
+      .eq("event_id", input.id)
+      .eq("tenant_id", tenantId)
+      .not("seat_id", "is", null)
+      .in("status", ["issued", "used"])
+    if ((count ?? 0) > 0) return fail("Seats are already sold for this event. Cancel those tickets before switching reserved seating off.")
+  }
+
   const fields = {
+    ...featureFields,
     name: input.name.trim(),
     description: input.description.trim().slice(0, 2000) || null,
     location: input.location.trim().slice(0, 200) || null,
@@ -295,6 +323,41 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
   const write = await sessionDb()
   let eventId = input.id ?? ""
   const creating = !input.id
+
+  // Days. event_save_days checks permission, capacity and sold tickets in the database.
+  const days = input.days ?? []
+  let wasMultiDay = false
+  if (input.id) {
+    const { count, error } = await read.from("event_days").select("id", { count: "exact", head: true }).eq("event_id", input.id).eq("tenant_id", tenantId)
+    if (error) return fail(friendly(error))
+    wasMultiDay = (count ?? 0) > 0
+  }
+  const usesDays = days.length > 0 || wasMultiDay
+  const tierSpec = (ids: Array<string | undefined>) =>
+    input.ticketTypes.flatMap((t, i) => (ids[i] ? [{ type_id: ids[i], all_days: t.allDays !== false, days: t.dayIndexes ?? [] }] : []))
+  const saveDays = (ids: Array<string | undefined>, dryRun: boolean) =>
+    write.rpc("event_save_days", {
+      p_event_id: eventId,
+      p_days: days.map((d) => ({ id: d.id ?? null, starts_at: d.startsAt, ends_at: d.endsAt, label: d.label, capacity: d.capacity })),
+      p_tiers: tierSpec(ids),
+      p_confirm: input.confirm === true,
+      p_extend_full: input.extendFull ?? null,
+      p_dry_run: dryRun,
+    })
+  if (usesDays && !creating) {
+    const { data, error } = await saveDays(input.ticketTypes.map((t) => t.id), true)
+    if (error) return fail(friendly(error))
+    const check = data as { needs_confirm: boolean; ask_extend: boolean; warnings: string[] }
+    if (check.needs_confirm && (!input.confirm || (check.ask_extend && input.extendFull == null))) {
+      return { ok: true, data: { id: eventId, confirm: { warnings: check.warnings, askExtend: check.ask_extend } } }
+    }
+  }
+  // With days, the database sets start and end from them.
+  const timesFromDays = days.length > 0
+  // Stay a draft until the days exist, so it can't be sold as a single-day event meanwhile.
+  const publishAfter = input.status === "active" && timesFromDays && (creating || !wasMultiDay)
+  if (publishAfter) fields.status = "draft"
+
   if (creating) {
     const { data, error } = await write.from("events").insert([{ ...fields, tenant_id: tenantId }]).select("id").single()
     if (error || !data) return fail(friendly(error))
@@ -305,6 +368,17 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
     // Don't let the form flip a cancelled/ended event back onto sale.
     const patch: Record<string, unknown> = { ...fields }
     if (current.status === "cancelled" || current.status === "ended") delete patch.status
+    if (usesDays) {
+      delete patch.start_time
+      delete patch.end_time
+    }
+    // Turning back into a single day: remove the days first, then the times can be set.
+    if (wasMultiDay && days.length === 0) {
+      const { error } = await saveDays(input.ticketTypes.map((t) => t.id), false)
+      if (error) return fail(friendly(error))
+      patch.start_time = input.startTime
+      patch.end_time = input.endTime
+    }
     const { error } = await write.from("events").update(patch).eq("id", eventId).eq("tenant_id", tenantId)
     if (error) return fail(friendly(error))
   }
@@ -317,20 +391,23 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
     return fail(`${blocked.name} has sold tickets and can't be removed. Switch it off instead and it stops selling.`)
   }
 
+  const tierIds: Array<string | undefined> = []
   for (const [index, t] of input.ticketTypes.entries()) {
     const row = {
       name: t.name.trim(),
       price: t.price,
-      capacity: t.capacity,
+      // A section with a seat map has its capacity set by the seats (Seating), not by this form.
+      ...(t.id && existing.find((x) => x.id === t.id)?.seated ? {} : { capacity: t.capacity }),
       entries_allowed: t.entriesAllowed,
       is_active: t.isActive,
       sort_order: index,
       sales_starts_at: t.salesStartsAt,
       sales_ends_at: t.salesEndsAt,
     }
-    const { error } = t.id
+    const { data, error } = t.id
       ? await write.from("event_ticket_types").update(row).eq("id", t.id).eq("event_id", eventId).eq("tenant_id", tenantId)
-      : await write.from("event_ticket_types").insert([{ ...row, event_id: eventId, tenant_id: tenantId }])
+      : await write.from("event_ticket_types").insert([{ ...row, event_id: eventId, tenant_id: tenantId }]).select("id")
+    tierIds[index] = t.id ?? (data?.[0] as { id?: string } | undefined)?.id
     if (error) {
       if (creating) await write.from("events").delete().eq("id", eventId).eq("tenant_id", tenantId)
       return fail(friendly(error))
@@ -339,6 +416,18 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
   if (dropped.length > 0) {
     const { error } = await write.from("event_ticket_types").delete().in("id", dropped.map((t) => t.id)).eq("tenant_id", tenantId)
     if (error) return fail(friendly(error))
+  }
+
+  if (days.length > 0) {
+    const { error } = await saveDays(tierIds, false)
+    if (error) {
+      if (creating) await write.from("events").delete().eq("id", eventId).eq("tenant_id", tenantId)
+      return fail(friendly(error))
+    }
+    if (publishAfter) {
+      const { error: publishError } = await write.from("events").update({ status: "active" }).eq("id", eventId).eq("tenant_id", tenantId).eq("status", "draft")
+      if (publishError) return fail(friendly(publishError))
+    }
   }
 
   return { ok: true, data: { id: eventId } }
@@ -425,7 +514,7 @@ export async function loadEventOrders(eventId: string): Promise<ActionResult<Eve
   const [tickets, customers, types] = await Promise.all([
     read
       .from("event_tickets")
-      .select("id,order_id,ticket_number,status,entries_used,entries_allowed,price_paid,refund_method")
+      .select("id,order_id,ticket_number,status,entries_used,entries_allowed,price_paid,refund_method,holder_name,seat_label")
       .in("order_id", orderIds)
       .eq("tenant_id", tenantId)
       .order("ticket_number"),
@@ -454,6 +543,8 @@ export async function loadEventOrders(eventId: string): Promise<ActionResult<Eve
       entriesAllowed: num(t.entries_allowed) || 1,
       pricePaid: num(t.price_paid),
       refundMethod: (t.refund_method as EventTicket["refundMethod"]) ?? null,
+      holderName: (t.holder_name as string | null) ?? null,
+      seatLabel: (t.seat_label as string | null) ?? null,
     })
     ticketsByOrder.set(key, arr)
   }
@@ -539,6 +630,12 @@ async function shopNameFor(read: ServerClient, tenantId: string): Promise<string
 }
 
 /** QR tokens are only handed out to people who may sell tickets. Refunded and cancelled tickets never reprint. */
+async function reprintDays(read: ServerClient, tenantId: string, eventId: string, typeId: string) {
+  const days = (await loadEventDays(read, tenantId, [eventId])).get(eventId)
+  const cover = days ? (await loadCoverage(read, tenantId, [typeId])).get(typeId) : undefined
+  return days && cover ? coveredDays(days, cover) : undefined
+}
+
 export async function loadReprint(orderId: string): Promise<ActionResult<ReprintData>> {
   const c = await scoped("tickets.issue")
   if (!c.ok) return c
@@ -576,6 +673,7 @@ export async function loadReprint(orderId: string): Promise<ActionResult<Reprint
       shopName,
       eventName: String(event.data.name),
       startTime: String(event.data.start_time),
+      days: await reprintDays(c.read, c.tenantId, order.event_id, order.ticket_type_id),
       location: (event.data.location as string | null) ?? null,
       tierName: String(type.data?.name ?? "Ticket"),
       unitPrice: num(order.unit_price),
@@ -684,6 +782,20 @@ export async function checkInTicket(eventId: string, code: string, gate: string 
   })
   if (error) return fail(friendly(error))
   const r = (data ?? {}) as Record<string, unknown>
+  // The name on the ticket and its reserved seat (if any) are shown to the door staff.
+  let holderName: string | null = null
+  let seat: string | null = null
+  if (typeof r.ticket_number === "string") {
+    const { data: t } = await c.read
+      .from("event_tickets")
+      .select("holder_name,seat_label")
+      .eq("tenant_id", c.tenantId)
+      .eq("event_id", eventId)
+      .eq("ticket_number", r.ticket_number)
+      .maybeSingle()
+    holderName = (t?.holder_name as string | null | undefined) ?? null
+    seat = (t?.seat_label as string | null | undefined) ?? null
+  }
   return {
     ok: true,
     data: {
@@ -692,7 +804,8 @@ export async function checkInTicket(eventId: string, code: string, gate: string 
       message: String(r.message ?? ""),
       ticketNumber: (r.ticket_number as string | undefined) ?? undefined,
       ticketType: (r.ticket_type as string | null | undefined) ?? undefined,
-      holder: (r.holder as string | null | undefined) ?? undefined,
+      holder: holderName ?? (r.holder as string | null | undefined) ?? undefined,
+      seat,
       entriesUsed: r.entries_used === undefined ? undefined : num(r.entries_used),
       entriesAllowed: r.entries_allowed === undefined ? undefined : num(r.entries_allowed),
       lastScannedAt: (r.last_scanned_at as string | null | undefined) ?? undefined,
@@ -779,4 +892,12 @@ export async function loadRevenueTrend(timezone: string, days = 14): Promise<Act
     point.refunded += num(o.refunded_total)
   }
   return { ok: true, data: [...byDay.values()] }
+}
+
+/** Which optional features this shop has switched on (Event settings). Drives what the event form shows. */
+export async function loadEventFeatureAvailability(): Promise<ActionResult<{ seatingEnabled: boolean; attendeeNamesEnabled: boolean }>> {
+  const c = await scoped("events.view")
+  if (!c.ok) return c
+  const extras = await loadEventExtras(c.read, c.tenantId)
+  return { ok: true, data: { seatingEnabled: extras.seatingEnabled, attendeeNamesEnabled: extras.attendeeNamesEnabled } }
 }

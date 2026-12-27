@@ -3,6 +3,7 @@
 // Small pieces the Express scanner needs. They mirror the helpers at the top of ScannerApp.tsx
 // (the Classic scanner keeps its own copies so it is untouched by this file).
 
+import { daysWindow } from "@/lib/services/event-days"
 import type { ScanEvent, ScanResult } from "./types"
 
 export const TITLES: Record<ScanResult, string> = {
@@ -10,6 +11,7 @@ export const TITLES: Record<ScanResult, string> = {
   duplicate: "ALREADY CHECKED IN",
   invalid: "INVALID TICKET",
   wrong_event: "WRONG EVENT",
+  wrong_day: "NOT VALID TODAY",
   cancelled: "TICKET CANCELLED",
   event_closed: "GATE CLOSED",
 }
@@ -19,6 +21,7 @@ export const TITLES: Record<ScanResult, string> = {
 export type EventWindow = "live" | "upcoming" | "past"
 
 export function windowOf(ev: ScanEvent, now: number, opensBeforeMs: number): EventWindow {
+  if (ev.days?.length) return daysWindow(ev.days, now, opensBeforeMs)
   const start = Date.parse(ev.startTime)
   const end = ev.endTime ? Date.parse(ev.endTime) : NaN
   if (Number.isFinite(start) && now < start - opensBeforeMs) return "upcoming"

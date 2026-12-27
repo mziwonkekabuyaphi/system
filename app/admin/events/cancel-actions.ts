@@ -8,6 +8,7 @@
  * refunds the shop must pay by hand. Works in batches and is safe to run again.
  */
 
+import { daysShort, loadEventDays } from "@/lib/services/event-days"
 import { createSessionClient } from "@/lib/supabase/session-server"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
@@ -203,7 +204,8 @@ export async function cancelEventBatch(eventId: string, notify: boolean, skip: s
       const settings = await loadEventMessageSettings(db, tenantId)
       const timeZone = (await getTenantTimezone(db, tenantId)) || "Africa/Johannesburg"
       const shop = await getTenantDisplayName(db, tenantId)
-      const when = eventWhen(event.start_time, timeZone)
+      const days = (await loadEventDays(db, tenantId, [eventId])).get(eventId)
+      const when = days ? daysShort(days, timeZone) : eventWhen(event.start_time, timeZone)
       const result = await sendQueuedEventMessages({
         supabase: db,
         tenantId,
