@@ -511,7 +511,8 @@ export async function loadEventOrders(eventId: string): Promise<ActionResult<Eve
   const customerIds = [...new Set(list.map((o) => o.customer_id).filter((v): v is string => typeof v === "string"))]
   const typeIds = [...new Set(list.map((o) => String(o.ticket_type_id)))]
 
-  const [tickets, customers, types] = await Promise.all([
+  const [soldBy, tickets, customers, types] = await Promise.all([
+    staffSellers(read, tenantId, orderIds),
     read
       .from("event_tickets")
       .select("id,order_id,ticket_number,status,entries_used,entries_allowed,price_paid,refund_method,holder_name,seat_label")
@@ -564,10 +565,30 @@ export async function loadEventOrders(eventId: string): Promise<ActionResult<Eve
         channel: o.channel as EventOrder["channel"],
         paymentMethod: o.payment_method as EventOrder["paymentMethod"],
         createdAt: String(o.created_at),
+        soldBy: soldBy.get(String(o.id)) ?? null,
         tickets: ticketsByOrder.get(String(o.id)) ?? [],
       }
     }),
   }
+}
+
+/** Names of the staff who sold these orders from their own phones. Best effort: a shop without staff phones has none. */
+async function staffSellers(read: ServerClient, tenantId: string, orderIds: string[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>()
+  const { data, error } = await read
+    .from("staff_device_actions")
+    .select("staff_id,reference")
+    .eq("tenant_id", tenantId)
+    .eq("screen", "boxoffice")
+    .in("reference", orderIds.map((id) => `sale:${id}`))
+  if (error || !data?.length) return names
+  const { data: people } = await read.from("staff").select("id,name").eq("tenant_id", tenantId).in("id", [...new Set(data.map((r) => String(r.staff_id)))])
+  const byId = new Map((people ?? []).map((p) => [String(p.id), String(p.name)]))
+  for (const r of data) {
+    const name = byId.get(String(r.staff_id))
+    if (name) names.set(String(r.reference).slice(5), name)
+  }
+  return names
 }
 
 export async function searchCustomers(query: string): Promise<ActionResult<CustomerHit[]>> {

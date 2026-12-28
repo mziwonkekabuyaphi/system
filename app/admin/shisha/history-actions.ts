@@ -84,7 +84,8 @@ function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
 }
 
-/** Names for staff user ids (profiles.full_name). Best effort: missing names just show as "Unassigned". */
+/** Names for staff user ids (profiles.full_name), or for a Workforce record id (someone who served from a
+ *  staff phone and has no login). Best effort: missing names just show as "Unassigned". */
 async function staffNames(ctx: Ctx, ids: Array<string | null | undefined>): Promise<Map<string, string>> {
   const unique = [...new Set(ids.filter((id): id is string => typeof id === "string" && UUID_RE.test(id)))]
   const names = new Map<string, string>()
@@ -92,6 +93,13 @@ async function staffNames(ctx: Ctx, ids: Array<string | null | undefined>): Prom
   const { data } = await ctx.supabase.from("profiles").select("id, full_name").in("id", unique)
   for (const p of (data ?? []) as Array<{ id: string; full_name: string | null }>) {
     const full = p.full_name?.trim()
+    if (full) names.set(p.id, full)
+  }
+  const rest = unique.filter((id) => !names.has(id))
+  if (rest.length === 0) return names
+  const { data: people } = await ctx.supabase.from("staff").select("id, name").eq("tenant_id", ctx.tenantId).in("id", rest)
+  for (const p of (people ?? []) as Array<{ id: string; name: string | null }>) {
+    const full = p.name?.trim()
     if (full) names.set(p.id, full)
   }
   return names
