@@ -858,7 +858,7 @@ function requestAmountText(req: ShishaRequest, currency: string): string | null 
   return null
 }
 
-function RequestsPanel({
+export function RequestsPanel({
   snap,
   busy,
   occupiedDeviceIds,
@@ -872,7 +872,8 @@ function RequestsPanel({
   occupiedDeviceIds: Set<string>
   onAccept: (req: ShishaRequest, input: AcceptInput) => Promise<boolean>
   onReject: (req: ShishaRequest, reason: string) => Promise<boolean>
-  onPrintSlip: (req: ShishaRequest) => void
+  /** Left out on staff phones: they can't reach the receipt printer. */
+  onPrintSlip?: (req: ShishaRequest) => void
   /** Shown at the top of the Counter's "Live now" list: a compact heading instead of the full intro. */
   embedded?: boolean
 }) {
@@ -1022,7 +1023,7 @@ function RequestsPanel({
                       Reject
                     </button>
                   )}
-                  {req.requestType === "order_session" && (
+                  {onPrintSlip && req.requestType === "order_session" && (
                     <button type="button" onClick={() => onPrintSlip(req)} className={BTN}>
                       Print slip
                     </button>

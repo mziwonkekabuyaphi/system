@@ -18,13 +18,13 @@ export type StaffAccess = {
 
 /** The screens whose module this shop has switched on. */
 export async function shopScreens(db: ServerClient, tenantId: string): Promise<StaffScreen[]> {
+  const shisha = await isTenantModuleEnabled(db, tenantId, MODULE_KEYS.shisha, { defaultOn: false, requirePlan: false })
   const on: Record<StaffScreen, boolean> = {
     appointments: await isProductEnabled(db, tenantId, "booking"),
     door: await isTenantModuleEnabled(db, tenantId, MODULE_KEYS.lounge, { defaultOn: false, requirePlan: false }),
     queue: await isProductEnabled(db, tenantId, "queue"),
-    floor:
-      (await isTenantModuleEnabled(db, tenantId, MODULE_KEYS.shisha, { defaultOn: false, requirePlan: false })) &&
-      (await isModuleEnabled(tenantId, "shisha_pos")),
+    floor: shisha && (await isModuleEnabled(tenantId, "shisha_pos")),
+    counter: shisha,
     boxoffice: (await isModuleEnabled(tenantId, "events")) && (await isModuleEnabled(tenantId, "box_office")),
     gate: await isModuleEnabled(tenantId, "events"),
     checkin: await isProductEnabled(db, tenantId, "booking"),

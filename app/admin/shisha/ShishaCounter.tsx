@@ -480,6 +480,7 @@ export function ShishaCounter({
   onResume,
   onRefill,
   onEnd,
+  phone: onPhone = false,
 }: {
   snap: ShishaSnapshot
   timezone: string
@@ -492,6 +493,8 @@ export function ShishaCounter({
   onResume: (s: ShishaSession) => void
   onRefill: (s: ShishaSession) => void
   onEnd: (s: ShishaSession, method: string | null, tip: ShishaTipInput | null) => Promise<boolean>
+  /** A staff phone: no printing (the printer is on the shop PC), and picking something scrolls to it. */
+  phone?: boolean
 }) {
   const now = useNow(1000)
 
@@ -516,6 +519,11 @@ export function ShishaCounter({
   const [refillConfirmId, setRefillConfirmId] = useState<string | null>(null)
   /** Session shown in the right-hand ticket panel. null = the New session form. */
   const [selectedId, setSelectedId] = useState<string | null>(null)
+
+  const panelRef = useRef<HTMLElement>(null)
+  const revealPanel = () => {
+    if (onPhone) requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
+  }
 
   // Auto-print preference lives in this browser (one counter terminal, one setting).
   useEffect(() => {
@@ -677,7 +685,7 @@ export function ShishaCounter({
     })
     if (!ok) return // ShishaManager already shows why (e.g. device just taken)
     setLastReceipt(receipt)
-    if (autoPrint) void printReceipt(receipt)
+    if (autoPrint && !onPhone) void printReceipt(receipt)
     setDeviceId("")
     setStationId("")
     setPhone("")
@@ -771,7 +779,14 @@ export function ShishaCounter({
           <Stat n={counts.expired} label="Time's up" className="text-accent" />
           <Stat n={counts.paused} label="Paused" />
           <Stat n={freeDevices.length} label="Hookahs free" />
-          <button type="button" onClick={() => setSelectedId(null)} className={`${BTN_PRIMARY} ml-auto !min-h-[48px]`}>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedId(null)
+              revealPanel()
+            }}
+            className={`${BTN_PRIMARY} ml-auto !min-h-[48px]`}
+          >
             + New session
           </button>
         </div>
@@ -790,6 +805,7 @@ export function ShishaCounter({
                   setSelectedId(s.id)
                   setEndingId(null)
                   setRefillConfirmId(null)
+                  revealPanel()
                 }}
                 className={`flex h-40 flex-col gap-1.5 rounded-2xl p-4 text-left transition-colors hover:bg-tint ${TILE_LOOK[status]} ${
                   isSel ? "outline outline-2 outline-offset-2 outline-ink" : ""
@@ -828,6 +844,7 @@ export function ShishaCounter({
                 onClick={() => {
                   setSelectedId(null)
                   setStationId(st.id)
+                  revealPanel()
                 }}
                 className={`flex h-40 flex-col gap-1.5 rounded-2xl border border-dashed border-line-strong bg-canvas p-4 text-left transition-colors hover:bg-tint ${
                   picked ? "outline outline-2 outline-offset-2 outline-ink" : ""
@@ -852,7 +869,7 @@ export function ShishaCounter({
       </div>
 
       {/* ================= RIGHT: ticket or new session ================= */}
-      <aside className="min-w-0 space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+      <aside ref={panelRef} className="min-w-0 scroll-mt-3 space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
         {flash && (
           <p
             role={flash.kind === "error" ? "alert" : "status"}
@@ -927,14 +944,16 @@ export function ShishaCounter({
                   >
                     End…
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void printReceipt(receiptForSession(s))}
-                    disabled={printing}
-                    className={`${BTN} !min-h-[48px]`}
-                  >
-                    {printing ? "Printing…" : "Receipt"}
-                  </button>
+                  {!onPhone && (
+                    <button
+                      type="button"
+                      onClick={() => void printReceipt(receiptForSession(s))}
+                      disabled={printing}
+                      className={`${BTN} !min-h-[48px]`}
+                    >
+                      {printing ? "Printing…" : "Receipt"}
+                    </button>
+                  )}
                 </div>
 
                 {refillConfirmId === s.id && (
@@ -1210,20 +1229,22 @@ export function ShishaCounter({
                             ? "No free hookah"
                             : "Pick a flavour to start"}
                   </button>
-                  <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                    <label className="flex min-h-[44px] items-center gap-2 text-ink">
-                      <input type="checkbox" checked={autoPrint} onChange={(e) => changeAutoPrint(e.target.checked)} />
-                      Print receipt on start
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => lastReceipt && void printReceipt(lastReceipt)}
-                      disabled={!lastReceipt || printing}
-                      className={BTN}
-                    >
-                      {printing ? "Printing…" : "Reprint last receipt"}
-                    </button>
-                  </div>
+                  {!onPhone && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                      <label className="flex min-h-[44px] items-center gap-2 text-ink">
+                        <input type="checkbox" checked={autoPrint} onChange={(e) => changeAutoPrint(e.target.checked)} />
+                        Print receipt on start
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => lastReceipt && void printReceipt(lastReceipt)}
+                        disabled={!lastReceipt || printing}
+                        className={BTN}
+                      >
+                        {printing ? "Printing…" : "Reprint last receipt"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </>
             )}
