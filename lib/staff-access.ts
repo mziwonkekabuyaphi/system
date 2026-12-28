@@ -22,6 +22,10 @@ export async function shopScreens(db: ServerClient, tenantId: string): Promise<S
     appointments: await isProductEnabled(db, tenantId, "booking"),
     door: await isTenantModuleEnabled(db, tenantId, MODULE_KEYS.lounge, { defaultOn: false, requirePlan: false }),
     queue: await isProductEnabled(db, tenantId, "queue"),
+    floor:
+      (await isTenantModuleEnabled(db, tenantId, MODULE_KEYS.shisha, { defaultOn: false, requirePlan: false })) &&
+      (await isModuleEnabled(tenantId, "shisha_pos")),
+    boxoffice: (await isModuleEnabled(tenantId, "events")) && (await isModuleEnabled(tenantId, "box_office")),
     gate: await isModuleEnabled(tenantId, "events"),
     checkin: await isProductEnabled(db, tenantId, "booking"),
   }

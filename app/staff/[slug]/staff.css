@@ -50,3 +50,15 @@
 .st .st-bad{color:#b91c1c;font-weight:700}
 .st-idcheck{display:flex;flex-direction:column;gap:8px;background:#f1f5f9;border-radius:14px;padding:12px}
 .st-inside{flex-direction:row;align-items:center;justify-content:space-between}
+.st select{font:inherit;min-height:52px;border-radius:14px;border:1px solid #94a3b8;background:#fff;color:#0f172a;padding:0 12px;width:100%}
+.st button.st-tier{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:8px 14px}
+.st-tier small{display:block;font-weight:400;color:#475569}
+.st button.st-tier[aria-pressed=true],.st button.st-pick[aria-pressed=true]{background:#0f172a;color:#fff;border-color:#0f172a}
+.st button[aria-pressed=true] small{color:#cbd5e1}
+.st-qty{display:flex;align-items:center;justify-content:space-between}
+.st .st-qty button{width:72px;font-size:28px}
+.st-qty output{font-size:40px;font-weight:700}
+.st-counts b.st-money{font-size:18px}
+.st-slip{align-items:center;text-align:center}
+.st-slip img{width:100%;max-width:280px;height:auto}
+.st input[type=tel],.st input[type=number]{letter-spacing:normal;font-size:18px}

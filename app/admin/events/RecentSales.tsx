@@ -148,7 +148,7 @@ export function RecentSales({
                   <div className="min-w-0 flex-1 basis-52">
                     <p className="truncate font-semibold">{o.quantity} × {o.ticketTypeName}</p>
                     <p className="truncate text-xs text-[#a3a9b6]">
-                      {formatEventDate(o.createdAt, timezone)} · {o.customerName ?? o.customerPhone ?? "Walk-in"} · {PAY[o.paymentMethod] ?? o.paymentMethod} · {o.channel === "online" ? "Online" : "Box office"}
+                      {formatEventDate(o.createdAt, timezone)} · {o.customerName ?? o.customerPhone ?? "Walk-in"} · {PAY[o.paymentMethod] ?? o.paymentMethod} · {o.channel === "online" ? "Online" : "Box office"}{o.soldBy ? ` · ${o.soldBy}` : ""}
                     </p>
                   </div>
                   <div className="text-right">

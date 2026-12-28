@@ -106,6 +106,8 @@ export interface EventOrder {
   channel: "online" | "box_office"
   paymentMethod: PaymentMethod | "free"
   createdAt: string
+  /** Set when a staff member sold it from their own phone. */
+  soldBy?: string | null
   tickets: EventTicket[]
 }
 
