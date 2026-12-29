@@ -25,6 +25,10 @@
       "schedule": "0 3 1 * *"
     },
     {
+      "path": "/api/cron/purge-closed-accounts",
+      "schedule": "30 2 * * *"
+    },
+    {
       "path": "/api/cron/close-stale-shifts",
       "schedule": "15 2 * * *"
     }
