@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import styles from "./AuthForm.module.css";
+import { LEGAL } from "@/lib/legal/company";
 import { PasswordInput } from "./PasswordInput";
 
 export function SignupForm() {
@@ -11,6 +12,7 @@ export function SignupForm() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [checkInbox, setCheckInbox] = useState(false);
@@ -24,6 +26,11 @@ export function SignupForm() {
       return;
     }
 
+    if (!accepted) {
+      setError("Please accept the Terms of Service and Privacy Policy.");
+      return;
+    }
+
     setLoading(true);
     const supabase = createClient();
 
@@ -33,7 +40,8 @@ export function SignupForm() {
       email,
       password,
       options: {
-        data: { full_name: fullName },
+        // legal_version records which wording was ticked; the database stamps the time (see legal_acceptances).
+        data: { full_name: fullName, legal_version: LEGAL.VERSION },
         // next=/onboarding tells /auth/callback where to send a user after
         // they click the confirmation link, so they land on "create or
         // join a business" instead of the default /app destination.
@@ -110,6 +118,22 @@ export function SignupForm() {
           invalid={!!error}
         />
       </div>
+
+      <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, lineHeight: 1.5 }}>
+        <input
+          type="checkbox"
+          required
+          checked={accepted}
+          onChange={(e) => setAccepted(e.target.checked)}
+          style={{ marginTop: 3 }}
+        />
+        <span>
+          I agree to the{" "}
+          <a href="/terms" target="_blank" rel="noopener" style={{ textDecoration: "underline" }}>Terms of Service</a>{" "}
+          and have read the{" "}
+          <a href="/privacy" target="_blank" rel="noopener" style={{ textDecoration: "underline" }}>Privacy Policy</a>.
+        </span>
+      </label>
 
       {error && (
         <p className={styles.error} role="alert">
