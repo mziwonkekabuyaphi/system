@@ -45,6 +45,7 @@ export function ZozoFooter() {
         </div>
         <div className={styles.footBottom}>
           <span>© {new Date().getFullYear()} Ndithini. All rights reserved.</span>
+          <span><Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link></span>
           <span>A Ndithini platform</span>
         </div>
       </div>

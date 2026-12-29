@@ -23,6 +23,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [
       { url: `${origin}/` },
       { url: `${origin}/pricing` },
+      { url: `${origin}/terms` },
+      { url: `${origin}/privacy` },
       ...["/queue", "/queue/how-it-works", "/queue/live", "/queue/docs", "/queue/pricing"].map((path) => ({ url: `${origin}${path}` })),
       ...["/shisha", "/shisha/how-it-works", "/shisha/guide", "/shisha/pricing"].map((path) => ({ url: `${origin}${path}` })),
       ...["/lounge", "/lounge/how-it-works", "/lounge/guide", "/lounge/pricing"].map((path) => ({ url: `${origin}${path}` })),
