@@ -1,6 +1,6 @@
 // app/(zozo)/ModuleIcon.tsx
 //
-// Maps a module's icon name (plain data in modules.ts) to its lucide icon.
+// Maps a module's icon name (plain data in modules.ts) to its lucide icon..
 
 import { Armchair, CalendarDays, Flame, Globe, Package, Ticket, Users, Wallet, Wine } from "lucide-react"
 import type { ZozoModule } from "./modules"
