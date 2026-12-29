@@ -14,14 +14,13 @@ export const NO_SERVICE_LABEL = "Appointment"
  *  no-service booking is in progress. Never written to the database. */
 export const NO_SERVICE_ID = "no-service"
 
-export function joinedQueueNoServiceMessage(position: number, etaMinutes: number): string {
+export function joinedQueueNoServiceMessage(position: number, etaMinutes: number, showWait = true): string {
   const ahead = Math.max(0, position - 1)
   const lines = [
     "You're in the queue ✅",
     "",
     `*Your position:* ${position}${ahead === 0 ? " (you're next)" : ` (${ahead} ahead of you)`}`,
-    `*Estimated wait:* about ${etaMinutes} min`,
-    "",
+    ...(showWait ? [`*Estimated wait:* about ${etaMinutes} min`, ""] : [""]),
     "We'll message you when it's nearly your turn.",
   ]
   return lines.join("\n")

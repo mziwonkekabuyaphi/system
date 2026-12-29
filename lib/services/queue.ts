@@ -87,6 +87,7 @@
  * location's. A shop with ONE location never sees the question and nothing changes for it.
  */
 
+import { getQueueCustomerRules } from "@/lib/services/shared/queue-rules"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { formatTicketNumber } from "@/lib/services/ticket-format"
@@ -1178,13 +1179,14 @@ async function joinAndReply(
       phone,
       ...(location ? { locationId: location.id } : {}),
     })
+    const { showWait } = await getQueueCustomerRules(tenantId)
 
     return {
       reply:
         locationPrefix(location) +
         (selectedService
-          ? joinedQueueMessage(combineServices([selectedService, ...extraServices]), position, etaMinutes)
-          : joinedQueueNoServiceMessage(position, etaMinutes)) +
+          ? joinedQueueMessage(combineServices([selectedService, ...extraServices]), position, etaMinutes, showWait)
+          : joinedQueueNoServiceMessage(position, etaMinutes, showWait)) +
         (await queueTrackingNote(getClientOrThrow(), tenantId, entryId)) +
         (await getTenantWebLinkNote(tenantId)),
       buttons: [],

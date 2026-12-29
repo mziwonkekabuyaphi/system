@@ -1159,6 +1159,10 @@ export async function updateQueueSettings(input: {
   kioskPrintTicket?: boolean
   /** false = customers can join the queue on WhatsApp without giving a name; omitted = unchanged. */
   requireCustomerName?: boolean
+  /** Customer rules for the walk-in queue; omitted = unchanged. */
+  allowCustomersLeave?: boolean
+  allowPositionCheck?: boolean
+  showEstimatedWait?: boolean
 }): Promise<ActionResult> {
   try {
     if (!isValidServicesPerVisit(input.maxServicesPerQueueEntry)) {
@@ -1193,6 +1197,9 @@ export async function updateQueueSettings(input: {
         max_services_per_queue_entry: input.maxServicesPerQueueEntry,
         ...(input.kioskPrintTicket !== undefined ? { kiosk_print_ticket: input.kioskPrintTicket === true } : {}),
         ...(input.requireCustomerName !== undefined ? { require_customer_name: input.requireCustomerName === true } : {}),
+        ...(input.allowCustomersLeave !== undefined ? { allow_customers_leave: input.allowCustomersLeave === true } : {}),
+        ...(input.allowPositionCheck !== undefined ? { allow_position_check: input.allowPositionCheck === true } : {}),
+        ...(input.showEstimatedWait !== undefined ? { show_estimated_wait: input.showEstimatedWait === true } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq("tenant_id", tenantId)

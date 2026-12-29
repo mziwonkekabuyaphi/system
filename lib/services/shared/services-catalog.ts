@@ -11,6 +11,7 @@
  * duration_minutes, active.
  */
 
+import { filterByLocationRows, getServiceLocationRows } from "@/lib/services/shared/locations"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 
 export interface CatalogService {
@@ -34,7 +35,7 @@ interface ServiceRow {
  * name (not price) so the list reads the same and predictably whether
  * it's rendered as a WhatsApp numbered list or a kiosk grid.
  */
-export async function getBookableServices(tenantId: string): Promise<CatalogService[]> {
+export async function getBookableServices(tenantId: string, locationId?: string): Promise<CatalogService[]> {
   const supabase = getSupabaseServerClient()
   if (!supabase) throw new Error("Supabase server client is unavailable")
 
@@ -47,10 +48,14 @@ export async function getBookableServices(tenantId: string): Promise<CatalogServ
 
   if (error) throw new Error(`Failed to load services for tenant ${tenantId}: ${error.message}`)
 
-  return (data ?? []).map((row: ServiceRow) => ({
+  const services = (data ?? []).map((row: ServiceRow) => ({
     id: row.id,
     name: row.name,
     durationMinutes: row.duration_minutes,
     price: typeof row.price === "string" ? parseFloat(row.price) : row.price,
   }))
+
+  // At a branch, leave out services restricted to other branches (service_locations).
+  if (!locationId) return services
+  return filterByLocationRows(services, await getServiceLocationRows(supabase, tenantId), locationId)
 }

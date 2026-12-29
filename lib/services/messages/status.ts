@@ -35,7 +35,9 @@ function waitText(sim: QueueSimulationEntry | undefined): string {
   return `about ${sim.etaMinutes} min wait`
 }
 
-function queueLines(entry: ActiveQueueEntry, activity: CustomerActivity, sim: QueueSimulationEntry | undefined): string[] {
+type StatusRules = { allowPositionCheck: boolean; showWait: boolean }
+
+function queueLines(entry: ActiveQueueEntry, activity: CustomerActivity, sim: QueueSimulationEntry | undefined, rules: StatusRules): string[] {
   if (entry.status === "called") {
     return ["📣 *You've been called!* Please head to the front now."]
   }
@@ -44,8 +46,10 @@ function queueLines(entry: ActiveQueueEntry, activity: CustomerActivity, sim: Qu
   if (entry.ticketNumber !== null) {
     lines.push(`• Ticket: *${formatQueueTicketNumber(entry.ticketNumber, activity.ticketPrefix)}*`)
   }
-  if (sim) {
-    lines.push(`• Position: *${sim.position}* (${waitText(sim)})`)
+  if (sim && rules.allowPositionCheck) {
+    lines.push(`• Position: *${sim.position}*${rules.showWait ? ` (${waitText(sim)})` : ""}`)
+  } else if (sim && rules.showWait) {
+    lines.push(`• Wait: ${waitText(sim)}`)
   } else {
     lines.push("• You're in the queue")
   }
@@ -55,6 +59,7 @@ function queueLines(entry: ActiveQueueEntry, activity: CustomerActivity, sim: Qu
 export function statusSummaryMessage(
   activity: CustomerActivity,
   simulation: Map<string, QueueSimulationEntry> | null,
+  rules: StatusRules = { allowPositionCheck: true, showWait: true },
 ): string {
   const blocks: string[] = []
 
@@ -67,7 +72,7 @@ export function statusSummaryMessage(
     ]
     if (booking.queueEntry) {
       lines.push("", "🚶 *You're in the queue for it now*")
-      lines.push(...queueLines(booking.queueEntry, activity, simulation?.get(booking.queueEntry.id)))
+      lines.push(...queueLines(booking.queueEntry, activity, simulation?.get(booking.queueEntry.id), rules))
     }
     blocks.push(lines.join("\n"))
   }
@@ -75,7 +80,7 @@ export function statusSummaryMessage(
   for (const entry of activity.walkIns) {
     const lines = ["🚶 *Your place in the queue*"]
     if (entry.serviceName) lines.push(`• Service: ${entry.serviceName}`)
-    lines.push(...queueLines(entry, activity, simulation?.get(entry.id)))
+    lines.push(...queueLines(entry, activity, simulation?.get(entry.id), rules))
     blocks.push(lines.join("\n"))
   }
 

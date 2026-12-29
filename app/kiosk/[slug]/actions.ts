@@ -46,6 +46,7 @@
  * behaves exactly as before.
  */
 
+import { getQueueCustomerRules } from "@/lib/services/shared/queue-rules"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { getBookableServices, type CatalogService } from "@/lib/services/shared/services-catalog"
 import { LOCATION_NOT_AVAILABLE } from "@/lib/services/shared/locations"
@@ -712,7 +713,8 @@ export interface KioskQueueTicket {
   // should omit the service line rather than show "Unknown service".
   serviceName: string | null
   position: number
-  etaMinutes: number
+  /** null = the shop hides estimated waits (Queue rules). */
+  etaMinutes: number | null
 }
 
 export async function submitKioskQueueJoin(slug: string, input: KioskQueueInput): Promise<KioskActionResult<KioskQueueTicket>> {
@@ -773,13 +775,15 @@ export async function submitKioskQueueJoin(slug: string, input: KioskQueueInput)
 
     await saveCheckinDetails(tenantId, { kind: "queue", ticketRef: formattedTicketNumber, phone: input.phone }, details)
 
+    const { showWait } = await getQueueCustomerRules(tenantId)
+
     try {
       const serviceClause = serviceNames ? ` for ${serviceNames}` : ""
       if (await kioskWhatsAppAllowed(tenantId)) await sendWhatsAppTextMessage(
         tenantId,
         input.phone,
-        `Hi${name ? ` ${name}` : ""}! You're in the queue${serviceClause} — your ticket is ${formattedTicketNumber}, ` +
-          `about ${etaMinutes} min wait. We'll see you soon!`,
+        `Hi${name ? ` ${name}` : ""}! You're in the queue${serviceClause} — your ticket is ${formattedTicketNumber}` +
+          (showWait ? `, about ${etaMinutes} min wait` : "") + `. We'll see you soon!`,
       )
     } catch (sendError) {
       console.error("[kiosk] Queue confirmation WhatsApp send failed", { tenantId, error: sendError })
@@ -793,7 +797,7 @@ export async function submitKioskQueueJoin(slug: string, input: KioskQueueInput)
         customerName: name,
         serviceName: serviceNames,
         position,
-        etaMinutes,
+        etaMinutes: showWait ? etaMinutes : null,
       },
     }
   } catch (error) {
