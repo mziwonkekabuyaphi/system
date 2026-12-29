@@ -221,7 +221,7 @@ export function BookingFooter({ site, p, accent, on, display, heading, bookLabel
         <div className="flex flex-col items-start justify-between gap-3 text-sm sm:flex-row sm:items-center" style={{ opacity: 0.8 }}>
           <span>© {year} {name}. All rights reserved.</span>
           <span className="flex items-center gap-6">
-            {!site.removePoweredBy && <span>Powered by ZozoQueue</span>}
+            {!site.removePoweredBy && <span>Powered by {site.template === "booking" ? "ZozoQueue" : "ZozoApp"}</span>}
             <a href="#top" className="inline-flex items-center gap-2 underline-offset-4 hover:underline">
               <Icon name="up" />
               Back to top
