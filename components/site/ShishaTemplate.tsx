@@ -16,8 +16,9 @@ import { Fragment, type ReactNode } from "react"
 import type { PublishedSite } from "@/lib/site/load-site"
 import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
+import { BookingFooter, type FooterLink } from "./BookingFooter"
 import { CustomSection, Faqs, Highlights, MapEmbed, OfferBar, SiteAnnouncement, PALETTES, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
-import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
+import { HeroPhoto, JsonLd, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { LiveStatus } from "./LiveStatus"
 import { SignupSection } from "./signup-section"
@@ -84,6 +85,17 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
     reviews: showReviews && <a href="#reviews">Reviews</a>,
     visit: showVisit && <a href="#visit">Visit</a>,
   }
+
+  // Footer "Explore" column: the same sections as the menu bar, in the same order.
+  const footerAnchors: Partial<Record<BlockId, FooterLink | false>> = {
+    menu: showMenu && { href: "#menu", label: "Menu" },
+    mixes: showMixes && { href: "#mixes", label: "Mixes" },
+    areas: showAreas && { href: "#areas", label: "Seating" },
+    reserve: showReserve && { href: "#reserve", label: "Reserve" },
+    reviews: showReviews && { href: "#reviews", label: "Reviews" },
+    visit: Boolean(showVisit) && { href: "#visit", label: "Visit" },
+  }
+  const footerLinks = navOrder.map((id) => footerAnchors[id]).filter((l): l is FooterLink => Boolean(l))
 
   const blocks: Partial<Record<BlockId, ReactNode>> = {
     why: (
@@ -325,7 +337,7 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
   }
 
   return (
-    <div className={`${body.className} relative min-h-screen overflow-x-hidden scroll-smooth`} style={{ background: p.bg, color: p.ink }}>
+    <div id="top" className={`${body.className} relative min-h-screen overflow-x-hidden scroll-smooth`} style={{ background: p.bg, color: p.ink }}>
       <SiteAnnouncement site={site} preview={preview} />
       <OfferBar c={c} accent={accent} timezone={site.timezone} preview={preview} />
       {c.show.ageNotice && (
@@ -378,7 +390,7 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
         </header>
       </div>
 
-      <div className="relative w-full px-5 pb-28 sm:px-8 sm:pb-16 lg:px-12">
+      <div className="relative w-full px-5 pb-16 sm:px-8 lg:px-12">
         {showHappy && <HappyHour hh={c.happyHour} timezone={site.timezone} p={p} accent={accent} on={on} display={display.className} />}
 
         {c.about && <p className="mt-10 max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
@@ -388,10 +400,23 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
         ))}
 
         <SocialLinks c={c} p={p} />
-        <div style={{ color: p.muted }}><SiteFooter site={site} /></div>
         <WhatsAppBubble c={c} />
         <SiteOfferPopup site={site} p={p} accent={accent} preview={preview} />
       </div>
+
+      <BookingFooter
+        site={site} p={p} accent={accent} on={on} display={display.className}
+        heading={wa || showReserve ? "Your table is waiting" : site.name}
+        sub={wa || showReserve ? "Send us a message and we'll take it from there." : ""}
+        bookLabel="" queueLabel="" contactLabel={label.main}
+        links={footerLinks} email={site.email?.trim() || ""} phone={site.phone?.trim() || ""} wa={wa}
+        actions={
+          <>
+            {wa && <a href={wa} className="inline-flex items-center justify-center rounded-xl px-7 py-4 text-base font-bold" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>{label.main}</a>}
+            {showReserve && <a href="#reserve" className="inline-flex items-center justify-center rounded-xl px-7 py-4 text-base font-bold border-2" style={{ borderColor: "currentColor" }}>{label.reserve}</a>}
+          </>
+        }
+      />
 
       {wa && (
         <a

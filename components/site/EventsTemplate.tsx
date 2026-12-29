@@ -17,7 +17,8 @@ import { CalendarLinks, CountdownSection, LineupSection, PastEventsSection, Venu
 import { eventsLook, type EventsFont } from "./events-looks"
 import { LiveStatus } from "./LiveStatus"
 import { TicketCart } from "./TicketCart"
-import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
+import { HeroPhoto, JsonLd, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
+import { BookingFooter, type FooterLink } from "./BookingFooter"
 import { CustomSection, Faqs, Highlights, MapEmbed, OfferBar, SiteAnnouncement, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
 
 // One pair of fonts per look. Next requires every font loader call to be assigned to its own module-level const, so they are
@@ -112,6 +113,17 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     faq: showFaqs && <a href="#faq" className={navA}>FAQ</a>,
     visit: showFind && <a href="#visit" className={navA}>Find us</a>,
   }
+
+  // Footer "Explore" column: the same sections as the menu bar, in the same order.
+  const footerAnchors: Partial<Record<BlockId, FooterLink | false>> = {
+    events: showEvents && { href: "#events", label: "Events" },
+    tables: showPackages && { href: "#tables", label: "Tables" },
+    team: showTeam && { href: "#team", label: "Team" },
+    reviews: showReviews && { href: "#reviews", label: "Reviews" },
+    faq: showFaqs && { href: "#faq", label: "FAQ" },
+    visit: Boolean(showFind) && { href: "#visit", label: "Find us" },
+  }
+  const footerLinks = navOrder.map((id) => footerAnchors[id]).filter((l): l is FooterLink => Boolean(l))
 
   const blocks: Partial<Record<BlockId, ReactNode>> = {
     events: (
@@ -376,7 +388,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
   }
 
   return (
-    <div className={`${fonts.body.className} relative min-h-screen overflow-x-hidden scroll-smooth`} style={{ background: pal.bg, color: pal.ink }} data-events-look={look.id}>
+    <div id="top" className={`${fonts.body.className} relative min-h-screen overflow-x-hidden scroll-smooth`} style={{ background: pal.bg, color: pal.ink }} data-events-look={look.id}>
       <SiteAnnouncement site={site} preview={preview} />
       <OfferBar c={c} accent={accent} timezone={site.timezone} preview={preview} />
       <div className="pointer-events-none absolute inset-x-0 top-0" style={look.backdrop(accent)} aria-hidden />
@@ -430,7 +442,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
         </header>
       </div>
 
-      <div className="relative w-full px-5 pb-28 sm:px-8 sm:pb-16 lg:px-12">
+      <div className="relative w-full px-5 pb-16 sm:px-8 lg:px-12">
         {c.about && <p className="mt-10 max-w-2xl text-lg leading-relaxed" style={{ color: look.text2 }}>{c.about}</p>}
 
         {blockOrder.map((id) => (
@@ -438,10 +450,23 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
         ))}
 
         <SocialLinks c={c} p={pal} />
-        <SiteFooter site={site} className="opacity-70" />
         <WhatsAppBubble c={c} />
         <SiteOfferPopup site={site} p={pal} accent={accent} preview={preview} />
       </div>
+
+      <BookingFooter
+        site={site} p={pal} accent={accent} on={on} display={displayCls}
+        heading={showEvents || generalWa ? "See you on the night" : site.name}
+        sub={generalWa ? "Get your tickets or ask about a table on WhatsApp." : ""}
+        bookLabel="" queueLabel="" contactLabel={label.main}
+        links={footerLinks} email={site.email?.trim() || ""} phone={site.phone?.trim() || ""} wa={generalWa}
+        actions={
+          <>
+            {generalWa && <a href={generalWa} className={btn} style={green}>{label.main}</a>}
+            {showEvents && site.events.length > 0 && <a href="#events" className={btn} style={btnStyle}>See events</a>}
+          </>
+        }
+      />
 
       {generalWa && (
         <a href={generalWa} className={`${btn} fixed inset-x-5 bottom-5 z-40 mx-auto !block max-w-md !py-4 text-center !text-base shadow-xl sm:hidden`} style={green}>

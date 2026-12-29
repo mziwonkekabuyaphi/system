@@ -22,7 +22,8 @@ import { AgainSection, FeeCheckerSection, ItemBadge, ItemMeta, PreorderSection }
 import { ordersLookFor } from "./orders-looks"
 import { ShopArt, artFor } from "./ShopArt"
 import { AddManyToCart, AddToCart, CartButton, ShopProvider, type ShopOptions } from "./ShopCart"
-import { HeroPhoto, JsonLd, SiteFooter, SiteLogo, mapsHref, money } from "./parts"
+import { HeroPhoto, JsonLd, SiteLogo, mapsHref, money } from "./parts"
+import { BookingFooter, type FooterLink } from "./BookingFooter"
 import { CustomSection, Faqs, Highlights, MapEmbed, OfferBar, SiteAnnouncement, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
 
 const syne = Syne({ subsets: ["latin"], display: "swap" })
@@ -128,6 +129,21 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     faq: showFaqs && <a href="#faq" className="hover:underline">FAQ</a>,
     visit: showFind && <a href="#find" className="hover:underline">Find us</a>,
   }
+
+  // Footer "Explore" column: the same sections as the menu bar, in the same order.
+  const footerAnchors: Partial<Record<BlockId, FooterLink | false>> = {
+    menu: showMenu && { href: "#menu", label: "Menu" },
+    delivery: showAreas && { href: "#delivery", label: "Delivery" },
+    reviews: showReviews && { href: "#reviews", label: "Reviews" },
+    faq: showFaqs && { href: "#faq", label: "FAQ" },
+    visit: showFind && { href: "#find", label: "Find us" },
+  }
+  const footerLinks = navOrder.map((id) => footerAnchors[id]).filter((l): l is FooterLink => Boolean(l))
+
+  // The footer takes the header's colours so the page opens and closes alike. A look whose header matches the page
+  // (Clean white) keeps the palette's dark band instead, so the footer still stands apart.
+  const plainHeader = look.header === p.bg
+  const footerPal = plainHeader ? p : { ...p, band: look.header, onBand: look.onHeader }
 
   const blocks: Partial<Record<BlockId, ReactNode>> = {
     menu: (
@@ -377,7 +393,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
   ].filter(Boolean).join(" · ")
 
   return (
-    <div className={`${FONTS[c.ordersLook].body} relative min-h-screen overflow-x-clip scroll-smooth`} style={vars} data-orders-look={c.ordersLook}>
+    <div id="top" className={`${FONTS[c.ordersLook].body} relative min-h-screen overflow-x-clip scroll-smooth`} style={vars} data-orders-look={c.ordersLook}>
     <ShopProvider options={shop}>
       <SiteAnnouncement site={site} preview={preview} />
       <OfferBar c={c} accent={look.accent} timezone={site.timezone} preview={preview} />
@@ -438,7 +454,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
         </nav>
       )}
 
-      <div className={`${COLUMN} px-5 pb-28 sm:px-8 sm:pb-16 lg:px-12`}>
+      <div className={`${COLUMN} px-5 pb-16 sm:px-8 lg:px-12`}>
         {c.about && <p className="mx-auto mt-8 max-w-3xl text-center text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
 
         {blockOrder.map((id) => (
@@ -446,10 +462,23 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
         ))}
 
         <SocialLinks c={c} p={p} />
-        <SiteFooter site={site} />
         <WhatsAppBubble c={c} />
         <SiteOfferPopup site={site} p={p} accent={accent} preview={preview} />
       </div>
+
+      <BookingFooter
+        site={site} p={footerPal} accent={look.accent} on={look.onAccent} display={display.className}
+        heading={showMenu || general ? "Ready to order?" : site.name}
+        sub={showMenu ? "Fill your cart here and send it to us." : general ? "Send us a message to order." : ""}
+        bookLabel="" queueLabel="" contactLabel={label.main}
+        links={footerLinks} email={site.email?.trim() || ""} phone={site.phone?.trim() || ""} wa={general}
+        actions={
+          <>
+            {showMenu && <a href="#menu" className="inline-flex items-center justify-center rounded-xl px-7 py-4 text-base font-bold" style={{ ...pill, background: look.accent, color: look.onAccent }}>Start shopping</a>}
+            {general && <a href={general} className="inline-flex items-center justify-center rounded-xl px-7 py-4 text-base font-bold border-2" style={{ ...pill, borderColor: "currentColor" }}>{label.main}</a>}
+          </>
+        }
+      />
 
       {!preview && <JsonLd site={site} hours={showHours ? site.businessHours : undefined} />}
       {!preview && showFaqs && (

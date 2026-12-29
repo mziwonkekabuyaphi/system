@@ -79,7 +79,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     team: showTeam && { href: "#team", label: "Team" },
     reviews: showReviews && { href: "#reviews", label: "Reviews" },
     faq: showFaqs && { href: "#faq", label: "FAQ" },
-    visit: showVisit && { href: "#visit", label: "Visit" },
+    visit: Boolean(showVisit) && { href: "#visit", label: "Visit" },
   }
   const footerLinks = navOrder.map((id) => footerAnchors[id]).filter((l): l is FooterLink => Boolean(l))
 

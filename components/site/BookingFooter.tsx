@@ -1,6 +1,6 @@
 // components/site/BookingFooter.tsx
 //
-// Full-width footer for the Booking & Queue template. Same edge-to-edge, left-aligned layout as the hero (never a centred
+// Full-width footer shared by all four templates (Booking & Queue passes no `actions`; the others bring their own buttons). Same edge-to-edge, left-aligned layout as the hero (never a centred
 // strip). Top: the "Ready when you are" call to action with the real buttons and opening hours. Middle: shop, links, address
 // and contact. Bottom: the copyright / powered-by line. The shop name is an oversized wordmark behind all of it.
 //
@@ -36,6 +36,10 @@ type Props = {
   links: FooterLink[]
   email: string
   phone: string
+  /** Replaces the Book / Queue buttons (Shisha, Events, Orders). Also hides the booking and queue counters. */
+  actions?: ReactNode
+  /** Replaces the line under the heading. */
+  sub?: string
 }
 
 // currentColor mixes keep every hairline and muted text right on light and dark bands alike.
@@ -88,27 +92,27 @@ function milestone(n: number | null | undefined): string | null {
   return (Math.floor(n / step) * step).toLocaleString("en-US")
 }
 
-export function BookingFooter({ site, p, accent, on, display, heading, bookLabel, queueLabel, contactLabel, wa, links, email, phone }: Props) {
+export function BookingFooter({ site, p, accent, on, display, heading, bookLabel, queueLabel, contactLabel, wa, links, email, phone, actions, sub: subText }: Props) {
   const c = site.content
   const canAct = site.canBook || site.canQueue
   const year = new Date().getFullYear()
   const name = site.name.trim() || "Shop"
   const hasContact = Boolean(email || phone || wa)
-  const bookedCount = site.canBook ? milestone(site.stats?.bookings) : null
-  const queuedCount = site.canQueue ? milestone(site.stats?.queue) : null
+  const bookedCount = !actions && site.canBook ? milestone(site.stats?.bookings) : null
+  const queuedCount = !actions && site.canQueue ? milestone(site.stats?.queue) : null
   const counters = [
     bookedCount && { n: bookedCount, label: "people booked with us" },
     queuedCount && { n: queuedCount, label: "people served through the queue" },
   ].filter((x): x is { n: string; label: string } => Boolean(x))
 
-  const sub =
+  const sub = subText ?? (
     site.canBook && site.canQueue
       ? "Pick a time that suits you, or join the walk-in queue from your phone."
       : site.canBook
         ? "Pick a time that suits you and we'll have your spot ready."
         : site.canQueue
           ? "Join the walk-in queue from your phone and skip the standing around."
-          : "Message us and we'll get you sorted."
+          : "Message us and we'll get you sorted.")
 
   // Sized so the whole name fits on one line (the display face averages roughly 0.55em per letter); long names clip off the edge on purpose.
   const wordmarkVw = Math.max(5, Math.min(18, 175 / Math.max(name.length, 1)))
@@ -138,24 +142,28 @@ export function BookingFooter({ site, p, accent, on, display, heading, bookLabel
             <h2 className={`${display} max-w-3xl text-5xl font-semibold leading-[1.02] tracking-tight sm:text-7xl`}>{heading}</h2>
             <p className="mt-6 max-w-xl text-lg leading-relaxed" style={{ opacity: 0.75 }}>{sub}</p>
             <div className="mt-9 flex flex-wrap gap-3">
-              {site.canBook && (
-                <WebLink slug={site.slug} className={primaryBtn} style={{ background: accent, color: on, boxShadow: `0 14px 34px -14px ${accent}` }}>
-                  {bookLabel}
-                </WebLink>
-              )}
-              {site.canQueue && (
-                <WebLink
-                  slug={site.slug}
-                  className={`${primaryBtn} border-2`}
-                  style={site.canBook ? { borderColor: soft(35), color: "inherit" } : { background: accent, color: on, borderColor: accent, boxShadow: `0 14px 34px -14px ${accent}` }}
-                >
-                  {queueLabel}
-                </WebLink>
-              )}
-              {!canAct && wa && (
-                <a href={wa} className={primaryBtn} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
-                  {contactLabel}
-                </a>
+              {actions ?? (
+                <>
+                  {site.canBook && (
+                    <WebLink slug={site.slug} className={primaryBtn} style={{ background: accent, color: on, boxShadow: `0 14px 34px -14px ${accent}` }}>
+                      {bookLabel}
+                    </WebLink>
+                  )}
+                  {site.canQueue && (
+                    <WebLink
+                      slug={site.slug}
+                      className={`${primaryBtn} border-2`}
+                      style={site.canBook ? { borderColor: soft(35), color: "inherit" } : { background: accent, color: on, borderColor: accent, boxShadow: `0 14px 34px -14px ${accent}` }}
+                    >
+                      {queueLabel}
+                    </WebLink>
+                  )}
+                  {!canAct && wa && (
+                    <a href={wa} className={primaryBtn} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
+                      {contactLabel}
+                    </a>
+                  )}
+                </>
               )}
             </div>
           </div>
