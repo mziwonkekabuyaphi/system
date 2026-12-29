@@ -2388,7 +2388,9 @@ function TicketScreen({
           ) : (
             <>
               <Row label="Position" value={String((ticket as KioskQueueTicket).position)} />
-              <Row label="Est. wait" value={`${(ticket as KioskQueueTicket).etaMinutes} min`} />
+              {(ticket as KioskQueueTicket).etaMinutes !== null && (
+                <Row label="Est. wait" value={`${(ticket as KioskQueueTicket).etaMinutes} min`} />
+              )}
             </>
           )}
         </div>

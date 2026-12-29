@@ -18,6 +18,7 @@
  * lives in lib/services/messages/status.ts.
  */
 
+import { getQueueCustomerRules } from "@/lib/services/shared/queue-rules"
 import type { RoutedIntent } from "@/lib/whatsapp/intent-router"
 import type { IncomingMessage } from "@/lib/whatsapp/parse-webhook"
 import type { ActionResult } from "@/lib/types/action"
@@ -86,7 +87,7 @@ async function handleStatus(tenantId: string, _intent: RoutedIntent, message: In
     }
 
     return {
-      reply: statusSummaryMessage(activity, simulation),
+      reply: statusSummaryMessage(activity, simulation, await getQueueCustomerRules(tenantId)),
       buttons: [],
       nextState: null,
       followUp: [buildSummaryFollowUp()],

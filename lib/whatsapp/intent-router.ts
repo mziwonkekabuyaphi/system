@@ -1,8 +1,7 @@
 import { generateObject } from "ai"
-import { openai } from "@ai-sdk/openai"
 import { z } from "zod"
 
-import { getAiModelName } from "@/lib/ai/openai"
+import { AiUnavailableError, withTenantAi } from "@/lib/ai/gateway"
 import { detectShopFaq } from "@/lib/ai/shop-faq"
 import { TICKET_CART_HINT } from "@/lib/site/ticket-cart"
 
@@ -105,6 +104,21 @@ const INTENTS = [
 ] as const
 
 export type Intent = (typeof INTENTS)[number]
+
+/** Optional modules this shop runs. A module that is off is never offered to the classifier. */
+export interface IntentModules {
+  shisha: boolean
+  wallet: boolean
+  events: boolean
+  orders: boolean
+}
+
+const MODULE_INTENTS: Record<keyof IntentModules, Intent> = {
+  shisha: "shisha",
+  wallet: "wallet",
+  events: "events",
+  orders: "order",
+}
 
 export interface RoutedIntent {
   intent: Intent
@@ -1227,6 +1241,9 @@ export async function routeIntent(
   options?: {
     /** false = never call the model (shop has AI off, over the hourly cap, etc.). Default true. */
     allowAi?: boolean
+    /** Whose AI account and monthly limit the call uses. Without it the model is not called. */
+    tenantId?: string
+    modules?: IntentModules
   },
 ): Promise<RoutedIntent> {
   const text = buildClassificationText(message)
@@ -1291,7 +1308,8 @@ export async function routeIntent(
   }
 
   // ── AI OFF / SKIPPED ────────────────────────────────────────────────
-  if (options?.allowAi === false) {
+  const tenantId = options?.tenantId
+  if (options?.allowAi === false || !tenantId) {
     return applyLowConfidenceFloor(buildAiFailureResult(context, "AI disabled or skipped"))
   }
 
@@ -1307,15 +1325,27 @@ export async function routeIntent(
   try {
     console.log("[IntentRouter] AI fallback used for:", text)
 
-    const { object } = await generateObject({
-      // Optional cheaper model just for classification (six labels).
-      model: openai(process.env.OPENAI_CLASSIFIER_MODEL?.trim() || getAiModelName()),
-      schema: intentSchema,
-      system: SYSTEM_PROMPT,
-      prompt: text,
-      temperature: 0,
-      maxOutputTokens: 40, // AI SDK v4: use `maxTokens`
-      abortSignal: controller.signal,
+    const offIntents = new Set<string>(
+      (Object.keys(MODULE_INTENTS) as Array<keyof IntentModules>)
+        .filter((key) => options?.modules && !options.modules[key])
+        .map((key) => MODULE_INTENTS[key]),
+    )
+    const offered = INTENTS.filter((intent) => !offIntents.has(intent))
+    const system = offIntents.size
+      ? `${SYSTEM_PROMPT}\n\nThis shop does not offer: ${[...offIntents].join(", ")}. Never return those intents; use "support" instead.`
+      : SYSTEM_PROMPT
+
+    // The gateway picks this shop's key and model, enforces its monthly limit and records the usage.
+    const object = await withTenantAi({ tenantId, purpose: "intent_classification" }, async (model, ctx) => {
+      const result = await generateObject({
+        model,
+        schema: intentSchema.extend({ intent: z.enum(offered as [Intent, ...Intent[]]) }),
+        system,
+        prompt: text,
+        ...ctx.tune({ temperature: 0, maxOutputTokens: 40 }),
+        abortSignal: controller.signal,
+      })
+      return { value: result.object, usage: result.usage }
     })
 
     const reconciled = reconcileAiResult(object, context, isContinuation)
@@ -1329,7 +1359,7 @@ export async function routeIntent(
 
     return applyLowConfidenceFloor(reconciled)
   } catch (error) {
-    console.log("[IntentRouter] AI classification failed:", error)
+    console.log("[IntentRouter] AI classification failed:", error instanceof AiUnavailableError ? error.reason : error)
     const timedOut = controller.signal.aborted
     const failureResult = buildAiFailureResult(
       context,

@@ -41,6 +41,7 @@
  * must reach THIS service, not reset to the menu).
  */
 
+import { getQueueCustomerRules } from "@/lib/services/shared/queue-rules"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
@@ -64,6 +65,7 @@ import {
   cancelAlreadyCalledMessage,
   cancelAlreadyGoneMessage,
   cancelNotAllowedMessage,
+  queueLeaveNotAllowedMessage,
   cancelChooseMessage,
   cancelConfirmMessage,
   cancelConfirmReminderMessage,
@@ -221,9 +223,17 @@ async function handleCancel(tenantId: string, _intent: RoutedIntent, message: In
     const supabase = getClientOrThrow()
     const bookingSettings = await getBookingSettings(supabase, tenantId)
     const bookingsBlocked = !bookingSettings.allowCustomerCancel && activity.bookings.length > 0
-    const { options, hasCalled } = buildOptions(bookingSettings.allowCustomerCancel ? activity : { ...activity, bookings: [] })
+    // Queue rules can also stop customers leaving the walk-in queue. Called entries stay so they get that reply.
+    const { allowLeave } = await getQueueCustomerRules(tenantId)
+    const queueBlocked = !allowLeave && activity.walkIns.some((w) => w.status !== "called")
+    const { options, hasCalled } = buildOptions({
+      ...activity,
+      bookings: bookingSettings.allowCustomerCancel ? activity.bookings : [],
+      walkIns: allowLeave ? activity.walkIns : activity.walkIns.filter((w) => w.status === "called"),
+    })
 
     if (options.length === 0) {
+      if (queueBlocked) return done(queueLeaveNotAllowedMessage())
       if (bookingsBlocked) return done(cancelNotAllowedMessage())
       return done(hasCalled ? cancelAlreadyCalledMessage() : cancelNothingMessage())
     }
@@ -368,6 +378,9 @@ export async function cancelBooking(tenantId: string, customerId: string, bookin
 }
 
 async function cancelQueueEntry(tenantId: string, customerId: string, entryId: string): Promise<CancelOutcome> {
+  // Re-checked here: the switch may have changed while the customer was confirming.
+  if (!(await getQueueCustomerRules(tenantId)).allowLeave) return "not_allowed"
+
   const supabase = getClientOrThrow()
 
   const { data: updated, error } = await supabase
@@ -436,6 +449,8 @@ async function handleConfirm(tenantId: string, state: ConversationState, message
     switch (outcome) {
       case "cancelled":
         return done(cancelledQueueMessage())
+      case "not_allowed":
+        return done(queueLeaveNotAllowedMessage())
       case "called":
         return done(cancelAlreadyCalledMessage())
       default:

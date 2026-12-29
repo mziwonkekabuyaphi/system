@@ -593,6 +593,13 @@ export interface AdminQueueSettings {
   maxServicesPerQueueEntry: number
   /** false = the kiosk doesn't print a slip for walk-ins. queue_settings.kiosk_print_ticket (default true). */
   kioskPrintTicket?: boolean
+  /** false = only staff can remove a walk-in from the queue. queue_settings.allow_customers_leave. */
+  allowCustomersLeave?: boolean
+  /** false = customers aren't told their place in line when they ask. queue_settings.allow_position_check. */
+  allowPositionCheck?: boolean
+  /** false = no estimated wait in what customers see. queue_settings.show_estimated_wait. */
+  showEstimatedWait?: boolean
+  requireCustomerName?: boolean
 }
 
 /** One business_hours row: a weekday's opening hours. dayOfWeek is

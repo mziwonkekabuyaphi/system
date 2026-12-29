@@ -38,12 +38,12 @@ export function invalidSelectionMessage(max: number): string {
   return `Please reply with a number between 1 and ${max}.`
 }
 
-export function joinedQueueMessage(service: CatalogService, position: number, etaMinutes: number): string {
-  const etaLine = position === 1 ? "You're next!" : `Estimated wait: about ${etaMinutes} min`
+export function joinedQueueMessage(service: CatalogService, position: number, etaMinutes: number, showWait = true): string {
+  const etaLine = position === 1 ? "You're next!" : showWait ? `Estimated wait: about ${etaMinutes} min` : ""
   return (
     `You're in the queue for *${service.name}* 🚶\n\n` +
     `*Position:* ${position}\n` +
-    `${etaLine}\n\n` +
+    (etaLine ? `${etaLine}\n\n` : "\n") +
     `We'll message you the moment we're ready for you. Reply *menu* any time to see other options.`
   )
 }

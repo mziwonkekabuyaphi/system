@@ -360,7 +360,7 @@ async function getSettingsData(
     supabase
       .from("queue_settings")
       .select(
-        "auto_call_next, max_queue_size, notify_before_turn_position, allow_walkin_whatsapp, allow_walkin_kiosk, require_service_selection, default_service_duration_minutes, ticket_number_prefix, max_services_per_queue_entry, kiosk_print_ticket",
+        "auto_call_next, max_queue_size, notify_before_turn_position, allow_walkin_whatsapp, allow_walkin_kiosk, require_service_selection, default_service_duration_minutes, ticket_number_prefix, max_services_per_queue_entry, kiosk_print_ticket, allow_customers_leave, allow_position_check, show_estimated_wait",
       )
       .eq("tenant_id", tenantId)
       .single(),
@@ -570,6 +570,9 @@ async function getSettingsData(
       ticketNumberPrefix: queueSettingsResult.data.ticket_number_prefix,
       kioskPrintTicket: queueSettingsResult.data.kiosk_print_ticket !== false,
       maxServicesPerQueueEntry: queueSettingsResult.data.max_services_per_queue_entry ?? 1,
+      allowCustomersLeave: queueSettingsResult.data.allow_customers_leave !== false,
+      allowPositionCheck: queueSettingsResult.data.allow_position_check !== false,
+      showEstimatedWait: queueSettingsResult.data.show_estimated_wait !== false,
       requireCustomerName: await readRequireCustomerName(supabase, tenantId, "queue_settings"),
     },
     messageSettings: {

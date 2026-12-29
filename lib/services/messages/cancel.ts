@@ -92,3 +92,7 @@ export function cancelAlreadyGoneMessage(): string {
 export function cancelErrorMessage(): string {
   return "Sorry, something went wrong and I couldn't cancel that. Please try again in a moment, or contact the shop directly."
 }
+
+export function queueLeaveNotAllowedMessage(): string {
+  return "Sorry, you can't leave the queue from here. Please ask a staff member and they'll remove you."
+}
