@@ -65,7 +65,7 @@ export function LiveBoardDemo() {
     <div className={styles.board} role="group" aria-label="Interactive demo of the Shisha floor board">
       <div className={styles.boardTop}>
         <div className={styles.boardTitle}>
-          Today at the lounge <small>· 4 hookahs</small>
+          Today at the venue <small>· 4 hookahs</small>
         </div>
         <span className={styles.live}><i /> LIVE</span>
       </div>

@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/platform/PageHeader"
 import { requirePlatformAdmin } from "@/lib/sales/auth"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 
-import { PricingEditor, type EventPlanRow, type OrderPlanRow, type PlanRow, type StaffRates, type ShishaRates, type OrderRates, type EventRates, type AddonRates } from "./PricingEditor"
+import { PricingEditor, type EventPlanRow, type OrderPlanRow, type PlanRow, type StaffRates, type ShishaRates, type OrderRates, type EventRates, type AddonRates, type ShishaPlanRow } from "./PricingEditor"
 
 export const dynamic = "force-dynamic"
 
@@ -22,7 +22,7 @@ export default async function PricingPage() {
     supabase
       .from("plans")
       .select("key, name, price_cents, visit_limit, staff_limit, included_staff, extra_staff_price_cents, visits_per_staff, price_per_visit_cents, updated_at")
-      .in("key", ["free", "solo", "growth", "business"])
+      .in("key", ["free", "growth", "business"])
       .order("sort_order", { ascending: true }),
     supabase.from("staff_billing_rates").select("module_key, fee_per_staff, updated_at").is("tenant_id", null).eq("is_active", true),
     supabase.from("shisha_billing_rates").select("session_fee, refill_fee, updated_at").is("tenant_id", null).eq("is_active", true).limit(1).maybeSingle(),
@@ -54,6 +54,15 @@ export default async function PricingPage() {
     payroll: staffByKey.get("payroll") ?? "",
     shifts: staffByKey.get("shifts") ?? "",
   }
+
+  const { data: shishaPlanData, error: shishaPlanError } = await supabase.from("shisha_plans").select("*").order("sort_order")
+  if (shishaPlanError) console.error("[platform/pricing] shisha plans", shishaPlanError)
+  const r = (c: number) => String((c ?? 0) / 100)
+  const shishaPlans: ShishaPlanRow[] = ((shishaPlanData ?? []) as any[]).map((p) => ({
+    key: p.key, name: p.name, isPayAsYouGo: p.is_pay_as_you_go, billingPeriod: p.billing_period ?? "month",
+    price: r(p.price_cents), includedStaff: String(p.included_staff), extraStaffPrice: r(p.extra_staff_price_cents),
+    includedUses: String(p.included_uses), sessionOverage: r(p.session_overage_cents), refillOverage: r(p.refill_overage_cents),
+  }))
 
   const shisha: ShishaRates = {
     sessionFee: str((shishaRes.data as any)?.session_fee),
@@ -101,7 +110,7 @@ export default async function PricingPage() {
       {loadError && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">Couldn&apos;t load everything: {loadError.message}</p>
       )}
-      <PricingEditor plans={plans} staff={staff} shisha={shisha} orders={orders} orderPlans={orderPlans} events={events} eventPlans={eventPlans} addons={addons} />
+      <PricingEditor shishaPlans={shishaPlans} plans={plans} staff={staff} shisha={shisha} orders={orders} orderPlans={orderPlans} events={events} eventPlans={eventPlans} addons={addons} />
     </main>
   )
 }

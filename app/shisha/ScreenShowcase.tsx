@@ -2,7 +2,7 @@
 
 // app/shisha/ScreenShowcase.tsx
 //
-// "See the screens": clickable, working mock-ups of the three screens a lounge uses, so a visitor can see what the
+// "See the screens": clickable, working mock-ups of the three screens a venue uses, so a visitor can see what the
 // system looks like before signing up: the Counter (staff, at the till), the Floor POS (staff, on a phone at the
 // table) and the TV Display (walk-ins). It is a demo with made-up sample data, nothing is sent anywhere.
 //
@@ -268,19 +268,19 @@ function Floor({ sessions, reqs, send, refill }: { sessions: Session[]; reqs: Re
 const TV_STATUS: Record<State, string> = { active: "#3FA7D6", refill: "#D9A441", expired: "#E5533D", paused: "#9B7FC7" }
 
 function TvScreen({ sessions, freeCount }: { sessions: Session[]; freeCount: number }) {
-  const [screen, setScreen] = useState<"lounge" | "board" | "menu">("lounge")
+  const [screen, setScreen] = useState<"venue" | "board" | "menu">("venue")
   const sorted = [...sessions].sort((a, b) => (stateOf(a) === "expired" ? -1e9 : a.left) - (stateOf(b) === "expired" ? -1e9 : b.left))
   const hero = sorted.find((s) => !s.paused)
   const R = 92, C = 2 * Math.PI * R
   return (
     <div className={styles.tvWrap}>
       <div className={styles.tvPills} role="group" aria-label="TV screens">
-        {([["lounge", "Lounge"], ["board", "Board"], ["menu", "Menu board"]] as const).map(([k, l]) => <button type="button" key={k} data-on={screen === k} onClick={() => setScreen(k)}>{l}</button>)}
+        {([["venue", "Lounge"], ["board", "Board"], ["menu", "Menu board"]] as const).map(([k, l]) => <button type="button" key={k} data-on={screen === k} onClick={() => setScreen(k)}>{l}</button>)}
         <span>The TV can rotate through these automatically</span>
       </div>
       <div className={styles.tv}>
         <div className={styles.tvTop}><b>Your Lounge</b><span>Shisha status</span><time>{new Date().toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false })}</time></div>
-        {screen === "lounge" && (
+        {screen === "venue" && (
           <div className={styles.tvLounge}>
             <div className={styles.hero}>
               {hero ? (

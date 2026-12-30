@@ -6,24 +6,24 @@
 
 import type { ReactNode } from "react"
 import type { Metadata } from "next"
-import { Fraunces } from "next/font/google"
+import { IBM_Plex_Sans } from "next/font/google"
 
 import { ShishaNav } from "./ShishaNav"
 import { ShishaFooter } from "./ShishaFooter"
 import styles from "./shisha.module.css"
 
-const fraunces = Fraunces({ subsets: ["latin"], display: "swap", variable: "--font-fraunces" })
+const plex = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-shisha" })
 
 export const metadata: Metadata = {
-  title: { default: "ZozoShisha — run your shisha lounge on live timers", template: "%s · ZozoShisha" },
+  title: { default: "ZozoShisha — session software for shisha venues", template: "%s · ZozoShisha" },
   description:
-    "A counter POS, mobile POS for the floor and optional WhatsApp requests, with live session timers, refill alerts and a TV for walk-ins. Pay per session and per refill, or choose a monthly plan with staff included.",
-  openGraph: { title: "ZozoShisha by Ndithini", description: "Shisha lounge management: counter POS, floor POS, optional WhatsApp, live timers and a lounge TV.", type: "website" },
+    "A counter POS, mobile POS for the floor and optional WhatsApp requests, with live session timers, refill alerts and a TV for walk-ins. Sold as an annual licence per venue.",
+  openGraph: { title: "ZozoShisha by Ndithini", description: "Shisha venue management: counter POS, floor POS, optional WhatsApp, live timers and a venue TV.", type: "website" },
 }
 
 export default function ShishaLayout({ children }: { children: ReactNode }) {
   return (
-    <div className={`${styles.page} ${fraunces.variable}`}>
+    <div className={`${styles.page} ${plex.variable}`}>
       <ShishaNav />
       <main id="main">{children}</main>
       <ShishaFooter />

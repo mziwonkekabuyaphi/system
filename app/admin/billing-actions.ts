@@ -302,7 +302,8 @@ async function loadStaffBilling(
   // Plans never stack: shops on Booking & Queue, Lounge or a paid Shisha plan never get here (their plan carries the staff); here the Orders plan's included staff win, then Events.
   const orderPlan = products.orders ? (await resolveOrderPlans(supabase, [tenantId])).get(tenantId) : undefined
   const eventPlan = products.events ? (await resolveEventPlans(supabase, [tenantId])).get(tenantId) : undefined
-  const includedStaff = Math.min(orderPlan?.includedStaff || eventPlan?.includedStaff || 0, activeStaff)
+  const paygStaff = products.shisha ? ((await supabase.from("shisha_plans").select("included_staff").eq("is_pay_as_you_go", true).maybeSingle()).data?.included_staff ?? 0) : 0
+  const includedStaff = Math.min(orderPlan?.includedStaff || eventPlan?.includedStaff || paygStaff, activeStaff)
   return { perStaffCents, currency: rate?.currency ?? "ZAR", activeStaff, includedStaff, estimatedCents: perStaffCents * (activeStaff - includedStaff) }
 }
 
@@ -447,7 +448,8 @@ async function loadShishaBilling(
       const { count } = await supabase.from("staff").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("active", true)
       staffNow = count ?? 0
     }
-    estimate = calculateShishaPlanBilling(plan, { sessions: thisMonthUsage.sessions, refills: thisMonthUsage.refills }, staffNow)
+    // A yearly fee isn't part of a normal month's bill.
+    estimate = calculateShishaPlanBilling(plan, { sessions: thisMonthUsage.sessions, refills: thisMonthUsage.refills }, staffNow, false)
     thisMonthUsage.amountCents = estimate.totalCents
 
     // Last month: the real invoice if there is one, otherwise what it would have been (without staff).

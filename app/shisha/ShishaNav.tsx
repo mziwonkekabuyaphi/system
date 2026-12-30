@@ -19,7 +19,7 @@ export const SIGN_UP_URL = "https://system-eta-azure.vercel.app/signup"
 const LINKS = [
   { label: "Overview", href: "/shisha" },
   { label: "How it works", href: "/shisha/how-it-works" },
-  { label: "Guide", href: "/shisha/guide" },
+  { label: "Docs", href: "/shisha/guide" },
   { label: "Pricing", href: "/shisha/pricing" },
 ] as const
 
@@ -80,8 +80,8 @@ export function ShishaNav() {
 
         <div className={styles.actions}>
           <a className={styles.signIn} href={SIGN_IN_URL}>Sign in</a>
-          <a className={styles.cta} href="mailto:hello@ndithini.com?subject=Switch%20on%20Shisha">
-            Get Shisha <ArrowUpRight size={15} />
+          <a className={styles.cta} href="mailto:hello@ndithini.com?subject=Demo%20request">
+            Book a demo <ArrowUpRight size={15} />
           </a>
           <button
             ref={burgerRef}

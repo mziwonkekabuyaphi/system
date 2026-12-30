@@ -11,7 +11,7 @@ import styles from "../shisha.module.css"
 
 export const metadata: Metadata = {
   title: "How it works",
-  description: "How ZozoShisha runs a lounge: WhatsApp requests, live timers, refills, payments and the rules behind them.",
+  description: "How ZozoShisha runs a venue: WhatsApp requests, live timers, refills, payments and the rules behind them.",
 }
 
 const REQUESTS = [
@@ -37,7 +37,7 @@ export default function HowItWorks() {
           <div className={styles.sectionHead}>
             <div>
               <span className={styles.kicker}>See the screens</span>
-              <h2>This is what <em>your lounge will run on.</em></h2>
+              <h2>This is what <em>your venue will run on.</em></h2>
             </div>
             <p>Three screens, one live set of sessions. Click around: refill a hookah on the counter and watch the TV, or send an order from the floor phone and approve it at the till. Sample data, nothing is saved.</p>
           </div>
@@ -49,7 +49,7 @@ export default function HowItWorks() {
         <div className={styles.wrap}>
           <div className={styles.walkin} style={{ marginTop: 0, marginBottom: 16 }}>
             <Tv size={26} />
-            <p><b>It starts with the TV.</b> Walk-ins look up at the lounge screen, see which hookahs are free and what’s on the flavour menu, then order the way that suits them.</p>
+            <p><b>It starts with the TV.</b> Walk-ins look up at the venue screen, see which hookahs are free and what’s on the flavour menu, then order the way that suits them.</p>
           </div>
           <div className={styles.cols3}>
             <article className={styles.chan}>

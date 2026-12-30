@@ -8,7 +8,7 @@
 //
 //   Pay as you go : sessions x session fee + refills x refill fee, plus a per-head staff fee
 //   A plan        : monthly fee + sessions/refills above the plan's allowance + staff above the plan's included staff
-// A lounge that also runs Booking, Queue or Lounge has its staff billed there, so staff cost nothing here.
+// A venue that also runs Booking, Queue or Lounge has its staff billed there, so staff cost nothing here.
 
 import { useMemo, useState } from "react"
 import { calculateShishaPlanBilling, type ShishaPlan } from "@/lib/services/product-billing"
@@ -39,7 +39,9 @@ export function PriceCalculator({ rates, plans }: { rates: Rates; plans: ShishaP
 
     const paygSessions = sessions * rates.sessionFee
     const paygRefills = refills * rates.refillFee
-    const paygStaff = shishaOnly ? staff * rates.staffFee : 0
+    const freeStaff = plans.find((p) => p.isPayAsYouGo)?.includedStaff ?? 0
+    const paidStaff = Math.max(staff - freeStaff, 0)
+    const paygStaff = shishaOnly ? paidStaff * rates.staffFee : 0
     const rows: Row[] = [
       {
         key: "payg",
@@ -48,12 +50,21 @@ export function PriceCalculator({ rates, plans }: { rates: Rates; plans: ShishaP
         lines: [
           [`${sessions.toLocaleString("en-ZA")} sessions × ${money(rates.sessionFee, rates.currency)}`, paygSessions],
           [`${refills.toLocaleString("en-ZA")} refills × ${money(rates.refillFee, rates.currency)}`, paygRefills],
-          [shishaOnly ? `${staff} staff × ${money(rates.staffFee, rates.currency)}` : inOtherPlan, paygStaff],
+          [shishaOnly ? `${paidStaff} staff × ${money(rates.staffFee, rates.currency)}` : inOtherPlan, paygStaff],
         ],
       },
     ]
 
     for (const plan of plans.filter((p) => !p.isPayAsYouGo)) {
+      if (plan.billingPeriod === "year") {
+        const b = calculateShishaPlanBilling(plan, { sessions, refills }, shishaOnly ? staff : null, false)
+        const share = plan.priceCents / 1200
+        rows.push({ key: plan.key, name: plan.name, total: share + b.extraStaffFeeCents / 100, lines: [
+          [`${plan.name} yearly licence, per month`, share],
+          [shishaOnly ? `${b.extraStaff} extra staff` : inOtherPlan, b.extraStaffFeeCents / 100],
+        ] })
+        continue
+      }
       const b = calculateShishaPlanBilling(plan, { sessions, refills }, shishaOnly ? staff : null)
       const over = b.overageSessions + b.overageRefills
       rows.push({
@@ -105,7 +116,7 @@ export function PriceCalculator({ rates, plans }: { rates: Rates; plans: ShishaP
         </div>
         <label className={styles.toggleRow}>
           <input type="checkbox" checked={shishaOnly} onChange={(e) => setShishaOnly(e.target.checked)} />
-          My lounge only runs Shisha (no ZozoQueue Booking, Queue or Lounge)
+          My venue only runs Shisha (no ZozoQueue Booking, Queue or Lounge)
         </label>
       </div>
 

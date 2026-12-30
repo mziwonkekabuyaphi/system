@@ -31,6 +31,8 @@ export interface ShishaPlan {
   name: string
   description: string
   isPayAsYouGo: boolean
+  /** "year": priceCents is charged once a year, with unlimited sessions and refills. */
+  billingPeriod: "month" | "year"
   priceCents: number
   includedStaff: number
   extraStaffPriceCents: number
@@ -60,7 +62,7 @@ export interface LoungePlan {
 }
 
 export const SHISHA_PLAN_COLUMNS =
-  "key, name, description, is_pay_as_you_go, price_cents, included_staff, extra_staff_price_cents, included_uses, session_overage_cents, refill_overage_cents, currency, sort_order, is_active"
+  "key, name, description, is_pay_as_you_go, billing_period, price_cents, included_staff, extra_staff_price_cents, included_uses, session_overage_cents, refill_overage_cents, currency, sort_order, is_active"
 
 export const LOUNGE_PLAN_COLUMNS =
   "key, name, description, price_cents, included_staff, extra_staff_price_cents, included_members, member_overage_cents, included_addons, currency, sort_order, is_active"
@@ -76,6 +78,7 @@ export function rowToShishaPlan(row: any): ShishaPlan {
     name: String(row.name ?? row.key),
     description: String(row.description ?? ""),
     isPayAsYouGo: row.is_pay_as_you_go === true,
+    billingPeriod: row.billing_period === "year" ? "year" : "month",
     priceCents: int(row.price_cents),
     includedStaff: int(row.included_staff),
     extraStaffPriceCents: int(row.extra_staff_price_cents),
@@ -166,12 +169,16 @@ export function calculateShishaPlanBilling(
   plan: ShishaPlan,
   usage: { sessions: number; refills: number },
   staffCount: number | null,
+  /** Yearly plans only: false in the months where the yearly fee was already charged. */
+  chargeBase = true,
 ): ShishaPlanBilling {
+  const yearly = plan.billingPeriod === "year"
+  const baseFeeCents = yearly && !chargeBase ? 0 : plan.priceCents
   const sessions = Math.max(int(usage.sessions), 0)
   const refills = Math.max(int(usage.refills), 0)
-  const overageSessions = Math.max(sessions - plan.includedUses, 0)
+  const overageSessions = yearly ? 0 : Math.max(sessions - plan.includedUses, 0)
   const allowanceLeft = Math.max(plan.includedUses - sessions, 0)
-  const overageRefills = Math.max(refills - allowanceLeft, 0)
+  const overageRefills = yearly ? 0 : Math.max(refills - allowanceLeft, 0)
   const sessionOverageCents = overageSessions * plan.sessionOverageCents
   const refillOverageCents = overageRefills * plan.refillOverageCents
   const usageChargeCents = sessionOverageCents + refillOverageCents
@@ -179,7 +186,7 @@ export function calculateShishaPlanBilling(
   return {
     planKey: plan.key,
     currency: plan.currency,
-    baseFeeCents: plan.priceCents,
+    baseFeeCents,
     sessions,
     refills,
     includedUses: plan.includedUses,
@@ -192,7 +199,7 @@ export function calculateShishaPlanBilling(
     refillRateCents: plan.refillOverageCents,
     usageChargeCents,
     ...staff,
-    totalCents: plan.priceCents + usageChargeCents + staff.extraStaffFeeCents,
+    totalCents: baseFeeCents + usageChargeCents + staff.extraStaffFeeCents,
   }
 }
 

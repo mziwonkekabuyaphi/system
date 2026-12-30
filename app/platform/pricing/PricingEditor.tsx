@@ -5,7 +5,7 @@ import { useState, useTransition, type ReactNode } from "react"
 
 import { PLATFORM_CARD } from "@/components/platform/PageHeader"
 import { ADDON_UNIT_SUFFIX, EVENT_ADDONS, ORDER_ADDONS, type AddonSpec } from "@/lib/services/addons"
-import { updateAddonRates, updateBookingQueuePlan, updateEventPlan, updateEventRates, updateFreePlan, updateOrderPlan, updateOrderRates, updateShishaRates, updateStaffRates } from "./actions"
+import { updateAddonRates, updateBookingQueuePlan, updateEventPlan, updateEventRates, updateFreePlan, updateOrderPlan, updateOrderRates, updateShishaPlan, updateShishaRates, updateStaffRates } from "./actions"
 
 export type PlanRow = {
   key: string
@@ -113,7 +113,7 @@ function PaidPlanCard({ plan }: { plan: PlanRow }) {
         <Field label="Price per extra staff" prefix="R" value={v.extraStaffRands} onChange={set("extraStaffRands")} suffix="/ month" />
         <Field label="Staff limit" value={v.staffLimit} onChange={set("staffLimit")} placeholder="No limit" hint="Leave blank for no limit." />
         <Field label="Visits included per staff" value={v.visitsPerStaff} onChange={set("visitsPerStaff")} suffix="/ month" />
-        <Field label="Price per extra visit" prefix="R" value={v.perVisitRands} onChange={set("perVisitRands")} suffix="/ visit" hint="Leave the visit and extra-staff fields blank for a flat plan." />
+        <Field label="Price per extra visit" prefix="R" value={v.perVisitRands} onChange={set("perVisitRands")} suffix="/ visit" hint="Charged once a shop passes its included visits." />
       </div>
       <SaveBar
         busy={busy}
@@ -193,7 +193,7 @@ function AddonFields({ specs, values, onChange, blurb, notes = {} }: { specs: re
   )
 }
 
-function OrderCard({ rates, addons }: { rates: OrderRates; addons: AddonRates }) {
+function OrderCard({ rates, addons }: { rates: OrderRates; addons: AddonRates; shishaPlans: ShishaPlanRow[] }) {
   const [v, setV] = useState(rates)
   const [a, setA] = useState(addons)
   const { busy, msg, run } = useSave()
@@ -344,7 +344,40 @@ function ShishaCard({ rates }: { rates: ShishaRates }) {
   )
 }
 
-export function PricingEditor({ plans, staff, shisha, orders, orderPlans, events, eventPlans, addons }: { plans: PlanRow[]; staff: StaffRates; shisha: ShishaRates; orders: OrderRates; orderPlans: OrderPlanRow[]; events: EventRates; eventPlans: EventPlanRow[]; addons: AddonRates }) {
+export type ShishaPlanRow = { key: string; name: string; isPayAsYouGo: boolean; billingPeriod: string; price: string; includedStaff: string; extraStaffPrice: string; includedUses: string; sessionOverage: string; refillOverage: string }
+
+function ShishaPlanCard({ plan }: { plan: ShishaPlanRow }) {
+  const [v, setV] = useState(plan)
+  const { busy, msg, run } = useSave()
+  const yearly = v.billingPeriod === "year"
+  const set = (k: keyof ShishaPlanRow) => (x: string) => setV({ ...v, [k]: x })
+  return (
+    <div className={`${PLATFORM_CARD} space-y-4 p-5`}>
+      <h3 className="text-sm font-semibold text-stone-900">{plan.name}</h3>
+      {!plan.isPayAsYouGo && (
+        <label className="block text-xs text-stone-700">Billed{" "}
+          <select value={v.billingPeriod} onChange={(x) => set("billingPeriod")(x.target.value)} className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-sm">
+            <option value="month">Monthly</option>
+            <option value="year">Yearly licence</option>
+          </select>
+        </label>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {!plan.isPayAsYouGo && <Field label={yearly ? "Licence fee" : "Monthly fee"} prefix="R" value={v.price} onChange={set("price")} suffix={yearly ? "/ year" : "/ month"} />}
+        <Field label="Staff included" value={v.includedStaff} onChange={set("includedStaff")} suffix="staff" hint={plan.isPayAsYouGo ? "Extra staff pay the Staff Management rate." : undefined} />
+        {!plan.isPayAsYouGo && <Field label="Extra staff" prefix="R" value={v.extraStaffPrice} onChange={set("extraStaffPrice")} suffix="per staff / month" />}
+        {!plan.isPayAsYouGo && !yearly && <>
+          <Field label="Sessions and refills included" value={v.includedUses} onChange={set("includedUses")} suffix="/ month" />
+          <Field label="Price per extra session" prefix="R" value={v.sessionOverage} onChange={set("sessionOverage")} />
+          <Field label="Price per extra refill" prefix="R" value={v.refillOverage} onChange={set("refillOverage")} />
+        </>}
+      </div>
+      <SaveBar busy={busy} msg={msg} label={`Save ${plan.name}`} onSave={() => run(() => updateShishaPlan(v))} />
+    </div>
+  )
+}
+
+export function PricingEditor({ shishaPlans, plans, staff, shisha, orders, orderPlans, events, eventPlans, addons }: { plans: PlanRow[]; staff: StaffRates; shisha: ShishaRates; orders: OrderRates; orderPlans: OrderPlanRow[]; events: EventRates; eventPlans: EventPlanRow[]; addons: AddonRates }) {
   const free = plans.find((p) => p.key === "free")
   const paid = plans.filter((p) => p.key !== "free")
 
@@ -383,8 +416,11 @@ export function PricingEditor({ plans, staff, shisha, orders, orderPlans, events
         <StaffCard rates={staff} />
       </Section>
 
-      <Section title="Shisha" blurb="Pay-as-you-go: a fee for each session and each refill. No monthly plan fee.">
+      <Section title="Shisha" blurb="Pay-as-you-go: a fee for each session and each refill. Plans can be billed monthly or yearly.">
         <ShishaCard rates={shisha} />
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          {shishaPlans.map((p) => <ShishaPlanCard key={p.key} plan={p} />)}
+        </div>
       </Section>
     </div>
   )

@@ -10,7 +10,6 @@ import {
 import { BetterTogether } from "@/components/marketing/BetterTogether"
 import { formatRate, getShishaPublicPlans, getShishaPublicRates } from "@/lib/services/shisha-pricing"
 import { Faq, type FaqItem } from "./Faq"
-import { HeroShowcase } from "./HeroShowcase"
 import { LiveBoardDemo } from "./LiveBoardDemo"
 import { Soon } from "./Soon"
 import { SIGN_IN_URL } from "./ShishaNav"
@@ -34,7 +33,7 @@ const FEATURES: ReadonlyArray<readonly [React.ComponentType<{ size?: number }>, 
   [CreditCard, "Online payment, handled", "Connect Yoco and customers pay by link before the session starts. Reject a paid request and they’re told they’ll be refunded in full."],
   [MessageCircle, "WhatsApp, if you want it", "Customers can request a session or a refill, end their session, report a problem and track their time left, all in chat. Entirely optional."],
   [Printer, "Request slips", "Print a slip on the receipt printer the moment a request arrives, so nothing waits on a screen no one is looking at."],
-  [Store, "Your own lounge page", "A branded page with your menu, seating areas, opening hours and an “Order on WhatsApp” button, on a free address or your own domain."],
+  [Store, "Your own venue page", "A branded page with your menu, seating areas, opening hours and an “Order on WhatsApp” button, on a free address or your own domain."],
 ] as const
 
 const BACK_OFFICE: typeof FEATURES = [
@@ -47,15 +46,15 @@ const BACK_OFFICE: typeof FEATURES = [
 ]
 
 const FAQS: readonly FaqItem[] = [
-  ["Can it remind a customer when their coal is almost done?", "Yes, if you switch it on. They get one WhatsApp message per coal round with a Coal refill button. Their number has to be on the session, and WhatsApp only delivers it if they messaged your lounge in the last 24 hours."],
+  ["Can it remind a customer when their coal is almost done?", "Yes, if you switch it on. They get one WhatsApp message per coal round with a Coal refill button. Their number has to be on the session, and WhatsApp only delivers it if they messaged your venue in the last 24 hours."],
   ["Can I track flavour stock and coal?", "Yes. Flavour stock is tracked in grams, for the flavours you choose, and coal is counted in pieces. Both warn you when you’re running low."],
   ["Do my customers need an app or a phone?", "No. Walk-ins order at the counter or from a staff member at their table, and the TV shows what’s free. Nothing to install, no account to create."],
-  ["Do I have to use WhatsApp?", "No. The counter and floor POS work without it. If you connect your number, customers can also request a session or refill, end their session, report a problem and track their time in chat. Many lounges use both."],
-  ["How does the floor POS work?", "Staff take the order at the table on a phone or tablet and it arrives at the counter POS as a request, so one person approves everything. It’s an optional add-on: ask us to switch it on for your lounge."],
+  ["Do I have to use WhatsApp?", "No. The counter and floor POS work without it. If you connect your number, customers can also request a session or refill, end their session, report a problem and track their time in chat. Many venues use both."],
+  ["How does the floor POS work?", "Staff take the order at the table on a phone or tablet and it arrives at the counter POS as a request, so one person approves everything. It’s an optional add-on: ask us to switch it on for your venue."],
   ["Is Shisha part of the ZozoQueue plans?", "No. Shisha is its own product with its own pay-per-use billing, so you never pay for a plan you don’t use. Ndithini switches it on for your business; ask us and we’ll do it."],
-  ["Can I have more than one area?", "Yes. You set up stations — a Terrace, an Inside lounge, a VIP corner — and link each hookah to its usual station. You can require a station on every session or switch that off."],
+  ["Can I have more than one area?", "Yes. You set up stations — a Terrace, an Indoor area, a VIP corner — and link each hookah to its usual station. You can require a station on every session or switch that off."],
   ["How does payment work?", "At the counter staff record Card, Cash or EFT. If you connect Yoco, approving a request can send the customer a payment link instead; the session starts once they’ve paid."],
-  ["What do I need at the lounge?", "A PC or tablet for the counter. For receipts and slips, a receipt printer on that PC. For the TV, any screen with a browser. A phone or tablet per floor staff member once you add the floor POS."],
+  ["What do I need at the venue?", "A PC or tablet for the counter. For receipts and slips, a receipt printer on that PC. For the TV, any screen with a browser. A phone or tablet per floor staff member once you add the floor POS."],
   ["Who can see what?", "Every staff member gets one of three access levels: view the floor, run sessions and requests, or manage the menu, hookahs, stations and settings."],
 ]
 
@@ -71,14 +70,14 @@ export default async function ShishaOverview() {
         <div className={styles.wrap}>
           <div className={styles.heroGrid}>
             <div>
-              <div className={styles.eyebrow}><span className={styles.dot} /> SHISHA LOUNGE MANAGEMENT</div>
-              <h1>Every hookah timed. <em>Every refill on time.</em></h1>
+              <div className={styles.eyebrow}><span className={styles.dot} /> Session software for shisha venues</div>
+              <h1>Session management for shisha service</h1>
               <p className={styles.lead}>
                 Customers order at the counter, from staff at their table, or on WhatsApp, and every order lands on one live board.
                 Timers that never drift, and a warning before the coal runs out. No clipboards, no guessing, no forgotten tables.
               </p>
               <div className={styles.btnRow}>
-                <a className={styles.btnPrimary} href="mailto:hello@ndithini.com?subject=Switch%20on%20Shisha">Get Shisha for your lounge <ArrowUpRight size={17} /></a>
+                <a className={styles.btnPrimary} href="mailto:hello@ndithini.com?subject=Demo%20request">Book a demo <ArrowUpRight size={17} /></a>
                 <Link className={styles.btnGhost} href="/shisha/how-it-works">See how it works <ArrowRight size={16} /></Link>
               </div>
               <div className={styles.proof}>
@@ -92,18 +91,16 @@ export default async function ShishaOverview() {
         </div>
       </section>
 
-      <section className={styles.trust} aria-label="Why lounges use it">
+      <section className={styles.trust} aria-label="Why venues use it">
         <div className={styles.wrap}>
           <div className={styles.trustGrid}>
             <div className={styles.trustItem}><Clock3 /><span><strong>Timers that stay true</strong><small>Counted from a stored start time, so a refresh or a second screen never changes them.</small></span></div>
             <div className={styles.trustItem}><Wallet /><span><strong>Works without a phone</strong><small>Counter and floor POS need no app or account for customers. WhatsApp is a bonus.</small></span></div>
-            <div className={styles.trustItem}><ShieldCheck /><span><strong>Each lounge kept separate</strong><small>Your hookahs, menu and customers are only ever yours.</small></span></div>
-            <div className={styles.trustItem}><Zap /><span><strong>Pay as you serve</strong><small>Pay per session and refill, plus a small staff fee for Shisha-only lounges{hasPlans ? ", or pick a monthly plan" : ""}.</small></span></div>
+            <div className={styles.trustItem}><ShieldCheck /><span><strong>Each venue kept separate</strong><small>Your hookahs, menu and customers are only ever yours.</small></span></div>
+            <div className={styles.trustItem}><Zap /><span><strong>Pay as you serve</strong><small>Pay per session and refill, plus a small staff fee for Shisha-only venues{hasPlans ? ", or pick a monthly plan" : ""}.</small></span></div>
           </div>
         </div>
       </section>
-
-      <HeroShowcase />
 
       <section className={styles.section} id="ways">
         <div className={styles.wrap}>
@@ -134,7 +131,7 @@ export default async function ShishaOverview() {
           </div>
           <div className={styles.walkin}>
             <Tv size={26} />
-            <p><b>Walk-ins don’t need a phone, or an app.</b> The lounge TV shows which hookahs are free and what’s on your flavour menu, so customers know what to ask for before they reach the counter or wave down a staff member.</p>
+            <p><b>Walk-ins don’t need a phone, or an app.</b> The venue TV shows which hookahs are free and what’s on your flavour menu, so customers know what to ask for before they reach the counter or wave down a staff member.</p>
           </div>
         </div>
       </section>
@@ -163,9 +160,9 @@ export default async function ShishaOverview() {
       <section className={styles.section} id="features">
         <div className={styles.wrap}>
           <div className={styles.center}>
-            <span className={styles.kicker}>Everything a lounge runs on</span>
+            <span className={styles.kicker}>Everything a venue runs on</span>
             <h2>The details that make a <em>busy Saturday</em> calm.</h2>
-            <p>Built around how lounges actually work: hookahs, stations, flavours, coal, and the people carrying it all.</p>
+            <p>Built around how venues actually work: hookahs, stations, flavours, coal, and the people carrying it all.</p>
           </div>
           <div className={styles.feats}>
             {FEATURES.map(([Icon, title, body]) => (
@@ -201,7 +198,7 @@ export default async function ShishaOverview() {
       <section className={`${styles.section} ${styles.sectionAlt}`}>
         <div className={styles.wrap}>
           <div className={styles.split}>
-            <div className={styles.tv} role="img" aria-label="Illustration of the lounge TV: a large countdown ring beside a list of every hookah">
+            <div className={styles.tv} role="img" aria-label="Illustration of the venue TV: a large countdown ring beside a list of every hookah">
               <div className={styles.ringWrap}>
                 <div className={styles.ring}><div><small>FINISHING SOONEST</small><strong>14:52</strong><span>H-02 · Mint</span></div></div>
               </div>
@@ -213,7 +210,7 @@ export default async function ShishaOverview() {
               <div className={styles.tvTicker}>Flavours today: Double Apple · Mint · Blueberry · Watermelon · Order at the counter or ask our team</div>
             </div>
             <div>
-              <span className={styles.kicker}>The lounge TV</span>
+              <span className={styles.kicker}>The venue TV</span>
               <h2>Put the whole floor <em>on the wall.</em></h2>
               <ul className={styles.ticks}>
                 <li><Check /><span><b>Walk-ins see what’s free.</b> Available hookahs and your flavour menu are on screen, so customers know what to ask for at the counter or the table.</span></li>
@@ -264,7 +261,7 @@ export default async function ShishaOverview() {
       <section className={styles.ctaBand}>
         <span className={styles.kicker}>Ready when you are</span>
         <h2>Light up a calmer <em>shift.</em></h2>
-        <p>Tell us about your lounge and we’ll switch Shisha on for your business and help you get your first hookahs on the board.</p>
+        <p>Tell us about your venue and we’ll switch Shisha on for your business and help you get your first hookahs on the board.</p>
         <div className={styles.btnRow}>
           <a className={styles.btnPrimary} href="mailto:hello@ndithini.com?subject=Switch%20on%20Shisha">Ask us to switch it on <ArrowUpRight size={17} /></a>
           <a className={styles.btnGhost} href={SIGN_IN_URL}>Already a customer? Sign in <ArrowRight size={16} /></a>

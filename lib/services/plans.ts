@@ -349,7 +349,7 @@ export function staffBilledPerHead(m: BillableModules, shishaOnPaidPlan = false)
  *  row in `plans`": the `shisha` plan is a separate product's placeholder plan
  *  (it contains no booking/queue/kiosk), so applying it to a Booking & Queue shop
  *  would strip that shop's entitlements. Unknown keys are rejected too. */
-export const BOOKING_QUEUE_PLAN_KEYS = ["free", "solo", "growth", "business"] as const
+export const BOOKING_QUEUE_PLAN_KEYS = ["free", "growth", "business"] as const
 
 export function isBookingQueuePlanKey(planKey: unknown): planKey is (typeof BOOKING_QUEUE_PLAN_KEYS)[number] {
   return typeof planKey === "string" && (BOOKING_QUEUE_PLAN_KEYS as readonly string[]).includes(planKey)
@@ -604,20 +604,14 @@ async function countActiveStaff(supabase: SupabaseClient, tenantId: string): Pro
  * Not race-proof: two simultaneous adds can overshoot the limit by one.
  */
 export async function staffLimitError(supabase: SupabaseClient, tenantId: string): Promise<string | null> {
-  let limit = await getTenantStaffLimit(supabase, tenantId)
-  // Flat plans are priced by team size, so a Booking/Queue shop is also held to its plan's limit.
-  const plan = await getTenantPlan(supabase, tenantId)
-  if (plan.staffLimit !== null) {
-    const modules = await getBillableModules(supabase, tenantId)
-    if (modules.booking || modules.queue) limit = limit === null ? plan.staffLimit : Math.min(limit, plan.staffLimit)
-  }
+  const limit = await getTenantStaffLimit(supabase, tenantId)
   if (limit === null) return null
 
   const active = await countActiveStaff(supabase, tenantId)
   if (active < limit) return null
 
   const noun = limit === 1 ? "staff member" : "staff members"
-  return `Your shop allows up to ${limit} active ${noun}. Upgrade your plan or contact support.`
+  return `Your shop allows up to ${limit} active ${noun}. Contact support to raise the limit.`
 }
 
 /** The shop's own staff cap (tenants.staff_limit, set by the platform admin).
@@ -698,7 +692,7 @@ async function generateBookingQueueInvoices(supabase: SupabaseClient): Promise<G
     .select(
       "id, plan, plans!inner(key, price_cents, currency, visit_limit, visit_limit_period, staff_limit, price_per_visit_cents, included_staff, extra_staff_price_cents, visits_per_staff)",
     )
-    .gt("plans.price_cents", 0)
+    .not("plans.price_per_visit_cents", "is", null)
 
   if (tenantsError) throw new Error(`Failed to load metered tenants: ${tenantsError.message}`)
 
@@ -1079,7 +1073,18 @@ export async function generateShishaInvoices(supabase: SupabaseClient): Promise<
     const modules = await getBillableModules(supabase, tenantId)
     const countStaffHere = staffOwner(modules, true) === "shisha"
     const staffCount = countStaffHere ? await staffCountAtPeriodEnd(supabase, tenantId, periodEnd) : null
-    const calc = calculateShishaPlanBilling(plan, { sessions: sessions.length, refills: refills.length }, staffCount)
+    // Yearly plan: charge the fee again only if no invoice in the last 11 months carried it.
+    let chargeBase = true
+    if (plan.billingPeriod === "year") {
+      const since = new Date(periodStart)
+      since.setUTCMonth(since.getUTCMonth() - 11)
+      const { data: paid, error: paidError } = await supabase.from("tenant_invoices").select("id")
+        .eq("tenant_id", tenantId).eq("product", "shisha").gte("period_start", since.toISOString().slice(0, 10))
+        .eq("detail->>annual_fee_charged", "true").neq("status", "void").limit(1)
+      if (paidError) { console.error("[plans] Couldn't check the yearly fee, skipping", { tenantId, error: paidError }); continue }
+      chargeBase = !paid?.length
+    }
+    const calc = calculateShishaPlanBilling(plan, { sessions: sessions.length, refills: refills.length }, staffCount, chargeBase)
     if (calc.totalCents <= 0) continue
 
     const { data: invoice, error: insertError } = await supabase
@@ -1104,6 +1109,7 @@ export async function generateShishaInvoices(supabase: SupabaseClient): Promise<
         detail: {
           plan_key: plan.key,
           plan_name: plan.name,
+          annual_fee_charged: plan.billingPeriod === "year" && calc.baseFeeCents > 0,
           sessions: calc.sessions,
           // For a plan these two are the OVERAGE charges (the allowance is covered by the base fee).
           session_fee_cents: calc.sessionOverageCents,
@@ -1261,6 +1267,8 @@ async function generateStaffInvoices(supabase: SupabaseClient): Promise<Generate
   const paidShisha = await tenantsOnPaidShishaPlan(supabase, [...shishaOn])
   const standalone = [...staffProducts].filter((id) => !bookingQueue.has(id) && !paidShisha.has(id))
   if (standalone.length === 0) return []
+  // Pay as you go includes some staff (set at Platform > Pricing).
+  const paygStaff = (await listShishaPlans(supabase)).find((x) => x.isPayAsYouGo)?.includedStaff ?? 0
   // Staff covered by the shop's Orders or Events plan (Plus / Pro) are not billed per head; Standard covers none.
   // Plans never stack: staff are billed once per shop, under the first product that carries them (see staffOwner in
   // product-billing.ts: Booking & Queue, Lounge, paid Shisha, then per head). Within per head, an included-staff
@@ -1300,7 +1308,7 @@ async function generateStaffInvoices(supabase: SupabaseClient): Promise<Generate
       .eq("snapshot_date", periodEnd)
       .maybeSingle()
     const staffCount = snap ? Number((snap as any).active_staff) : await countActiveStaff(supabase, tenantId)
-    const includedStaff = Math.min(orderPlans.get(tenantId)?.includedStaff || eventPlans.get(tenantId)?.includedStaff || 0, staffCount)
+    const includedStaff = Math.min(orderPlans.get(tenantId)?.includedStaff || eventPlans.get(tenantId)?.includedStaff || (shishaOn.has(tenantId) ? paygStaff : 0), staffCount)
     const billedStaff = staffCount - includedStaff
     const amountCents = feeCents * billedStaff
     if (amountCents === 0) continue

@@ -12,7 +12,7 @@ export function ShishaFooter() {
               <span className={styles.mark} aria-hidden="true"><i /><i /><i /></span>
               <span>zozo<span className={styles.brandLight}>shisha</span></span>
             </Link>
-            <p>Live timers, WhatsApp requests and refill alerts for shisha lounges.</p>
+            <p>Live timers, WhatsApp requests and refill alerts for shisha venues.</p>
           </div>
           <nav className={styles.footLinks} aria-label="Explore ZozoShisha">
             <div>

@@ -70,7 +70,7 @@ function revalidateAll() {
 // ---------------------------------------------------------------------------
 
 /** The only plan rows this page edits. Placeholder plans (shisha, staff, wallet, events) are not tiers. */
-const METERED_KEYS = ["solo", "growth", "business"] as const
+const METERED_KEYS = ["growth", "business"] as const
 
 export async function updateBookingQueuePlan(input: {
   key: string
@@ -90,10 +90,11 @@ export async function updateBookingQueuePlan(input: {
     const extraStaff = rands(input.extraStaffRands, "Price per extra staff")
     const perVisit = rands(input.perVisitRands, "Price per extra visit")
     const includedStaff = wholeNumber(input.includedStaff, "Staff included", 1, 1000)
-    const visitsPerStaff = input.visitsPerStaff.trim() === "" ? null : wholeNumber(input.visitsPerStaff, "Visits per staff each month", 1)
+    const visitsPerStaff = wholeNumber(input.visitsPerStaff, "Visits per staff each month", 1)
     const staffLimit = input.staffLimit.trim() === "" ? null : wholeNumber(input.staffLimit, "Staff limit", 1, 10000)
 
     if (price <= 0) return { success: false, error: "Monthly price must be more than R0 (R0 is what the Free plan is for)." }
+    if (perVisit <= 0) return { success: false, error: "Price per extra visit must be more than R0. A plan with no per-visit rate is treated as Free and stops being invoiced." }
     if (staffLimit !== null && staffLimit < includedStaff) return { success: false, error: "Staff limit can't be lower than the staff included." }
 
     const { data, error } = await supabase
@@ -101,10 +102,10 @@ export async function updateBookingQueuePlan(input: {
       .update({
         price_cents: cents(price),
         included_staff: includedStaff,
-        extra_staff_price_cents: extraStaff > 0 ? cents(extraStaff) : null,
+        extra_staff_price_cents: cents(extraStaff),
         staff_limit: staffLimit,
         visits_per_staff: visitsPerStaff,
-        price_per_visit_cents: perVisit > 0 ? cents(perVisit) : null,
+        price_per_visit_cents: cents(perVisit),
         updated_at: new Date().toISOString(),
       })
       .eq("key", input.key)
@@ -373,6 +374,35 @@ export async function updateAddonRates(fees: Record<string, string>): Promise<R>
       }
     }
 
+    revalidateAll()
+    return { success: true }
+  } catch (e) { return fail(e) }
+}
+
+export async function updateShishaPlan(input: { key: string; billingPeriod: string; price: string; includedStaff: string; extraStaffPrice: string; includedUses: string; sessionOverage: string; refillOverage: string }): Promise<R> {
+  try {
+    const supabase = await ctx()
+    const count = (v: string, label: string) => {
+      const n = Number(v || 0)
+      if (!Number.isInteger(n) || n < 0) throw new Error(`${label} must be a whole number, 0 or more.`)
+      return n
+    }
+    const cents = (v: string, label: string) => Math.round(rands(v || "0", label) * 100)
+    const { data: row, error: readError } = await supabase.from("shisha_plans").select("is_pay_as_you_go").eq("key", input.key).maybeSingle()
+    if (readError || !row) return fail(readError ?? new Error("That plan doesn't exist."))
+    const update = (row as { is_pay_as_you_go: boolean }).is_pay_as_you_go
+      ? { included_staff: count(input.includedStaff, "Staff included") }
+      : {
+          billing_period: input.billingPeriod === "year" ? "year" : "month",
+          price_cents: cents(input.price, "Price"),
+          included_staff: count(input.includedStaff, "Staff included"),
+          extra_staff_price_cents: cents(input.extraStaffPrice, "Extra staff price"),
+          included_uses: count(input.includedUses, "Sessions and refills included"),
+          session_overage_cents: cents(input.sessionOverage, "Price per extra session"),
+          refill_overage_cents: cents(input.refillOverage, "Price per extra refill"),
+        }
+    const { error } = await supabase.from("shisha_plans").update({ ...update, updated_at: new Date().toISOString() }).eq("key", input.key)
+    if (error) return fail(error)
     revalidateAll()
     return { success: true }
   } catch (e) { return fail(e) }
