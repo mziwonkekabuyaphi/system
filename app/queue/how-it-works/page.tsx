@@ -5,6 +5,7 @@ import { QueueNav } from "../QueueNav"
 import { QueueFooter } from "../QueueFooter";
 import { HowItWorks } from "../HowItWorks";
 import { FeatureShowcase } from "../FeatureShowcase";
+import { BookingJourney } from "../BookingJourney";
 
 export const metadata = {
   title: "How ZozoQueue works — WhatsApp & kiosk booking and queueing",
@@ -21,8 +22,7 @@ const CONTACT_EMAIL = "hello@ndithini.com";
 
 // ---------------------------------------------------------------------------
 // Copy lives in these lists so it can be edited without touching the layout.
-// Only claim what is live: reminders are NOT listed because none have been
-// sent yet.
+// Only claim what is live.
 // ---------------------------------------------------------------------------
 
 /** "A day in the shop": the use case, told as it happens. */
@@ -78,7 +78,7 @@ const STEPS: Array<{ title: string; text: string }> = [
   },
   {
     title: "Customers are kept in the loop",
-    text: "A WhatsApp heads-up when it’s nearly their turn (kiosk customers just opt in), and a message when it’s time. If the day is full, a waitlist message the moment a slot opens.",
+    text: "An appointment reminder if you switch it on, a WhatsApp heads-up when it’s nearly their turn (kiosk customers just opt in), and a message when it’s time. If the day is full, a waitlist message the moment a slot opens.",
   },
 ];
 
@@ -134,7 +134,7 @@ const FEATURES: Array<{ title: string; text: string; icon: ReactNode; isNew?: bo
   },
   {
     title: "Branded booking ticket",
-    text: "Confirmations can carry a ticket with a QR code, in your colours, sent straight to the customer on WhatsApp.",
+    text: "Business plan. Confirmations can carry a ticket with a QR code, in your colours, sent straight to the customer on WhatsApp.",
     icon: (
       <>
         <path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7Z" />
@@ -312,6 +312,8 @@ export default function HowItWorksPage() {
           </ol>
         </div>
       </section>
+
+      <BookingJourney />
 
       <section id="included">
         <div className={styles.wrapWide}>

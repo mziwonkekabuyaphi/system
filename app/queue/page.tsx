@@ -17,6 +17,7 @@ import styles from "./queueLanding.module.css"
 import { QueueFooter } from "./QueueFooter"
 import { QueueNav } from "./QueueNav"
 import { HeroShowcase } from "./HeroShowcase"
+import { BookingJourney } from "./BookingJourney"
 
 const industries = [
   ["Barbershops & salons", "Saturday slots on WhatsApp. Walk-ins on a ticket. One list, no clashes."],
@@ -26,6 +27,8 @@ const industries = [
 ]
 
 const faqs = [
+  ["How do booked customers check in?", "Staff can scan the QR code on their booking ticket with a phone. Branded QR tickets are part of the Business plan."],
+  ["Do you send appointment reminders?", "Yes, on WhatsApp. You switch reminders on and choose how long before the appointment they go out."],
   ["Do I need a new WhatsApp number?", "You connect a WhatsApp number that belongs to your business through Meta’s official Cloud API. A number currently used in the regular WhatsApp app may need to be migrated, so talk to us before making changes."],
   ["Do customers need WhatsApp?", "No. The kiosk works with just a name and phone number. Customers can optionally choose WhatsApp updates; consent is never pre-selected."],
   ["Can two customers book the same person at once?", "No. Overlapping bookings are rejected at the database level, including when two customers confirm at the same moment."],
@@ -78,6 +81,8 @@ function LandingPage() {
       <div className={styles.pathGrid}><article className={styles.pathCard}><div className={styles.pathTop}><span className={styles.pathIcon}><MessageCircle size={19} /></span><span>01 / MESSAGE</span></div><h3>Your WhatsApp receptionist never clocks out.</h3><p>Customers see real availability, book appointments, join the queue, and get answers—whenever they reach out.</p><div className={styles.chatSample}><div className={styles.chatTop}><span className={styles.chatAvatar}>M</span><span><strong>Mzido&apos;s Barbershop</strong><small>Business account</small></span><span className={styles.chatOnline} /></div><div className={styles.chatBubble}>Hi! Could I book a haircut for Saturday?<small>9:42 pm</small></div><div className={`${styles.chatBubble} ${styles.chatReply}`}>Of course. I have 10:30 or 11:15 available. Which works for you?<small>9:42 pm</small></div><div className={styles.chatCompose}><span>Message</span><span className={styles.sendIcon}><ArrowUpRight size={14} /></span></div></div></article>
       <article className={`${styles.pathCard} ${styles.pathCardDark}`}><div className={styles.pathTop}><span className={styles.pathIcon}><Smartphone size={19} /></span><span>02 / WALK IN</span></div><h3>A check-in that takes less time than a hello.</h3><p>A tablet or QR code lets walk-ins join the queue themselves. No clipboard, no bottleneck, no lost place.</p><div className={styles.ticket}><div className={styles.ticketHeading}><span>YOUR QUEUE TICKET</span><span className={styles.ticketLive}><i /> LIVE</span></div><div className={styles.ticketBody}><span className={styles.ticketNo}>Q<span>06</span></span><span className={styles.ticketNow}>YOU&apos;RE IN LINE<small>Estimated wait · 12 min</small></span></div><div className={styles.ticketRule} /><div className={styles.ticketFoot}><span>2 people ahead</span><span>We&apos;ll let you know when it&apos;s your turn</span></div></div></article></div>
     </div></section>
+
+    <BookingJourney />
 
     <section className={styles.featureSection} id="features"><div className={styles.sectionWrap}><div className={styles.featureIntro}><span className={styles.kicker}>Everything in its right place</span><h2>Less juggling.<br /><em>More running your business.</em></h2><p>A front desk that brings your bookings, queue, team, and customer conversations into one thoughtful system.</p></div><div className={styles.featureGrid}><article className={styles.featureCard}><span className={styles.featureIndex}>01</span><CalendarDays /><h3>Bookings that fit</h3><p>Real staff availability, business hours, booking rules, deposits, and a waitlist that fills cancellations.</p></article><article className={styles.featureCard}><span className={styles.featureIndex}>02</span><Users /><h3>One live queue</h3><p>Appointments and walk-ins together, with wait estimates, a shared board, and a screen for your waiting area.</p></article><article className={styles.featureCard}><span className={styles.featureIndex}>03</span><Sparkles /><h3>People stay in control</h3><p>AI handles the routine. Your staff can step into any conversation with one tap, whenever they need to.</p></article><article className={styles.featureCard}><span className={styles.featureIndex}>04</span><ShieldCheck /><h3>Privacy by design</h3><p>Business data stays separate. Phone numbers are masked on public screens. WhatsApp updates are opt-in.</p></article></div></div></section>
 

@@ -1,0 +1,9 @@
+.band{background:#0b4938;color:#f7f8f4;padding:88px 24px}
+.wrap{max-width:760px;margin:0 auto}
+.band h2{margin:0 0 40px;font-size:clamp(28px,4vw,42px);line-height:1.15;color:inherit}
+.list{list-style:none;margin:0;padding:0;counter-reset:step}
+.list li{counter-increment:step;position:relative;padding:0 0 30px 62px}
+.list li::before{content:counter(step);position:absolute;left:0;top:-4px;width:36px;height:36px;border-radius:50%;background:#c8f36a;color:#14221d;display:grid;place-items:center;font-weight:700}
+.list li:not(:last-child)::after{content:"";position:absolute;left:17px;top:36px;bottom:4px;width:2px;background:rgba(200,243,106,.35)}
+.list h3{margin:0 0 6px;font-size:19px;color:inherit}
+.list p{margin:0;line-height:1.6;color:#cfe0d8}
