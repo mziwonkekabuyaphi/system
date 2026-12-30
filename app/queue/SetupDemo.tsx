@@ -35,9 +35,9 @@ const TABS: Array<{ id: Tab; nav: string; crumb: string; line: string }> = [
   { id: "payroll", nav: "Payroll", crumb: "Payroll", line: "Clocked hours become gross pay, with PAYE and UIF estimated for you." },
 ]
 
-function Workspace() {
+function Workspace({ initialTab }: { initialTab: Tab }) {
   const { brand, industry, reset } = useSetup()
-  const [tab, setTab] = useState<Tab>("branding")
+  const [tab, setTab] = useState<Tab>(initialTab)
   const current = TABS.find((t) => t.id === tab) ?? TABS[0]
 
   const sbBg = brand.customSidebar ? brand.sidebarColor : "var(--qless-navy-deep, #0b1628)"
@@ -116,11 +116,11 @@ function Workspace() {
   )
 }
 
-export function SetupDemo() {
+export function SetupDemo({ initialTab = "branding" }: { initialTab?: Tab }) {
   const { industry } = useIndustry()
   return (
     <SetupProvider industry={industry}>
-      <Workspace />
+      <Workspace initialTab={initialTab} />
     </SetupProvider>
   )
 }

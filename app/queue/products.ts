@@ -10,4 +10,5 @@ export const QUEUE_PRODUCTS = [
   { label: "Appointment management", hint: "Bookings, reminders and your diary", href: "/queue/products/appointment-management" },
   { label: "Booking scanner", hint: "Check booked customers in by phone", href: "/queue/products/booking-scanner" },
   { label: "Payments", hint: "Get paid when customers book", href: "/queue/products/payments" },
+  { label: "Staff management", hint: "Clock-in, shifts, leave and pay", href: "/queue/products/staff-management" },
 ]
