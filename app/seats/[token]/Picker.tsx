@@ -2,9 +2,10 @@
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import type { SeatRow } from "@/lib/services/event-extras"
+import { curveDrop } from "@/lib/services/seat-style"
 import { holdSeats } from "./actions"
 
-export default function Picker({ token, quantity, seats, mine, look }: { look: { colour: string; aisles: number[] }; token: string; quantity: number; seats: SeatRow[]; mine: string[] }) {
+export default function Picker({ token, quantity, seats, mine, look }: { look: { colour: string; aisles: number[]; curve: number }; token: string; quantity: number; seats: SeatRow[]; mine: string[] }) {
   const [picked, setPicked] = useState<string[]>(mine)
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null)
   const [busy, start] = useTransition()
@@ -30,14 +31,14 @@ export default function Picker({ token, quantity, seats, mine, look }: { look: {
         <div style={{ width: "max-content", margin: "0 auto" }}>
           <div style={{ background: "#14222b", color: "#fff", textAlign: "center", borderRadius: 8, padding: 8, marginBottom: 16 }}>STAGE / FRONT</div>
           {rows.map((row) => (
-            <div key={row[0].rowNo} style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 4 }}>
+            <div key={row[0].rowNo} style={{ display: "flex", alignItems: "flex-start", gap: 4, marginBottom: 4, paddingBottom: look.curve * 16 }}>
               <b style={{ width: 28 }}>{row[0].rowLabel}</b>
-              {row.map((s) => {
+              {row.map((s, i) => {
                 const on = picked.includes(s.id)
                 return (
                   <button key={s.id} type="button" disabled={!s.available || busy} onClick={() => toggle(s.id)} aria-pressed={on}
                     aria-label={`Row ${s.rowLabel} seat ${s.seatLabel}${s.available ? "" : ", taken"}`}
-                    style={{ marginRight: look.aisles.includes(s.seatNo) ? 24 : 0, flexShrink: 0, width: 38, height: 38, borderRadius: 8, fontWeight: 700, border: `2px solid ${on ? "#14803c" : s.available ? look.colour : "#c3cad0"}`, background: on ? "#14803c" : s.available ? "#fff" : "#c3cad0", color: on ? "#fff" : "#14222b" }}>
+                    style={{ transform: `translateY(${curveDrop(i, row.length, look.curve, 16)}px)`, marginRight: look.aisles.includes(s.seatNo) ? 24 : 0, flexShrink: 0, width: 38, height: 38, borderRadius: 8, fontWeight: 700, border: `2px solid ${on ? "#14803c" : s.available ? look.colour : "#c3cad0"}`, background: on ? "#14803c" : s.available ? "#fff" : "#c3cad0", color: on ? "#fff" : "#14222b" }}>
                     {s.seatLabel}
                   </button>
                 )

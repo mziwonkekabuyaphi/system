@@ -174,13 +174,13 @@ export async function setSeatBlocked(seatId: string, blocked: boolean): Promise<
 }
 
 /** Price colour and aisles. Allowed after sales: it changes only how the map looks. */
-export async function saveSectionStyle(ticketTypeId: string, colour: string, aisles: number[]): Promise<Result<null>> {
+export async function saveSectionStyle(ticketTypeId: string, colour: string, aisles: number[], curve: number): Promise<Result<null>> {
   const s = await scope("events.manage")
   if (!s.ok) return s
   if (!UUID_RE.test(ticketTypeId) || !/^#[0-9a-f]{6}$/i.test(colour)) return { ok: false, error: GENERIC }
   const { data: tier } = await s.db.from("event_ticket_types").select("id").eq("tenant_id", s.tenantId).eq("id", ticketTypeId).maybeSingle()
   if (!tier) return { ok: false, error: "Section not found." }
   const clean = [...new Set(aisles.filter((n) => Number.isInteger(n) && n > 0 && n < 100))].sort((a, b) => a - b)
-  const { error } = await s.db.from("event_seat_section_style").upsert({ ticket_type_id: ticketTypeId, tenant_id: s.tenantId, colour, aisles: clean })
+  const { error } = await s.db.from("event_seat_section_style").upsert({ ticket_type_id: ticketTypeId, tenant_id: s.tenantId, colour, aisles: clean, curve: [1, 2, 3].includes(curve) ? curve : 0 })
   return error ? { ok: false, error: GENERIC } : { ok: true, data: null }
 }

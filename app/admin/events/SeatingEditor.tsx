@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { loadSeating, saveSeatLayout, saveSectionStyle, setSeatBlocked, type SeatSection, type SeatingData } from "./seating-actions"
+import { curveDrop } from "@/lib/services/seat-style"
 import type { EventSummary } from "./types"
 import { ACCENT_BG, BTN_GHOST, BTN_PRIMARY, INPUT, LABEL, Modal, WELL } from "./ui"
 
@@ -35,14 +36,14 @@ export function SeatingEditor({ event, canManage, onClose, onChanged }: { event:
   }, [event.id])
   useEffect(() => { void load() }, [load])
 
-  const [looks, setLooks] = useState<Record<string, { colour: string; aisles: string }>>({})
+  const [looks, setLooks] = useState<Record<string, { colour: string; aisles: string; curve: number }>>({})
 
-  async function saveLook(section: SeatSection, colour: string, aisles: string) {
+  async function saveLook(section: SeatSection, colour: string, aisles: string, curve: number) {
     setBusy(section.ticketTypeId)
-    const res = await saveSectionStyle(section.ticketTypeId, colour, aisles.split(/[ ,]+/).map(Number))
+    const res = await saveSectionStyle(section.ticketTypeId, colour, aisles.split(/[ ,]+/).map(Number), curve)
     setBusy(null)
     if (!res.ok) return setMessage({ ok: false, text: res.error })
-    setMessage({ ok: true, text: `${section.name}: colour and aisles saved.` })
+    setMessage({ ok: true, text: `${section.name}: look saved.` })
     await load()
   }
 
@@ -92,7 +93,7 @@ export function SeatingEditor({ event, canManage, onClose, onChanged }: { event:
             const d = drafts[s.ticketTypeId] ?? { rows: "", seatsPerRow: "", style: "letters" as const }
             const rowNos = [...new Set(s.seats.map((x) => x.rowNo))]
             const locked = s.sold > 0
-            const look = looks[s.ticketTypeId] ?? { colour: s.style.colour, aisles: s.style.aisles.join(", ") }
+            const look = looks[s.ticketTypeId] ?? { colour: s.style.colour, aisles: s.style.aisles.join(", "), curve: s.style.curve }
             const setLook = (p: Partial<typeof look>) => setLooks((l) => ({ ...l, [s.ticketTypeId]: { ...look, ...p } }))
             return (
               <section key={s.ticketTypeId} className={`${WELL} space-y-3 p-4`} aria-label={s.name}>
@@ -138,7 +139,16 @@ export function SeatingEditor({ event, canManage, onClose, onChanged }: { event:
                       <label className={LABEL} htmlFor={`aisles-${s.ticketTypeId}`}>Aisle after seat no.</label>
                       <input id={`aisles-${s.ticketTypeId}`} className={INPUT} placeholder="e.g. 4, 8" value={look.aisles} onChange={(e) => setLook({ aisles: e.target.value })} />
                     </div>
-                    <button type="button" className={BTN_GHOST} disabled={busy !== null} onClick={() => void saveLook(s, look.colour, look.aisles)}>Save look</button>
+                    <div className="w-32">
+                      <label className={LABEL} htmlFor={`curve-${s.ticketTypeId}`}>Curve</label>
+                      <select id={`curve-${s.ticketTypeId}`} className={INPUT} value={look.curve} onChange={(e) => setLook({ curve: Number(e.target.value) })}>
+                        <option value={0}>Straight</option>
+                        <option value={1}>Gentle</option>
+                        <option value={2}>Medium</option>
+                        <option value={3}>Deep</option>
+                      </select>
+                    </div>
+                    <button type="button" className={BTN_GHOST} disabled={busy !== null} onClick={() => void saveLook(s, look.colour, look.aisles, look.curve)}>Save look</button>
                   </div>
                 )}
 
@@ -149,9 +159,9 @@ export function SeatingEditor({ event, canManage, onClose, onChanged }: { event:
                       {rowNos.map((rowNo) => {
                         const row = s.seats.filter((x) => x.rowNo === rowNo)
                         return (
-                          <div key={rowNo} className="flex items-center gap-1">
+                          <div key={rowNo} className="flex items-start gap-1" style={{ paddingBottom: s.style.curve * 10 }}>
                             <span className="w-6 shrink-0 text-right text-xs font-semibold text-stone-500">{row[0].rowLabel}</span>
-                            {row.map((seat) => {
+                            {row.map((seat, i) => {
                               const title = seat.taken
                                 ? `Row ${seat.rowLabel} · Seat ${seat.seatLabel}: ${seat.taken.holder ?? "sold"} (${seat.taken.ticketNumber})${seat.taken.used ? ", checked in" : ""}`
                                 : `Row ${seat.rowLabel} · Seat ${seat.seatLabel}${seat.blocked ? " (blocked)" : ""}`
@@ -164,7 +174,7 @@ export function SeatingEditor({ event, canManage, onClose, onChanged }: { event:
                                   title={title}
                                   aria-label={title}
                                   className={`${base} ${tone}`}
-                                  style={{ marginRight: s.style.aisles.includes(seat.seatNo) ? 20 : undefined, borderColor: seat.taken || seat.blocked ? undefined : s.style.colour }}
+                                  style={{ transform: `translateY(${curveDrop(i, row.length, s.style.curve, 10)}px)`, marginRight: s.style.aisles.includes(seat.seatNo) ? 20 : undefined, borderColor: seat.taken || seat.blocked ? undefined : s.style.colour }}
                                   disabled={Boolean(seat.taken) || !canManage || busy === seat.id}
                                   onClick={() => void toggle(s, seat.id, seat.blocked)}
                                 >

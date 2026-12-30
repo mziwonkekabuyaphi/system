@@ -12,7 +12,7 @@ const div = (style: Record<string, unknown>, children?: Node[] | string): Node =
 const centre = { alignItems: "center", justifyContent: "center" }
 const font = (file: string) => fs.readFileSync(path.join(process.cwd(), "lib/whatsapp/fonts", file))
 
-export async function renderSeatMapPng(seats: MapSeat[], highlight: string[], look: { colour: string; aisles: number[] } = { colour: "#1d5fa8", aisles: [] }): Promise<Buffer> {
+export async function renderSeatMapPng(seats: MapSeat[], highlight: string[], look: { colour: string; aisles: number[]; curve?: number } = { colour: "#1d5fa8", aisles: [] }): Promise<Buffer> {
   const picked = new Set(highlight)
   const rows = new Map<number, MapSeat[]>()
   for (const s of seats) rows.set(s.rowNo, [...(rows.get(s.rowNo) ?? []), s])
@@ -20,12 +20,14 @@ export async function renderSeatMapPng(seats: MapSeat[], highlight: string[], lo
   const widest = Math.max(1, ...sorted.map((r) => r.length))
   const size = Math.max(16, Math.min(64, Math.floor(920 / widest) - 6))
   const width = Math.max(720, widest * (size + 6) + look.aisles.length * size + 140)
-  const height = 230 + sorted.length * (size + 10)
+  const depth = Math.round((look.curve ?? 0) * size * 0.5)
+  const height = 230 + sorted.length * (size + 10) + depth
 
-  const seat = (s: MapSeat) => {
+  const seat = (s: MapSeat, i: number, row: MapSeat[]) => {
+    const t = row.length < 2 ? 1 : (i / (row.length - 1)) * 2 - 1
     const mine = picked.has(s.id)
     return div(
-      { ...centre, width: size, height: size, marginTop: 0, marginBottom: 0, marginLeft: 3, marginRight: look.aisles.includes(s.seatNo) ? 3 + size : 3, borderRadius: size / 4, fontSize: Math.round(size * 0.42), fontWeight: 700,
+      { ...centre, width: size, height: size, marginTop: Math.round(depth * (1 - t * t)), marginBottom: 0, marginLeft: 3, marginRight: look.aisles.includes(s.seatNo) ? 3 + size : 3, borderRadius: size / 4, fontSize: Math.round(size * 0.42), fontWeight: 700,
         background: mine ? "#14803c" : s.available ? "#ffffff" : "#c3cad0",
         border: `2px solid ${mine ? "#14803c" : s.available ? look.colour : "#c3cad0"}`,
         color: mine ? "#ffffff" : s.available ? "#14222b" : "#6b767e" },
@@ -38,8 +40,8 @@ export async function renderSeatMapPng(seats: MapSeat[], highlight: string[], lo
 
   const tree = div({ flexDirection: "column", alignItems: "center", width, height, padding: 32, background: "#f4f6f8", color: "#14222b", fontFamily: "Inter" }, [
     div({ ...centre, width: Math.round(width * 0.65), height: 56, marginBottom: 32, borderRadius: 12, background: "#14222b", color: "#ffffff", fontSize: 24, fontWeight: 700 }, "STAGE / FRONT"),
-    ...sorted.map((r) => div({ alignItems: "center", marginBottom: 10 }, [rowName(r[0].rowLabel), ...r.map(seat), rowName(r[0].rowLabel)])),
-    div({ marginTop: 24 }, [
+    ...sorted.map((r) => div({ alignItems: "flex-start", height: size + depth, marginBottom: 10 - depth }, [rowName(r[0].rowLabel), ...r.map(seat), rowName(r[0].rowLabel)])),
+    div({ marginTop: 24 + depth }, [
       ...(picked.size > 0 ? [key("#14803c", "#14803c", "Suggested")] : []),
       key("#ffffff", look.colour, "Free"),
       key("#c3cad0", "#c3cad0", "Taken"),
