@@ -1,8 +1,10 @@
+"use client"
+
 // app/queue/KioskPrinter.tsx
 //
 // "The paper ticket": a cartoon of a floor-standing kiosk with a receipt printer under the
 // screen, a queue ticket coming out of it and a booking reference slip beside it. Pure SVG,
-// no client code, no images. It reuses the layout from storyScene.module.css (picture on one
+// no images. It reuses the layout from storyScene.module.css (picture on one
 // side, three numbered points on the other). Shop name, ticket number and reference are made
 // up. Shop, service and customer follow the industry page.
 //

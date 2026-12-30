@@ -26,7 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: `${origin}/pricing` },
       { url: `${origin}/terms` },
       { url: `${origin}/privacy` },
-      ...["/queue", "/queue/how-it-works", "/queue/industries", "/queue/products/display-screen", "/queue/products/whatsapp-sms", "/queue/docs", "/queue/pricing"].map((path) => ({ url: `${origin}${path}` })),
+      ...["/queue", "/queue/how-it-works", "/queue/industries", "/queue/products/display-screen", "/queue/products/whatsapp-sms", "/queue/products/kiosk", "/queue/docs", "/queue/pricing"].map((path) => ({ url: `${origin}${path}` })),
       ...INDUSTRY_PAGES.map((p) => ({ url: `${origin}${industryHref(p.slug)}` })),
       ...["/shisha", "/shisha/how-it-works", "/shisha/guide", "/shisha/pricing"].map((path) => ({ url: `${origin}${path}` })),
       ...["/lounge", "/lounge/how-it-works", "/lounge/guide", "/lounge/pricing"].map((path) => ({ url: `${origin}${path}` })),
