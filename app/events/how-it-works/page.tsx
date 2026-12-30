@@ -47,7 +47,7 @@ export default function HowItWorks() {
               <span className={styles.kicker}>Step 1</span>
               <h3 style={{ marginTop: 8 }}>You create the event</h3>
               <p>Name, date, place and a banner. Then ticket tiers, each with a price, a capacity and a number of entries. An event is a draft until you put it on sale.</p>
-              <ul><li>Draft, on sale, ended or cancelled</li><li>Switch a tier off without deleting it</li><li>Ending an event closes sales and the gate</li></ul>
+              <ul><li>Draft, on sale, ended or cancelled</li><li>Switch a tier off, or give it sales dates</li><li>One day or several, with full and day passes</li><li>Optional seat maps and attendee names</li><li>Ending an event closes sales and the gate</li></ul>
             </article>
             <article className={styles.chan}>
               <span className={styles.kicker}>Step 2</span>
@@ -104,12 +104,12 @@ export default function HowItWorks() {
             <article className={styles.panel}>
               <span className={styles.kicker}>Refunds</span>
               <h3>Cancel and refund</h3>
-              <p>Cancel a ticket, or cancel and refund it, from the order. If the customer paid from their Passport, the money goes straight back to it. If they paid any other way, it is recorded as refunded and you hand the money back yourself. The scanner refuses a cancelled ticket at once.</p>
+              <p>Cancel a ticket, or cancel and refund it, from the order. If the customer paid from their Passport, the money goes straight back to it. If they paid any other way, it is recorded as refunded and you hand the money back yourself. The scanner refuses a cancelled ticket at once. Cancelling a whole event stops sales, deals with unused tickets and unseated tables, and can send holders a WhatsApp notice.</p>
             </article>
             <article className={styles.panel}>
               <span className={styles.kicker}>Tables and tabs</span>
               <h3>Sell VIP tables</h3>
-              <p>A table package has its own price, a bar-tab credit and a number of tables, and belongs to an event. Customers book in WhatsApp and get a table pass with a QR code. You can let them pick a table, or give them the next free one.</p>
+              <p>A table package has its own price, a bar-tab credit and a number of tables, and belongs to an event. Customers book in WhatsApp and get a table pass with a QR code. You can let them pick a table, or give them the next free one. Deposits and one guest pass per seat are optional.</p>
             </article>
           </div>
           <div className={styles.cols2} style={{ marginTop: 16 }}>

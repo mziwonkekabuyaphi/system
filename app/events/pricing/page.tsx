@@ -26,6 +26,7 @@ export default async function EventsPricing() {
 
   const faqs: readonly FaqItem[] = [
     ["What counts as a ticket?", "Every ticket that is issued or used, including free tiers and complimentary tickets, because they are issued and scanned like any other. Cancelled and refunded tickets are not charged."],
+    ["Is a multi-day pass charged once?", "Yes. A full pass or a day pass is one ticket, however many days it covers."],
     ["What is the box office fee?", `A fee of ${f(pricing.boxOfficeCents)} for each ticket sold at the counter, on top of the ticket fee. On a plan that includes the Box office add-on, there is no extra fee.`],
     ["What is the table fee?", `${f(pricing.tableCents)} for each table booked, unless your plan includes Tables and Tabs. It covers the booking, not what your customers spend on their bar tab.`],
     ["Do you take a percentage of my sales?", "No. You pay a fixed fee per ticket or a monthly plan. Card payments go into your own account."],

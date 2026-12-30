@@ -8,8 +8,8 @@
 import Link from "next/link"
 import type { ComponentType } from "react"
 import {
-  ArrowRight, ArrowUpRight, BarChart3, Check, ClipboardList, Globe, KeyRound, Landmark, Music2, PartyPopper,
-  Percent, ReceiptText, ShieldCheck, Sparkles, Ticket, Users, Wallet, Wine,
+  ArrowRight, ArrowUpRight, BarChart3, BellRing, CalendarDays, Check, ClipboardList, Globe, KeyRound, Landmark, Music2, PartyPopper,
+  Percent, ReceiptText, ShieldCheck, Smartphone, Sparkles, Ticket, Users, Wallet, Wine,
 } from "lucide-react"
 
 import { getEventPublicPricing, randsFromCents } from "@/lib/services/event-pricing"
@@ -53,12 +53,23 @@ const FEATURES: ReadonlyArray<readonly [Icon, string, string]> = [
   [BarChart3, "Event analytics", "Sales, revenue over time, sales by tier, attendance against capacity, your top events and alerts, all on one screen."],
   [KeyRound, "Permissions per person", "Viewing events, managing events, viewing sales, issuing tickets, refunding and scanning are all separate, so the door person scans and the till person sells."],
   [Globe, "Your website, kept up to date", "On a Ndithini website, an event you add in admin appears by itself, with its tiers and tables. Buy buttons open WhatsApp with the event already named."],
+  [CalendarDays, "Early bird windows", "Give a tier its own opening and closing time, so one price closes and the next opens without you touching it."],
+  [BellRing, "Reminders and cancellations", "Send a WhatsApp reminder the day before. Cancel an event and unused tickets are cancelled and refunded, with holders told."],
+  [Smartphone, "Box office on a staff phone", "Staff you allow sell cash, card or EFT from their own phone, behind their PIN. Needs the Box office add-on and Staff Management."],
   [Sparkles, "Complimentary tickets", "Event managers can issue free tickets for guests and staff. They get a QR code and scan like any other."],
   [ReceiptText, "Every scan on record", "Valid scans, duplicates and refusals are all kept in the event’s scan log, with the gate and the time."],
   [Users, "One customer list", "People who buy a ticket are in the same customer list as everything else you run with Ndithini."],
 ] as const
 
+const BIGGER = [
+  ["Multi-day events", "Give each day its own times and capacity. Sell full passes or day passes, and each ticket gets one entry on every day it covers."],
+  ["Reserved seating", "Lay out rows and seats for each tier. On WhatsApp, customers take the best seats available or choose their own."],
+  ["Attendee names", "Ask who will use each ticket. The name shows at the gate, and you can download the attendee list."],
+] as const
+
 const FAQS: readonly FaqItem[] = [
+  ["Can I run a three-day conference or festival?", "Yes. Set up each day with its times and capacity, then choose which tiers are full passes and which are day passes. A day can’t be oversold."],
+  ["Can customers pick their seats?", "Yes. Switch on reserved seating, lay out each section, and customers choose seats on WhatsApp or take the best available."],
   ["Can customers buy tickets on my website?", "Today tickets are sold on WhatsApp and at the box office. If your website is built with Ndithini, it lists your events and tiers on its own, and each Buy tickets button opens WhatsApp with the event named, so the customer is one tap from buying."],
   ["How do customers pay?", "From their Passport balance, or by card, with the money going into your own card account and not ours. Free tiers need no payment. Tickets are issued once the payment is confirmed."],
   ["What do I need at the gate?", "A phone with a camera, opened on your scanner page. A hardware QR scanner also works, and so does typing a ticket number, phone number or email when a code won’t scan."],
@@ -168,6 +179,7 @@ export default async function EventsOverview() {
                 <li><Check /><span><b>Two scanners to choose from.</b> Express keeps the camera open between tickets and is built for queues. Classic has a big Scan Ticket button, torch and flip.</span></li>
                 <li><Check /><span><b>Hardware scanners work.</b> The scan field keeps focus, so a handheld QR scanner or a typed ticket number both go straight through.</span></li>
                 <li><Check /><span><b>Type it if the code won’t scan.</b> Look a ticket up by ticket number, phone number or email.</span></li>
+                <li><Check /><span><b>Only your phones, if you like.</b> Pair your gate phones and no other phone can scan.</span></li>
                 <li><Check /><span><b>Name your gates.</b> Pick the event and the gate (Main Gate to start with). The scanner remembers your choice on that device.</span></li>
                 <li><Check /><span><b>It opens when you say.</b> Check-in opens a set time before the event starts (3 hours by default) and closes when it ends.</span></li>
                 <li><Check /><span><b>More than one entry.</b> A tier can allow several entries, and the scanner counts them.</span></li>
@@ -207,7 +219,25 @@ export default async function EventsOverview() {
         </div>
       </section>
 
-      <section className={styles.section} id="tables">
+      <section className={styles.section} id="bigger">
+        <div className={styles.wrap}>
+          <div className={styles.center}>
+            <span className={styles.kicker}>Beyond one night</span>
+            <h2>Conferences, theatres <em>and weekends.</em></h2>
+            <p>Switch on what an event needs. Single-day, standing events stay as simple as before.</p>
+          </div>
+          <div className={styles.feats}>
+            {BIGGER.map(([title, body]) => (
+              <article key={title} className={styles.feat}>
+                <h3 style={{ marginTop: 0 }}>{title}</h3>
+                <p>{body}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className={`${styles.section} ${styles.sectionAlt}`} id="tables">
         <div className={styles.wrap}>
           <div className={styles.split}>
             <div className={styles.results} role="img" aria-label="Example VIP table packages">
@@ -222,6 +252,8 @@ export default async function EventsOverview() {
                 <li><Check /><span><b>Packages with a bar tab.</b> Each package has its own price, a bar-tab credit and a number of tables, and belongs to an event.</span></li>
                 <li><Check /><span><b>Booked in WhatsApp.</b> Customers choose the event and package, or just type “tables”, and pay from their Passport or by card.</span></li>
                 <li><Check /><span><b>Give them the next table, or let them pick.</b> You choose whether customers see the free tables and choose one.</span></li>
+                <li><Check /><span><b>Deposits, if you want them.</b> Customers pay part now and the rest by your deadline or at the venue.</span></li>
+                <li><Check /><span><b>A pass for every guest.</b> The host gets one QR code per seat to forward, and you see who has arrived.</span></li>
                 <li><Check /><span><b>Your word for it.</b> Call them Booths, Suites or anything else, and your customers see your word.</span></li>
               </ul>
               <p className={styles.fine}>Tables and tabs is an add-on, switched on per venue.</p>
@@ -230,7 +262,7 @@ export default async function EventsOverview() {
         </div>
       </section>
 
-      <section className={`${styles.section} ${styles.sectionAlt}`} id="features">
+      <section className={styles.section} id="features">
         <div className={styles.wrap}>
           <div className={styles.center}>
             <span className={styles.kicker}>Everything the night runs on</span>
@@ -249,7 +281,7 @@ export default async function EventsOverview() {
         </div>
       </section>
 
-      <section className={styles.section}>
+      <section className={`${styles.section} ${styles.sectionAlt}`}>
         <div className={styles.wrap}>
           <div className={styles.center}>
             <span className={styles.kicker}>Simple pricing</span>
@@ -263,7 +295,7 @@ export default async function EventsOverview() {
         </div>
       </section>
 
-      <section className={`${styles.section} ${styles.sectionAlt}`} id="faq">
+      <section className={styles.section} id="faq">
         <div className={styles.wrap}>
           <div className={styles.faqWrap}>
             <div>
