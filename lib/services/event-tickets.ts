@@ -51,6 +51,7 @@ import { getCardOption } from "@/lib/payments/card"
 import { generateTicketQrCode, getOrderTicketQrs } from "@/lib/whatsapp/qr-generator"
 import { getTenantDisplayName, scheduleOrderTicketImages } from "@/lib/whatsapp/ticket-image"
 import { loadEventSalesRules, loadEventTicketDelivery, loadTableNames } from "@/lib/services/event-settings"
+import { heldSeatIds, releaseSeats, seatLinkUrl } from "@/lib/services/seat-link"
 import { seatMapMedia } from "@/lib/whatsapp/seat-map-image"
 import { bestSeats, freeNumbersText, loadSeatAvailability, parseSeatNumbers, seatsText, type SeatRow } from "@/lib/services/event-extras"
 import { buildChoiceList, clip } from "@/lib/whatsapp/utils/choice-list"
@@ -145,6 +146,8 @@ interface EventRow {
 
 /** Seats the customer chose (or was shown as best available) for this purchase. */
 interface SeatChoice {
+  /** Set when the seats were held from the tap-to-pick page. */
+  holdKey?: string
   ids: string[]
   text: string
 }
@@ -760,6 +763,7 @@ async function cardCheckoutReply(
   note?: string,
   seat?: SeatChoice,
 ): Promise<ActionResult> {
+  if (seat?.holdKey) await releaseSeats(supabase, tenantId, seat.holdKey)
   const card = await startEventCardCheckout({ supabase, tenantId, customerId, quote, seatIds: seat?.ids })
   if (!card.ok) return finish(card.message, ["Events", "Main Menu"])
   const testNote = card.mode === "test" ? "\n\n_Test mode: no real money is charged._" : ""
@@ -796,6 +800,7 @@ async function proceedToPayment(
 
   // Free tier: no payment step. The database issues it directly.
   if (quote.total <= 0) {
+    if (seat?.holdKey) await releaseSeats(supabase, tenantId, seat.holdKey)
     const res = await buyWithPassport({ supabase, tenantId, customerId, ticketTypeId: tierId, quantity, idempotencyKey: randomUUID(), seatIds: seat?.ids })
     if (!res.ok) return finish(res.message, ["Events", "Main Menu"])
     return await confirmedOrderReply(supabase, tenantId, res.orderId, phone)
@@ -840,7 +845,7 @@ async function proceedToPayment(
   lines.push("", "How would you like to pay?")
   return stay(
     EVENT_STATE_CHOOSE_PAYMENT,
-    { tierId, quantity, total: quote.total, nonce: randomUUID(), buttons, ...(seat ? { seatIds: seat.ids, seatText: seat.text } : {}) },
+    { tierId, quantity, total: quote.total, nonce: randomUUID(), buttons, ...(seat ? { seatIds: seat.ids, seatText: seat.text, holdKey: seat.holdKey } : {}) },
     lines.join("\n"),
     buttons,
   )
@@ -865,12 +870,19 @@ function seatModeStep(rows: SeatRow[], tierId: string, quantity: number, note?: 
   )
 }
 
-/** Adds the seat map picture to a seat step, with that step's suggested seats highlighted. */
-async function withSeatMap(tenantId: string, rows: SeatRow[], step: ActionResult): Promise<ActionResult> {
+/** Adds the seat map picture and, on the first seat screen, the tap-to-pick link. */
+async function withSeatMap(tenantId: string, rows: SeatRow[], step: ActionResult, keepKey?: unknown): Promise<ActionResult> {
   const data = step.nextState?.data as StateData | undefined
-  if (!data) return step
+  if (!step.nextState || !data) return step
+  const holdKey = typeof keepKey === "string" ? keepKey : randomUUID()
+  const url = step.nextState.state === EVENT_STATE_SEAT_MODE ? seatLinkUrl({ tenantId, tierId: String(data.tierId), quantity: Number(data.quantity), holdKey }) : null
   const media = await seatMapMedia(tenantId, rows, (data.seatIds as string[] | undefined) ?? [])
-  return media.length > 0 ? { ...step, media } : step
+  return {
+    ...step,
+    reply: url ? `${step.reply}\n\n👆 Or tap to pick on the map:\n${url}` : step.reply,
+    nextState: { ...step.nextState, data: { ...data, holdKey } },
+    ...(media.length > 0 ? { media } : {}),
+  }
 }
 
 /** Rows that still have `quantity` free seats (a party sits in one row when it chooses). */
@@ -1025,6 +1037,20 @@ async function handleState(tenantId: string, state: ConversationState, message: 
     if (state.state.startsWith("events_tbl_")) {
       return await handleTableState({ supabase, tenantId, customerId: customer.id, state, message, typed, timeZone })
     }
+    // "done" after confirming on the tap-to-pick page: carry on with the seats held there.
+    const seatStates: string[] = [EVENT_STATE_SEAT_MODE, EVENT_STATE_SEAT_ROW, EVENT_STATE_SEAT_PICK]
+    // Picking "best" in chat instead: drop any seats held from the page so they count as free again.
+    const heldKey = (state.data as StateData | undefined)?.holdKey
+    if (state.state === EVENT_STATE_SEAT_MODE && heldKey && typed.toLowerCase().includes("best")) await releaseSeats(supabase, tenantId, String(heldKey))
+    if (seatStates.includes(state.state) && typed.trim().toLowerCase() === "done") {
+      const d = state.data as StateData
+      const tierId = String(d.tierId)
+      const quantity = Number(d.quantity)
+      const ids = d.holdKey ? await heldSeatIds(supabase, tenantId, String(d.holdKey)) : []
+      if (ids.length !== quantity) return stay(state.state, d, "I don't see confirmed seats yet. Open the map link, tap *Confirm seats*, then send *done*.", ["Cancel"])
+      const rows = await loadSeatAvailability(supabase, tenantId, tierId)
+      return await proceedToPayment(supabase, tenantId, message.from, customer.id, tierId, quantity, undefined, { ids, text: seatsText(rows, ids), holdKey: String(d.holdKey) })
+    }
 
     switch (state.state) {
       case EVENT_STATE_CHOOSE_EVENT: {
@@ -1087,7 +1113,7 @@ async function handleState(tenantId: string, state: ConversationState, message: 
         const shownTotal = Number(data.total)
         const nonce = data.nonce as string
         const buttons = (data.buttons as string[] | undefined) ?? ["Cancel"]
-        const seat: SeatChoice | undefined = Array.isArray(data.seatIds) && data.seatIds.length > 0 ? { ids: data.seatIds as string[], text: String(data.seatText ?? "") } : undefined
+        const seat: SeatChoice | undefined = Array.isArray(data.seatIds) && data.seatIds.length > 0 ? { ids: data.seatIds as string[], text: String(data.seatText ?? ""), holdKey: data.holdKey as string | undefined } : undefined
         const choice = typed.toLowerCase()
         const wantsPassport = choice.includes("passport")
         const wantsCard = choice.includes("pay now") || choice.includes("card") || choice.includes("online")
@@ -1104,6 +1130,7 @@ async function handleState(tenantId: string, state: ConversationState, message: 
 
         if (wantsPassport) {
           if (!buttons.includes("Passport")) return stay(state.state, data, "Passport isn't available for this order. Please choose another option.", buttons)
+          if (seat?.holdKey) await releaseSeats(supabase, tenantId, seat.holdKey)
           const res = await buyWithPassport({ supabase, tenantId, customerId: customer.id, ticketTypeId: tierId, quantity, idempotencyKey: nonce, seatIds: seat?.ids })
           if (!res.ok) return finish(res.message, ["Events", "Main Menu"])
           return await confirmedOrderReply(supabase, tenantId, res.orderId, message.from)
@@ -1120,7 +1147,11 @@ async function handleState(tenantId: string, state: ConversationState, message: 
         const rows = await loadSeatAvailability(supabase, tenantId, tierId)
         if (rows.length === 0) return await proceedToPayment(supabase, tenantId, message.from, customer.id, tierId, quantity)
 
-        if (choice.includes("choose")) return await withSeatMap(tenantId, rows, seatRowStep(rows, tierId, quantity))
+        if (choice.includes("choose")) {
+          await releaseSeats(supabase, tenantId, String(data.holdKey))
+          const fresh = await loadSeatAvailability(supabase, tenantId, tierId)
+          return await withSeatMap(tenantId, fresh, seatRowStep(fresh, tierId, quantity), data.holdKey)
+        }
         if (!choice.includes("best")) return stay(state.state, data, `Please tap *${BEST_SEATS_BUTTON}* or *${CHOOSE_SEATS_BUTTON}* (or reply *cancel*).`, [BEST_SEATS_BUTTON, CHOOSE_SEATS_BUTTON, "Cancel"])
 
         // The seats shown a moment ago may have gone: confirm they are still free, else offer the new best.
@@ -1144,7 +1175,7 @@ async function handleState(tenantId: string, state: ConversationState, message: 
         const nums = rows.filter((r) => r.rowNo === row.rowNo && r.available).map((r) => r.seatNo)
         return stay(
           EVENT_STATE_SEAT_PICK,
-          { tierId, quantity, rowNo: row.rowNo },
+          { holdKey: data.holdKey, tierId, quantity, rowNo: row.rowNo },
           `🎭 *Row ${row.label}*\nFree seats: ${freeNumbersText(nums)}\n\nWhich ${quantity === 1 ? "seat" : `${quantity} seats`}? Reply with the seat number${quantity === 1 ? "" : "s"}, e.g. *${nums.slice(0, quantity).join(" ")}*.`,
         )
       }

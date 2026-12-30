@@ -1,0 +1,58 @@
+"use client"
+import { useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
+import type { SeatRow } from "@/lib/services/event-extras"
+import { holdSeats } from "./actions"
+
+export default function Picker({ token, quantity, seats, mine }: { token: string; quantity: number; seats: SeatRow[]; mine: string[] }) {
+  const [picked, setPicked] = useState<string[]>(mine)
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null)
+  const [busy, start] = useTransition()
+  const router = useRouter()
+  const rows = [...new Set(seats.map((s) => s.rowNo))].sort((a, b) => a - b).map((n) => seats.filter((s) => s.rowNo === n))
+
+  const toggle = (id: string) => {
+    setResult(null)
+    // At the limit, a new tap drops the oldest choice.
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(-quantity)))
+  }
+  const confirm = () => start(async () => {
+    const res = await holdSeats(token, picked)
+    setResult(res)
+    if (!res.ok) { setPicked([]); router.refresh() }
+  })
+  const chosen = seats.filter((s) => picked.includes(s.id)).map((s) => `${s.rowLabel}${s.seatLabel}`).join(", ")
+
+  return (
+    <main style={{ minHeight: "100dvh", background: "#fff", color: "#14222b", fontFamily: "system-ui", padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+      <h1 style={{ fontSize: 20, margin: 0 }}>Pick {quantity} seat{quantity > 1 ? "s" : ""}</h1>
+      <div style={{ overflow: "auto", paddingBottom: 12 }}>
+        <div style={{ width: "max-content", margin: "0 auto" }}>
+          <div style={{ background: "#14222b", color: "#fff", textAlign: "center", borderRadius: 8, padding: 8, marginBottom: 16 }}>STAGE / FRONT</div>
+          {rows.map((row) => (
+            <div key={row[0].rowNo} style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 4 }}>
+              <b style={{ width: 28 }}>{row[0].rowLabel}</b>
+              {row.map((s) => {
+                const on = picked.includes(s.id)
+                return (
+                  <button key={s.id} type="button" disabled={!s.available || busy} onClick={() => toggle(s.id)} aria-pressed={on}
+                    aria-label={`Row ${s.rowLabel} seat ${s.seatLabel}${s.available ? "" : ", taken"}`}
+                    style={{ width: 38, height: 38, borderRadius: 8, fontWeight: 700, border: `2px solid ${on ? "#14803c" : s.available ? "#1d5fa8" : "#c3cad0"}`, background: on ? "#14803c" : s.available ? "#fff" : "#c3cad0", color: on ? "#fff" : "#14222b" }}>
+                    {s.seatLabel}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{ position: "sticky", bottom: 0, background: "#fff", paddingTop: 8, marginTop: "auto" }}>
+        <p aria-live="polite" style={{ margin: "0 0 8px" }}>{result?.message ?? (chosen || "Tap a seat")}</p>
+        <button type="button" onClick={confirm} disabled={busy || picked.length !== quantity}
+          style={{ width: "100%", height: 48, border: 0, borderRadius: 10, background: "#05664f", color: "#fff", fontWeight: 700, opacity: picked.length === quantity ? 1 : 0.5 }}>
+          {busy ? "Holding…" : "Confirm seats"}
+        </button>
+      </div>
+    </main>
+  )
+}
