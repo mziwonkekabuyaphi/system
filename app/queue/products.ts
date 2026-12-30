@@ -8,4 +8,6 @@ export const QUEUE_PRODUCTS = [
   { label: "Analytics", hint: "Visits, waits and busiest days", href: "/queue/products/analytics" },
   { label: "Queue management", hint: "Call the next person from one list", href: "/queue/products/queue-management" },
   { label: "Appointment management", hint: "Bookings, reminders and your diary", href: "/queue/products/appointment-management" },
+  { label: "Booking scanner", hint: "Check booked customers in by phone", href: "/queue/products/booking-scanner" },
+  { label: "Payments", hint: "Get paid when customers book", href: "/queue/products/payments" },
 ]

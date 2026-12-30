@@ -1,0 +1,18 @@
+/* app/queue/scannerDemo.module.css: styles for ScannerDemo.tsx only. */
+.root { display: flex; flex-direction: column; align-items: center; gap: 20px; width: 100%; }
+.picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.picks button { min-height: 44px; padding: 0 18px; border: 1px solid var(--qless-line); border-radius: 999px; background: #fff; color: var(--qless-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.picks button[aria-pressed="true"] { background: var(--qless-navy); border-color: var(--qless-navy); color: #fff; }
+.phone { width: min(300px, 100%); padding: 10px; border-radius: 38px; background: #14181f; }
+.screen { display: flex; flex-direction: column; align-items: center; gap: 12px; min-height: 480px; padding: 40px 20px 20px; border-radius: 29px; background: #f1f5f9; color: #0f172a; text-align: center; }
+.screen[data-tone] { color: #fff; }
+.screen[data-tone="good"] { background: #15803d; }
+.screen[data-tone="warn"] { background: #92400e; }
+.screen[data-tone="bad"] { background: #b91c1c; }
+.screen strong { font-size: 26px; line-height: 1.2; }
+.screen b { font-size: 30px; line-height: 1.2; }
+.screen b.shop { font-size: 19px; }
+.finder { width: 100%; aspect-ratio: 1; border-radius: 22px; background: #000; box-shadow: inset 0 0 0 40px #000, inset 0 0 0 43px #fff; }
+.screen em, .screen button { width: 100%; padding: 13px; border: 1px solid #94a3b8; border-radius: 14px; background: #fff; color: #0f172a; font: inherit; font-style: normal; font-weight: 700; }
+.screen button { margin-top: auto; cursor: pointer; }
+.picks button:focus-visible, .screen button:focus-visible { outline: 3px solid #f5a524; outline-offset: 2px; }
