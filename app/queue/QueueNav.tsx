@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { ArrowUpRight, Menu, X } from "lucide-react"
-import { ProductSwitcher } from "@/components/marketing/ProductSwitcher"
+import { ProductMenu } from "./ProductMenu"
 import styles from "./queueNav.module.css"
 
 const SIGN_IN_URL = "https://system-eta-azure.vercel.app/login"
@@ -25,7 +25,7 @@ const LINKS = [
   { key: "pricing", label: "Pricing", href: "/queue/pricing" },
 ] as const
 
-export type QueueNavPage = (typeof LINKS)[number]["key"]
+export type QueueNavPage = (typeof LINKS)[number]["key"] | "products"
 
 export function QueueNav({ current }: { current: QueueNavPage }) {
   const [open, setOpen] = useState(false)
@@ -78,7 +78,7 @@ export function QueueNav({ current }: { current: QueueNavPage }) {
             if ((e.target as HTMLElement).closest("a")) setOpen(false)
           }}
         >
-          <ProductSwitcher current="queue" />
+          <ProductMenu />
           {LINKS.map((l) => (
             <a key={l.key} className={styles.link} href={l.href} aria-current={l.key === current ? "page" : undefined}>
               {l.label}

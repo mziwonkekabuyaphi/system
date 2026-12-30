@@ -155,3 +155,6 @@
 @media (prefers-reduced-motion: reduce) {
   .bar .cta, .bar .link, .bar .signIn { transition: none; }
 }
+
+/* Light colours for the Products menu (the shared switcher's fallbacks are for dark bars). */
+.productMenu { --ink: #14221d; --muted: #536159; --line: #d5ddd3; --card: #fff; --card2: #f1f5ef; --accent: #126849; }
