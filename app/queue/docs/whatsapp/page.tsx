@@ -20,7 +20,7 @@ const WITHOUT = [
 ];
 
 const NEEDS = [
-  ["A plan that includes WhatsApp", "Growth or Business. If your plan doesn’t include it, the card says so and shows no button."],
+  ["A plan that includes WhatsApp", "Solo, Growth or Business. If your plan doesn’t include it, the card says so and shows no button."],
   ["Being the business owner", "Only the owner can connect WhatsApp."],
   ["A number for your business", "Use a number that isn’t already used in the WhatsApp or WhatsApp Business app."],
   ["A Meta (Facebook) login", "You sign in on Meta’s own pop-up. You can choose or create your WhatsApp Business account there."],

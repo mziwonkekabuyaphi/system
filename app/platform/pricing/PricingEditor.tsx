@@ -113,7 +113,7 @@ function PaidPlanCard({ plan }: { plan: PlanRow }) {
         <Field label="Price per extra staff" prefix="R" value={v.extraStaffRands} onChange={set("extraStaffRands")} suffix="/ month" />
         <Field label="Staff limit" value={v.staffLimit} onChange={set("staffLimit")} placeholder="No limit" hint="Leave blank for no limit." />
         <Field label="Visits included per staff" value={v.visitsPerStaff} onChange={set("visitsPerStaff")} suffix="/ month" />
-        <Field label="Price per extra visit" prefix="R" value={v.perVisitRands} onChange={set("perVisitRands")} suffix="/ visit" hint="Charged once a shop passes its included visits." />
+        <Field label="Price per extra visit" prefix="R" value={v.perVisitRands} onChange={set("perVisitRands")} suffix="/ visit" hint="Leave the visit and extra-staff fields blank for a flat plan." />
       </div>
       <SaveBar
         busy={busy}

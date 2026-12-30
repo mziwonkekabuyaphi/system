@@ -148,7 +148,7 @@ function SignupRow({ s, busy, run }: { s: Signup; busy: boolean; run: Run }) {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <input className={input} value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="url-slug" />
           <select className={input} value={plan} onChange={(e) => setPlan(e.target.value)}>
-            <option value="free">Free</option><option value="growth">Growth</option><option value="business">Business</option>
+            <option value="free">Free</option><option value="solo">Solo</option><option value="growth">Growth</option><option value="business">Business</option>
           </select>
           <button className={btn} disabled={busy} onClick={() => run(() => approveSignup({ signupId: s.id, slug, plan }), "Approved: shop created.")}>Approve</button>
           <input className={input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason to reject" />

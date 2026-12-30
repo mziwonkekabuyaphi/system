@@ -70,7 +70,7 @@ function revalidateAll() {
 // ---------------------------------------------------------------------------
 
 /** The only plan rows this page edits. Placeholder plans (shisha, staff, wallet, events) are not tiers. */
-const METERED_KEYS = ["growth", "business"] as const
+const METERED_KEYS = ["solo", "growth", "business"] as const
 
 export async function updateBookingQueuePlan(input: {
   key: string
@@ -90,11 +90,10 @@ export async function updateBookingQueuePlan(input: {
     const extraStaff = rands(input.extraStaffRands, "Price per extra staff")
     const perVisit = rands(input.perVisitRands, "Price per extra visit")
     const includedStaff = wholeNumber(input.includedStaff, "Staff included", 1, 1000)
-    const visitsPerStaff = wholeNumber(input.visitsPerStaff, "Visits per staff each month", 1)
+    const visitsPerStaff = input.visitsPerStaff.trim() === "" ? null : wholeNumber(input.visitsPerStaff, "Visits per staff each month", 1)
     const staffLimit = input.staffLimit.trim() === "" ? null : wholeNumber(input.staffLimit, "Staff limit", 1, 10000)
 
     if (price <= 0) return { success: false, error: "Monthly price must be more than R0 (R0 is what the Free plan is for)." }
-    if (perVisit <= 0) return { success: false, error: "Price per extra visit must be more than R0. A plan with no per-visit rate is treated as Free and stops being invoiced." }
     if (staffLimit !== null && staffLimit < includedStaff) return { success: false, error: "Staff limit can't be lower than the staff included." }
 
     const { data, error } = await supabase
@@ -102,10 +101,10 @@ export async function updateBookingQueuePlan(input: {
       .update({
         price_cents: cents(price),
         included_staff: includedStaff,
-        extra_staff_price_cents: cents(extraStaff),
+        extra_staff_price_cents: extraStaff > 0 ? cents(extraStaff) : null,
         staff_limit: staffLimit,
         visits_per_staff: visitsPerStaff,
-        price_per_visit_cents: cents(perVisit),
+        price_per_visit_cents: perVisit > 0 ? cents(perVisit) : null,
         updated_at: new Date().toISOString(),
       })
       .eq("key", input.key)

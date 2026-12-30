@@ -22,7 +22,7 @@ export default async function PricingPage() {
     supabase
       .from("plans")
       .select("key, name, price_cents, visit_limit, staff_limit, included_staff, extra_staff_price_cents, visits_per_staff, price_per_visit_cents, updated_at")
-      .in("key", ["free", "growth", "business"])
+      .in("key", ["free", "solo", "growth", "business"])
       .order("sort_order", { ascending: true }),
     supabase.from("staff_billing_rates").select("module_key, fee_per_staff, updated_at").is("tenant_id", null).eq("is_active", true),
     supabase.from("shisha_billing_rates").select("session_fee, refill_fee, updated_at").is("tenant_id", null).eq("is_active", true).limit(1).maybeSingle(),

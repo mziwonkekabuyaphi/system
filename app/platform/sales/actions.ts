@@ -33,7 +33,7 @@ export async function approveSignup(input: { signupId: string; slug: string; pla
     const { actor, supabase } = await ctx()
     const slug = input.slug.trim().toLowerCase()
     if (!/^[a-z0-9][a-z0-9-]{1,40}$/.test(slug)) return { success: false, error: "Slug: lowercase letters, numbers and dashes only." }
-    if (!["free", "growth", "business"].includes(input.plan)) return { success: false, error: "Pick a valid plan." }
+    if (!["free", "solo", "growth", "business"].includes(input.plan)) return { success: false, error: "Pick a valid plan." }
     const { error } = await supabase.rpc("approve_referral_signup", {
       p_signup_id: input.signupId, p_slug: slug, p_plan: input.plan, p_actor: actor,
     })

@@ -18,7 +18,7 @@ export const metadata = {
 const TERMS = [
   ["Visit", "One finished customer interaction. It is what your plan counts and, on paid plans, what extra usage is billed on."],
   ["Allowance", "The number of visits your plan includes before anything extra is charged, or before new bookings stop on the free plan."],
-  ["Extra visits", "Visits beyond your allowance on a paid plan. They are billed at your plan’s per-visit rate and never block your customers."],
+  ["Extra visits", "Paid plans have no visit limit. Only the free plan has a monthly allowance."],
   ["Included staff", "The active staff your base fee covers. Active staff beyond that are billed per person, up to your plan’s limit."],
 ];
 
@@ -45,7 +45,7 @@ const SCREEN = [
   "Visits used and visits remaining, for the period your plan counts.",
   "A split of those visits into walk-in and queue visits, and bookings that never joined the queue.",
   "Your active staff compared with your plan’s staff limit.",
-  "An estimate of this month’s bill, with the base fee, any extra staff and any extra visits shown separately. On the free plan it is always zero.",
+  "An estimate of this month’s bill. On the free plan it is always zero.",
   "A comparison of every plan, including which parts of ZozoQueue each one includes.",
   "Any upgrade request that is waiting for approval.",
   "Your last 12 invoices.",
@@ -55,25 +55,22 @@ const SCREEN = [
 const PLANS = [
   [
     "Mahala (the free plan)",
-    "A fixed allowance that never resets. Once it is used up, new bookings and queue joins stop until you upgrade.",
+    "A monthly visit allowance. Once it is used up, new bookings and queue joins stop until you upgrade.",
     "A small cap on active staff.",
     "No invoices.",
   ],
   [
-    "Growth and Business",
-    "A monthly allowance that grows with your staff. Extra visits are billed per visit. Customers are never blocked for using too many.",
-    "A number of staff are included. More are billed per person. Growth has a cap on active staff, and Business has none.",
+    "Solo, Growth and Business",
+    "No visit limit and no per-visit fee.",
+    "Each plan covers a team size for one monthly price. Business has no staff limit.",
     "One invoice a month.",
   ],
 ];
 
 /** How a paid plan’s bill is built. */
 const BILL = [
-  ["Start with the base fee", "A flat monthly fee that covers the staff your plan includes."],
-  ["Add extra staff", "Each active staff member above the included number is billed per person. Deactivated staff don’t count."],
-  ["Work out your visit allowance", "Your plan includes a number of visits per staff member each month, multiplied by the staff you are billed for. You are always billed for at least the included staff, so the allowance never drops below that."],
-  ["Add extra visits", "Visits beyond your allowance are billed at the per-visit rate."],
-  ["That is your total", "Total = base fee + extra staff + extra visits."],
+  ["Pick the plan for your team size", "One flat monthly fee. There is no per-visit or per-person charge."],
+  ["That is your total", "WhatsApp message fees are separate and paid to Meta."],
 ];
 
 const INVOICE_STATUS = [
@@ -190,7 +187,7 @@ export default function BillingPage() {
 
       <div id="bill" className={styles.block}>
         <h2>How a bill is worked out</h2>
-        <p>For Growth and Business, each month’s total is built like this:</p>
+        <p>For paid plans, each month’s total is built like this:</p>
         <ol className={styles.steps}>
           {BILL.map(([title, text]) => (
             <li key={title}>
@@ -199,19 +196,13 @@ export default function BillingPage() {
             </li>
           ))}
         </ol>
-        <p className={styles.note}>
-          An imaginary example, not a real plan: a plan includes 2 staff and 100 visits per staff each month. A shop
-          with 3 active staff is billed for 3 staff, so its allowance is 300 visits. If it finishes 340 visits, it pays
-          the base fee, one extra staff member, and 40 extra visits.
-        </p>
       </div>
 
       <div id="invoices" className={`${styles.block} ${styles.detail}`}>
         <h2>Invoices</h2>
         <p>
-          Growth and Business get one invoice a month, created on the 1st for the month that has just ended. The free
-          plan has no invoices. Each invoice shows the base fee, your visits, the allowance, any extra visits, your
-          staff and any extra staff.
+          Solo, Growth and Business get one invoice a month, created on the 1st for the month that has just ended. The
+          free plan has no invoices.
         </p>
         <h3>Invoice status</h3>
         <Table head={["Status", "Meaning"]} rows={INVOICE_STATUS} />

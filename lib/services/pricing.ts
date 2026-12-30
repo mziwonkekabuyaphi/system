@@ -131,7 +131,9 @@ export function planMeterLine(plan: Plan): string {
       plan.visitLimit === null
         ? "Unlimited visits"
         : `${plan.visitLimit.toLocaleString("en-US")} visits${plan.visitLimitPeriod === "lifetime" ? ", once off" : " a month"}`
-    return `${visits} · ${plan.includedStaff} ${plural(plan.includedStaff, "staff", "staff")}`
+    const team =
+      plan.staffLimit === null ? "Unlimited staff" : plan.staffLimit === 1 ? "1 person" : `Up to ${plan.staffLimit} staff`
+    return `${visits} · ${team}`
   }
 
   const parts = [`Includes ${plan.includedStaff} staff`]
@@ -148,7 +150,7 @@ export function planMeterLine(plan: Plan): string {
 export function overageFaq(plans: PublicPlan[] | null | undefined): string {
   const metered = (plans ?? []).filter((p) => p.pricePerVisitCents !== null && p.visitsPerStaff !== null)
   if (metered.length === 0) {
-    return "You’re never cut off. Visits past your allowance are billed per visit — get in touch for the current rates."
+    return "Paid plans have no visit limit and no per-visit fee. The free plan has a monthly allowance."
   }
   const sameAllowance = metered.every((p) => p.visitsPerStaff === metered[0].visitsPerStaff)
   const allowance = sameAllowance

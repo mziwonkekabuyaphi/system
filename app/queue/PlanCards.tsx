@@ -19,8 +19,9 @@ const SIGN_UP_URL = "https://system-eta-azure.vercel.app/signup"
 
 const TAGLINES: Record<string, string> = {
   free: "Try it on real customers, no card needed",
+  solo: "For one person who takes bookings on WhatsApp",
   growth: "For a shop that’s outgrown “just trying it out”",
-  business: "Growth, fully under your own name",
+  business: "Your whole team, under your own name",
 }
 
 /**

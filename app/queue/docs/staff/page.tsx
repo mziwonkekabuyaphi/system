@@ -14,8 +14,8 @@ export const metadata = {
 
 const PLANS = [
   ["Mahala (free)", "1 staff member and the PIN-pad clock-in tablet.", "No rota, payroll or WhatsApp."],
-  ["Growth", "Up to 8 staff, with extra people charged per person beyond those included.", "Clock-in, rota and shift swaps, payroll and payslips, and WhatsApp for staff."],
-  ["Business", "No staff limit, with extra people charged per person beyond those included.", "Everything in Growth."],
+  ["Growth", "Up to 5 staff for one monthly price.", "Clock-in, rota and shift swaps, payroll and payslips, and WhatsApp for staff."],
+  ["Business", "No staff limit for one monthly price.", "Everything in Growth."],
 ];
 
 const CLOCK = [
@@ -120,7 +120,7 @@ export default function StaffPage() {
       <div id="plans" className={`${styles.block} ${styles.detail}`}>
         <h2>What each plan includes</h2>
         <Table head={["Plan", "Staff", "Staff features"]} rows={PLANS} />
-        <p>The pricing page shows the current limits and what extra staff cost.</p>
+        <p>The pricing page shows the current staff limit for each plan.</p>
       </div>
 
       <div id="clock" className={`${styles.block} ${styles.detail}`}>

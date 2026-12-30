@@ -349,7 +349,7 @@ export function staffBilledPerHead(m: BillableModules, shishaOnPaidPlan = false)
  *  row in `plans`": the `shisha` plan is a separate product's placeholder plan
  *  (it contains no booking/queue/kiosk), so applying it to a Booking & Queue shop
  *  would strip that shop's entitlements. Unknown keys are rejected too. */
-export const BOOKING_QUEUE_PLAN_KEYS = ["free", "growth", "business"] as const
+export const BOOKING_QUEUE_PLAN_KEYS = ["free", "solo", "growth", "business"] as const
 
 export function isBookingQueuePlanKey(planKey: unknown): planKey is (typeof BOOKING_QUEUE_PLAN_KEYS)[number] {
   return typeof planKey === "string" && (BOOKING_QUEUE_PLAN_KEYS as readonly string[]).includes(planKey)
@@ -604,14 +604,20 @@ async function countActiveStaff(supabase: SupabaseClient, tenantId: string): Pro
  * Not race-proof: two simultaneous adds can overshoot the limit by one.
  */
 export async function staffLimitError(supabase: SupabaseClient, tenantId: string): Promise<string | null> {
-  const limit = await getTenantStaffLimit(supabase, tenantId)
+  let limit = await getTenantStaffLimit(supabase, tenantId)
+  // Flat plans are priced by team size, so a Booking/Queue shop is also held to its plan's limit.
+  const plan = await getTenantPlan(supabase, tenantId)
+  if (plan.staffLimit !== null) {
+    const modules = await getBillableModules(supabase, tenantId)
+    if (modules.booking || modules.queue) limit = limit === null ? plan.staffLimit : Math.min(limit, plan.staffLimit)
+  }
   if (limit === null) return null
 
   const active = await countActiveStaff(supabase, tenantId)
   if (active < limit) return null
 
   const noun = limit === 1 ? "staff member" : "staff members"
-  return `Your shop allows up to ${limit} active ${noun}. Contact support to raise the limit.`
+  return `Your shop allows up to ${limit} active ${noun}. Upgrade your plan or contact support.`
 }
 
 /** The shop's own staff cap (tenants.staff_limit, set by the platform admin).
@@ -692,7 +698,7 @@ async function generateBookingQueueInvoices(supabase: SupabaseClient): Promise<G
     .select(
       "id, plan, plans!inner(key, price_cents, currency, visit_limit, visit_limit_period, staff_limit, price_per_visit_cents, included_staff, extra_staff_price_cents, visits_per_staff)",
     )
-    .not("plans.price_per_visit_cents", "is", null)
+    .gt("plans.price_cents", 0)
 
   if (tenantsError) throw new Error(`Failed to load metered tenants: ${tenantsError.message}`)
 
