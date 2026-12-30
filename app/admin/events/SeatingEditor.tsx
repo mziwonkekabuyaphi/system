@@ -5,7 +5,7 @@
 // that can't be sold (restricted view, staff, broken). Sold seats show who holds them.
 
 import { useCallback, useEffect, useState } from "react"
-import { loadSeating, saveSeatLayout, setSeatBlocked, type SeatSection, type SeatingData } from "./seating-actions"
+import { loadSeating, saveSeatLayout, saveSectionStyle, setSeatBlocked, type SeatSection, type SeatingData } from "./seating-actions"
 import type { EventSummary } from "./types"
 import { ACCENT_BG, BTN_GHOST, BTN_PRIMARY, INPUT, LABEL, Modal, WELL } from "./ui"
 
@@ -34,6 +34,17 @@ export function SeatingEditor({ event, canManage, onClose, onChanged }: { event:
     })
   }, [event.id])
   useEffect(() => { void load() }, [load])
+
+  const [looks, setLooks] = useState<Record<string, { colour: string; aisles: string }>>({})
+
+  async function saveLook(section: SeatSection, colour: string, aisles: string) {
+    setBusy(section.ticketTypeId)
+    const res = await saveSectionStyle(section.ticketTypeId, colour, aisles.split(/[ ,]+/).map(Number))
+    setBusy(null)
+    if (!res.ok) return setMessage({ ok: false, text: res.error })
+    setMessage({ ok: true, text: `${section.name}: colour and aisles saved.` })
+    await load()
+  }
 
   function patch(id: string, p: Partial<Draft>) {
     setDrafts((d) => ({ ...d, [id]: { ...d[id], ...p } }))
@@ -81,6 +92,8 @@ export function SeatingEditor({ event, canManage, onClose, onChanged }: { event:
             const d = drafts[s.ticketTypeId] ?? { rows: "", seatsPerRow: "", style: "letters" as const }
             const rowNos = [...new Set(s.seats.map((x) => x.rowNo))]
             const locked = s.sold > 0
+            const look = looks[s.ticketTypeId] ?? { colour: s.style.colour, aisles: s.style.aisles.join(", ") }
+            const setLook = (p: Partial<typeof look>) => setLooks((l) => ({ ...l, [s.ticketTypeId]: { ...look, ...p } }))
             return (
               <section key={s.ticketTypeId} className={`${WELL} space-y-3 p-4`} aria-label={s.name}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -115,6 +128,20 @@ export function SeatingEditor({ event, canManage, onClose, onChanged }: { event:
                 )}
                 {locked && <p className="text-xs text-amber-700">Tickets are sold in this section, so its layout is locked. You can still block free seats.</p>}
 
+                {s.seated && canManage && (
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="w-20">
+                      <label className={LABEL} htmlFor={`colour-${s.ticketTypeId}`}>Colour</label>
+                      <input id={`colour-${s.ticketTypeId}`} type="color" className="h-10 w-full" value={look.colour} onChange={(e) => setLook({ colour: e.target.value })} />
+                    </div>
+                    <div className="w-56">
+                      <label className={LABEL} htmlFor={`aisles-${s.ticketTypeId}`}>Aisle after seat no.</label>
+                      <input id={`aisles-${s.ticketTypeId}`} className={INPUT} placeholder="e.g. 4, 8" value={look.aisles} onChange={(e) => setLook({ aisles: e.target.value })} />
+                    </div>
+                    <button type="button" className={BTN_GHOST} disabled={busy !== null} onClick={() => void saveLook(s, look.colour, look.aisles)}>Save look</button>
+                  </div>
+                )}
+
                 {s.seated && (
                   <div className="overflow-x-auto pb-1" tabIndex={0} aria-label={`${s.name} seat map`}>
                     <p className="mb-2 text-center text-[0.68rem] font-medium uppercase tracking-wide text-stone-400">Stage / front</p>
@@ -137,6 +164,7 @@ export function SeatingEditor({ event, canManage, onClose, onChanged }: { event:
                                   title={title}
                                   aria-label={title}
                                   className={`${base} ${tone}`}
+                                  style={{ marginRight: s.style.aisles.includes(seat.seatNo) ? 20 : undefined, borderColor: seat.taken || seat.blocked ? undefined : s.style.colour }}
                                   disabled={Boolean(seat.taken) || !canManage || busy === seat.id}
                                   onClick={() => void toggle(s, seat.id, seat.blocked)}
                                 >

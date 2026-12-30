@@ -876,7 +876,7 @@ async function withSeatMap(tenantId: string, rows: SeatRow[], step: ActionResult
   if (!step.nextState || !data) return step
   const holdKey = typeof keepKey === "string" ? keepKey : randomUUID()
   const url = step.nextState.state === EVENT_STATE_SEAT_MODE ? seatLinkUrl({ tenantId, tierId: String(data.tierId), quantity: Number(data.quantity), holdKey }) : null
-  const media = await seatMapMedia(tenantId, rows, (data.seatIds as string[] | undefined) ?? [])
+  const media = await seatMapMedia(tenantId, rows, (data.seatIds as string[] | undefined) ?? [], String(data.tierId))
   return {
     ...step,
     reply: url ? `${step.reply}\n\n👆 Or tap to pick on the map:\n${url}` : step.reply,

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation"
 import type { SeatRow } from "@/lib/services/event-extras"
 import { holdSeats } from "./actions"
 
-export default function Picker({ token, quantity, seats, mine }: { token: string; quantity: number; seats: SeatRow[]; mine: string[] }) {
+export default function Picker({ token, quantity, seats, mine, look }: { look: { colour: string; aisles: number[] }; token: string; quantity: number; seats: SeatRow[]; mine: string[] }) {
   const [picked, setPicked] = useState<string[]>(mine)
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null)
   const [busy, start] = useTransition()
@@ -37,7 +37,7 @@ export default function Picker({ token, quantity, seats, mine }: { token: string
                 return (
                   <button key={s.id} type="button" disabled={!s.available || busy} onClick={() => toggle(s.id)} aria-pressed={on}
                     aria-label={`Row ${s.rowLabel} seat ${s.seatLabel}${s.available ? "" : ", taken"}`}
-                    style={{ width: 38, height: 38, borderRadius: 8, fontWeight: 700, border: `2px solid ${on ? "#14803c" : s.available ? "#1d5fa8" : "#c3cad0"}`, background: on ? "#14803c" : s.available ? "#fff" : "#c3cad0", color: on ? "#fff" : "#14222b" }}>
+                    style={{ marginRight: look.aisles.includes(s.seatNo) ? 24 : 0, flexShrink: 0, width: 38, height: 38, borderRadius: 8, fontWeight: 700, border: `2px solid ${on ? "#14803c" : s.available ? look.colour : "#c3cad0"}`, background: on ? "#14803c" : s.available ? "#fff" : "#c3cad0", color: on ? "#fff" : "#14222b" }}>
                     {s.seatLabel}
                   </button>
                 )
