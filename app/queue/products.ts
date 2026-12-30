@@ -5,4 +5,7 @@ export const QUEUE_PRODUCTS = [
   { label: "Display screen", hint: "The queue on your waiting-room TV", href: "/queue/products/display-screen" },
   { label: "WhatsApp & SMS", hint: "Bookings in chat, updates by text", href: "/queue/products/whatsapp-sms" },
   { label: "Kiosk", hint: "Walk-ins check themselves in", href: "/queue/products/kiosk" },
+  { label: "Analytics", hint: "Visits, waits and busiest days", href: "/queue/products/analytics" },
+  { label: "Queue management", hint: "Call the next person from one list", href: "/queue/products/queue-management" },
+  { label: "Appointment management", hint: "Bookings, reminders and your diary", href: "/queue/products/appointment-management" },
 ]

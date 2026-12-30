@@ -2436,3 +2436,5 @@
 .dashDark .dashTable { background: #221c16; border-color: #332b23; }
 .dashDark .dashTable th, .dashDark .dashTable td { color: #f1ece3; border-color: #332b23; }
 .dashDark .dashTable th { color: #a79f90; }
+
+.dashTabs[hidden] { display: none; }

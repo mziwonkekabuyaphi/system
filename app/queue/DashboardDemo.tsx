@@ -325,7 +325,7 @@ function AnalyticsPanel() {
     <>
       <div className={styles.dashStats}>
         <Stat label="Visits this week" value="426" />
-        <Stat label="Booked on WhatsApp" value="61%" />
+        <Stat label="Cancellation rate" value="6%" />
         <Stat label="Avg. wait" value="14 min" />
       </div>
       <div className={styles.dashChart}>
@@ -412,11 +412,14 @@ const BASE_SERVICES = Array.from(new Set(POOL.map((p) => p.service)))
 export function DashboardDemo({
   compact = false,
   initialView = "queue",
+  only = false,
   shop = SHOP,
   services,
 }: {
   compact?: boolean
   initialView?: DashView
+  /** Stay on initialView: hide the buttons that switch to other views. */
+  only?: boolean
   /** Shop name shown in the window. Defaults to the example barbershop. */
   shop?: string
   /** Service names to show on the live queue instead of the barbershop ones (mapped by position). */
@@ -501,7 +504,7 @@ export function DashboardDemo({
     <div ref={rootRef} className={styles.dash}>
       <div className={styles.dashLayout}>
         <div>
-          <div className={styles.dashTabs} role="tablist" aria-label="Dashboard views">
+          <div className={styles.dashTabs} role="tablist" aria-label="Dashboard views" hidden={only}>
             {VIEWS.map((v) => (
               <button
                 key={v.id}
