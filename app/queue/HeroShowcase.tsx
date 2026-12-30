@@ -110,7 +110,7 @@ export function HeroShowcase() {
               <div className={styles.main}>
                 <div className={styles.topbar}>
                   <span className={styles.shop}>
-                    <b>M</b>Mzido&apos;s Barbershop <ChevronDown size={12} />
+                    <b>M</b>Mzido&apos;s Barber &amp; Salon <ChevronDown size={12} />
                   </span>
                   <span className={styles.avatars}><i>N</i><i>S</i><i>T</i></span>
                 </div>
@@ -139,7 +139,7 @@ export function HeroShowcase() {
                       <Plus size={16} />
                     </div>
                     <Card name="1. Lerato K." line="Waited 6 minutes · Walk-in · Fade" chips={[{ label: "Kiosk" }, { label: "Next up", kind: "ok" }]} />
-                    <Card name="2. Andile S." line="Waited 2 minutes · Haircut" chips={[{ label: "WhatsApp", kind: "whatsapp" }, { label: "First available" }]} />
+                    <Card name="2. Ayesha M." line="Waited 2 minutes · Gel nails" chips={[{ label: "WhatsApp", kind: "whatsapp" }, { label: "First available" }]} />
                   </div>
 
                   <div className={styles.col}>
@@ -159,7 +159,7 @@ export function HeroShowcase() {
               <div className={styles.status}><span>9:41</span><span className={styles.statusDots}><i /><i /><i /></span></div>
               <div className={styles.waHead}>
                 <span className={styles.waAvatar}>M</span>
-                <span><strong>Mzido&apos;s Barbershop</strong><small>Business account · online</small></span>
+                <span><strong>Mzido&apos;s Barber &amp; Salon</strong><small>Business account · online</small></span>
               </div>
               <div className={styles.chat}>
                 <div className={`${styles.bubble} ${styles.bubbleIn}`}>Hi! Can I book a haircut for Saturday?<small>9:42 pm</small></div>
