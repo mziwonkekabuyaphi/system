@@ -4,11 +4,12 @@
 // screen, a queue ticket coming out of it and a booking reference slip beside it. Pure SVG,
 // no client code, no images. It reuses the layout from storyScene.module.css (picture on one
 // side, three numbered points on the other). Shop name, ticket number and reference are made
-// up; edit them below.
+// up. Shop, service and customer follow the industry page.
 //
 // It renders a plain <div> (not a <section>) so it can sit inside an existing section, e.g.
 // under the kiosk demo on the live page.
 
+import { useIndustry } from "./IndustryContext"
 import styles from "./demo.module.css"
 import s from "./storyScene.module.css"
 
@@ -47,6 +48,7 @@ function Badge({ cx, cy, n }: { cx: number; cy: number; n: number }) {
 }
 
 export function KioskPrinter() {
+  const { industry } = useIndustry()
   return (
     <div>
       <p className={styles.sectionLabel}>The paper ticket</p>
@@ -64,8 +66,8 @@ export function KioskPrinter() {
             <title id="kp-title">A self-serve kiosk with a receipt printer printing a queue ticket and a booking reference</title>
             <desc id="kp-desc">
               A floor-standing kiosk with a tablet screen showing two buttons, Book a time and Join the queue. A receipt printer
-              under the screen has pushed out a queue ticket with the number B015, position 3 and about 20 minutes. Beside the
-              kiosk is a booking reference slip with the reference ZQ-4821 for a fade today at 14:30.
+              under the screen has pushed out a queue ticket with a queue number, position 3 and about 20 minutes. Beside the
+              kiosk is a booking reference slip with the reference ZQ-4821 for a visit today at 14:30.
             </desc>
 
             <rect width="680" height="760" rx="16" fill={NAVY} />
@@ -86,8 +88,8 @@ export function KioskPrinter() {
             <rect x="198" y="90" width="204" height="262" rx="14" fill="#16191f" />
             <rect x="208" y="102" width="184" height="238" rx="8" fill="#faf7f0" />
             <circle cx="300" cy="146" r="22" fill={NAVY} />
-            <text x="300" y="154" textAnchor="middle" fill={AMBER} fontSize="22" fontWeight="800">M</text>
-            <text x="300" y="196" textAnchor="middle" fill={INK} fontSize="17" fontWeight="800">Mzansi Cuts</text>
+            <text x="300" y="154" textAnchor="middle" fill={AMBER} fontSize="22" fontWeight="800">{industry.initial}</text>
+            <text x="300" y="196" textAnchor="middle" fill={INK} fontSize={industry.shop.length > 20 ? 12 : 14} fontWeight="800">{industry.shop}</text>
             <rect x="220" y="222" width="76" height="80" rx="10" fill={NAVY} />
             <text x="258" y="258" textAnchor="middle" fill="#ffffff" fontSize="14" fontWeight="800">Book</text>
             <text x="258" y="276" textAnchor="middle" fill="#ffffff" fontSize="14" fontWeight="800">a time</text>
@@ -108,10 +110,10 @@ export function KioskPrinter() {
               <rect x="236" y="446" width="128" height="214" fill="#ffffff" stroke="#d9d3c4" />
               <path d="M236 660 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 l8 8 l8 -8 V660 Z" fill="#ffffff" stroke="#d9d3c4" />
               <text x="300" y="474" textAnchor="middle" fill="#7a7466" fontSize="12" fontWeight="700" letterSpacing="1.2">QUEUE TICKET</text>
-              <text x="300" y="520" textAnchor="middle" fill={DEEP} fontSize="46" fontWeight="800" style={{ fontFamily: MONO }}>B015</text>
+              <text x="300" y="520" textAnchor="middle" fill={DEEP} fontSize="46" fontWeight="800" style={{ fontFamily: MONO }}>{industry.ticket}</text>
               <line x1="248" y1="540" x2="352" y2="540" stroke="#b9b3a2" strokeDasharray="4 4" />
-              <text x="300" y="566" textAnchor="middle" fill={INK} fontSize="15" fontWeight="700">Naledi P.</text>
-              <text x="300" y="588" textAnchor="middle" fill="#4a5260" fontSize="14">Fade</text>
+              <text x="300" y="566" textAnchor="middle" fill={INK} fontSize="15" fontWeight="700">{industry.customer}</text>
+              <text x="300" y="588" textAnchor="middle" fill="#4a5260" fontSize="14">{industry.picked}</text>
               <text x="300" y="612" textAnchor="middle" fill="#4a5260" fontSize="14">Position 3</text>
               <text x="300" y="634" textAnchor="middle" fill="#4a5260" fontSize="14">About 20 min</text>
             </g>
@@ -124,8 +126,8 @@ export function KioskPrinter() {
               <text x="565" y="338" textAnchor="middle" fill="#7a7466" fontSize="12" fontWeight="700" letterSpacing="1.2">REFERENCE</text>
               <text x="565" y="378" textAnchor="middle" fill={DEEP} fontSize="27" fontWeight="800" style={{ fontFamily: MONO }}>ZQ-4821</text>
               <line x1="504" y1="396" x2="626" y2="396" stroke="#b9b3a2" strokeDasharray="4 4" />
-              <text x="565" y="422" textAnchor="middle" fill={INK} fontSize="15" fontWeight="700">Naledi P.</text>
-              <text x="565" y="444" textAnchor="middle" fill="#4a5260" fontSize="14">Fade with Thabo</text>
+              <text x="565" y="422" textAnchor="middle" fill={INK} fontSize="15" fontWeight="700">{industry.customer}</text>
+              <text x="565" y="444" textAnchor="middle" fill="#4a5260" fontSize="14">{industry.picked}</text>
               <text x="565" y="466" textAnchor="middle" fill="#4a5260" fontSize="14">Today at 14:30</text>
             </g>
 

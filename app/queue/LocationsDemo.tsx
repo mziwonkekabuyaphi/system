@@ -5,6 +5,7 @@
 // An interactive mock of Settings > Locations (Business plan): switch between branches, give a branch its own
 // opening hours, add another branch, and see the archive rules. Every name, number and time is made up.
 
+import { useIndustry } from "./IndustryContext"
 import { useState } from "react"
 import styles from "./liveExtras.module.css"
 
@@ -31,6 +32,7 @@ const MORE: Array<Omit<Branch, "isDefault" | "ownHours">> = [
 ]
 
 export function LocationsDemo() {
+  const { industry } = useIndustry()
   const [branches, setBranches] = useState<Branch[]>(START)
   const [activeId, setActiveId] = useState("sandton")
   const [archived, setArchived] = useState<string[]>([])
@@ -143,11 +145,11 @@ export function LocationsDemo() {
         <div className={styles.browser}>
           <div className={styles.browserBar}>
             <span className={styles.browserDots} aria-hidden="true"><i /><i /><i /></span>
-            <span className={styles.browserUrl}>…/kiosk/mzidos?loc={active.slug}</span>
+            <span className={styles.browserUrl}>…/kiosk/{industry.id}?loc={active.slug}</span>
             <span className={styles.browserState} data-live="true">Live</span>
           </div>
           <div className={styles.site}>
-            <span className={styles.siteName}>Mzido&rsquo;s · {active.name}</span>
+            <span className={styles.siteName}>{industry.shop} · {active.name}</span>
             <span className={styles.siteKicker}>This branch&rsquo;s own queue</span>
             {active.waiting.length > 0 ? (
               <span className={styles.siteList}>

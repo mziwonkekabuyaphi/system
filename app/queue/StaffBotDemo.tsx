@@ -6,6 +6,7 @@
 // shifts, asks a colleague to swap, the colleague accepts, and the manager approves. It follows
 // lib/services/staff-bot.ts (My shifts, Ask for a swap, Swaps for me, Approvals). Names, dates and times are made up.
 
+import { useIndustry } from "./IndustryContext"
 import { useState } from "react"
 import styles from "./liveExtras.module.css"
 
@@ -16,6 +17,7 @@ const SHIFTS = ["Tue 8 Dec 08:00-16:00", "Thu 10 Dec 12:00-20:00"]
 const WHO_LABEL: Record<Who, string> = { staff: "Lerato (staff)", colleague: "Thabo (colleague)", manager: "Naledi (manager)" }
 
 export function StaffBotDemo() {
+  const { industry } = useIndustry()
   const [who, setWho] = useState<Who>("staff")
   const [stage, setStage] = useState<Stage>("idle")
   const [shift, setShift] = useState(SHIFTS[1])
@@ -80,7 +82,7 @@ export function StaffBotDemo() {
 
       <div className={styles.phoneWrap}>
         <div className={styles.phone} aria-live="polite">
-          <div className={styles.phoneHead}>{who === "staff" ? "Mzido’s Barbershop · Staff" : who === "colleague" ? "Mzido’s Barbershop · alert" : "Mzido’s Barbershop · alert"}</div>
+          <div className={styles.phoneHead}>{industry.shop} · {who === "staff" ? "Staff" : "alert"}</div>
           <div className={styles.chat}>
             {who === "staff" && (
               <>

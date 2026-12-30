@@ -1,5 +1,5 @@
 /* app/queue/liveHero.module.css
-   The top section of the /queue/live page: a light, full-width hero that gives the rotating
+   The top section of the industry pages: a light, full-width hero that gives the rotating
    preview the whole top area. Kept in its own file so demo.module.css is untouched. The
    page's global rules (.page h1 margin/weight/colour, .page section padding) still apply, so
    spacing is done with flex gaps here rather than margins. */
@@ -82,3 +82,4 @@
 @media (max-width: 860px) {
   .stage { margin-top: 4px; }
 }
+.title { text-wrap: balance; }

@@ -6,6 +6,7 @@
 // and sets a monthly limit, and the WhatsApp reply changes from the standard menu to a natural answer.
 // Nothing typed in the key box leaves the page. Every number below is made up.
 
+import { useIndustry } from "./IndustryContext"
 import { useState } from "react"
 import styles from "./liveExtras.module.css"
 
@@ -23,6 +24,8 @@ const REQUESTS = 412
 const rand = (n: number) => `R${n.toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 export function AiKeyDemo() {
+  const { industry } = useIndustry()
+  const service = industry.chat.menu[0].name
   const [provider, setProvider] = useState<Provider>("anthropic")
   const [key, setKey] = useState("")
   const [saved, setSaved] = useState(false)
@@ -130,12 +133,12 @@ export function AiKeyDemo() {
 
       <div className={styles.phoneWrap}>
         <div className={styles.phone} aria-live="polite">
-          <div className={styles.phoneHead}>Mzido&rsquo;s Barbershop</div>
+          <div className={styles.phoneHead}>{industry.shop}</div>
           <div className={styles.chat}>
-            <span className={`${styles.bubble} ${styles.me}`}>Hi, any space for a haircut Saturday morning? And are you open late on weekdays?</span>
+            <span className={`${styles.bubble} ${styles.me}`}>Hi, any space for “{service}” on Saturday morning? And are you open late on weekdays?</span>
             {aiOn ? (
               <>
-                <span className={styles.bubble}>Hi! Saturday morning we have 09:00, 09:30 and 10:30 free for a haircut. On weekdays we close at 18:00. Want me to book one of those?</span>
+                <span className={styles.bubble}>Hi! Saturday morning we have 09:00, 09:30 and 10:30 free for “{service}”. On weekdays we close at 18:00. Want me to book one of those?</span>
                 <span className={styles.chips}>
                   <span className={styles.chip}>09:00</span>
                   <span className={styles.chip}>09:30</span>
@@ -144,7 +147,7 @@ export function AiKeyDemo() {
               </>
             ) : (
               <span className={styles.bubble}>
-                Welcome to Mzido&rsquo;s Barbershop! Reply 1 to book a time, 2 to join the queue, or 3 for our opening hours.
+                Welcome to {industry.shop}! Reply 1 to book a time, 2 to join the queue, or 3 for our opening hours.
               </span>
             )}
           </div>

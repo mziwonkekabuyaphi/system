@@ -6,6 +6,7 @@
 // chat it controls. Every name, price and time is made up. Nothing here takes a real payment.
 // No <p>/<h*> tags inside the phone on purpose, so the page's global heading styles can't leak in.
 
+import { useIndustry } from "./IndustryContext"
 import { useEffect, useState } from "react"
 import styles from "./liveExtras.module.css"
 
@@ -13,8 +14,6 @@ type Timing = "full" | "deposit" | "after_service"
 type DepositType = "percentage" | "fixed"
 type Refund = "none_stated" | "full" | "partial" | "none"
 
-const TOTAL = 300
-const SERVICE = "haircut"
 const SLOT = "Saturday at 10:30"
 
 const TIMINGS: Array<{ id: Timing; title: string; text: string }> = [
@@ -39,6 +38,8 @@ const REFUNDS: Array<{ id: Refund; label: string }> = [
 const rand = (n: number) => `R${n.toLocaleString("en-ZA", { maximumFractionDigits: 0 })}`
 
 export function PaymentDemo() {
+  const { industry } = useIndustry()
+  const { name: SERVICE, price: TOTAL } = industry.chat.menu[2]
   const [timing, setTiming] = useState<Timing>("deposit")
   const [depositType, setDepositType] = useState<DepositType>("percentage")
   const [deadline, setDeadline] = useState("2 hours")
@@ -71,7 +72,7 @@ export function PaymentDemo() {
     <div className={styles.pair}>
       <div className={styles.card}>
         <span className={styles.cardTitle}>Payment rules · Bookings</span>
-        <span className={styles.cardSub}>Optional. Change a rule and watch the chat change. An example booking: a {rand(TOTAL)} {SERVICE}.</span>
+        <span className={styles.cardSub}>Optional. Change a rule and watch the chat change. An example booking: {SERVICE} at {rand(TOTAL)}.</span>
 
         <span className={styles.group}>When customers pay</span>
         <div className={styles.opts3}>
@@ -123,15 +124,15 @@ export function PaymentDemo() {
 
       <div className={styles.phoneWrap}>
         <div className={styles.phone} aria-live="polite">
-          <div className={styles.phoneHead}>Mzido&rsquo;s Barbershop</div>
+          <div className={styles.phoneHead}>{industry.shop}</div>
           <div className={styles.chat}>
-            {step >= 1 && <span className={`${styles.bubble} ${styles.me}`}>Book me a {SERVICE} {SLOT}</span>}
+            {step >= 1 && <span className={`${styles.bubble} ${styles.me}`}>Please book {SERVICE} for {SLOT}</span>}
             {step >= 2 && (
               <span className={styles.bubble}>
                 {timing === "after_service"
                   ? approval
-                    ? `Thanks! Your request for ${SLOT} is with the shop. Your time is held while they review it. You pay ${rand(TOTAL)} after your ${SERVICE}.`
-                    : `You’re booked for ${SLOT}. You pay ${rand(TOTAL)} after your ${SERVICE}.`
+                    ? `Thanks! Your request for ${SLOT} is with the shop. Your time is held while they review it. You pay ${rand(TOTAL)} after your visit.`
+                    : `You’re booked for ${SLOT}. You pay ${rand(TOTAL)} after your visit.`
                   : `Pay your ${timing === "deposit" ? `${rand(deposit)} deposit` : rand(TOTAL)} to confirm ${SLOT}. Your time is held for ${deadline}. ${refundLine}`}
               </span>
             )}

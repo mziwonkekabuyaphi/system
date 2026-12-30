@@ -18,7 +18,7 @@ const hero = (
       </p>
       <div className={styles.headCtas}>
         <a className={`${base.btn} ${base.btnPrimary}`} href={SIGN_UP_URL}>Try for free</a>
-        <a className={`${base.btn} ${base.btnSecondary}`} href={DEMO_URL}>See the live demo</a>
+        <a className={`${base.btn} ${base.btnSecondary}`} href={DEMO_URL}>See it for your industry</a>
       </div>
     </div>
   </header>

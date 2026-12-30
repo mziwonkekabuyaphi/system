@@ -16,15 +16,9 @@ import {
 import styles from "./queueLanding.module.css"
 import { QueueFooter } from "./QueueFooter"
 import { QueueNav } from "./QueueNav"
+import { INDUSTRY_PAGES, industryHref } from "./industryPages"
 import { HeroShowcase } from "./HeroShowcase"
 import { BookingJourney } from "./BookingJourney"
-
-const industries = [
-  ["Barbershops & salons", "Saturday slots on WhatsApp. Walk-ins on a ticket. One list, no clashes."],
-  ["Beauty & nail studios", "Offer the right time for every treatment, and let a waitlist fill cancellations."],
-  ["Clinics & practices", "Turn after-hours messages into appointments instead of missed patients."],
-  ["Auto & repair shops", "Keep drop-ins moving and tell customers when their vehicle is ready."],
-]
 
 const faqs = [
   ["How do booked customers check in?", "Staff can scan the QR code on their booking ticket with a phone. Branded QR tickets are part of the Business plan."],
@@ -65,7 +59,7 @@ function LandingPage() {
           <div className={styles.eyebrow}><span className={styles.eyebrowDot} /> THE FRONT DESK, REIMAGINED</div>
           <h1>Every customer gets a place in line. <em>Every time.</em></h1>
           <p className={styles.heroText}>One system for WhatsApp bookings, walk-in queues, and the people who keep your business moving. No missed messages. No double-bookings. Just a calmer way to run your day.</p>
-          <div className={styles.heroButtons}><Link className={styles.primaryButton} href="https://system-eta-azure.vercel.app/signup">Get started free <ArrowUpRight size={17} /></Link><Link className={styles.secondaryButton} href="/queue/live">Explore the live demo <ArrowRight size={16} /></Link></div>
+          <div className={styles.heroButtons}><Link className={styles.primaryButton} href="https://system-eta-azure.vercel.app/signup">Get started free <ArrowUpRight size={17} /></Link><Link className={styles.secondaryButton} href="/queue/industries">See it for your industry <ArrowRight size={16} /></Link></div>
           <div className={styles.heroProof}><div className={styles.proofAvatars}><span>N</span><span>Z</span><span>T</span></div><p><strong>Built for the way real shops work.</strong><br />WhatsApp meets the walk-in queue.</p></div>
         </div>
         <ProductPreview />
@@ -86,7 +80,7 @@ function LandingPage() {
 
     <section className={styles.featureSection} id="features"><div className={styles.sectionWrap}><div className={styles.featureIntro}><span className={styles.kicker}>Everything in its right place</span><h2>Less juggling.<br /><em>More running your business.</em></h2><p>A front desk that brings your bookings, queue, team, and customer conversations into one thoughtful system.</p></div><div className={styles.featureGrid}><article className={styles.featureCard}><span className={styles.featureIndex}>01</span><CalendarDays /><h3>Bookings that fit</h3><p>Real staff availability, business hours, booking rules, deposits, and a waitlist that fills cancellations.</p></article><article className={styles.featureCard}><span className={styles.featureIndex}>02</span><Users /><h3>One live queue</h3><p>Appointments and walk-ins together, with wait estimates, a shared board, and a screen for your waiting area.</p></article><article className={styles.featureCard}><span className={styles.featureIndex}>03</span><Sparkles /><h3>People stay in control</h3><p>AI handles the routine. Your staff can step into any conversation with one tap, whenever they need to.</p></article><article className={styles.featureCard}><span className={styles.featureIndex}>04</span><ShieldCheck /><h3>Privacy by design</h3><p>Business data stays separate. Phone numbers are masked on public screens. WhatsApp updates are opt-in.</p></article></div></div></section>
 
-    <section className={styles.industriesSection} id="businesses"><div className={styles.sectionWrap}><div className={styles.industryHead}><div><span className={styles.kicker}>Made for the work you do</span><h2>Good service starts<br /><em>before the hello.</em></h2></div><p>From the first message to the moment a customer walks out, ZozoQueue helps people feel looked after.</p></div><div className={styles.industryList}>{industries.map(([title, text], i) => <article key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{text}</p><ArrowUpRight size={17} /></article>)}</div></div></section>
+    <section className={styles.industriesSection} id="businesses"><div className={styles.sectionWrap}><div className={styles.industryHead}><div><span className={styles.kicker}>Made for the work you do</span><h2>Good service starts<br /><em>before the hello.</em></h2></div><p>From the first message to the moment a customer walks out, ZozoQueue helps people feel looked after.</p></div><div className={styles.industryList}>{INDUSTRY_PAGES.map((p, i) => <Link key={p.slug} href={industryHref(p.slug)}><span>0{i + 1}</span><h3>{p.name}</h3><p>{p.summary}</p><ArrowUpRight size={17} /></Link>)}</div></div></section>
 
     <section className={styles.securitySection}><div className={styles.securityInner}><div className={styles.securitySeal}><ShieldCheck size={28} /><span>BUILT WITH CARE</span></div><div><span className={styles.kicker}>Trust is part of the product</span><h2>Your customers&apos; details deserve to be treated like they matter.</h2><p>Each business&apos;s bookings, queue, customers, and messages are isolated. Public displays mask phone numbers, and every customer chooses whether they want WhatsApp updates.</p><Link href="/queue#faq">More about privacy <ArrowRight size={15} /></Link></div></div></section>
 

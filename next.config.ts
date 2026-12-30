@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
     return [
       // The old booking-and-queue site lived at "/" and "/demo/*". It now lives at "/queue/*", and "/" is the ZozoApp
       // platform site. Old links and bookmarks keep working.
+      { source: "/queue/live", destination: "/queue/industries", permanent: true },
       { source: "/demo", destination: "/queue", permanent: true },
       { source: "/demo/:path*", destination: "/queue/:path*", permanent: true },
     ]

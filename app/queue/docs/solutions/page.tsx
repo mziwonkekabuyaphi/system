@@ -138,7 +138,7 @@ export default function SolutionsPage() {
         <Table head={["Today", "With ZozoQueue"]} rows={SOLVES} />
         <p style={{ marginTop: 18 }}>
           Want to see it working? The <a href={HOW_URL}>How it works</a> page follows a day in the shop, and the{" "}
-          <a href={DEMO_URL}>live demo</a> lets you try the kiosk yourself.
+          <a href={DEMO_URL}>industry pages</a> let you try the kiosk yourself.
         </p>
       </div>
 

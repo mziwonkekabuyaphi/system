@@ -9,6 +9,7 @@ import type { MetadataRoute } from "next"
 import { platformOrigin } from "@/lib/domains/custom-domain-routing"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { slugForRequestHost } from "@/lib/site/host-slug"
+import { INDUSTRY_PAGES, industryHref } from "./queue/industryPages"
 
 export const dynamic = "force-dynamic"
 
@@ -25,11 +26,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: `${origin}/pricing` },
       { url: `${origin}/terms` },
       { url: `${origin}/privacy` },
-      ...["/queue", "/queue/how-it-works", "/queue/live", "/queue/docs", "/queue/pricing"].map((path) => ({ url: `${origin}${path}` })),
+      ...["/queue", "/queue/how-it-works", "/queue/industries", "/queue/docs", "/queue/pricing"].map((path) => ({ url: `${origin}${path}` })),
+      ...INDUSTRY_PAGES.map((p) => ({ url: `${origin}${industryHref(p.slug)}` })),
       ...["/shisha", "/shisha/how-it-works", "/shisha/guide", "/shisha/pricing"].map((path) => ({ url: `${origin}${path}` })),
       ...["/lounge", "/lounge/how-it-works", "/lounge/guide", "/lounge/pricing"].map((path) => ({ url: `${origin}${path}` })),
       ...["/events", "/events/how-it-works", "/events/guide", "/events/pricing"].map((path) => ({ url: `${origin}${path}` })),
-      { url: `${origin}/zozostaff` },
       ...["/store", "/store/how-it-works", "/store/guide", "/store/pricing"].map((path) => ({ url: `${origin}${path}` })),
     ]
   }

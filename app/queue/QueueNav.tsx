@@ -2,7 +2,7 @@
 
 // app/queue/QueueNav.tsx
 //
-// THE top bar for the whole public site: landing page, How it works, Live demo, Docs and Pricing.
+// THE top bar for the whole public site: landing page, How it works, Industries, Docs and Pricing.
 // Every page uses this one component (and one stylesheet, queueNav.module.css), so the logo, font,
 // sizes and links are identical wherever you are. Change a link or a button here and it changes everywhere.
 // Each page passes `current` so its own link is highlighted.
@@ -20,7 +20,7 @@ const SIGN_UP_URL = "https://system-eta-azure.vercel.app/signup"
 const LINKS = [
   { key: "home", label: "Overview", href: "/queue" },
   { key: "how", label: "How it works", href: "/queue/how-it-works" },
-  { key: "demo", label: "Live demo", href: "/queue/live" },
+  { key: "industries", label: "Industries", href: "/queue/industries" },
   { key: "docs", label: "Docs", href: "/queue/docs" },
   { key: "pricing", label: "Pricing", href: "/queue/pricing" },
 ] as const

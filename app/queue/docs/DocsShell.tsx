@@ -7,7 +7,7 @@ import { QueueNav } from "../QueueNav";
 export const SIGN_UP_URL = "https://system-eta-azure.vercel.app/signup";
 export const PRICING_URL = "/queue/pricing";
 export const HOW_URL = "/queue/how-it-works";
-export const DEMO_URL = "/queue/live";
+export const DEMO_URL = "/queue/industries";
 export const CONTACT_EMAIL = "hello@ndithini.com";
 
 const DOCS_HOME = "/queue/docs";

@@ -1,0 +1,17 @@
+/* Industry overview cards, use cases and the "other industries" links. */
+.grid, .cases { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 14px; width: 100%; text-align: left; }
+.grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.cases { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 28px; }
+.grid a {
+  display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 20px;
+  background: #fff; color: var(--qless-ink); text-decoration: none;
+  border: 1px solid var(--qless-line); border-top: 6px solid; border-radius: 10px;
+}
+.grid a:hover strong { text-decoration: underline; }
+.grid strong { font-size: 19px; }
+.grid span, .cases p { color: var(--qless-ink-soft); font-size: 15px; line-height: 1.6; margin: 0; }
+.cases li { border-top: 2px solid var(--qless-line); padding-top: 14px; }
+.cases h3 { margin: 0 0 6px; font-size: 17px; }
+.others { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.others a { color: var(--qless-ink); font-weight: 600; }
+.grid a:focus-visible, .others a:focus-visible { outline: 3px solid var(--qless-amber); outline-offset: 2px; }
