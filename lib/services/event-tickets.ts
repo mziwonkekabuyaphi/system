@@ -51,6 +51,7 @@ import { getCardOption } from "@/lib/payments/card"
 import { generateTicketQrCode, getOrderTicketQrs } from "@/lib/whatsapp/qr-generator"
 import { getTenantDisplayName, scheduleOrderTicketImages } from "@/lib/whatsapp/ticket-image"
 import { loadEventSalesRules, loadEventTicketDelivery, loadTableNames } from "@/lib/services/event-settings"
+import { seatMapMedia } from "@/lib/whatsapp/seat-map-image"
 import { bestSeats, freeNumbersText, loadSeatAvailability, parseSeatNumbers, seatsText, type SeatRow } from "@/lib/services/event-extras"
 import { buildChoiceList, clip } from "@/lib/whatsapp/utils/choice-list"
 import {
@@ -501,9 +502,9 @@ async function beginCartPurchase(
         return await proceedToPayment(supabase, tenantId, phone, customerId, first.tier.id, qty, note, { ids, text: seatsText(rows, ids) })
       }
       const lost = "⚠️ Some of the seats you picked on the website were just taken, so here are the best ones left."
-      return seatModeStep(rows, first.tier.id, qty, note ? `${lost}\n\n${note}` : lost)
+      return await withSeatMap(tenantId, rows, seatModeStep(rows, first.tier.id, qty, note ? `${lost}\n\n${note}` : lost))
     }
-    return seatModeStep(rows, first.tier.id, qty, note)
+    return await withSeatMap(tenantId, rows, seatModeStep(rows, first.tier.id, qty, note))
   }
   return await proceedToPayment(supabase, tenantId, phone, customerId, first.tier.id, qty, note)
 }
@@ -864,6 +865,14 @@ function seatModeStep(rows: SeatRow[], tierId: string, quantity: number, note?: 
   )
 }
 
+/** Adds the seat map picture to a seat step, with that step's suggested seats highlighted. */
+async function withSeatMap(tenantId: string, rows: SeatRow[], step: ActionResult): Promise<ActionResult> {
+  const data = step.nextState?.data as StateData | undefined
+  if (!data) return step
+  const media = await seatMapMedia(tenantId, rows, (data.seatIds as string[] | undefined) ?? [])
+  return media.length > 0 ? { ...step, media } : step
+}
+
 /** Rows that still have `quantity` free seats (a party sits in one row when it chooses). */
 function rowsWithRoom(rows: SeatRow[], quantity: number): Array<{ rowNo: number; label: string; free: number }> {
   const byRow = new Map<number, { rowNo: number; label: string; free: number }>()
@@ -901,7 +910,7 @@ function seatRowStep(rows: SeatRow[], tierId: string, quantity: number, note?: s
 async function seatStepOrPay(supabase: SupabaseClient, tenantId: string, phone: string, customerId: string, tierId: string, quantity: number, note?: string): Promise<ActionResult> {
   const rows = await loadSeatAvailability(supabase, tenantId, tierId)
   if (rows.length === 0) return await proceedToPayment(supabase, tenantId, phone, customerId, tierId, quantity, note)
-  return seatModeStep(rows, tierId, quantity, note)
+  return await withSeatMap(tenantId, rows, seatModeStep(rows, tierId, quantity, note))
 }
 
 // ============================================================================
@@ -1111,7 +1120,7 @@ async function handleState(tenantId: string, state: ConversationState, message: 
         const rows = await loadSeatAvailability(supabase, tenantId, tierId)
         if (rows.length === 0) return await proceedToPayment(supabase, tenantId, message.from, customer.id, tierId, quantity)
 
-        if (choice.includes("choose")) return seatRowStep(rows, tierId, quantity)
+        if (choice.includes("choose")) return await withSeatMap(tenantId, rows, seatRowStep(rows, tierId, quantity))
         if (!choice.includes("best")) return stay(state.state, data, `Please tap *${BEST_SEATS_BUTTON}* or *${CHOOSE_SEATS_BUTTON}* (or reply *cancel*).`, [BEST_SEATS_BUTTON, CHOOSE_SEATS_BUTTON, "Cancel"])
 
         // The seats shown a moment ago may have gone: confirm they are still free, else offer the new best.
@@ -1120,7 +1129,7 @@ async function handleState(tenantId: string, state: ConversationState, message: 
         if (ids.length === quantity && ids.every((id) => free.has(id))) {
           return await proceedToPayment(supabase, tenantId, message.from, customer.id, tierId, quantity, undefined, { ids, text: String(data.seatText ?? seatsText(rows, ids)) })
         }
-        return seatModeStep(rows, tierId, quantity, "⚠️ Those seats were just taken, so here are the best ones left.")
+        return await withSeatMap(tenantId, rows, seatModeStep(rows, tierId, quantity, "⚠️ Those seats were just taken, so here are the best ones left."))
       }
 
       case EVENT_STATE_SEAT_ROW: {
