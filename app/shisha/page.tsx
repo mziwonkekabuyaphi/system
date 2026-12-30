@@ -10,6 +10,7 @@ import {
 import { BetterTogether } from "@/components/marketing/BetterTogether"
 import { formatRate, getShishaPublicPlans, getShishaPublicRates } from "@/lib/services/shisha-pricing"
 import { Faq, type FaqItem } from "./Faq"
+import { HeroShowcase } from "./HeroShowcase"
 import { LiveBoardDemo } from "./LiveBoardDemo"
 import { Soon } from "./Soon"
 import { SIGN_IN_URL } from "./ShishaNav"
@@ -101,6 +102,8 @@ export default async function ShishaOverview() {
           </div>
         </div>
       </section>
+
+      <HeroShowcase />
 
       <section className={styles.section} id="ways">
         <div className={styles.wrap}>
