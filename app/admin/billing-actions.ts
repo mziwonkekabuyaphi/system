@@ -462,7 +462,7 @@ async function loadShishaBilling(
       .maybeSingle()
     lastMonthUsage.amountCents = lastInvoice
       ? Number((lastInvoice as { amount_cents: number }).amount_cents)
-      : calculateShishaPlanBilling(plan, { sessions: lastMonthUsage.sessions, refills: lastMonthUsage.refills }, null).totalCents
+      : calculateShishaPlanBilling(plan, { sessions: lastMonthUsage.sessions, refills: lastMonthUsage.refills }, null, false).totalCents
   }
 
   return {

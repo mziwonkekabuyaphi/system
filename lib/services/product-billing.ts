@@ -33,6 +33,9 @@ export interface ShishaPlan {
   isPayAsYouGo: boolean
   /** "year": priceCents is charged once a year, with unlimited sessions and refills. */
   billingPeriod: "month" | "year"
+  /** null = no cap. */
+  hookahLimit: number | null
+  unlimitedStaff: boolean
   priceCents: number
   includedStaff: number
   extraStaffPriceCents: number
@@ -62,7 +65,7 @@ export interface LoungePlan {
 }
 
 export const SHISHA_PLAN_COLUMNS =
-  "key, name, description, is_pay_as_you_go, billing_period, price_cents, included_staff, extra_staff_price_cents, included_uses, session_overage_cents, refill_overage_cents, currency, sort_order, is_active"
+  "key, name, description, is_pay_as_you_go, billing_period, hookah_limit, unlimited_staff, price_cents, included_staff, extra_staff_price_cents, included_uses, session_overage_cents, refill_overage_cents, currency, sort_order, is_active"
 
 export const LOUNGE_PLAN_COLUMNS =
   "key, name, description, price_cents, included_staff, extra_staff_price_cents, included_members, member_overage_cents, included_addons, currency, sort_order, is_active"
@@ -79,6 +82,8 @@ export function rowToShishaPlan(row: any): ShishaPlan {
     description: String(row.description ?? ""),
     isPayAsYouGo: row.is_pay_as_you_go === true,
     billingPeriod: row.billing_period === "year" ? "year" : "month",
+    hookahLimit: row.hookah_limit ? int(row.hookah_limit) : null,
+    unlimitedStaff: row.unlimited_staff === true,
     priceCents: int(row.price_cents),
     includedStaff: int(row.included_staff),
     extraStaffPriceCents: int(row.extra_staff_price_cents),
@@ -182,7 +187,7 @@ export function calculateShishaPlanBilling(
   const sessionOverageCents = overageSessions * plan.sessionOverageCents
   const refillOverageCents = overageRefills * plan.refillOverageCents
   const usageChargeCents = sessionOverageCents + refillOverageCents
-  const staff = staffPart(plan.includedStaff, plan.extraStaffPriceCents, staffCount)
+  const staff = staffPart(plan.includedStaff, plan.extraStaffPriceCents, plan.unlimitedStaff ? null : staffCount)
   return {
     planKey: plan.key,
     currency: plan.currency,

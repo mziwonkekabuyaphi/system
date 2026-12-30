@@ -62,6 +62,7 @@ export default async function PricingPage() {
     key: p.key, name: p.name, isPayAsYouGo: p.is_pay_as_you_go, billingPeriod: p.billing_period ?? "month",
     price: r(p.price_cents), includedStaff: String(p.included_staff), extraStaffPrice: r(p.extra_staff_price_cents),
     includedUses: String(p.included_uses), sessionOverage: r(p.session_overage_cents), refillOverage: r(p.refill_overage_cents),
+    hookahLimit: p.hookah_limit ? String(p.hookah_limit) : "", unlimitedStaff: p.unlimited_staff === true, isActive: p.is_active,
   }))
 
   const shisha: ShishaRates = {

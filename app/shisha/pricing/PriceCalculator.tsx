@@ -59,9 +59,9 @@ export function PriceCalculator({ rates, plans }: { rates: Rates; plans: ShishaP
       if (plan.billingPeriod === "year") {
         const b = calculateShishaPlanBilling(plan, { sessions, refills }, shishaOnly ? staff : null, false)
         const share = plan.priceCents / 1200
-        rows.push({ key: plan.key, name: plan.name, total: share + b.extraStaffFeeCents / 100, lines: [
+        rows.push({ key: plan.key, name: plan.hookahLimit ? `${plan.name} (up to ${plan.hookahLimit} hookahs)` : plan.name, total: share + b.extraStaffFeeCents / 100, lines: [
           [`${plan.name} yearly licence, per month`, share],
-          [shishaOnly ? `${b.extraStaff} extra staff` : inOtherPlan, b.extraStaffFeeCents / 100],
+          [shishaOnly ? (plan.unlimitedStaff ? "Unlimited staff" : `${b.extraStaff} extra staff`) : inOtherPlan, b.extraStaffFeeCents / 100],
         ] })
         continue
       }

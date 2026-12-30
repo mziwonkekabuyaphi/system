@@ -193,7 +193,7 @@ function AddonFields({ specs, values, onChange, blurb, notes = {} }: { specs: re
   )
 }
 
-function OrderCard({ rates, addons }: { rates: OrderRates; addons: AddonRates; shishaPlans: ShishaPlanRow[] }) {
+function OrderCard({ rates, addons }: { rates: OrderRates; addons: AddonRates }) {
   const [v, setV] = useState(rates)
   const [a, setA] = useState(addons)
   const { busy, msg, run } = useSave()
@@ -344,13 +344,13 @@ function ShishaCard({ rates }: { rates: ShishaRates }) {
   )
 }
 
-export type ShishaPlanRow = { key: string; name: string; isPayAsYouGo: boolean; billingPeriod: string; price: string; includedStaff: string; extraStaffPrice: string; includedUses: string; sessionOverage: string; refillOverage: string }
+export type ShishaPlanRow = { key: string; name: string; isPayAsYouGo: boolean; billingPeriod: string; price: string; includedStaff: string; extraStaffPrice: string; includedUses: string; sessionOverage: string; refillOverage: string; hookahLimit: string; unlimitedStaff: boolean; isActive: boolean }
 
 function ShishaPlanCard({ plan }: { plan: ShishaPlanRow }) {
   const [v, setV] = useState(plan)
   const { busy, msg, run } = useSave()
   const yearly = v.billingPeriod === "year"
-  const set = (k: keyof ShishaPlanRow) => (x: string) => setV({ ...v, [k]: x })
+  const set = (k: Exclude<keyof ShishaPlanRow, "unlimitedStaff" | "isActive" | "isPayAsYouGo">) => (x: string) => setV({ ...v, [k]: x })
   return (
     <div className={`${PLATFORM_CARD} space-y-4 p-5`}>
       <h3 className="text-sm font-semibold text-stone-900">{plan.name}</h3>
@@ -364,20 +364,27 @@ function ShishaPlanCard({ plan }: { plan: ShishaPlanRow }) {
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         {!plan.isPayAsYouGo && <Field label={yearly ? "Licence fee" : "Monthly fee"} prefix="R" value={v.price} onChange={set("price")} suffix={yearly ? "/ year" : "/ month"} />}
-        <Field label="Staff included" value={v.includedStaff} onChange={set("includedStaff")} suffix="staff" hint={plan.isPayAsYouGo ? "Extra staff pay the Staff Management rate." : undefined} />
-        {!plan.isPayAsYouGo && <Field label="Extra staff" prefix="R" value={v.extraStaffPrice} onChange={set("extraStaffPrice")} suffix="per staff / month" />}
+        {!plan.isPayAsYouGo && <Field label="Hookah limit" value={v.hookahLimit} onChange={set("hookahLimit")} suffix="hookahs" hint="Leave empty for no limit." />}
+        {!v.unlimitedStaff && <Field label="Staff included" value={v.includedStaff} onChange={set("includedStaff")} suffix="staff" hint={plan.isPayAsYouGo ? "Extra staff pay the Staff Management rate." : undefined} />}
+        {!plan.isPayAsYouGo && !v.unlimitedStaff && <Field label="Extra staff" prefix="R" value={v.extraStaffPrice} onChange={set("extraStaffPrice")} suffix="per staff / month" />}
         {!plan.isPayAsYouGo && !yearly && <>
           <Field label="Sessions and refills included" value={v.includedUses} onChange={set("includedUses")} suffix="/ month" />
           <Field label="Price per extra session" prefix="R" value={v.sessionOverage} onChange={set("sessionOverage")} />
           <Field label="Price per extra refill" prefix="R" value={v.refillOverage} onChange={set("refillOverage")} />
         </>}
       </div>
+      {!plan.isPayAsYouGo && (["unlimitedStaff", "isActive"] as const).map((k) => (
+        <label key={k} className="flex items-center gap-2 text-sm text-stone-700">
+          <input type="checkbox" checked={v[k]} onChange={(x) => setV({ ...v, [k]: x.target.checked })} />
+          {k === "isActive" ? "On sale" : "Unlimited staff"}
+        </label>
+      ))}
       <SaveBar busy={busy} msg={msg} label={`Save ${plan.name}`} onSave={() => run(() => updateShishaPlan(v))} />
     </div>
   )
 }
 
-export function PricingEditor({ shishaPlans, plans, staff, shisha, orders, orderPlans, events, eventPlans, addons }: { plans: PlanRow[]; staff: StaffRates; shisha: ShishaRates; orders: OrderRates; orderPlans: OrderPlanRow[]; events: EventRates; eventPlans: EventPlanRow[]; addons: AddonRates }) {
+export function PricingEditor({ shishaPlans, plans, staff, shisha, orders, orderPlans, events, eventPlans, addons }: { plans: PlanRow[]; staff: StaffRates; shisha: ShishaRates; orders: OrderRates; orderPlans: OrderPlanRow[]; events: EventRates; eventPlans: EventPlanRow[]; addons: AddonRates; shishaPlans: ShishaPlanRow[] }) {
   const free = plans.find((p) => p.key === "free")
   const paid = plans.filter((p) => p.key !== "free")
 

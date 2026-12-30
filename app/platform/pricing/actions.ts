@@ -379,7 +379,7 @@ export async function updateAddonRates(fees: Record<string, string>): Promise<R>
   } catch (e) { return fail(e) }
 }
 
-export async function updateShishaPlan(input: { key: string; billingPeriod: string; price: string; includedStaff: string; extraStaffPrice: string; includedUses: string; sessionOverage: string; refillOverage: string }): Promise<R> {
+export async function updateShishaPlan(input: { key: string; billingPeriod: string; price: string; includedStaff: string; extraStaffPrice: string; includedUses: string; sessionOverage: string; refillOverage: string; hookahLimit: string; unlimitedStaff: boolean; isActive: boolean }): Promise<R> {
   try {
     const supabase = await ctx()
     const count = (v: string, label: string) => {
@@ -393,6 +393,9 @@ export async function updateShishaPlan(input: { key: string; billingPeriod: stri
     const update = (row as { is_pay_as_you_go: boolean }).is_pay_as_you_go
       ? { included_staff: count(input.includedStaff, "Staff included") }
       : {
+          hookah_limit: count(input.hookahLimit, "Hookah limit") || null,
+          unlimited_staff: input.unlimitedStaff,
+          is_active: input.isActive,
           billing_period: input.billingPeriod === "year" ? "year" : "month",
           price_cents: cents(input.price, "Price"),
           included_staff: count(input.includedStaff, "Staff included"),
@@ -401,6 +404,7 @@ export async function updateShishaPlan(input: { key: string; billingPeriod: stri
           session_overage_cents: cents(input.sessionOverage, "Price per extra session"),
           refill_overage_cents: cents(input.refillOverage, "Price per extra refill"),
         }
+    if ("price_cents" in update && update.is_active && update.billing_period === "year" && !update.price_cents) return fail(new Error("Enter the yearly price before putting this licence on sale."))
     const { error } = await supabase.from("shisha_plans").update({ ...update, updated_at: new Date().toISOString() }).eq("key", input.key)
     if (error) return fail(error)
     revalidateAll()

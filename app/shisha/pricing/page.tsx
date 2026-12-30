@@ -84,7 +84,8 @@ export default async function ShishaPricing() {
                 <div className={styles.price}>{cents(p.priceCents, p.currency)}<span> / {p.billingPeriod}</span></div>
                 {p.billingPeriod === "month" && p.description && <p>{p.description}</p>}
                 <ul className={styles.planList}>
-                  <li>{p.includedStaff.toLocaleString("en-ZA")} staff included, then {cents(p.extraStaffPriceCents, p.currency)} each</li>
+                  {p.billingPeriod === "year" && <li>{p.hookahLimit ? `Up to ${p.hookahLimit} hookahs` : "Unlimited hookahs"}</li>}
+                  <li>{p.unlimitedStaff ? "Unlimited staff" : `${p.includedStaff} staff included, then ${cents(p.extraStaffPriceCents, p.currency)} each per month`}</li>
                   <li>{p.billingPeriod === "year" ? "Unlimited" : p.includedUses.toLocaleString("en-ZA")} sessions and refills{p.billingPeriod === "year" ? "" : " included"}</li>
                   {p.billingPeriod === "month" && <li>Then {cents(p.sessionOverageCents, p.currency)} per session and {cents(p.refillOverageCents, p.currency)} per refill</li>}
                 </ul>
