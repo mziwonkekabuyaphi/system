@@ -1,6 +1,8 @@
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { ShiftDial } from "./ShiftDial"
 import { PriceSlider } from "./PriceSlider"
+import { HeroShowcase } from "./HeroShowcase"
+import { LiveShiftDemo } from "./LiveShiftDemo"
 import s from "./zozostaff.module.css"
 
 export const revalidate = 3600
@@ -35,6 +37,9 @@ export default async function ZozoStaffPage() {
         </div>
         <ShiftDial />
       </section>
+
+      <HeroShowcase />
+      <LiveShiftDemo />
 
       <section id="day" className={s.day}>
         <h2>From the first shift to payday</h2>

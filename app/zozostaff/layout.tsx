@@ -19,6 +19,7 @@ export default function StaffSiteLayout({ children }: { children: ReactNode }) {
       <header className={s.bar}>
         <Link href="/zozostaff" className={s.brand}>zozo<span>staff</span></Link>
         <nav aria-label="Main navigation">
+          <a className={s.hide} href="#try">Try it</a>
           <a className={s.hide} href="#day">What it does</a>
           <a className={s.hide} href="#pricing">Pricing</a>
           <a href="https://system-eta-azure.vercel.app/login">Sign in</a>
