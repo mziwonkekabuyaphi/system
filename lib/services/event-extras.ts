@@ -2,6 +2,7 @@
 // Reserved seating and attendee names. Both are opt-in twice: the shop switches the feature on (Event settings),
 // then each event switches it on. Read with select("*") so a database without the migration reads as "off".
 
+import { loadSeatStyle } from "@/lib/services/seat-style"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 export interface EventExtraSettings {
@@ -38,10 +39,12 @@ export interface SeatRow {
   seatNo: number
   seatLabel: string
   available: boolean
+  /** "Row", or "Table" for a table section. */
+  noun?: string
 }
 
 /** Every sellable seat of a section with whether it is free right now. [] = not a seated section (or any problem). */
-export async function loadSeatAvailability(supabase: SupabaseClient, tenantId: string, ticketTypeId: string): Promise<SeatRow[]> {
+async function readSeats(supabase: SupabaseClient, tenantId: string, ticketTypeId: string): Promise<SeatRow[]> {
   try {
     const { data, error } = await supabase.rpc("event_seat_availability_whatsapp", { p_tenant_id: tenantId, p_ticket_type_id: ticketTypeId })
     if (error || !data) return []
@@ -57,6 +60,13 @@ export async function loadSeatAvailability(supabase: SupabaseClient, tenantId: s
     console.error("[event-extras] seat availability failed", { tenantId, error: error instanceof Error ? error.message : String(error) })
     return []
   }
+}
+
+export async function loadSeatAvailability(supabase: SupabaseClient, tenantId: string, ticketTypeId: string): Promise<SeatRow[]> {
+  const seats = await readSeats(supabase, tenantId, ticketTypeId)
+  if (seats.length === 0) return seats
+  const noun = (await loadSeatStyle(supabase, tenantId, ticketTypeId)).shape === "tables" ? "Table" : "Row"
+  return seats.map((s) => ({ ...s, noun }))
 }
 
 /**
@@ -93,7 +103,7 @@ export function seatsText(seats: SeatRow[], ids: string[]): string {
   const chosen = ids.map((id) => seats.find((s) => s.id === id)).filter((s): s is SeatRow => Boolean(s))
   const byRow = new Map<string, SeatRow[]>()
   for (const s of chosen.sort((a, b) => a.rowNo - b.rowNo || a.seatNo - b.seatNo)) byRow.set(s.rowLabel, [...(byRow.get(s.rowLabel) ?? []), s])
-  return [...byRow.entries()].map(([row, list]) => `Row ${row} · seat${list.length > 1 ? "s" : ""} ${list.map((s) => s.seatLabel).join(", ")}`).join("; ")
+  return [...byRow.entries()].map(([row, list]) => `${chosen[0].noun ?? "Row"} ${row} · seat${list.length > 1 ? "s" : ""} ${list.map((s) => s.seatLabel).join(", ")}`).join("; ")
 }
 
 /** [1,2,3,4,7,8] -> "1-4, 7, 8". */

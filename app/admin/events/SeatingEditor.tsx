@@ -14,6 +14,7 @@ interface Draft {
   rows: string
   seatsPerRow: string
   style: "letters" | "numbers"
+  shape?: "rows" | "tables"
 }
 
 export function SeatingEditor({ event, canManage, onClose, onChanged }: { event: EventSummary; canManage: boolean; onClose: () => void; onChanged: () => Promise<void> }) {
@@ -38,9 +39,9 @@ export function SeatingEditor({ event, canManage, onClose, onChanged }: { event:
 
   const [looks, setLooks] = useState<Record<string, { colour: string; aisles: string; curve: number }>>({})
 
-  async function saveLook(section: SeatSection, colour: string, aisles: string, curve: number) {
+  async function saveLook(section: SeatSection, colour: string, aisles: string, curve: number, shape = section.style.shape) {
     setBusy(section.ticketTypeId)
-    const res = await saveSectionStyle(section.ticketTypeId, colour, aisles.split(/[ ,]+/).map(Number), curve)
+    const res = await saveSectionStyle(section.ticketTypeId, colour, aisles.split(/[ ,]+/).map(Number), curve, shape)
     setBusy(null)
     if (!res.ok) return setMessage({ ok: false, text: res.error })
     setMessage({ ok: true, text: `${section.name}: look saved.` })
@@ -53,10 +54,16 @@ export function SeatingEditor({ event, canManage, onClose, onChanged }: { event:
 
   async function apply(section: SeatSection, remove = false) {
     const d = drafts[section.ticketTypeId]
+    const shape = d?.shape ?? section.style.shape
+    if (!remove && shape === "tables" && Number(d?.seatsPerRow) > 12) return setMessage({ ok: false, text: "A table can have up to 12 chairs." })
     setBusy(section.ticketTypeId)
     setMessage(null)
+    if (!remove) {
+      const st = await saveSectionStyle(section.ticketTypeId, section.style.colour, section.style.aisles, section.style.curve, shape)
+      if (!st.ok) { setBusy(null); return setMessage({ ok: false, text: st.error }) }
+    }
     const res = await saveSeatLayout(event.id, [
-      { ticketTypeId: section.ticketTypeId, rows: remove ? 0 : Number(d?.rows) || 0, seatsPerRow: remove ? 0 : Number(d?.seatsPerRow) || 0, rowStyle: d?.style ?? "letters" },
+      { ticketTypeId: section.ticketTypeId, rows: remove ? 0 : Number(d?.rows) || 0, seatsPerRow: remove ? 0 : Number(d?.seatsPerRow) || 0, rowStyle: shape === "tables" ? "numbers" : d?.style ?? "letters" },
     ])
     setBusy(null)
     if (!res.ok) return setMessage({ ok: false, text: res.error })
@@ -104,12 +111,19 @@ export function SeatingEditor({ event, canManage, onClose, onChanged }: { event:
 
                 {canManage && data.reserved && (
                   <div className="flex flex-wrap items-end gap-2">
+                    <div className="w-32">
+                      <label className={LABEL} htmlFor={`shape-${s.ticketTypeId}`}>Layout</label>
+                      <select id={`shape-${s.ticketTypeId}`} className={INPUT} value={d.shape ?? s.style.shape} disabled={locked} onChange={(e) => patch(s.ticketTypeId, { shape: e.target.value as "rows" | "tables" })}>
+                        <option value="rows">Rows</option>
+                        <option value="tables">Tables</option>
+                      </select>
+                    </div>
                     <div className="w-24">
-                      <label className={LABEL} htmlFor={`rows-${s.ticketTypeId}`}>Rows</label>
+                      <label className={LABEL} htmlFor={`rows-${s.ticketTypeId}`}>{(d.shape ?? s.style.shape) === "tables" ? "Tables" : "Rows"}</label>
                       <input id={`rows-${s.ticketTypeId}`} type="number" min={1} max={52} className={INPUT} value={d.rows} disabled={locked} onChange={(e) => patch(s.ticketTypeId, { rows: e.target.value })} />
                     </div>
                     <div className="w-32">
-                      <label className={LABEL} htmlFor={`per-${s.ticketTypeId}`}>Seats per row</label>
+                      <label className={LABEL} htmlFor={`per-${s.ticketTypeId}`}>{(d.shape ?? s.style.shape) === "tables" ? "Chairs per table" : "Seats per row"}</label>
                       <input id={`per-${s.ticketTypeId}`} type="number" min={1} max={100} className={INPUT} value={d.seatsPerRow} disabled={locked} onChange={(e) => patch(s.ticketTypeId, { seatsPerRow: e.target.value })} />
                     </div>
                     <div className="w-32">

@@ -911,8 +911,8 @@ function seatRowStep(rows: SeatRow[], tierId: string, quantity: number, note?: s
   return {
     ...stay(EVENT_STATE_SEAT_ROW, { tierId, quantity }, ""),
     followUp: [
-      buildChoiceList(`${note ? `${note}\n\n` : ""}🎭 *Choose a row*\nRows with ${quantity} or more free seats.${more}`, "Choose row", [
-        { title: "Rows", rows: shown.map((r) => ({ id: `${ID_SEAT_ROW}${r.rowNo}`, title: `Row ${r.label}`, description: `${r.free} free` })) },
+      buildChoiceList(`${note ? `${note}\n\n` : ""}🎭 *Choose a ${(rows[0]?.noun ?? "Row").toLowerCase()}*\n${rows[0]?.noun ?? "Row"}s with ${quantity} or more free seats.${more}`, `Choose ${(rows[0]?.noun ?? "Row").toLowerCase()}`, [
+        { title: `${rows[0]?.noun ?? "Row"}s`, rows: shown.map((r) => ({ id: `${ID_SEAT_ROW}${r.rowNo}`, title: `${rows[0]?.noun ?? "Row"} ${r.label}`, description: `${r.free} free` })) },
       ]),
     ],
   }
@@ -1176,7 +1176,7 @@ async function handleState(tenantId: string, state: ConversationState, message: 
         return stay(
           EVENT_STATE_SEAT_PICK,
           { holdKey: data.holdKey, tierId, quantity, rowNo: row.rowNo },
-          `🎭 *Row ${row.label}*\nFree seats: ${freeNumbersText(nums)}\n\nWhich ${quantity === 1 ? "seat" : `${quantity} seats`}? Reply with the seat number${quantity === 1 ? "" : "s"}, e.g. *${nums.slice(0, quantity).join(" ")}*.`,
+          `🎭 *${rows[0]?.noun ?? "Row"} ${row.label}*\nFree seats: ${freeNumbersText(nums)}\n\nWhich ${quantity === 1 ? "seat" : `${quantity} seats`}? Reply with the seat number${quantity === 1 ? "" : "s"}, e.g. *${nums.slice(0, quantity).join(" ")}*.`,
         )
       }
 
