@@ -75,6 +75,7 @@ import { PLAN_VISIT_LIMIT_REACHED, isKioskEnabled, isProductNotEnabledError } fr
 import { updateCustomer } from "@/lib/services/tenant-customer"
 import { getBookingSettings } from "@/lib/services/shared/tenant-scheduling"
 import { sendWhatsAppTextMessage } from "@/lib/whatsapp/send-message"
+import { notifyBooking } from "@/lib/sms/booking-notify"
 import { isPlausiblePhoneNumber } from "@/lib/utils/phone"
 import { detailsFieldsFrom, isValidEmail, type KioskDetailsFields } from "@/lib/kiosk/detailsFields"
 
@@ -518,15 +519,24 @@ export async function submitKioskBooking(
       const amountLabel = formatMoneyFor(result.payment.currency, result.payment.amount)
       let whatsappSent = false
       try {
-        if (await kioskWhatsAppAllowed(tenantId)) {
-          await sendWhatsAppTextMessage(
-            tenantId,
-            input.phone,
-            `Hi${name ? ` ${name}` : ""}! To confirm your booking${serviceNames ? ` for ${serviceNames}` : ""} on ${input.dateLabel} at ${input.slot.label}, ` +
-              `please pay ${amountLabel} here: ${result.payment.url}\n\nWe're holding your time for ${result.payment.holdMinutes} minutes.`,
-          )
-          whatsappSent = true
-        }
+        const payment = result.payment
+        const sent = await notifyBooking({
+          tenantId,
+          phone: input.phone,
+          event: "booking_payment",
+          bookingId: result.bookingId,
+          sms: `pay ${amountLabel} to confirm your booking on ${input.dateLabel} at ${input.slot.label}: ${payment.url} Held for ${payment.holdMinutes} min.`,
+          whatsapp: (await kioskWhatsAppAllowed(tenantId))
+            ? () =>
+                sendWhatsAppTextMessage(
+                  tenantId,
+                  input.phone,
+                  `Hi${name ? ` ${name}` : ""}! To confirm your booking${serviceNames ? ` for ${serviceNames}` : ""} on ${input.dateLabel} at ${input.slot.label}, ` +
+                    `please pay ${amountLabel} here: ${payment.url}\n\nWe're holding your time for ${payment.holdMinutes} minutes.`,
+                )
+            : null,
+        })
+        whatsappSent = sent.whatsappSent
       } catch (sendError) {
         // Most common cause: the customer has not messaged the shop in the last 24 hours, so WhatsApp refuses a
         // free-form message. The QR code / pay page still works; the screen just must not say the link was sent.
@@ -550,12 +560,22 @@ export async function submitKioskBooking(
 
     if (ticket.pendingApproval) {
       try {
-        if (await kioskWhatsAppAllowed(tenantId)) await sendWhatsAppTextMessage(
+        await notifyBooking({
           tenantId,
-          input.phone,
-          `Hi${name ? ` ${name}` : ""}! We've received your booking request${serviceNames ? ` for ${serviceNames}` : ""} on ${input.dateLabel} at ${input.slot.label}. ` +
-            `Your reference is ${result.bookingReference}. Your time is being held, and we'll message you as soon as the shop has confirmed it.`,
-        )
+          phone: input.phone,
+          event: "booking_confirmation",
+          bookingId: result.bookingId,
+          sms: `we got your booking request for ${input.dateLabel} at ${input.slot.label}. Ref ${result.bookingReference}. We'll message you once it's confirmed.`,
+          whatsapp: (await kioskWhatsAppAllowed(tenantId))
+            ? () =>
+                sendWhatsAppTextMessage(
+                  tenantId,
+                  input.phone,
+                  `Hi${name ? ` ${name}` : ""}! We've received your booking request${serviceNames ? ` for ${serviceNames}` : ""} on ${input.dateLabel} at ${input.slot.label}. ` +
+                    `Your reference is ${result.bookingReference}. Your time is being held, and we'll message you as soon as the shop has confirmed it.`,
+                )
+            : null,
+        })
       } catch (sendError) {
         console.error("[kiosk] Booking request WhatsApp send failed", { tenantId, error: sendError })
       }
@@ -563,13 +583,24 @@ export async function submitKioskBooking(
     }
 
     try {
-      if (await kioskWhatsAppAllowed(tenantId)) await sendWhatsAppTextMessage(
+      await notifyBooking({
         tenantId,
-        input.phone,
-        `Hi${name ? ` ${name}` : ""}! You're booked${serviceNames ? ` for ${serviceNames}` : ""} on ${input.dateLabel} at ${input.slot.label}. ` +
-          (result.ticketLabel ? `Your ticket is ${result.ticketLabel}. ` : "") +
-          `Your reference is ${result.bookingReference}. See you soon!`,
-      )
+        phone: input.phone,
+        event: "booking_confirmation",
+        bookingId: result.bookingId,
+        sms: `you're booked for ${input.dateLabel} at ${input.slot.label}. Ref ${result.bookingReference}.`,
+        includeLink: true,
+        whatsapp: (await kioskWhatsAppAllowed(tenantId))
+          ? () =>
+              sendWhatsAppTextMessage(
+                tenantId,
+                input.phone,
+                `Hi${name ? ` ${name}` : ""}! You're booked${serviceNames ? ` for ${serviceNames}` : ""} on ${input.dateLabel} at ${input.slot.label}. ` +
+                  (result.ticketLabel ? `Your ticket is ${result.ticketLabel}. ` : "") +
+                  `Your reference is ${result.bookingReference}. See you soon!`,
+              )
+          : null,
+      })
     } catch (sendError) {
       console.error("[kiosk] Booking confirmation WhatsApp send failed", { tenantId, error: sendError })
     }

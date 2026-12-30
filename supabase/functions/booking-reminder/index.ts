@@ -16,6 +16,11 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 // version (e.g. qless_booking_reminder_v2) is assumed to have two quick-reply buttons,
 // in the order Confirm, Can't make it. ("Move it" is only on the free-form message above.)
 //
+// SMS (Settings > SMS Settings > Booking reminder): "both" sends an SMS as well, "sms" sends only the SMS,
+// "fallback" sends an SMS when WhatsApp can't (no connection, outside 24h without opt-in / approved template,
+// or Meta refuses). Temporary WhatsApp faults retry WhatsApp first. The SMS part is a copy of lib/sms in the app.
+// Optional secret APP_BASE_URL (e.g. https://app.example.com) adds the booking page link to the SMS.
+//
 // RETRIES: public.send_due_booking_reminders() sets bookings.reminder_sent_at BEFORE calling
 // this function. A "skipped" outcome keeps it set (nothing more to try). A transient failure
 // (network error or a 5xx from Meta) clears it again so the next 5-minute run retries.
@@ -54,6 +59,69 @@ function usedPlaceholders(body: string): number[] {
   return [...new Set([...body.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
 }
 
+type Db = ReturnType<typeof createClient<any>>;
+
+async function smsChannel(db: Db, tenantId: string): Promise<"off" | "fallback" | "both" | "sms"> {
+  const { data, error } = await db.from("tenant_sms_settings").select("enabled, rules").eq("tenant_id", tenantId).maybeSingle();
+  if (error || !data || data.enabled !== true) return "off";
+  const rule = (data.rules as Record<string, string> | null)?.booking_reminder;
+  return rule === "off" || rule === "both" || rule === "sms" ? rule : "fallback";
+}
+
+/** true = the reminder SMS went (now or on an earlier run). Never throws. */
+async function sendReminderSms(
+  db: Db,
+  booking: { id: string; tenant_id: string; start_time: string },
+  to: string,
+  text: string,
+): Promise<boolean> {
+  try {
+    if (!/^27\d{9}$/.test(to)) return false;
+    const { data: creds } = await db.rpc("get_tenant_sms_credentials", { p_tenant_id: booking.tenant_id }).maybeSingle();
+    const c = creds as { client_id: string; api_secret: string } | null;
+    if (!c) return false;
+
+    // The unique dedupe_key stops a retry from charging for the same reminder twice.
+    const { data: row, error } = await db
+      .from("sms_send_log")
+      .insert({
+        tenant_id: booking.tenant_id,
+        event: "booking_reminder",
+        recipient_hint: to.slice(-4),
+        status: "sending",
+        booking_id: booking.id,
+        dedupe_key: `booking_reminder:${booking.id}:${booking.start_time}`,
+      })
+      .select("id")
+      .single();
+    if (error || !row) return error?.code === "23505";
+
+    let ok = false;
+    let detail = "";
+    try {
+      const res = await fetch("https://rest.smsportal.com/v3/BulkMessages", {
+        method: "POST",
+        headers: { Authorization: `Basic ${btoa(`${c.client_id}:${c.api_secret}`)}`, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ messages: [{ destination: to, content: text, customerId: row.id }] }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const body = await res.json().catch(() => null);
+      ok = res.ok && !!body && body.messages !== 0 && !(body.errorReport?.faults?.length > 0);
+      if (!ok) detail = `SMSPortal did not accept it (${res.status})`;
+    } catch {
+      detail = "SMSPortal didn't answer";
+    }
+    await db.from("sms_send_log").update({ status: ok ? "sent" : "failed", detail: detail || null }).eq("id", row.id);
+    return ok;
+  } catch (e) {
+    console.error("reminder SMS failed", (e as Error).message);
+    return false;
+  }
+}
+
+/** SMS-safe text: straight quotes and plain dashes keep it at 160 characters per SMS. */
+const plain = (s: string) => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, "-");
+
 function formatWhen(startIso: string, timeZone: string): { date: string; time: string } {
   let tz = timeZone || "UTC";
   try {
@@ -87,7 +155,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: booking } = await supabase
     .from("bookings")
-    .select("id, tenant_id, customer_id, service_id, status, start_time")
+    .select("id, tenant_id, customer_id, service_id, status, start_time, tracking_token")
     .eq("id", bookingId)
     .single();
   if (!booking) return json({ error: "booking not found" }, 404);
@@ -99,9 +167,12 @@ Deno.serve(async (req: Request) => {
     ]);
     if (error) console.error("whatsapp_send_log insert failed", error.message);
   };
+  // Filled in once the customer is loaded; does nothing until then.
+  let smsBackup: () => Promise<boolean> = () => Promise.resolve(false);
   const skip = async (why: string) => {
     await log("none", "skipped", why);
-    return json({ skipped: true, reason: why });
+    const smsSent = await smsBackup();
+    return json({ skipped: true, reason: why, sms: smsSent });
   };
   // Give the booking back to the next cron run, unless it is about to start anyway.
   const releaseForRetry = async () => {
@@ -133,9 +204,21 @@ Deno.serve(async (req: Request) => {
   if (!customer?.phone) return skip("customer has no phone on file");
   const to = toWhatsAppNumber(customer.phone);
   if (!to) return skip(`phone "${customer.phone}" is not a valid number`);
-  if (!integration?.phone_number_id || !integration?.access_token_secret_id) return skip("tenant has no active WhatsApp integration");
-
   const when = formatWhen(booking.start_time, tzR.data?.timezone ?? "UTC");
+
+  const channel = await smsChannel(supabase, tenantId);
+  if (channel !== "off") {
+    const shop = brandingR.data?.display_name || tenantR.data?.name || "Reminder";
+    const appUrl = (Deno.env.get("APP_BASE_URL") ?? "").trim().replace(/\/+$/, "");
+    const link = appUrl && booking.tracking_token ? ` ${appUrl}/track/${booking.tracking_token}` : "";
+    const smsText = plain(`${shop}: reminder, your booking is on ${when.date} at ${when.time}.${link}`);
+    const send = () => sendReminderSms(supabase, booking, to, smsText);
+    if (channel === "sms" && (await send())) return json({ sent: true, mode: "sms" });
+    if (channel === "both") await send();
+    if (channel === "fallback") smsBackup = send;
+  }
+
+  if (!integration?.phone_number_id || !integration?.access_token_secret_id) return skip("tenant has no active WhatsApp integration");
   const values: Record<string, string> = {
     customer_name: customer.full_name ? customer.full_name.split(" ")[0] : "there",
     service_name: serviceR.data?.name ?? "your",
@@ -240,6 +323,7 @@ Deno.serve(async (req: Request) => {
     console.error(msg, result);
     await log(mode, "failed", msg);
     if (resp.status >= 500) await releaseForRetry(); // 4xx (bad number, bad template) will not fix itself
+    else await smsBackup();
     return json({ error: "whatsapp send failed", detail: result }, 502);
   }
 

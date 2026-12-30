@@ -49,6 +49,7 @@ import {
 } from "@/lib/services/booking"
 import { getBookingSettings, getTenantTimezone } from "@/lib/services/shared/tenant-scheduling"
 import { sendWhatsAppImageMessage, sendWhatsAppTextMessage } from "@/lib/whatsapp/send-message"
+import { notifyBooking } from "@/lib/sms/booking-notify"
 import { bookingApprovedMessage, bookingDeclinedMessage } from "@/lib/services/messages/booking"
 import { joinQueue, formatQueueTicketNumber } from "@/lib/services/queue"
 import { autoCallNext, callEntry, finishEntry, removeEntry } from "@/lib/services/queue-actions"
@@ -206,6 +207,23 @@ export async function cancelBooking(bookingId: string): Promise<ActionResult> {
     return { ok: false, error: "This booking was already changed — please refresh and try again." }
   }
 
+  // SMS only (Settings > SMS Settings); best effort, the booking is cancelled either way.
+  try {
+    const notice = await loadBookingNotice(supabase, tenantId!, bookingId)
+    if (notice?.phone) {
+      await notifyBooking({
+        tenantId: tenantId!,
+        phone: notice.phone,
+        event: "booking_cancelled",
+        bookingId,
+        sms: `your booking on ${notice.slotLabel} has been cancelled. Please contact us if you have questions.`,
+        whatsapp: null,
+      })
+    }
+  } catch (err) {
+    console.error("[admin] cancelBooking: customer SMS failed (booking is already cancelled)", { tenantId, bookingId, err })
+  }
+
   await logActivity(supabase, tenantId!, { category: "bookings", action: "Cancelled a booking" })
 
   revalidatePath("/admin")
@@ -336,19 +354,29 @@ export async function approveBooking(bookingId: string): Promise<ActionResult> {
         notice.ticketNumber == null
           ? null
           : formatBookingTicketNumber(notice.ticketNumber, (prefixRow?.booking_number_prefix as string | undefined)?.trim() || "B")
-      await sendWhatsAppTextMessage(
-        tenantId!,
-        notice.phone,
-        bookingApprovedMessage({
-          customerName: notice.customerName,
-          serviceName: notice.serviceNames.join(" + ") || "Appointment",
-          slotLabel: notice.slotLabel,
-          bookingReference: notice.reference,
-          ticketLabel,
-        }),
-      )
+      const phone = notice.phone
+      const { whatsappSent } = await notifyBooking({
+        tenantId: tenantId!,
+        phone,
+        event: "booking_decision",
+        bookingId,
+        sms: `your booking on ${notice.slotLabel} is confirmed. Ref ${notice.reference}.`,
+        includeLink: true,
+        whatsapp: () =>
+          sendWhatsAppTextMessage(
+            tenantId!,
+            phone,
+            bookingApprovedMessage({
+              customerName: notice.customerName,
+              serviceName: notice.serviceNames.join(" + ") || "Appointment",
+              slotLabel: notice.slotLabel,
+              bookingReference: notice.reference,
+              ticketLabel,
+            }),
+          ),
+      })
       const { tryGenerateBookingTicketUrl } = await import("@/lib/whatsapp/booking-ticket-image")
-      const ticketUrl = await tryGenerateBookingTicketUrl(tenantId!, {
+      const ticketUrl = !whatsappSent ? null : await tryGenerateBookingTicketUrl(tenantId!, {
         bookingId,
         bookingReference: notice.reference,
         customerName: notice.customerName,
@@ -409,11 +437,20 @@ export async function declineBooking(bookingId: string): Promise<ActionResult & 
 
   try {
     if (notice?.phone) {
-      await sendWhatsAppTextMessage(
-        tenantId!,
-        notice.phone,
-        bookingDeclinedMessage({ serviceName: notice.serviceNames.join(" + ") || "Appointment", slotLabel: notice.slotLabel, paid }),
-      )
+      const phone = notice.phone
+      await notifyBooking({
+        tenantId: tenantId!,
+        phone,
+        event: "booking_decision",
+        bookingId,
+        sms: `sorry, we couldn't confirm your booking on ${notice.slotLabel}.${paid ? " You'll be refunded in full." : ""}`,
+        whatsapp: () =>
+          sendWhatsAppTextMessage(
+            tenantId!,
+            phone,
+            bookingDeclinedMessage({ serviceName: notice.serviceNames.join(" + ") || "Appointment", slotLabel: notice.slotLabel, paid }),
+          ),
+      })
     }
   } catch (err) {
     console.error("[admin] declineBooking: customer message failed (booking is already cancelled)", { tenantId, bookingId, err })
@@ -611,6 +648,30 @@ export async function createAdminBooking(input: {
           }
         }
       }
+    }
+
+    // SMS only (Settings > SMS Settings): one message for the first appointment, mentioning any repeats.
+    try {
+      const { data: row } = await supabase
+        .from("bookings")
+        .select("id")
+        .eq("tenant_id", tenantId)
+        .eq("booking_reference", result.bookingReference)
+        .maybeSingle()
+      const notice = row ? await loadBookingNotice(supabase, tenantId!, row.id as string) : null
+      if (row && notice?.phone) {
+        await notifyBooking({
+          tenantId: tenantId!,
+          phone: notice.phone,
+          event: "booking_confirmation",
+          bookingId: row.id as string,
+          sms: `you're booked for ${notice.slotLabel}${created > 1 ? ` (${created} repeat visits)` : ""}. Ref ${result.bookingReference}.`,
+          includeLink: true,
+          whatsapp: null,
+        })
+      }
+    } catch (err) {
+      console.error("[admin] createAdminBooking: customer SMS failed (booking is already made)", { tenantId, err })
     }
 
     await logActivity(supabase, tenantId!, {

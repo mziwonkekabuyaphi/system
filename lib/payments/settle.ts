@@ -36,6 +36,7 @@ import { formatMoneyFor } from "@/lib/services/orders/orders.tenant"
 import type { StoredConnection } from "./credentials"
 import type { CardProvider, NormalisedWebhook } from "./providers"
 import { bookingTrackingNote } from "@/lib/services/booking.tracking"
+import { notifyBooking } from "@/lib/sms/booking-notify"
 
 type Db = NonNullable<ReturnType<typeof getSupabaseServerClient>>
 
@@ -615,8 +616,6 @@ async function notifyBookingPaid(
   pendingApproval = false,
 ) {
   try {
-    if (metadata?.channel === "kiosk" && !(await mayMessageKioskCustomer(db, tenantId))) return
-
     const { data: b, error: bookingError } = await db
       .from("bookings")
       .select(
@@ -685,38 +684,46 @@ async function notifyBookingPaid(
     const sendBalanceNote = async () => {
       if (!(balanceDue > 0)) return
       const balanceLabel = formatMoneyFor((pay?.currency as string | undefined) ?? "ZAR", balanceDue)
-      await sendWhatsAppTextMessage(tenantId, phone, `Deposit received ✅ The remaining ${balanceLabel} is due when you arrive for your appointment.`)
+      try {
+        await sendWhatsAppTextMessage(tenantId, phone, `Deposit received ✅ The remaining ${balanceLabel} is due when you arrive for your appointment.`)
+      } catch (error) {
+        // The confirmation already went, so this must not trigger the SMS backup.
+        console.error(`[${provider.id}-webhook] booking balance note failed`, { tenantId, error: error instanceof Error ? error.message : String(error) })
+      }
     }
+    // The shop's kiosk opt-in setting governs WhatsApp only; SMS has its own switches.
+    const whatsappAllowed = !(metadata?.channel === "kiosk" && !(await mayMessageKioskCustomer(db, tenantId)))
+    const balanceSms = balanceDue > 0 ? ` Balance due on arrival: ${formatMoneyFor((pay?.currency as string | undefined) ?? "ZAR", balanceDue)}.` : ""
+    const trackingNote = await bookingTrackingNote(db, tenantId, bookingId)
 
-    if (pendingApproval) {
-      await sendWhatsAppTextMessage(
-        tenantId,
-        phone,
-        bookingPaidPendingApprovalMessage({
-          customerName,
-          serviceName: serviceNames.join(" + ") || "Appointment",
-          slotLabel,
-          bookingReference: b.booking_reference as string,
-          amountLabel,
-        }) + (await bookingTrackingNote(db, tenantId, bookingId)),
-      )
-      await sendBalanceNote()
-      return
-    }
-
-    await sendWhatsAppTextMessage(
+    const { whatsappSent } = await notifyBooking({
       tenantId,
       phone,
-      bookingPaidConfirmedMessage({
-        customerName: customerName,
-        serviceName: serviceNames.join(" + ") || "Appointment",
-        slotLabel,
-        bookingReference: b.booking_reference as string,
-        ticketLabel,
-        amountLabel,
-      }) + (await bookingTrackingNote(db, tenantId, bookingId)),
-    )
-    await sendBalanceNote()
+      event: "booking_confirmation",
+      bookingId,
+      sms: pendingApproval
+        ? `payment of ${amountLabel} received for ${slotLabel}. Ref ${b.booking_reference}. We'll message you once the shop confirms.`
+        : `payment of ${amountLabel} received. You're booked for ${slotLabel}. Ref ${b.booking_reference}.${balanceSms}`,
+      includeLink: !pendingApproval,
+      whatsapp: !whatsappAllowed
+        ? null
+        : async () => {
+            const details = {
+              customerName,
+              serviceName: serviceNames.join(" + ") || "Appointment",
+              slotLabel,
+              bookingReference: b.booking_reference as string,
+              amountLabel,
+            }
+            await sendWhatsAppTextMessage(
+              tenantId,
+              phone,
+              (pendingApproval ? bookingPaidPendingApprovalMessage(details) : bookingPaidConfirmedMessage({ ...details, ticketLabel })) + trackingNote,
+            )
+            await sendBalanceNote()
+          },
+    })
+    if (pendingApproval || !whatsappSent) return
 
     // The branded ticket image, like a normal WhatsApp booking. Never throws; null just means no image.
     const { tryGenerateBookingTicketUrl } = await import("@/lib/whatsapp/booking-ticket-image")
@@ -744,10 +751,16 @@ async function notifyBookingPaid(
 /** Best effort: tells the customer why their booking payment is being refunded. */
 async function notifyBookingRefund(db: Db, provider: CardProvider, tenantId: string, metadata: Record<string, unknown> | null, refunded: boolean) {
   try {
-    if (metadata?.channel === "kiosk" && !(await mayMessageKioskCustomer(db, tenantId))) return
+    const whatsappAllowed = !(metadata?.channel === "kiosk" && !(await mayMessageKioskCustomer(db, tenantId)))
     const phone = await phoneForCustomer(db, tenantId, (metadata?.customer_id as string | undefined) ?? undefined)
     if (!phone) return
-    await sendWhatsAppTextMessage(tenantId, phone, bookingPaymentRefundedMessage(refunded))
+    await notifyBooking({
+      tenantId,
+      phone,
+      event: "booking_payment",
+      sms: `your payment arrived too late so the booking wasn't confirmed. ${refunded ? "It has been refunded in full." : "You will be refunded in full."}`,
+      whatsapp: whatsappAllowed ? () => sendWhatsAppTextMessage(tenantId, phone, bookingPaymentRefundedMessage(refunded)) : null,
+    })
   } catch (error) {
     console.error(`[${provider.id}-webhook] booking refund message failed`, { tenantId, error: error instanceof Error ? error.message : String(error) })
   }
