@@ -4,11 +4,11 @@
 
 import Link from "next/link"
 import {
-  ArrowRight, ArrowUpRight, Bell, Check, Clock3, CreditCard, MessageCircle, Printer, ShieldCheck, Smartphone, Store, Tv, Wallet, Zap,
+  ArrowRight, ArrowUpRight, Bell, Check, ClipboardCheck, Clock3, Coins, CreditCard, Flame, History, Package, Percent, MessageCircle, Printer, ShieldCheck, Smartphone, Store, Tv, Wallet, Zap,
 } from "lucide-react"
 
 import { BetterTogether } from "@/components/marketing/BetterTogether"
-import { formatRate, getShishaPublicRates } from "@/lib/services/shisha-pricing"
+import { formatRate, getShishaPublicPlans, getShishaPublicRates } from "@/lib/services/shisha-pricing"
 import { Faq, type FaqItem } from "./Faq"
 import { LiveBoardDemo } from "./LiveBoardDemo"
 import { Soon } from "./Soon"
@@ -26,17 +26,28 @@ const STEPS = [
 
 const FEATURES: ReadonlyArray<readonly [React.ComponentType<{ size?: number }>, string, string]> = [
   [Clock3, "Live timers on every hookah", "In session, refill due, overdue, on hold or available — the whole floor in one glance, ticking in real time."],
-  [Wallet, "A counter POS that moves fast", "Pick a flavour, scan the sticker on the hookah, take Card, Cash or EFT and start. Print an 80mm receipt straight from the browser."],
+  [Wallet, "A counter POS that moves fast", "Pick a flavour, scan the sticker on the hookah, take Card, Cash or EFT and start. Runs on the counter PC or a staff phone, with 80mm receipts from the browser."],
   [Smartphone, "Mobile POS for the floor", "Staff take the order at the table on a phone or tablet. It reaches the counter POS as a request, ready to approve."],
-  [Bell, "Refill alerts before it’s too late", "You choose the session length and how many minutes’ warning staff get. Refills can carry their own price, or be free."],
-  [Tv, "A TV for the wall", "Show the lounge on a screen in three layouts, with a full-screen “time’s up” alert and your own wording."],
+  [Bell, "Refill alerts before it’s too late", "You choose the session length and how many minutes’ warning staff get. Refills can carry their own price, or be free. Customers can get a WhatsApp reminder too."],
+  [Tv, "A TV for the wall", "Hookah board, countdown ring, menu board and live orders, with a full-screen “time’s up” alert."],
   [CreditCard, "Online payment, handled", "Connect Yoco and customers pay by link before the session starts. Reject a paid request and they’re told they’ll be refunded in full."],
   [MessageCircle, "WhatsApp, if you want it", "Customers can request a session or a refill, end their session, report a problem and track their time left, all in chat. Entirely optional."],
   [Printer, "Request slips", "Print a slip on the receipt printer the moment a request arrives, so nothing waits on a screen no one is looking at."],
   [Store, "Your own lounge page", "A branded page with your menu, seating areas, opening hours and an “Order on WhatsApp” button, on a free address or your own domain."],
 ] as const
 
+const BACK_OFFICE: typeof FEATURES = [
+  [Package, "Flavour stock and profit", "Track tobacco in grams. Each session takes its share, a flavour shows Sold out at zero, and you see profit per flavour after tobacco."],
+  [Flame, "Coal count", "Every session and refill uses coals from your stock, with daily usage, cost and a low-stock warning."],
+  [Percent, "Happy hour", "Take a percentage off the session price on the days and times you choose, for all flavours or just some."],
+  [ClipboardCheck, "End-of-day close-out", "Money by payment method, tips, top flavours and busiest hours, then count the cash against what’s expected and print."],
+  [Coins, "Tips for your team", "Add an optional tip when a session closes. It’s credited to the staff member and kept separate from the session price."],
+  [History, "Full session history", "Filter past sessions by date, flavour, station, payment or customer, and download them as a CSV."],
+]
+
 const FAQS: readonly FaqItem[] = [
+  ["Can it remind a customer when their coal is almost done?", "Yes, if you switch it on. They get one WhatsApp message per coal round with a Coal refill button. Their number has to be on the session, and WhatsApp only delivers it if they messaged your lounge in the last 24 hours."],
+  ["Can I track flavour stock and coal?", "Yes. Flavour stock is tracked in grams, for the flavours you choose, and coal is counted in pieces. Both warn you when you’re running low."],
   ["Do my customers need an app or a phone?", "No. Walk-ins order at the counter or from a staff member at their table, and the TV shows what’s free. Nothing to install, no account to create."],
   ["Do I have to use WhatsApp?", "No. The counter and floor POS work without it. If you connect your number, customers can also request a session or refill, end their session, report a problem and track their time in chat. Many lounges use both."],
   ["How does the floor POS work?", "Staff take the order at the table on a phone or tablet and it arrives at the counter POS as a request, so one person approves everything. It’s an optional add-on: ask us to switch it on for your lounge."],
@@ -48,7 +59,8 @@ const FAQS: readonly FaqItem[] = [
 ]
 
 export default async function ShishaOverview() {
-  const rates = await getShishaPublicRates()
+  const [rates, plans] = await Promise.all([getShishaPublicRates(), getShishaPublicPlans()])
+  const hasPlans = plans.some((p) => !p.isPayAsYouGo)
   const session = formatRate(rates.sessionFee, rates.currency)
   const refill = formatRate(rates.refillFee, rates.currency)
 
@@ -70,7 +82,7 @@ export default async function ShishaOverview() {
               </div>
               <div className={styles.proof}>
                 <div><b>{session} / session</b>Pay as you go</div>
-                <div><b>{refill} / refill</b>No monthly plan fee</div>
+                <div><b>{refill} / refill</b>{hasPlans ? "Monthly plans too" : "No monthly plan fee"}</div>
                 <div><b>Counter, floor &amp; WhatsApp</b>Order any way</div>
               </div>
             </div>
@@ -85,7 +97,7 @@ export default async function ShishaOverview() {
             <div className={styles.trustItem}><Clock3 /><span><strong>Timers that stay true</strong><small>Counted from a stored start time, so a refresh or a second screen never changes them.</small></span></div>
             <div className={styles.trustItem}><Wallet /><span><strong>Works without a phone</strong><small>Counter and floor POS need no app or account for customers. WhatsApp is a bonus.</small></span></div>
             <div className={styles.trustItem}><ShieldCheck /><span><strong>Each lounge kept separate</strong><small>Your hookahs, menu and customers are only ever yours.</small></span></div>
-            <div className={styles.trustItem}><Zap /><span><strong>Pay as you serve</strong><small>A fee per session and refill, plus a small per-person staff fee. Quiet month, smaller bill.</small></span></div>
+            <div className={styles.trustItem}><Zap /><span><strong>Pay as you serve</strong><small>Pay per session and refill, plus a small staff fee for Shisha-only lounges{hasPlans ? ", or pick a monthly plan" : ""}.</small></span></div>
           </div>
         </div>
       </section>
@@ -164,6 +176,25 @@ export default async function ShishaOverview() {
         </div>
       </section>
 
+      <section className={styles.section} id="back-office">
+        <div className={styles.wrap}>
+          <div className={styles.center}>
+            <span className={styles.kicker}>Stock and money</span>
+            <h2>Know what the night <em>really made.</em></h2>
+            <p>Flavours, coal, discounts, tips and cash, recorded as your team works.</p>
+          </div>
+          <div className={styles.feats}>
+            {BACK_OFFICE.map(([Icon, title, body]) => (
+              <article key={title} className={styles.feat}>
+                <span className={styles.featIcon}><Icon size={20} /></span>
+                <h3>{title}</h3>
+                <p>{body}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section className={`${styles.section} ${styles.sectionAlt}`}>
         <div className={styles.wrap}>
           <div className={styles.split}>
@@ -183,7 +214,7 @@ export default async function ShishaOverview() {
               <h2>Put the whole floor <em>on the wall.</em></h2>
               <ul className={styles.ticks}>
                 <li><Check /><span><b>Walk-ins see what’s free.</b> Available hookahs and your flavour menu are on screen, so customers know what to ask for at the counter or the table.</span></li>
-                <li><Check /><span><b>Board, Lounge or Rotate.</b> A grid of hookah cards, a big ring for the session finishing soonest, or the TV alternating between the two.</span></li>
+                <li><Check /><span><b>Four screens, your pick.</b> Hookah cards, a big ring for the session finishing soonest, a menu board with prices, and live orders beside a featured blend. The ones you switch on take turns.</span></li>
                 <li><Check /><span><b>An optional time’s-up alert</b> that takes over the screen for the seconds you choose, so no one misses it.</span></li>
                 <li><Check /><span><b>Your words, your look.</b> Rename every status, add a scrolling ticker with your flavours and prices, pick dark, light or a custom background.</span></li>
                 <li><Check /><span><b>Safe on a public screen.</b> Customer names are off by default, and when shown they’re first names only.</span></li>
@@ -201,7 +232,7 @@ export default async function ShishaOverview() {
           <div className={styles.center}>
             <span className={styles.kicker}>Simple pricing</span>
             <h2>Pay for what you <em>serve.</em></h2>
-            <p>No monthly plan fee. Each session and each refill has a small fee, billed monthly in rands.</p>
+            <p>{hasPlans ? "Pay as you go with no monthly fee, or choose a monthly plan with staff, sessions and refills included. Billed monthly in rands." : "No monthly plan fee. Each session and each refill has a small fee, billed monthly in rands."}</p>
           </div>
           <div className={styles.priceGrid}>
             <div className={`${styles.priceCard} ${styles.hot}`}><small>Per session</small><div className={styles.price}>{session}<span> / session</span></div><p>Charged once, when a session starts.</p></div>

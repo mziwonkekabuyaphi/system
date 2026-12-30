@@ -55,7 +55,7 @@ export default function HowItWorks() {
             <article className={styles.chan}>
               <span className={styles.kicker}>Way 1</span>
               <h3 style={{ marginTop: 8 }}>At the counter</h3>
-              <p>The customer walks up, picks a flavour and pays. Staff choose or scan a hookah (or let the POS assign a free one), record Card, Cash or EFT, and start the session. A receipt prints from the browser.</p>
+              <p>The customer walks up, picks a flavour and pays. Staff choose or scan a hookah (or let the POS assign a free one), record Card, Cash or EFT, and start the session. A receipt prints from the browser. Staff can also run the counter from their phone.</p>
               <ul><li>Starts immediately, no approval step</li><li>Station and phone number optional</li></ul>
             </article>
             <article className={styles.chan}>
@@ -83,6 +83,7 @@ export default function HowItWorks() {
               <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>→</span><span><b>Requests.</b> Approve or reject what floor staff and customers send, with a reason if you reject.</span></li>
               <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>→</span><span><b>Live sessions.</b> Refill, pause, resume or end, each in a tap.</span></li>
               <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>→</span><span><b>Today.</b> Sessions served and revenue so far, at a glance.</span></li>
+              <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>→</span><span><b>Close-out.</b> Review the day’s money, tips and top flavours, then count the cash.</span></li>
             </ul>
           </article>
         </div>
@@ -113,6 +114,7 @@ export default function HowItWorks() {
             <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>•</span><span><b>You set the lengths.</b> Session length defaults to 60 minutes (anything from 5 to 480). The refill warning defaults to 15 minutes (1 to 120) and must be shorter than the session.</span></li>
             <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>•</span><span><b>A refill starts a fresh session length</b> and adds that flavour’s refill price to the total. Set a refill price to 0 and refills are free.</span></li>
             <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>•</span><span><b>Changing the timing never disturbs a running session.</b> New lengths apply to new sessions and refills.</span></li>
+            <li><span style={{ color: "var(--ember)", fontWeight: 800 }}>•</span><span><b>Customers can be reminded.</b> Switch it on and they get a WhatsApp message with a Coal refill button at your warning time, if they messaged you in the last 24 hours.</span></li>
           </ul>
         </div>
       </section>
@@ -142,7 +144,7 @@ export default function HowItWorks() {
             <article className={styles.panel}>
               <span className={styles.kicker}>Payment, option one</span>
               <h3>At the counter</h3>
-              <p>Staff record how the customer paid, Card, Cash or EFT, when they start or end a session. Card is the default so the common case is one tap. Receipts print on an 80mm thermal printer straight from the browser.</p>
+              <p>Staff record how the customer paid, Card, Cash or EFT, when they start or end a session. Card is the default so the common case is one tap. A tip can be added when a session closes. Receipts print on an 80mm thermal printer straight from the browser.</p>
             </article>
             <article className={styles.panel}>
               <span className={styles.kicker}>Payment, option two</span>

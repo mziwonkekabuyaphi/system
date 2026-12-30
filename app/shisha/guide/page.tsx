@@ -71,6 +71,8 @@ export default function ShishaGuide() {
 
               <h3>Step 3 · Build your menu</h3>
               <p>Open <b>Shisha → Flavours</b>. Give each flavour a <b>session price</b> and a <b>refill price</b>. A refill price of 0 means refills are free. Toggle a flavour off when you run out; it stops being offered to customers.</p>
+              <p><b>Stock (optional).</b> Tick <b>Track tobacco stock</b> on a flavour and enter the grams per session, tin size, tin cost and grams on the shelf. It flips to Sold out at zero; use <b>Restock</b> when new tins arrive. Coal is tracked separately under the <b>Coal</b> button.</p>
+              <p><b>Happy hour (optional).</b> Below your flavours, add a percentage off for chosen days and times. Refills keep their normal price, and if two overlap the bigger discount applies.</p>
 
               <h3>Step 4 · Set your timing</h3>
               <p>Go to <b>Settings → Customer Journey → Shisha settings</b>.</p>
@@ -80,6 +82,7 @@ export default function ShishaGuide() {
                 <li><b>Require a station</b> — when on, every session needs a station. This is only enforced while you have at least one active station.</li>
               </ul>
               <p>New lengths apply to new sessions and refills. Sessions already running keep the time they have.</p>
+              <p>The same page has three more settings: <b>coal reminders</b> to customers on WhatsApp (off until you switch it on), <b>tips</b> when a session closes (on by default), and the hour your <b>business day</b> starts (6am by default, so a 1am session counts for the night before).</p>
 
               <h3>Step 5 · Connect WhatsApp (optional)</h3>
               <p>With your number connected, a customer who replies “shisha” gets the menu and can start a session, request a refill, end their session, report an issue or track their time. Requests then appear alongside everything else for staff to handle. Skip this step and your lounge runs perfectly well on the counter and floor POS.</p>
@@ -110,6 +113,9 @@ export default function ShishaGuide() {
                 <li><b>End</b> — closes the session, records how it was paid, and frees the hookah. A customer who asked to end on WhatsApp gets their total in chat.</li>
               </ul>
 
+              <h3>History and close-out</h3>
+              <p>Open <b>Shisha → History &amp; close-out</b>. Filter past sessions and download a CSV, or open the end-of-day report to see money by payment method, tips per staff member, top flavours and busiest hours. Count the till, save the cash count and print. <b>Flavour profit</b> shows revenue minus tobacco for tracked flavours with a tin cost.</p>
+
               <h3>Request slips</h3>
               <p>In <b>Settings → Customer Journey → Shisha settings</b> you can have this computer print a slip whenever a customer requests a session. Turn it on only on the PC with the receipt printer, and keep the Shisha page open there. Requests that arrive while the page is closed aren’t printed. The setting is stored in that browser, so it doesn’t change anything for other computers.</p>
             </section>
@@ -119,7 +125,8 @@ export default function ShishaGuide() {
               <h2>A live screen for the wall</h2>
               <p>Walk-ins can see which hookahs are free and what’s on your flavour menu without asking anyone. Open <b>Settings → Shisha settings → TV display</b>. It shows your screen’s address, which opens on any browser with no login. Switch the screen on, set it up, and open the address on your TV.</p>
               <ul>
-                <li><b>Look.</b> Choose Board (hookah cards), Lounge (a big ring for the session finishing soonest and a live list of the rest) or Rotate (alternates, with your own timing). Pick dark, light or a custom background. Custom colours need branding enabled on your account.</li>
+                <li><b>Screens to show.</b> Board (hookah cards), Lounge (a big ring for the session finishing soonest), Menu board (available flavours, prices optional) and Live orders + featured blend. The ones switched on take turns, with your own timing.</li>
+                <li><b>Look.</b> Pick dark, light or a custom background. Custom colours need branding enabled on your account.</li>
                 <li><b>What to show.</b> Free hookahs, statistics, flavour, station, a clock, and a ticker with your flavours and prices, so walk-ins know what’s available. Customer first names are off by default; switch them on only if you’re comfortable with that on a public screen.</li>
                 <li><b>Wording.</b> Rename every status and message to suit your lounge.</li>
                 <li><b>Alerts.</b> An optional full-screen time’s-up alert for the number of seconds you choose.</li>
@@ -135,9 +142,9 @@ export default function ShishaGuide() {
                 <table className={styles.table}>
                   <thead><tr><th>Level</th><th>What it allows</th></tr></thead>
                   <tbody>
-                    <tr><td>View</td><td>See the floor: live sessions, requests and today’s totals.</td></tr>
-                    <tr><td>Operate</td><td>Run the shift: use the Counter, start, refill, pause, resume and end sessions, and approve or reject requests.</td></tr>
-                    <tr><td>Manage</td><td>Run the setup: flavours and prices, hookahs, stations and timing settings. Managers can also see this month’s usage fees.</td></tr>
+                    <tr><td>View</td><td>See the floor: live sessions, requests, today’s totals, history and reports.</td></tr>
+                    <tr><td>Operate</td><td>Run the shift: use the Counter, start, refill, pause, resume and end sessions, approve or reject requests, and save the cash count.</td></tr>
+                    <tr><td>Manage</td><td>Run the setup: flavours and prices, stock, coal, happy hour, hookahs, stations, the TV and timing settings. Managers can also see this month’s usage fees.</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -168,6 +175,7 @@ export default function ShishaGuide() {
                     <tr><td>“Every hookah is in use or under maintenance.”</td><td>Every hookah either has a live session or is out of service. End a finished session, or take a hookah out of maintenance.</td></tr>
                     <tr><td>A request shows a flavour flag</td><td>The flavour ran out or was removed after the customer asked. Reject with a reason, or pick another with the customer.</td></tr>
                     <tr><td>Customer says the payment link stopped working</td><td>Links are valid for 10 minutes. After that the request is closed and they can send a new one by replying “shisha”.</td></tr>
+                    <tr><td>A customer didn’t get a coal reminder</td><td>Check reminders are on, their number is on the session, and they messaged you in the last 24 hours. Paused sessions and customers with an open request are skipped.</td></tr>
                     <tr><td>Slips aren’t printing</td><td>Check auto-print is on for that PC, the Shisha page is open there, and the printer is the default. Requests that arrive while the page was closed aren’t printed.</td></tr>
                     <tr><td>The TV shows “not available”</td><td>Shisha must be switched on for your business and “Screen switched on” must be enabled in Settings → Shisha settings → TV display.</td></tr>
                   </tbody>
