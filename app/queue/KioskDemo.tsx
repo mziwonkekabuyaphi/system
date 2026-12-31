@@ -462,12 +462,16 @@ export function KioskDemo({ initialStep = 0 }: { initialStep?: number }) {
   return (
     <>
       <div ref={rootRef} className={styles.kioskLayout}>
-        <div className={styles.tablet}>
-          <div className={styles.tabletScreen} style={brandVars}>
-            <div key={`${industry.id}-${path}-${currentId}`} className={styles.kFade}>
-              <Screen x={industry} w={w} path={path} hasService={hasService} minutes={minutes} />
+        <div className={styles.kiosk}>
+          <div className={styles.tablet}>
+            <div className={styles.tabletScreen} style={brandVars}>
+              <div key={`${industry.id}-${path}-${currentId}`} className={styles.kFade}>
+                <Screen x={industry} w={w} path={path} hasService={hasService} minutes={minutes} />
+              </div>
             </div>
           </div>
+          <span className={styles.kPole} aria-hidden="true" />
+          <span className={styles.kBase} aria-hidden="true" />
         </div>
         <div className={styles.kioskSide}>
           <div className={styles.kioskTabs} role="tablist" aria-label="Kiosk screens">

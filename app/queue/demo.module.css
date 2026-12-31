@@ -1748,28 +1748,52 @@
 }
 .kioskResume:focus-visible { outline: 2px solid var(--qless-amber-dim); outline-offset: 2px; }
 
+/* The kiosk: a portrait iPad on a floor stand. */
+.kiosk { justify-self: center; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 380px; }
 .tablet {
   position: relative;
-  justify-self: center;
+  z-index: 1;
   width: 100%;
-  max-width: 680px;
-  padding: 3.4%;
-  border-radius: 26px;
-  background: var(--qless-navy-deep);
-  box-shadow: 0 30px 60px -24px rgba(11, 22, 40, 0.55), inset 0 0 0 2px rgba(255, 255, 255, 0.08);
+  padding: 4.2%;
+  border-radius: 34px;
+  background: #101114;
+  box-shadow: 0 0 0 3px #b9bcc2, 0 0 0 4px #7d8087, 0 30px 50px -24px rgba(11, 22, 40, 0.55);
 }
-
-/* a little stand so it reads as a kiosk, not a phone */
+/* front camera */
 .tablet::after {
   content: "";
   position: absolute;
   left: 50%;
-  bottom: -18px;
-  width: 22%;
-  height: 18px;
+  top: 1.1%;
+  width: 7px;
+  height: 7px;
   transform: translateX(-50%);
-  border-radius: 0 0 10px 10px;
-  background: var(--qless-navy-deep);
+  border-radius: 50%;
+  background: #05060a;
+  box-shadow: inset 0 0 0 1.5px #2a2f3d;
+}
+/* neck and pole, then a flat weighted base */
+.kPole {
+  width: 9%;
+  height: 130px;
+  background: linear-gradient(90deg, #6f737b, #e4e6ea 45%, #8b8f97);
+}
+.kPole::before {
+  content: "";
+  display: block;
+  width: 240%;
+  height: 20px;
+  margin: 4px 0 0 -70%;
+  border-radius: 0 0 12px 12px;
+  background: linear-gradient(90deg, #7d8189, #d9dbe0 45%, #8b8f97);
+}
+.kBase {
+  width: 56%;
+  height: 24px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #d9dbe0, #8b8f97);
+  box-shadow: 0 5px 0 #6f737b, 0 16px 22px -6px rgba(11, 22, 40, 0.45);
 }
 
 /* Everything inside sizes off the screen's own width (cqw), so the mock scales
@@ -1777,9 +1801,9 @@
 .tabletScreen {
   container-type: inline-size;
   display: flex;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 3 / 4;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--qless-paper);
   color: var(--qless-ink);
   text-align: left;
@@ -1946,17 +1970,38 @@
   .kFade, .kTarget::after { animation: none; }
 }
 
-@media (max-width: 520px) {
-  .tabletScreen { aspect-ratio: 1 / 1; }
-  .kForm { width: 86%; }
-  .kStub { width: 74%; }
-}
-
 @media (min-width: 1000px) {
   .kioskLayout { grid-template-columns: minmax(0, 1fr) 260px; gap: 56px; align-items: center; }
   .kioskTabs { flex-direction: column; flex-wrap: nowrap; }
   .kioskTabs .demoTab { text-align: left; border-radius: 12px; }
 }
+
+/* Portrait screen sizing for the kiosk */
+.tabletScreen .kScreen { gap: 5cqw; padding: 7cqw 6cqw; }
+.tabletScreen .kLogo { width: 28cqw; height: 28cqw; font-size: 13cqw; }
+.tabletScreen .kShop { font-size: 9cqw; }
+.tabletScreen .kTapLine { font-size: 4.6cqw; text-align: center; }
+.tabletScreen .kTitle { font-size: 6cqw; }
+.tabletScreen .kTiles { grid-template-columns: 1fr; gap: 4cqw; }
+.tabletScreen .kTile { gap: 1.8cqw; padding: 6cqw; border-radius: 4cqw; }
+.tabletScreen .kTileIcon { width: 10cqw; height: 10cqw; }
+.tabletScreen .kTileTitle { font-size: 6cqw; }
+.tabletScreen .kTileSub { font-size: 4cqw; }
+.tabletScreen .kServices { gap: 3.5cqw; }
+.tabletScreen .kService { min-height: 22cqw; font-size: 4.6cqw; border-radius: 3.5cqw; }
+.tabletScreen .kForm { width: 100%; gap: 4cqw; }
+.tabletScreen .kFieldLabel { font-size: 3.4cqw; }
+.tabletScreen .kFieldBox { padding: 3.4cqw; font-size: 4.6cqw; border-radius: 2.6cqw; }
+.tabletScreen .kOptIn { font-size: 3.8cqw; }
+.tabletScreen .kCheck { width: 6cqw; height: 6cqw; font-size: 4cqw; }
+.tabletScreen .kConfirm { padding: 4cqw; font-size: 5cqw; border-radius: 3cqw; }
+.tabletScreen .kStub { width: 90%; border-radius: 3.5cqw; }
+.tabletScreen .kEyebrow { font-size: 3.4cqw; }
+.tabletScreen .kNumber { font-size: 15cqw; }
+.tabletScreen .kRow { font-size: 4.2cqw; }
+.tabletScreen .kStubBottom { gap: 2cqw; padding: 4.5cqw 5cqw 5cqw; }
+.tabletScreen .kDone { padding: 3cqw 14cqw; font-size: 4.6cqw; border-radius: 3cqw; }
+.tabletScreen .kTarget::after { width: 9cqw; height: 9cqw; }
 
 /* ---------- Industry picker ---------- */
 
@@ -2388,26 +2433,6 @@
   text-align: left;
   border-radius: 12px;
 }
-
-/* Kiosk demo: the device is an iPad (even thin bezel, rounded corners, front camera, no stand). */
-.tablet {
-  padding: 2.6%;
-  border-radius: 34px;
-  background: #1c1d21;
-  box-shadow: 0 0 0 2px #3b3d44, 0 30px 60px -24px rgba(11, 22, 40, 0.55);
-}
-.tablet::after {
-  left: 50%;
-  top: 1.1%;
-  bottom: auto;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #0a0a0c;
-  box-shadow: inset 0 0 0 1.5px #2a2c33;
-}
-.tablet .tabletScreen { border-radius: 18px; }
-
 
 /* ---------- Dashboard demo: dark theme toggle ---------- */
 
