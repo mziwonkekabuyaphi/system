@@ -1,0 +1,22 @@
+/* app/queue/scannerDemo.module.css: the phone around ScannerDemo.tsx. The app inside is styled by checkin.css. */
+.root { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+.picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.picks button { min-height: 44px; padding: 0 18px; border: 1px solid var(--qless-line); border-radius: 999px; background: #fff; color: var(--qless-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.picks button[aria-pressed="true"] { background: var(--qless-navy); border-color: var(--qless-navy); color: #fff; }
+.picks button:focus-visible { outline: 3px solid #f5a524; outline-offset: 2px; }
+
+.app:global(.ci) { height: 100%; min-height: 0; overflow-y: auto; padding-bottom: 22px; scrollbar-width: none; text-align: left; font-family: -apple-system, system-ui, sans-serif; line-height: 1.4; }
+.app :global(.ci-head) { padding-top: 62px; }
+.app :global(.ci-head h1), .app :global(.ci-head p) { color: inherit; }
+.app :global(.ci-express .ci-body > p) { text-align: center; }
+.app :global(.ci-sheet), .app :global(.ci-result) { padding: 82px 24px 36px; }
+.app :global(.ci-result) { text-align: center; }
+.app :global(.ci-result h2), .app :global(.ci-result p:not(.ci-name)) { color: #fff; }
+.tabs { margin-top: 12px; }
+
+.app .cam { flex-shrink: 0; width: 100%; background: radial-gradient(circle, #3a3f47, #07080a 75%); }
+.frame { position: absolute; inset: 18%; border: 3px solid #fff; border-radius: 24px; }
+.qr { position: absolute; inset: 26%; width: 48%; height: 48%; border-radius: 8px; animation: present 0.7s ease-out both; }
+@keyframes present { from { transform: translateY(60%) rotate(-12deg) scale(0.7); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) { .qr { animation: none; } }

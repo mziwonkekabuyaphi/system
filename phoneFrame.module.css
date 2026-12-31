@@ -1,0 +1,18 @@
+/* app/queue/phoneFrame.module.css: styles for PhoneFrame.tsx only. */
+/* Drawn at a real 390 x 844 screen, then scaled to fit. */
+.phone { zoom: 0.82; position: relative; flex-shrink: 0; margin-top: 10px; padding: 12px; border-radius: 67px; background: #050506;
+  box-shadow: 0 0 0 1px #2b2c30, 0 0 0 4px #8d8b86, 0 0 0 5px #d9d6cf, 0 40px 70px -20px rgb(15 23 42 / 0.45), 0 12px 24px rgb(15 23 42 / 0.2); }
+.phone > i { position: absolute; width: 5px; border-radius: 3px; background: linear-gradient(90deg, #6f6d69, #c9c6bf, #77756f); }
+.action { left: -8px; top: 150px; height: 34px; }
+.up { left: -8px; top: 214px; height: 66px; }
+.down { left: -8px; top: 294px; height: 66px; }
+.power { right: -8px; top: 250px; height: 104px; }
+.screen { position: relative; width: 390px; height: 844px; overflow: hidden; border-radius: 55px; transform: translateZ(0); color: #fff; }
+.screen[data-light] { color: #000; }
+.status { position: absolute; inset: 0 0 auto; z-index: 6; display: flex; justify-content: space-between; align-items: center; height: 54px; padding: 4px 34px 0 46px; font: 600 17px -apple-system, system-ui, sans-serif; pointer-events: none; }
+.island { position: absolute; top: 11px; left: 50%; z-index: 7; width: 124px; height: 36px; margin-left: -62px; border-radius: 20px; background: #000; }
+.island::after { content: ""; position: absolute; right: 13px; top: 12px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #2b4a7a, #05070c 65%); }
+.home { position: absolute; bottom: 8px; left: 50%; z-index: 8; width: 138px; height: 5px; margin-left: -69px; border-radius: 3px; background: currentColor; mix-blend-mode: difference; pointer-events: none; }
+
+@media (max-width: 440px) { .phone { zoom: 0.72; } }
+@media (max-width: 360px) { .phone { zoom: 0.62; } }
