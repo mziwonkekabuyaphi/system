@@ -25,6 +25,8 @@ import {
   type ShishaTipInput,
 } from "./shisha-types"
 import { NO_TIP, TipPicker, type TipState } from "./ShishaTip"
+import { CounterQrDialog } from "./CounterQrDialog"
+import { startCounterQr } from "./qr-actions"
 
 export interface CounterStartInput {
   deviceId: string
@@ -475,6 +477,7 @@ export function ShishaCounter({
   busy,
   occupiedDeviceIds,
   requestsSlot,
+  onQrPaid,
   onStart,
   onPause,
   onResume,
@@ -488,6 +491,8 @@ export function ShishaCounter({
   occupiedDeviceIds: Set<string>
   /** Customer requests waiting for staff: shown at the top of the Live now list, above the running sessions. */
   requestsSlot?: ReactNode
+  /** Starts the session once a QR payment is confirmed. Only given where "Pay by QR" is offered. */
+  onQrPaid?: (requestId: string, deviceId: string, locationId: string) => Promise<boolean>
   onStart: (input: CounterStartInput) => Promise<boolean>
   onPause: (s: ShishaSession) => void
   onResume: (s: ShishaSession) => void
@@ -504,6 +509,8 @@ export function ShishaCounter({
   const [phone, setPhone] = useState("")
   const [payment, setPayment] = useState<string>(PAYMENT_METHODS[0].value)
   const [scanOpen, setScanOpen] = useState(false)
+  const [qr, setQr] = useState<{ requestId: string; url: string; amount: number; testMode: boolean; deviceId: string; locationId: string; receipt: ReceiptData } | null>(null)
+  const [qrBusy, setQrBusy] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [flavourQuery, setFlavourQuery] = useState("")
   const [flash, setFlash] = useState<{ kind: "ok" | "error"; text: string } | null>(null)
@@ -676,6 +683,20 @@ export function ShishaCounter({
   async function submit() {
     if (!flavour || !device || busy || stationMissing) return
     const receipt = receiptFor(device, flavour)
+    if (payment === "qr") {
+      if (qrBusy) return
+      setQrBusy(true)
+      const locationId = effectiveStation?.id ?? ""
+      const started = await startCounterQr({ productId: flavour.id, deviceId: device.id, locationId, customerPhone: phone })
+        .catch(() => ({ ok: false as const, error: "Couldn't start the payment. Please try again." }))
+      setQrBusy(false)
+      if (!started.ok) return setFlash({ kind: "error", text: started.error })
+      setQr({ ...started, deviceId: device.id, locationId, receipt: { ...receipt, payment: "Card" } })
+      setDeviceId("")
+      setStationId("")
+      setPhone("")
+      return
+    }
     const ok = await onStart({
       deviceId: device.id,
       productId: flavour.id,
@@ -689,6 +710,16 @@ export function ShishaCounter({
     setDeviceId("")
     setStationId("")
     setPhone("")
+  }
+
+  async function qrPaid() {
+    if (!qr || !onQrPaid) return
+    const { requestId, deviceId: paidDevice, locationId, receipt } = qr
+    setQr(null)
+    // If the session can't start, the paid request stays in the list so staff can pick another hookah.
+    if (!(await onQrPaid(requestId, paidDevice, locationId))) return
+    setLastReceipt(receipt)
+    if (autoPrint && !onPhone) void printReceipt(receipt)
   }
 
   function handleScan(raw: string) {
@@ -720,6 +751,16 @@ export function ShishaCounter({
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
+      {qr && (
+        <CounterQrDialog
+          requestId={qr.requestId}
+          url={qr.url}
+          amount={formatMoney(qr.amount, snap.currency)}
+          testMode={qr.testMode}
+          onPaid={() => void qrPaid()}
+          onClose={() => setQr(null)}
+        />
+      )}
       {scanOpen && <QrScanner onResult={handleScan} onClose={() => setScanOpen(false)} />}
 
       {pickerOpen && (
@@ -1196,6 +1237,16 @@ export function ShishaCounter({
                           {m.label}
                         </button>
                       ))}
+                      {onQrPaid && snap.onlinePayment && (
+                        <button
+                          type="button"
+                          aria-pressed={payment === "qr"}
+                          onClick={() => setPayment("qr")}
+                          className={`${CHIP} col-span-3 ${payment === "qr" ? TILE_ON : TILE_OFF}`}
+                        >
+                          Pay by QR (customer’s phone)
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -1216,10 +1267,10 @@ export function ShishaCounter({
                   <button
                     type="button"
                     onClick={() => void submit()}
-                    disabled={busy || !flavour || !device || stationMissing}
+                    disabled={busy || qrBusy || !flavour || !device || stationMissing}
                     className={`${BTN_PRIMARY} w-full`}
                   >
-                    {busy
+                    {busy || qrBusy
                       ? "Working…"
                       : flavour && device && stationMissing
                         ? "Pick a station to start"

@@ -205,7 +205,7 @@ export interface ShishaRequest {
   /** issue_report: the label the customer picked / typed. */
   issueLabel: string | null
   /** Who filed it: a WhatsApp customer, or floor staff on the mobile POS (then the fields below are set). */
-  source: "whatsapp" | "floor"
+  source: "whatsapp" | "floor" | "qr"
   /** floor: the staff member's first name. */
   floorStaff: string | null
   /** floor: the payment method staff already took at the table, if any (pre-fills the counter's Accept). */

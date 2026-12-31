@@ -26,6 +26,7 @@ import { ShishaHistory } from "./ShishaHistory"
 import { ShishaPriceRules } from "./ShishaPriceRules"
 import { LowStockNotice, RestockForm, StockBadge, StockFields, stockFormFrom, stockFormToInput, type StockForm } from "./ShishaStock"
 import { deleteDevice, deleteFlavour, deleteStation } from "./delete-actions"
+import { cancelCounterQr } from "./qr-actions"
 import {
   acceptShishaRequest,
   addDevice,
@@ -194,10 +195,7 @@ export function ShishaManager({
   section,
   onSectionChange,
   onOpenSettings,
-  embedded = false,
 }: {
-  /** Shown inside a Settings > Shisha settings tab: no page title, checklist or request banner. */
-  embedded?: boolean
   timezone: string
   canOperate: boolean
   canManage: boolean
@@ -390,6 +388,7 @@ export function ShishaManager({
     const fresh = snap.requests.filter(
       (r) =>
         r.requestType === "order_session" &&
+        r.source !== "qr" &&
         !printedRequests.current.has(r.id) &&
         new Date(r.createdAt).getTime() >= enabledAt &&
         now - new Date(r.createdAt).getTime() < MAX_SLIP_AGE_MS,
@@ -463,12 +462,10 @@ export function ShishaManager({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        {!embedded && (
-          <div>
-            <h2 className="font-[family-name:var(--font-admin-serif)] text-xl text-ink">{SHISHA_SECTION_LABELS[section]}</h2>
-            <p className="mt-0.5 text-sm text-ink-muted">Shisha · timed sessions, flavours, hookahs and stations.</p>
-          </div>
-        )}
+        <div>
+          <h2 className="font-[family-name:var(--font-admin-serif)] text-xl text-ink">{SHISHA_SECTION_LABELS[section]}</h2>
+          <p className="mt-0.5 text-sm text-ink-muted">Shisha · timed sessions, flavours, hookahs and stations.</p>
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <p className="flex items-center gap-2 text-xs text-ink-muted" role="status">
             <span
@@ -482,8 +479,8 @@ export function ShishaManager({
           <button type="button" onClick={() => void doRefresh()} disabled={refreshing || busy} className={BTN}>
             {refreshing ? "Refreshing…" : "Refresh"}
           </button>
-          {canManage && !embedded && <CoalControl />}
-          {!embedded && (canOperate || canManage) && posEnabled && (
+          {canManage && <CoalControl />}
+          {(canOperate || canManage) && posEnabled && (
             <button type="button" onClick={() => onSectionChange("floor")} className={BTN}>
               Mobile POS
             </button>
@@ -509,7 +506,7 @@ export function ShishaManager({
         </div>
       )}
 
-      {!embedded && canOperate && pendingCount > 0 && section !== "counter" && section !== "floor" && (
+      {canOperate && pendingCount > 0 && section !== "counter" && section !== "floor" && (
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-sm text-warn"
@@ -523,7 +520,7 @@ export function ShishaManager({
         </div>
       )}
 
-      {!embedded && canManage && snap && section !== "floor" && (
+      {canManage && snap && section !== "floor" && (
         <ShishaGettingStarted
           canOperate={canOperate}
           refreshToken={`${snap.flavours.length}-${snap.devices.length}-${snap.stations.length}-${snap.sessions.length}-${snap.requests.length}-${snap.onlinePayment ? 1 : 0}`}
@@ -551,6 +548,9 @@ export function ShishaManager({
               timezone={timezone}
               busy={busy}
               occupiedDeviceIds={occupiedDeviceIds}
+              onQrPaid={(requestId, deviceId, locationId) =>
+                run(() => acceptShishaRequest({ requestId, deviceId, locationId }), "Paid. Session started.")
+              }
               requestsSlot={
                 snap.requests.length > 0 ? (
                   <RequestsPanel
@@ -987,7 +987,7 @@ export function RequestsPanel({
 
                 {req.status === "awaiting_payment" && (
                   <p className="text-xs text-ink-muted">
-                    The customer has the payment link on WhatsApp. This turns into "Paid · ready to start" as soon as
+                    {req.source === "qr" ? "Waiting for the QR at the counter to be paid." : "The customer has the payment link on WhatsApp."} This turns into "Paid · ready to start" as soon as
                     they pay, and you can pick a hookah then.
                   </p>
                 )}
@@ -1016,6 +1016,11 @@ export function RequestsPanel({
                           : req.requestType === "order_session" && snap.onlinePayment && req.source !== "floor"
                             ? "Approve · send payment link"
                             : "Accept"}
+                    </button>
+                  )}
+                  {req.source === "qr" && req.status === "awaiting_payment" && (
+                    <button type="button" disabled={busy} onClick={() => void cancelCounterQr(req.id)} className={BTN}>
+                      Cancel QR
                     </button>
                   )}
                   {req.status === "pending" && (
