@@ -4,6 +4,7 @@ import { QueueNav } from "../QueueNav"
 import { QueueFooter } from "../QueueFooter";
 import { HowItWorks } from "../HowItWorks";
 import { BookingJourney } from "../BookingJourney";
+import start from "./gettingStarted.module.css";
 
 export const metadata = {
   title: "How ZozoQueue works — WhatsApp & kiosk booking and queueing",
@@ -21,6 +22,27 @@ const CONTACT_EMAIL = "hello@ndithini.com";
 // Copy lives in these lists so it can be edited without touching the layout.
 // Only claim what is live.
 // ---------------------------------------------------------------------------
+
+/** What the business owner does first, before any customer sees anything. */
+const SETUP: Array<{ title: string; text: string; note?: string }> = [
+  {
+    title: "Sign up free",
+    text: "Create your account and name your business. The free Mahala plan needs no card.",
+  },
+  {
+    title: "Set up your shop",
+    text: "Add your opening hours, services, prices and staff, then connect your WhatsApp number.",
+  },
+  {
+    title: "Publish your website",
+    text: "Your booking site goes live with your logo, services, prices and opening hours.",
+    note: "Optional, Business plan",
+  },
+  {
+    title: "Start booking",
+    text: "Share your link on Instagram, Google and WhatsApp. Switch on reminders and they go out on their own.",
+  },
+];
 
 /** "A day in the shop": the use case, told as it happens. */
 const DAY: Array<{ time: string; title: string; text: string }> = [
@@ -84,11 +106,32 @@ export default function HowItWorksPage() {
     <div className={styles.page}>
       <QueueNav current="how" />
 
-      <section id="how">
+      <section id="start">
         <div className={styles.wrapWide}>
           <p className={styles.sectionLabel}>How it works</p>
           <div className={styles.sectionHead}>
-            <h1>From a WhatsApp message to a confirmed spot, with nobody at the till.</h1>
+            <h1>Set up your shop in four steps.</h1>
+          </div>
+          <ol className={start.steps}>
+            {SETUP.map((step, i) => (
+              <li key={step.title} className={start.step}>
+                <span className={start.num} aria-hidden="true">{i + 1}</span>
+                <h2 className={start.title}>{step.title}</h2>
+                <p className={start.text}>{step.text}</p>
+                {step.note && <span className={start.note}>{step.note}</span>}
+              </li>
+            ))}
+          </ol>
+          <a className={`${styles.btn} ${styles.btnPrimary} ${start.cta}`} href={SIGN_UP_URL}>
+            Sign up free
+          </a>
+        </div>
+      </section>
+
+      <section id="how">
+        <div className={styles.wrapWide}>
+          <div className={styles.sectionHead}>
+            <h2>Then, from a WhatsApp message to a confirmed spot, with nobody at the till.</h2>
           </div>
           <HowItWorks steps={STEPS} />
         </div>

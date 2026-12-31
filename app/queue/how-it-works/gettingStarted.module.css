@@ -1,0 +1,12 @@
+/* Styles for the four owner setup steps at the top of /queue/how-it-works. */
+
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 40px 0 28px; padding: 0; list-style: none; }
+.step { display: flex; flex-direction: column; align-items: flex-start; padding: 24px 22px; border: 1px solid var(--qless-line, #e3ded2); border-radius: 18px; background: #ffffff; }
+.num { display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 18px; border-radius: 50%; background: var(--qless-navy, #14325c); color: #ffffff; font-weight: 700; }
+.steps .title { margin: 0 0 8px; font-size: 1.1rem; line-height: 1.3; }
+.steps .text { margin: 0; font-size: 0.95rem; line-height: 1.55; color: var(--qless-ink-soft, #4a5260); }
+.note { margin-top: 14px; padding: 3px 10px; border-radius: 999px; background: var(--qless-paper-dim, #edf3eb); color: var(--qless-navy, #14325c); font-size: 12px; font-weight: 700; }
+
+@media (max-width: 900px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .steps { grid-template-columns: minmax(0, 1fr); } }
+.steps + a.cta { color: #ffffff; }
