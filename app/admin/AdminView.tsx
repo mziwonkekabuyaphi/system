@@ -468,10 +468,8 @@ const TABS: Array<{ id: Tab; label: string; icon: (props: SVGProps<SVGSVGElement
 // Sidebar sections, in the same spirit as Rands: day-to-day work, then analytics on its own, then system.
 const NAV_GROUPS: Array<{ label: string; ids: Tab[] }> = [
   { label: "Control Centre", ids: ["today", "queue", "monitor", "inbox"] },
-  // Shown only while Shisha is switched on. Each entry is one page of the Shisha area: the day-to-day pages first,
-  // then the setup pages (what you sell and where) in their own group.
+  // Shown only while Shisha is switched on. Flavours, stations and hookahs are tabs in Settings > Shisha settings.
   { label: "Shisha", ids: ["shishaCounter", "shishaFloor", "shishaSessions", "shishaHistory"] },
-  { label: "Shisha setup", ids: ["shishaFlavours", "shishaHookahs", "shishaStations"] },
   // Shown only while Lounge is switched on (and the caller has lounge.view).
   { label: "Lounge", ids: ["loungeFloor", "loungeDoor", "loungeReports", "lounge"] },
   // Events needs the wallet (module_requires), so wherever Events is on the Customer accounts group is there too, but they
@@ -622,10 +620,12 @@ export function AdminView({
       // Module switched on + shisha.view. The actions re-check both server-side.
       case "shishaSessions":
       case "shishaHistory":
+        return shishaEnabled && staffPermissions.shishaView
+      // Moved into Settings > Shisha settings.
       case "shishaFlavours":
       case "shishaHookahs":
       case "shishaStations":
-        return shishaEnabled && staffPermissions.shishaView
+        return false
       // The counter (which also holds the customer request queue) is for staff who run sessions.
       case "shishaCounter":
         return shishaEnabled && staffPermissions.shishaView && staffPermissions.shishaOperate
@@ -717,8 +717,12 @@ export function AdminView({
     openStaff: staffEnabled && staffPermissions.staffView ? () => setTab("staff") : undefined,
     whatsappEnabled,
   }
+  const [shishaStartTab, setShishaStartTab] = useState<"flavours" | "stations" | "devices" | undefined>(undefined)
   useEffect(() => {
-    if (tab !== "settings") setSettingsStart(null)
+    if (tab !== "settings") {
+      setSettingsStart(null)
+      setShishaStartTab(undefined)
+    }
   }, [tab])
 
   // Booking rules live on the Appointments tab now (Booking rules overlay).
@@ -1115,7 +1119,16 @@ export function AdminView({
               posEnabled={shishaPosEnabled}
               section={shishaSection}
               // Falls back to the Counter if an older ShishaManager still asks for the removed Requests page.
-              onSectionChange={(next) => setTab(SECTION_SHISHA_TAB[next] ?? "shishaCounter")}
+              onSectionChange={(next) => {
+                if (next === "flavours" || next === "stations" || next === "devices") {
+                  if (!staffPermissions.settingsManage) return
+                  setShishaStartTab(next)
+                  setSettingsStart("shisha")
+                  setTab("settings")
+                  return
+                }
+                setTab(SECTION_SHISHA_TAB[next] ?? "shishaCounter")
+              }}
               onOpenSettings={
                 staffPermissions.settingsManage
                   ? (page) => {
@@ -1258,6 +1271,9 @@ export function AdminView({
               queueEnabled={queueEnabled}
               shishaEnabled={shishaEnabled && staffPermissions.shishaView}
               shishaManage={staffPermissions.shishaManage}
+              shishaOperate={staffPermissions.shishaOperate}
+              shishaPosEnabled={shishaPosEnabled}
+              initialShishaTab={shishaStartTab}
               passportEnabled={staffPermissions.walletView}
               passportManage={staffPermissions.walletManage}
               initialServices={initialServices}

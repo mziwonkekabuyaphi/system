@@ -4,6 +4,7 @@
 import { useEffect, useState, useTransition } from "react"
 
 import { refreshShisha, updateShishaSettings } from "../shisha/actions"
+import { ShishaManager } from "../shisha/ShishaManager"
 import { readAutoPrintRequests, writeAutoPrintRequests } from "../shisha/shisha-autoprint"
 import type { ShishaSettings } from "../shisha/shisha-types"
 import { ShishaDisplayPanel } from "./ShishaDisplayPanel"
@@ -16,13 +17,64 @@ import { SettingsCard, inputClass, primaryButtonClass } from "./ui"
 // server action checks again.
 // ---------------------------------------------------------------------------
 
-export function ShishaSettingsPanel({
-  canManage,
-  displayEnabled = false,
-}: {
+const TABS = [
+  { id: "operations", label: "Operations" },
+  { id: "flavours", label: "Flavours" },
+  { id: "stations", label: "Stations" },
+  { id: "devices", label: "Hookahs" },
+] as const
+export type ShishaSettingsTab = (typeof TABS)[number]["id"]
+
+type PanelProps = {
   canManage: boolean
+  canOperate: boolean
+  posEnabled: boolean
+  timezone: string
+  initialTab?: ShishaSettingsTab
   /** Shisha monitor add-on is on for this shop. Shows the TV display card (managers only). */
   displayEnabled?: boolean
+}
+
+export function ShishaSettingsPanel({ canManage, canOperate, posEnabled, timezone, initialTab = "operations", displayEnabled = false }: PanelProps) {
+  const [tab, setTab] = useState<ShishaSettingsTab>(initialTab)
+  return (
+    <div className="space-y-6">
+      <nav aria-label="Shisha settings sections" className="flex gap-1 overflow-x-auto border-b border-line">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            aria-current={tab === t.id ? "page" : undefined}
+            onClick={() => setTab(t.id)}
+            className={`-mb-px shrink-0 border-b-2 px-4 py-2 text-sm ${tab === t.id ? "border-accent font-medium text-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      {tab === "operations" ? (
+        <OperationsTab canManage={canManage} displayEnabled={displayEnabled} />
+      ) : (
+        <ShishaManager
+          embedded
+          section={tab}
+          timezone={timezone}
+          canOperate={canOperate}
+          canManage={canManage}
+          posEnabled={posEnabled}
+          onSectionChange={() => {}}
+        />
+      )}
+    </div>
+  )
+}
+
+function OperationsTab({
+  canManage,
+  displayEnabled,
+}: {
+  canManage: boolean
+  displayEnabled: boolean
 }) {
   const [settings, setSettings] = useState<ShishaSettings | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)

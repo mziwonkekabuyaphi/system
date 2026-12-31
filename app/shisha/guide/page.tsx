@@ -63,14 +63,14 @@ export default function ShishaGuide() {
               <h2>Six steps to a working floor</h2>
 
               <h3>Step 1 · Add your stations</h3>
-              <p>A station is where a customer sits — Terrace, Inside, VIP. Open <b>Shisha → Stations</b> and add each area. Customers pick one when they order, so staff know where to go. You can switch a station off for a night without deleting it.</p>
+              <p>A station is where a customer sits — Terrace, Inside, VIP. Open <b>Settings → Shisha settings → Stations</b> and add each area. Customers pick one when they order, so staff know where to go. You can switch a station off for a night without deleting it.</p>
 
               <h3>Step 2 · Add your hookahs</h3>
-              <p>Open <b>Shisha → Hookahs</b>. Each hookah needs a short <b>code</b> (for example <code>H-01</code>) and can have a friendly name and a usual station. Use <b>maintenance</b> to take one out of service; it shows as out of service and isn’t offered for new sessions until you put it back.</p>
+              <p>Open <b>Settings → Shisha settings → Hookahs</b>. Each hookah needs a short <b>code</b> (for example <code>H-01</code>) and can have a friendly name and a usual station. Use <b>maintenance</b> to take one out of service; it shows as out of service and isn’t offered for new sessions until you put it back.</p>
               <Note>Want the counter to scan hookahs? Print a QR sticker for each one that holds the hookah’s code. The scanner understands a plain code, a small JSON payload, or a link that carries the code. Otherwise the counter simply picks the first free hookah, preferring one at the station you chose.</Note>
 
               <h3>Step 3 · Build your menu</h3>
-              <p>Open <b>Shisha → Flavours</b>. Give each flavour a <b>session price</b> and a <b>refill price</b>. A refill price of 0 means refills are free. Toggle a flavour off when you run out; it stops being offered to customers.</p>
+              <p>Open <b>Settings → Shisha settings → Flavours</b>. Give each flavour a <b>session price</b> and a <b>refill price</b>. A refill price of 0 means refills are free. Toggle a flavour off when you run out; it stops being offered to customers.</p>
               <p><b>Stock (optional).</b> Tick <b>Track tobacco stock</b> on a flavour and enter the grams per session, tin size, tin cost and grams on the shelf. It flips to Sold out at zero; use <b>Restock</b> when new tins arrive. Coal is tracked separately under the <b>Coal</b> button.</p>
               <p><b>Happy hour (optional).</b> Below your flavours, add a percentage off for chosen days and times. Refills keep their normal price, and if two overlap the bigger discount applies.</p>
 

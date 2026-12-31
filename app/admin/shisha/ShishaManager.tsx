@@ -194,7 +194,10 @@ export function ShishaManager({
   section,
   onSectionChange,
   onOpenSettings,
+  embedded = false,
 }: {
+  /** Shown inside a Settings > Shisha settings tab: no page title, checklist or request banner. */
+  embedded?: boolean
   timezone: string
   canOperate: boolean
   canManage: boolean
@@ -460,10 +463,12 @@ export function ShishaManager({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-[family-name:var(--font-admin-serif)] text-xl text-ink">{SHISHA_SECTION_LABELS[section]}</h2>
-          <p className="mt-0.5 text-sm text-ink-muted">Shisha · timed sessions, flavours, hookahs and stations.</p>
-        </div>
+        {!embedded && (
+          <div>
+            <h2 className="font-[family-name:var(--font-admin-serif)] text-xl text-ink">{SHISHA_SECTION_LABELS[section]}</h2>
+            <p className="mt-0.5 text-sm text-ink-muted">Shisha · timed sessions, flavours, hookahs and stations.</p>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <p className="flex items-center gap-2 text-xs text-ink-muted" role="status">
             <span
@@ -477,8 +482,8 @@ export function ShishaManager({
           <button type="button" onClick={() => void doRefresh()} disabled={refreshing || busy} className={BTN}>
             {refreshing ? "Refreshing…" : "Refresh"}
           </button>
-          {canManage && <CoalControl />}
-          {(canOperate || canManage) && posEnabled && (
+          {canManage && !embedded && <CoalControl />}
+          {!embedded && (canOperate || canManage) && posEnabled && (
             <button type="button" onClick={() => onSectionChange("floor")} className={BTN}>
               Mobile POS
             </button>
@@ -504,7 +509,7 @@ export function ShishaManager({
         </div>
       )}
 
-      {canOperate && pendingCount > 0 && section !== "counter" && section !== "floor" && (
+      {!embedded && canOperate && pendingCount > 0 && section !== "counter" && section !== "floor" && (
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-sm text-warn"
@@ -518,7 +523,7 @@ export function ShishaManager({
         </div>
       )}
 
-      {canManage && snap && section !== "floor" && (
+      {!embedded && canManage && snap && section !== "floor" && (
         <ShishaGettingStarted
           canOperate={canOperate}
           refreshToken={`${snap.flavours.length}-${snap.devices.length}-${snap.stations.length}-${snap.sessions.length}-${snap.requests.length}-${snap.onlinePayment ? 1 : 0}`}

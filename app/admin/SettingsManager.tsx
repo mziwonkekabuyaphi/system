@@ -28,7 +28,7 @@ import { DomainPanel } from "./settings/DomainPanel"
 import { WebsitePanel } from "./settings/WebsitePanel"
 import { PaymentsPanel } from "./payments/PaymentsPanel"
 import { PassportSettingsPanel } from "./settings/PassportSettingsPanel"
-import { ShishaSettingsPanel } from "./settings/ShishaSettingsPanel"
+import { ShishaSettingsPanel, type ShishaSettingsTab } from "./settings/ShishaSettingsPanel"
 import { OrderSettingsPanel } from "./orders/OrderSettingsPanel"
 import type { AdminOrderSettings, AdminOrderVendor } from "./orders/types"
 import { WhatsAppSettingsPanels } from "./settings/WhatsAppSettingsPanels"
@@ -287,7 +287,7 @@ const SETTINGS_NAV: Array<{
         id: "shisha",
         label: "Shisha settings",
         title: "Shisha settings",
-        description: "Session length, refill warning, stations and the lounge TV screen.",
+        description: "Session length, flavours, stations, hookahs and the lounge TV screen.",
         anyOf: ["shisha"],
       },
       {
@@ -340,6 +340,9 @@ function ShopSummaryTiles({ info, hours }: { info: AdminTenantSettings; hours: A
 }
 
 export function SettingsManager({
+  shishaOperate = false,
+  shishaPosEnabled = false,
+  initialShishaTab,
   initialPlan,
   tenantSlug,
   initialSettings,
@@ -414,6 +417,9 @@ export function SettingsManager({
   queueEnabled?: boolean
   /** Shisha switched on for this shop. Shows Settings > Shisha settings. */
   shishaEnabled?: boolean
+  shishaOperate?: boolean
+  shishaPosEnabled?: boolean
+  initialShishaTab?: ShishaSettingsTab
   /** Caller has shisha.manage (can save Shisha settings). */
   shishaManage?: boolean
   /** Passport (customer wallet) switched on for this shop and the caller has wallet.view. Shows Settings > Passport settings. */
@@ -637,7 +643,7 @@ export function SettingsManager({
       {activePage.id === "events" && <EventSettingsPanel />}
       {activePage.id === "sms" && <SmsSettingsPanel />}
       {activePage.id === "email" && <EmailSettingsPanel />}
-      {activePage.id === "shisha" && <ShishaSettingsPanel canManage={shishaManage} displayEnabled={flags.on.shisha_monitor === true} />}
+      {activePage.id === "shisha" && <ShishaSettingsPanel canManage={shishaManage} canOperate={shishaOperate} posEnabled={shishaPosEnabled} timezone={shopInfo.timezone} initialTab={initialShishaTab} displayEnabled={flags.on.shisha_monitor === true} />}
       {activePage.id === "website" && <WebsitePanel />}
       {activePage.id === "passport" && <PassportSettingsPanel canManage={passportManage} />}
       {activePage.id === "orders" &&
