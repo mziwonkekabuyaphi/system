@@ -9,12 +9,14 @@ import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
 import { isProductEnabled } from "@/lib/services/plans"
 import { sendSms } from "@/lib/sms/send"
 import { checkSmsPortalCredentials } from "@/lib/sms/smsportal"
+import { checkBulkSmsCredentials } from "@/lib/sms/bulksms"
+import { isSmsProvider, smsProviderInfo, type SmsProvider } from "@/lib/sms/providers"
 import { cleanRules, type SmsRules } from "@/lib/sms/events"
 
 export type SmsActionResult<T = void> = { ok: true; data: T } | { ok: false; error: string }
 
 export interface SmsSettings {
-  connected: { clientId: string; keyHint: string | null; lastError: string | null } | null
+  connected: { provider: SmsProvider; clientId: string; keyHint: string | null; lastError: string | null } | null
   enabled: boolean
   rules: SmsRules
   shopName: string
@@ -40,7 +42,7 @@ export async function loadSmsSettings(): Promise<SmsActionResult<SmsSettings>> {
   if (!s.ok) return s
 
   const [integration, settings, log, branding, tenant] = await Promise.all([
-    s.db.from("tenant_sms_integrations").select("client_id, key_hint, last_error").eq("tenant_id", s.tenantId).maybeSingle(),
+    s.db.from("tenant_sms_integrations").select("provider, client_id, key_hint, last_error").eq("tenant_id", s.tenantId).maybeSingle(),
     s.db.from("tenant_sms_settings").select("enabled, rules").eq("tenant_id", s.tenantId).maybeSingle(),
     s.db
       .from("sms_send_log")
@@ -60,6 +62,7 @@ export async function loadSmsSettings(): Promise<SmsActionResult<SmsSettings>> {
     data: {
       connected: integration.data
         ? {
+            provider: smsProviderInfo(integration.data.provider).value,
             clientId: integration.data.client_id as string,
             keyHint: (integration.data.key_hint as string | null) ?? null,
             lastError: (integration.data.last_error as string | null) ?? null,
@@ -81,24 +84,28 @@ export async function loadSmsSettings(): Promise<SmsActionResult<SmsSettings>> {
   }
 }
 
-export async function connectSms(rawClientId: string, rawSecret: string): Promise<SmsActionResult> {
+export async function connectSms(provider: SmsProvider, rawClientId: string, rawSecret: string): Promise<SmsActionResult> {
   const s = await scope()
   if (!s.ok) return s
+  if (!isSmsProvider(provider)) return { ok: false, error: "Choose your SMS provider." }
+  const { name, idLabel, secretLabel } = smsProviderInfo(provider)
   const clientId = typeof rawClientId === "string" ? rawClientId.trim() : ""
   const apiSecret = typeof rawSecret === "string" ? rawSecret.trim() : ""
-  if (!clientId || !apiSecret) return { ok: false, error: "Enter both the Client ID and the API Secret." }
+  if (!clientId || !apiSecret) return { ok: false, error: `Enter both the ${idLabel} and the ${secretLabel}.` }
   if (clientId.length > 200 || apiSecret.length > 200 || clientId.includes(":")) return { ok: false, error: "Those details don't look right." }
 
+  const check = provider === "bulksms" ? checkBulkSmsCredentials : checkSmsPortalCredentials
   try {
-    if (!(await checkSmsPortalCredentials({ clientId, apiSecret }))) {
-      return { ok: false, error: "SMSPortal rejected those details. Copy them again from your SMSPortal account." }
+    if (!(await check({ clientId, apiSecret }))) {
+      return { ok: false, error: `${name} rejected those details. Copy them again from your ${name} account.` }
     }
   } catch {
-    return { ok: false, error: "Couldn't reach SMSPortal. Please try again in a moment." }
+    return { ok: false, error: `Couldn't reach ${name}. Please try again in a moment.` }
   }
 
-  const { error } = await s.db.rpc("sms_connect", {
+  const { error } = await s.db.rpc("sms_connect_account", {
     p_tenant_id: s.tenantId,
+    p_provider: provider,
     p_client_id: clientId,
     p_secret: apiSecret,
     p_key_hint: apiSecret.slice(-4),

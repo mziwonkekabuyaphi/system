@@ -68,6 +68,41 @@ async function smsChannel(db: Db, tenantId: string): Promise<"off" | "fallback" 
   return rule === "off" || rule === "both" || rule === "sms" ? rule : "fallback";
 }
 
+/** Hands one SMS to the shop's provider. A copy of lib/sms/smsportal.ts and bulksms.ts. Never throws. */
+async function postSms(
+  c: { provider: string; client_id: string; api_secret: string },
+  to: string,
+  text: string,
+  reference: string,
+): Promise<{ ok: boolean; detail: string; messageId: string | null }> {
+  const bulk = c.provider === "bulksms";
+  const name = bulk ? "BulkSMS" : "SMSPortal";
+  try {
+    const res = await fetch(
+      bulk ? "https://api.bulksms.com/v1/messages?auto-unicode=true" : "https://rest.smsportal.com/v3/BulkMessages",
+      {
+        method: "POST",
+        headers: { Authorization: `Basic ${btoa(`${c.client_id}:${c.api_secret}`)}`, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(
+          bulk
+            ? { to: `+${to}`, body: text, userSuppliedId: reference.replace(/-/g, "").slice(0, 20) }
+            : { messages: [{ destination: to, content: text, customerId: reference }] },
+        ),
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    const body = await res.json().catch(() => null);
+    const first = bulk && Array.isArray(body) ? body[0] : null;
+    const ok = res.ok && (bulk
+      ? !!first && first.status?.type !== "FAILED"
+      : !!body && body.messages !== 0 && !(body.errorReport?.faults?.length > 0));
+    const id = bulk ? first?.id : body?.eventId;
+    return { ok, detail: ok ? "" : `${name} did not accept it (${res.status})`, messageId: ok && id != null ? String(id) : null };
+  } catch {
+    return { ok: false, detail: `${name} didn't answer`, messageId: null };
+  }
+}
+
 /** true = the reminder SMS went (now or on an earlier run). Never throws. */
 async function sendReminderSms(
   db: Db,
@@ -77,9 +112,9 @@ async function sendReminderSms(
 ): Promise<boolean> {
   try {
     if (!/^27\d{9}$/.test(to)) return false;
-    const { data: creds } = await db.rpc("get_tenant_sms_credentials", { p_tenant_id: booking.tenant_id }).maybeSingle();
-    const c = creds as { client_id: string; api_secret: string } | null;
-    if (!c) return false;
+    const { data: creds } = await db.rpc("get_tenant_sms_account", { p_tenant_id: booking.tenant_id }).maybeSingle();
+    const c = creds as { provider: string; client_id: string; api_secret: string } | null;
+    if (!c || (c.provider !== "smsportal" && c.provider !== "bulksms")) return false;
 
     // The unique dedupe_key stops a retry from charging for the same reminder twice.
     const { data: row, error } = await db
@@ -96,22 +131,8 @@ async function sendReminderSms(
       .single();
     if (error || !row) return error?.code === "23505";
 
-    let ok = false;
-    let detail = "";
-    try {
-      const res = await fetch("https://rest.smsportal.com/v3/BulkMessages", {
-        method: "POST",
-        headers: { Authorization: `Basic ${btoa(`${c.client_id}:${c.api_secret}`)}`, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ messages: [{ destination: to, content: text, customerId: row.id }] }),
-        signal: AbortSignal.timeout(10_000),
-      });
-      const body = await res.json().catch(() => null);
-      ok = res.ok && !!body && body.messages !== 0 && !(body.errorReport?.faults?.length > 0);
-      if (!ok) detail = `SMSPortal did not accept it (${res.status})`;
-    } catch {
-      detail = "SMSPortal didn't answer";
-    }
-    await db.from("sms_send_log").update({ status: ok ? "sent" : "failed", detail: detail || null }).eq("id", row.id);
+    const { ok, detail, messageId } = await postSms(c, to, text, row.id as string);
+    await db.from("sms_send_log").update({ status: ok ? "sent" : "failed", detail: detail || null, provider_message_id: messageId }).eq("id", row.id);
     return ok;
   } catch (e) {
     console.error("reminder SMS failed", (e as Error).message);

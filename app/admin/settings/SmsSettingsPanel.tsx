@@ -1,11 +1,12 @@
 "use client"
 
 // app/admin/settings/SmsSettingsPanel.tsx
-// Settings > SMS Settings: connect the shop's own SMSPortal account, choose which messages go by SMS, send a test.
+// Settings > SMS Settings: connect the shop's own SMSPortal or BulkSMS account, choose which messages go by SMS, send a test.
 
 import { useCallback, useEffect, useState } from "react"
 import { connectSms, disconnectSms, loadSmsSettings, saveSmsSettings, sendTestSms, type SmsSettings } from "./sms-actions"
 import { CardSaveRow, FieldRow, SettingsCard, SubSection, ToggleRow, inputClass, primaryButtonClass, secondaryButtonClass } from "./ui"
+import { SMS_PROVIDERS, smsProviderInfo, type SmsProvider } from "@/lib/sms/providers"
 import { SMS_CHANNELS, SMS_EVENTS, type SmsChannel, type SmsEventKey, type SmsRules } from "@/lib/sms/events"
 
 type Message = { ok: boolean; text: string } | null
@@ -22,6 +23,7 @@ export function SmsSettingsPanel() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [enabled, setEnabled] = useState(false)
   const [rules, setRules] = useState<SmsRules | null>(null)
+  const [provider, setProvider] = useState<SmsProvider>("smsportal")
   const [clientId, setClientId] = useState("")
   const [secret, setSecret] = useState("")
   const [replacing, setReplacing] = useState(false)
@@ -55,6 +57,16 @@ export function SmsSettingsPanel() {
   if (!info || !rules) return <div className="h-40 animate-pulse rounded-lg bg-stone-500/10" aria-busy="true" />
 
   const connected = info.connected
+  const chosen = smsProviderInfo(provider)
+  const current = smsProviderInfo(connected?.provider)
+
+  /** Details typed for one company must not be sent to the other. */
+  const chooseProvider = (next: SmsProvider) => {
+    setProvider(next)
+    setClientId("")
+    setSecret("")
+    setConnectMsg(null)
+  }
   const dirty = enabled !== info.enabled || SMS_EVENTS.some((e) => rules[e.key] !== info.rules[e.key])
 
   async function run(name: string, work: () => Promise<void>, onFail: (m: Message) => void) {
@@ -70,7 +82,7 @@ export function SmsSettingsPanel() {
 
   const connect = () =>
     run("connect", async () => {
-      const res = await connectSms(clientId, secret)
+      const res = await connectSms(provider, clientId, secret)
       if (!res.ok) return setConnectMsg({ ok: false, text: res.error })
       setClientId("")
       setSecret("")
@@ -100,7 +112,7 @@ export function SmsSettingsPanel() {
       const res = await sendTestSms(phone, checkOnly)
       setTestMsg(
         res.ok
-          ? { ok: true, text: checkOnly ? "SMSPortal accepted it. Nothing was sent or charged." : "Sent. It should arrive within a minute." }
+          ? { ok: true, text: checkOnly ? current.checkOk : "Sent. It should arrive within a minute." }
           : { ok: false, text: res.error },
       )
       await refresh(true)
@@ -113,16 +125,21 @@ export function SmsSettingsPanel() {
 
   return (
     <div className="space-y-4">
-      <SettingsCard title="Your SMS account" description="SMS is sent from your own SMSPortal account, and SMSPortal bills you directly.">
+      <SettingsCard title="Your SMS account" description="SMS is sent from your own SMSPortal or BulkSMS account, and they bill you directly.">
         {connected && !replacing ? (
           <>
             <p className="text-sm text-ink">
-              Connected. Client ID <span className="font-mono">{connected.clientId}</span>, secret ending {connected.keyHint ?? "????"}.
+              Connected to {current.name}. {current.idLabel} <span className="font-mono break-all">{connected.clientId}</span>, secret ending{" "}
+              {connected.keyHint ?? "????"}.
             </p>
             {connected.lastError && <p className="text-sm text-red-700">Last problem: {connected.lastError}</p>}
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={secondaryButtonClass} onClick={() => setReplacing(true)}>
-                Change details
+              <button type="button" className={secondaryButtonClass} onClick={() => {
+                  chooseProvider(connected.provider)
+                  setReplacing(true)
+                }}
+              >
+                Change details or provider
               </button>
               {confirmOff ? (
                 <>
@@ -142,11 +159,20 @@ export function SmsSettingsPanel() {
           </>
         ) : (
           <>
-            <p className="text-sm text-ink-muted">In SMSPortal, open API Keys, create a REST API key, then copy both values here.</p>
-            <FieldRow label="Client ID">
+            <FieldRow label="SMS provider">
+              <select className={inputClass} value={provider} disabled={busy !== null} onChange={(e) => chooseProvider(e.target.value as SmsProvider)}>
+                {SMS_PROVIDERS.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </FieldRow>
+            <p className="text-sm text-ink-muted">{chosen.help}</p>
+            <FieldRow label={chosen.idLabel}>
               <input className={inputClass} value={clientId} autoComplete="off" onChange={(e) => setClientId(e.target.value)} />
             </FieldRow>
-            <FieldRow label="API Secret" hint="Stored encrypted. It is never shown again.">
+            <FieldRow label={chosen.secretLabel} hint="Stored encrypted. It is never shown again.">
               <input className={inputClass} type="password" value={secret} autoComplete="new-password" onChange={(e) => setSecret(e.target.value)} />
             </FieldRow>
             <div className="flex gap-2">

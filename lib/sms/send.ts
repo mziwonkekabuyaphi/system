@@ -4,6 +4,7 @@
 
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isPlausiblePhoneNumber, normalizePhoneNumber } from "@/lib/utils/phone"
+import { sendViaBulkSms } from "./bulksms"
 import { sendViaSmsPortal } from "./smsportal"
 import { plainSmsText, smsSegments } from "./text"
 import type { SmsEventKey } from "./events"
@@ -17,7 +18,7 @@ export interface SendSmsInput {
   queueEntryId?: string
   /** e.g. "queue_called:<entry id>". A second send with the same key is skipped. */
   dedupeKey?: string
-  /** SMSPortal checks the request but sends nothing and charges nothing. */
+  /** Checks the account without sending or charging anything. */
   testMode?: boolean
 }
 
@@ -34,10 +35,14 @@ export async function sendSms(input: SendSmsInput): Promise<SendSmsResult> {
     const to = normalizePhoneNumber(input.to)
 
     const { data: creds, error: credsError } = await db
-      .rpc("get_tenant_sms_credentials", { p_tenant_id: input.tenantId })
-      .maybeSingle<{ client_id: string; api_secret: string }>()
+      .rpc("get_tenant_sms_account", { p_tenant_id: input.tenantId })
+      .maybeSingle<{ provider: string; client_id: string; api_secret: string }>()
     if (credsError) return fail("Couldn't load your SMS account.")
     if (!creds) return fail("No SMS account is connected.", true)
+
+    // An unknown provider must never receive another company's secret.
+    const sender = creds.provider === "bulksms" ? sendViaBulkSms : creds.provider === "smsportal" ? sendViaSmsPortal : null
+    if (!sender) return fail("This SMS provider isn't supported.")
 
     const segments = smsSegments(text)
     const { data: log, error: logError } = await db
@@ -59,7 +64,7 @@ export async function sendSms(input: SendSmsInput): Promise<SendSmsResult> {
       return fail("Couldn't record the message, so it wasn't sent.")
     }
 
-    const result = await sendViaSmsPortal(
+    const result = await sender(
       { clientId: creds.client_id, apiSecret: creds.api_secret },
       { to, text, reference: log.id as string, testMode: input.testMode },
     )
