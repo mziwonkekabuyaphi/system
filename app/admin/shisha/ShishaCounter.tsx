@@ -7,8 +7,10 @@
 // It owns no data and calls no server action itself: ShishaManager passes the
 // snapshot and the (permission-checked) handlers, so every rule stays in
 // ./actions.ts. Needs shisha.operate (the Counter tab is hidden without it).
+//
+// v2 polish: cleaner visual hierarchy, attention filter, optional sound alert
+// on "Time's up", stronger expired/refill states, tighter ticket panel.
 "use client"
-
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
@@ -55,7 +57,7 @@ const BTN_PRIMARY =
   `min-h-[56px] rounded-xl ${ACCENT_BG} px-5 text-base font-semibold hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50`
 const BTN_DANGER =
   "min-h-[44px] rounded-xl bg-accent px-4 text-sm font-semibold text-on-color hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
-const CARD = "rounded-2xl border border-line bg-card"
+const CARD = "rounded-2xl border border-line bg-card shadow-sm"
 const TILE_SM =
   "min-h-[52px] rounded-xl border px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40"
 const CHIP =
@@ -66,12 +68,12 @@ const LABEL = "text-xs font-semibold uppercase tracking-wider text-ink-muted"
 const HEADING = "font-[family-name:var(--font-admin-serif)] text-ink"
 
 /** Floor-board tile look per live status. Status is never colour-only: every tile also has a
- *  text badge, and the "time's up" tile has a dashed border. */
+ *  text badge, and the "time's up" tile has a dashed border + subtle pulse. */
 const TILE_LOOK: Record<ShishaDisplayStatus, string> = {
-  active: "border border-line bg-card",
-  refill: "border-2 border-warn bg-card",
-  expired: "border-2 border-dashed border-accent bg-accent/[0.08]",
-  paused: "border border-line bg-tint-2",
+  active: "border border-line bg-card hover:border-line-strong",
+  refill: "border-2 border-warn bg-warn/[0.04] hover:bg-warn/[0.07]",
+  expired: "border-2 border-dashed border-accent bg-accent/[0.08] animate-pulse-soft",
+  paused: "border border-line bg-tint-2 opacity-90",
 }
 const TILE_TIME: Record<ShishaDisplayStatus, string> = {
   active: "text-ink",
@@ -93,11 +95,13 @@ const STATUS_LABEL: Record<ShishaDisplayStatus, string> = {
   expired: "Time's up",
 }
 const STATUS_BADGE: Record<ShishaDisplayStatus, string> = {
-  active: "bg-success/10 text-success",
-  refill: "bg-warn/10 text-warn",
+  active: "bg-success/15 text-success",
+  refill: "bg-warn/15 text-warn",
   paused: "bg-ink/[0.07] text-ink-soft",
-  expired: "bg-accent/10 text-accent",
+  expired: "bg-accent/15 text-accent",
 }
+
+type FloorFilter = "all" | "active" | "refill" | "expired" | "paused"
 
 function formatMoney(amount: number, currency: string): string {
   try {
@@ -452,24 +456,63 @@ function QrScanner({ onResult, onClose }: { onResult: (raw: string) => void; onC
 function Bar({ pct, className = "" }: { pct: number; className?: string }) {
   return (
     <div className={`h-1.5 overflow-hidden rounded-full bg-tint-3 ${className}`} aria-hidden>
-      <div className="h-full rounded-full bg-current" style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
+      <div className="h-full rounded-full bg-current transition-[width] duration-1000 ease-linear" style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
     </div>
   )
 }
 
-function Stat({ n, label, className = "text-ink" }: { n: number; label: string; className?: string }) {
+function Stat({
+  n,
+  label,
+  className = "text-ink",
+  active = false,
+  onClick,
+}: {
+  n: number
+  label: string
+  className?: string
+  active?: boolean
+  onClick?: () => void
+}) {
+  const base =
+    "flex items-center gap-2 rounded-xl border px-3 py-2 transition-colors min-h-[44px]"
+  const look = active
+    ? "border-[color:var(--sb-accent,var(--color-admin-accent))] bg-[var(--sb-accent,var(--color-admin-accent))]/10"
+    : "border-line bg-card hover:bg-tint"
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={`${base} ${look}`} aria-pressed={active}>
+        <span className={`font-[family-name:var(--font-admin-serif)] text-xl font-bold tabular-nums ${className}`}>{n}</span>
+        <span className="text-sm text-ink-soft">{label}</span>
+      </button>
+    )
+  }
+
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-line bg-card px-3 py-2">
+    <div className={`${base} ${look}`}>
       <span className={`font-[family-name:var(--font-admin-serif)] text-xl font-bold tabular-nums ${className}`}>{n}</span>
       <span className="text-sm text-ink-soft">{label}</span>
     </div>
   )
 }
 
+/** Soft pulse for expired tiles (no extra CSS file needed). */
+const pulseStyle = `
+@keyframes shisha-pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.82; }
+}
+.animate-pulse-soft {
+  animation: shisha-pulse-soft 2.2s ease-in-out infinite;
+}
+`
+
 // --------------------------------------------------------------------------
 // The counter
 // --------------------------------------------------------------------------
 const AUTOPRINT_KEY = "shishaCounterAutoPrint"
+const SOUND_KEY = "shishaCounterSoundAlert"
 
 export function ShishaCounter({
   snap,
@@ -516,6 +559,7 @@ export function ShishaCounter({
   const [flash, setFlash] = useState<{ kind: "ok" | "error"; text: string } | null>(null)
 
   const [autoPrint, setAutoPrint] = useState(true)
+  const [soundAlert, setSoundAlert] = useState(false)
   const [lastReceipt, setLastReceipt] = useState<ReceiptData | null>(null)
   const [printing, setPrinting] = useState(false)
   const printingRef = useRef(false)
@@ -526,24 +570,39 @@ export function ShishaCounter({
   const [refillConfirmId, setRefillConfirmId] = useState<string | null>(null)
   /** Session shown in the right-hand ticket panel. null = the New session form. */
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [floorFilter, setFloorFilter] = useState<FloorFilter>("all")
 
   const panelRef = useRef<HTMLElement>(null)
+  const prevExpiredIds = useRef<Set<string>>(new Set())
+  const audioCtxRef = useRef<AudioContext | null>(null)
+
   const revealPanel = () => {
     if (onPhone) requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
   }
 
-  // Auto-print preference lives in this browser (one counter terminal, one setting).
+  // Preferences live in this browser (one counter terminal, one setting).
   useEffect(() => {
     try {
       if (localStorage.getItem(AUTOPRINT_KEY) === "false") setAutoPrint(false)
+      if (localStorage.getItem(SOUND_KEY) === "true") setSoundAlert(true)
     } catch {
       /* storage blocked: keep the default */
     }
   }, [])
+
   function changeAutoPrint(value: boolean) {
     setAutoPrint(value)
     try {
       localStorage.setItem(AUTOPRINT_KEY, String(value))
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function changeSoundAlert(value: boolean) {
+    setSoundAlert(value)
+    try {
+      localStorage.setItem(SOUND_KEY, String(value))
     } catch {
       /* ignore */
     }
@@ -609,6 +668,44 @@ export function ShishaCounter({
     // Signed value: sessions that ran out sort by how long ago, most overdue first.
     .sort((a, b) => a.signed - b.signed)
 
+  // Sound alert: beep once when a session newly becomes "Time's up".
+  useEffect(() => {
+    if (!soundAlert) {
+      prevExpiredIds.current = new Set(rows.filter((r) => r.status === "expired").map((r) => r.s.id))
+      return
+    }
+    const currentExpired = new Set(rows.filter((r) => r.status === "expired").map((r) => r.s.id))
+    let newlyExpired = false
+    for (const id of currentExpired) {
+      if (!prevExpiredIds.current.has(id)) {
+        newlyExpired = true
+        break
+      }
+    }
+    prevExpiredIds.current = currentExpired
+    if (!newlyExpired) return
+
+    try {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      if (!Ctx) return
+      if (!audioCtxRef.current) audioCtxRef.current = new Ctx()
+      const ctx = audioCtxRef.current
+      if (ctx.state === "suspended") void ctx.resume()
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = "sine"
+      osc.frequency.value = 880
+      gain.gain.value = 0.08
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start()
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35)
+      osc.stop(ctx.currentTime + 0.4)
+    } catch {
+      /* audio blocked or unavailable */
+    }
+  }, [rows, soundAlert])
+
   const selected = rows.find((r) => r.s.id === selectedId) ?? null
   const counts = {
     active: rows.filter((r) => r.status === "active").length,
@@ -616,10 +713,22 @@ export function ShishaCounter({
     expired: rows.filter((r) => r.status === "expired").length,
     paused: rows.filter((r) => r.status === "paused").length,
   }
+
+  const filteredRows = useMemo(() => {
+    if (floorFilter === "all") return rows
+    return rows.filter((r) => r.status === floorFilter)
+  }, [rows, floorFilter])
+
   // Stations with nobody on them: shown as dashed "Free" tiles that pre-pick the station.
   const busyStationIds = new Set(rows.map((r) => r.s.locationId).filter(Boolean) as string[])
   const freeStations = activeStations.filter((st) => !busyStationIds.has(st.id))
   const coalSeconds = Math.max(snap.settings.coalDurationMinutes * 60, 1)
+
+  // Live revenue from current sessions (session + refills so far).
+  const liveRevenue = useMemo(
+    () => rows.reduce((sum, r) => sum + (r.s.totalAmount || 0), 0),
+    [rows],
+  )
 
   function receiptFor(d: { deviceCode: string }, f: { name: string; currentPrice: number }): ReceiptData {
     return {
@@ -751,6 +860,8 @@ export function ShishaCounter({
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <style dangerouslySetInnerHTML={{ __html: pulseStyle }} />
+
       {qr && (
         <CounterQrDialog
           requestId={qr.requestId}
@@ -814,28 +925,81 @@ export function ShishaCounter({
 
       {/* ================= LEFT: the floor ================= */}
       <div className="min-w-0 space-y-4">
-        <div role="group" aria-label="Floor summary" className="flex flex-wrap items-center gap-2">
-          <Stat n={counts.active} label="Running" className="text-success" />
-          <Stat n={counts.refill} label="Refill soon" className="text-warn" />
-          <Stat n={counts.expired} label="Time's up" className="text-accent" />
-          <Stat n={counts.paused} label="Paused" />
-          <Stat n={freeDevices.length} label="Hookahs free" />
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedId(null)
-              revealPanel()
-            }}
-            className={`${BTN_PRIMARY} ml-auto !min-h-[48px]`}
-          >
-            + New session
-          </button>
+        {/* Stats + filters */}
+        <div className="space-y-3">
+          <div role="group" aria-label="Floor summary" className="flex flex-wrap items-center gap-2">
+            <Stat
+              n={counts.active + counts.refill + counts.expired + counts.paused}
+              label="All"
+              active={floorFilter === "all"}
+              onClick={() => setFloorFilter("all")}
+            />
+            <Stat
+              n={counts.active}
+              label="Running"
+              className="text-success"
+              active={floorFilter === "active"}
+              onClick={() => setFloorFilter("active")}
+            />
+            <Stat
+              n={counts.refill}
+              label="Refill soon"
+              className="text-warn"
+              active={floorFilter === "refill"}
+              onClick={() => setFloorFilter("refill")}
+            />
+            <Stat
+              n={counts.expired}
+              label="Time's up"
+              className="text-accent"
+              active={floorFilter === "expired"}
+              onClick={() => setFloorFilter("expired")}
+            />
+            <Stat n={freeDevices.length} label="Hookahs free" />
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {rows.length > 0 && (
+                <div className="rounded-xl border border-line bg-card px-3 py-2 text-sm">
+                  <span className="text-ink-soft">Live </span>
+                  <span className={`${HEADING} font-semibold tabular-nums`}>{formatMoney(liveRevenue, snap.currency)}</span>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedId(null)
+                  setFloorFilter("all")
+                  revealPanel()
+                }}
+                className={`${BTN_PRIMARY} !min-h-[48px]`}
+              >
+                + New session
+              </button>
+            </div>
+          </div>
+
+          {/* Sound toggle (compact) */}
+          <div className="flex flex-wrap items-center gap-3 text-sm text-ink-soft">
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={soundAlert}
+                onChange={(e) => changeSoundAlert(e.target.checked)}
+                className="rounded border-line-strong"
+              />
+              Beep when time’s up
+            </label>
+            {floorFilter !== "all" && (
+              <button type="button" onClick={() => setFloorFilter("all")} className="text-sm font-medium text-ink underline-offset-2 hover:underline">
+                Clear filter
+              </button>
+            )}
+          </div>
         </div>
 
         {requestsSlot}
 
         <section aria-label="Live sessions" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {rows.map(({ s, remaining, signed, status }) => {
+          {filteredRows.map(({ s, remaining, signed, status }) => {
             const isSel = selectedId === s.id
             return (
               <button
@@ -848,8 +1012,8 @@ export function ShishaCounter({
                   setRefillConfirmId(null)
                   revealPanel()
                 }}
-                className={`flex h-40 flex-col gap-1.5 rounded-2xl p-4 text-left transition-colors hover:bg-tint ${TILE_LOOK[status]} ${
-                  isSel ? "outline outline-2 outline-offset-2 outline-ink" : ""
+                className={`flex h-40 flex-col gap-1.5 rounded-2xl p-4 text-left transition-all ${TILE_LOOK[status]} ${
+                  isSel ? "outline outline-2 outline-offset-2 outline-ink shadow-md" : "hover:shadow-sm"
                 }`}
               >
                 <span className="flex items-start justify-between gap-2">
@@ -875,35 +1039,56 @@ export function ShishaCounter({
             )
           })}
 
-          {freeStations.map((st) => {
-            const picked = !selected && stationId === st.id
-            return (
-              <button
-                key={st.id}
-                type="button"
-                aria-pressed={picked}
-                onClick={() => {
-                  setSelectedId(null)
-                  setStationId(st.id)
-                  revealPanel()
-                }}
-                className={`flex h-40 flex-col gap-1.5 rounded-2xl border border-dashed border-line-strong bg-canvas p-4 text-left transition-colors hover:bg-tint ${
-                  picked ? "outline outline-2 outline-offset-2 outline-ink" : ""
-                }`}
-              >
-                <span className="flex items-start justify-between gap-2">
-                  <span className={`min-w-0 truncate text-base font-semibold ${HEADING}`}>{st.name}</span>
-                  <span className="shrink-0 rounded-full bg-ink/[0.07] px-2 py-0.5 text-xs font-semibold text-ink-soft">Free</span>
-                </span>
-                <span className="text-xs text-ink-muted">No session</span>
-                <span className="mt-auto text-sm font-medium text-ink-soft">Tap to start here</span>
-              </button>
-            )
-          })}
+          {floorFilter === "all" &&
+            freeStations.map((st) => {
+              const picked = !selected && stationId === st.id
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  aria-pressed={picked}
+                  onClick={() => {
+                    setSelectedId(null)
+                    setStationId(st.id)
+                    revealPanel()
+                  }}
+                  className={`flex h-40 flex-col gap-1.5 rounded-2xl border border-dashed border-line-strong bg-canvas p-4 text-left transition-colors hover:bg-tint hover:border-line ${
+                    picked ? "outline outline-2 outline-offset-2 outline-ink" : ""
+                  }`}
+                >
+                  <span className="flex items-start justify-between gap-2">
+                    <span className={`min-w-0 truncate text-base font-semibold ${HEADING}`}>{st.name}</span>
+                    <span className="shrink-0 rounded-full bg-ink/[0.07] px-2 py-0.5 text-xs font-semibold text-ink-soft">Free</span>
+                  </span>
+                  <span className="text-xs text-ink-muted">No session</span>
+                  <span className="mt-auto text-sm font-medium text-ink-soft">Tap to start here</span>
+                </button>
+              )
+            })}
 
-          {rows.length === 0 && freeStations.length === 0 && (
-            <div className={`${CARD} col-span-full px-4 py-10 text-center text-sm text-ink-muted`}>
-              No live sessions. Start one from the panel on the right.
+          {filteredRows.length === 0 && (floorFilter !== "all" || freeStations.length === 0) && (
+            <div className={`${CARD} col-span-full px-4 py-12 text-center`}>
+              <p className="text-sm font-medium text-ink">
+                {floorFilter === "all"
+                  ? "No live sessions"
+                  : floorFilter === "expired"
+                    ? "No sessions over time"
+                    : floorFilter === "refill"
+                      ? "Nothing needs a refill right now"
+                      : floorFilter === "paused"
+                        ? "No paused sessions"
+                        : "No running sessions"}
+              </p>
+              <p className="mt-1 text-sm text-ink-muted">
+                {floorFilter === "all"
+                  ? "Start one from the panel on the right."
+                  : "Switch filter or start a new session."}
+              </p>
+              {floorFilter !== "all" && (
+                <button type="button" onClick={() => setFloorFilter("all")} className={`${BTN} mt-4`}>
+                  Show all
+                </button>
+              )}
             </div>
           )}
         </section>
@@ -914,7 +1099,9 @@ export function ShishaCounter({
         {flash && (
           <p
             role={flash.kind === "error" ? "alert" : "status"}
-            className={`rounded-xl px-3 py-2 text-sm ${flash.kind === "error" ? "bg-accent/10 text-accent" : "bg-success/10 text-success"}`}
+            className={`rounded-xl px-3 py-2.5 text-sm font-medium ${
+              flash.kind === "error" ? "bg-accent/10 text-accent" : "bg-success/10 text-success"
+            }`}
           >
             {flash.text}
           </p>
