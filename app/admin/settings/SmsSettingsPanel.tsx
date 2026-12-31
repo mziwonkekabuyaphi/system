@@ -221,7 +221,7 @@ export function SmsSettingsPanel() {
 
       <SettingsCard
         title="Which messages go by SMS"
-        description="Booking messages follow these choices. Queue messages only start going by SMS after the next update."
+        description="Choose how each message is sent."
         footer={
           <CardSaveRow
             dirty={dirty}
