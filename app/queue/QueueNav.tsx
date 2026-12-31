@@ -19,6 +19,7 @@ const SIGN_UP_URL = "https://system-eta-azure.vercel.app/signup"
 
 const LINKS = [
   { key: "home", label: "Overview", href: "/queue" },
+  { key: "features", label: "Features", href: "/queue/features" },
   { key: "how", label: "How it works", href: "/queue/how-it-works" },
   { key: "industries", label: "Industries", href: "/queue/industries" },
   { key: "docs", label: "Docs", href: "/queue/docs" },

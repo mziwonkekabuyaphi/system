@@ -509,7 +509,49 @@ function SceneLanding() {
   )
 }
 
-const SCENES = [SceneAI, SceneKiosk, SceneClash, SceneQueue, SceneWaitlist, SceneTicket, ScenePayroll, SceneHours, SceneBrand, ScenePayments, SceneRules, SceneQueueRules, SceneDomain, SceneWhatsApp, SceneTheme, SceneAiKey, SceneLanding]
+function SceneLocations() {
+  return (
+    <>
+      {[["Sea Point", "3 waiting · open until 18:00"], ["Claremont", "1 waiting · open until 17:00"]].map(([name, line], i) => (
+        <Pane key={name} cap={i === 0 ? "Each branch has its own queue, bookings and hours." : "And its own staff, kiosk and waiting-area screen."}>
+          <div className={m.card}>
+            <span className={m.cardTitle}>Mzansi Cuts · {name}</span>
+            {[["Today", line], ["Team", "Own staff and diary"], ["Screens", "Own kiosk and TV links"]].map(([k, v], j) => (
+              <span key={k} className={`${m.check} ${m.seq}`} style={delay(0.3 + i * 0.3 + j * 0.3)}>
+                <span className={m.tick} aria-hidden="true">✓</span>
+                <b>{k}</b>
+                <span>{v}</span>
+              </span>
+            ))}
+          </div>
+        </Pane>
+      ))}
+    </>
+  )
+}
+
+function SceneStaffChat() {
+  return (
+    <>
+      <Pane cap="Staff see their shifts and ask to swap, on WhatsApp.">
+        <Phone>
+          <Bubble d={0.3}>Hi Thabo, you’re in the staff area.</Bubble>
+          <Bubble me d={0.9}>📅 My shifts</Bubble>
+          <Bubble d={1.5}>{"Sat 09:00 to 17:00\nSun off"}</Bubble>
+        </Phone>
+      </Pane>
+      <Pane cap="Managers approve swaps there too.">
+        <Phone>
+          <Bubble d={0.5}>Lerato asked to swap Saturday with Thabo.</Bubble>
+          <Bubble me d={1.3}>✅ Approve</Bubble>
+          <Bubble d={2}>Done. Both of them have been told.</Bubble>
+        </Phone>
+      </Pane>
+    </>
+  )
+}
+
+const SCENES = [SceneAI, SceneKiosk, SceneClash, SceneQueue, SceneWaitlist, SceneTicket, ScenePayroll, SceneHours, SceneBrand, ScenePayments, SceneRules, SceneQueueRules, SceneDomain, SceneWhatsApp, SceneTheme, SceneAiKey, SceneLanding, SceneLocations, SceneStaffChat]
 
 // ---------------------------------------------------------------------------
 // The section body

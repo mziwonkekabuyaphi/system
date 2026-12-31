@@ -103,7 +103,7 @@
 
 @media (max-width: 960px) {
   .inner { padding: 0 24px; gap: 20px; }
-  .links { gap: 24px; }
+  .links { gap: 16px; }
 }
 
 /* Phones and small tablets: logo, Try it free and a burger. The page links open in a dropdown. */
