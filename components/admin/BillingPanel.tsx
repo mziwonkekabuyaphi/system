@@ -371,6 +371,7 @@ function ModulesOnlyHeader({
   events: EventBillingInfo | null
 }) {
   const billed = Boolean(shisha || lounge || staff || orders || events)
+  const licensedOnly = Boolean(events?.licence) && !shisha && !lounge && !staff && !orders
   const thisMonthCents =
     (shisha?.thisMonth.amountCents ?? 0) +
     (lounge?.estimatedCents ?? 0) +
@@ -382,7 +383,9 @@ function ModulesOnlyHeader({
       <PageHeader
         billingStatus={billingStatus}
         subtitle={
-          billed
+          licensedOnly
+            ? "Your software is licensed yearly."
+            : billed
             ? "Your modules are billed on usage or on a plan, plus a monthly fee for Order Management where it applies."
             : "Nothing is being billed while all billable modules are switched off."
         }
@@ -391,7 +394,7 @@ function ModulesOnlyHeader({
         <StatTile
           label="Billing"
           value={BILLING_STATUS_LABEL[billingStatus]}
-          hint={billed ? "Usage based" : "Nothing to bill"}
+          hint={licensedOnly ? "Yearly licence" : billed ? "Usage based" : "Nothing to bill"}
           icon={<IconTag />}
         />
         <StatTile
@@ -593,7 +596,38 @@ function AddonLines({ addons, currency }: { addons: AddonCharge[]; currency: str
   )
 }
 
+const LICENCE_STATE_LABEL = { upcoming: "Starts soon", active: "Active", expiring: "Renewal due", grace: "Expired, in grace period", lapsed: "Expired" }
+
+const longDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+
+function LicenceCard({ licence, currency }: { licence: NonNullable<EventBillingInfo["licence"]>; currency: string }) {
+  return (
+    <section className={`${CARD} p-5`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="font-[family-name:var(--font-admin-serif)] text-lg text-ink">ZozoEvents {licence.edition}</h3>
+        <span className="text-sm text-ink-muted">Licence {licence.number} · {LICENCE_STATE_LABEL[licence.state]}</span>
+      </div>
+      <p className="mt-1 text-sm text-ink-muted">
+        Licensed yearly, {formatCents(licence.priceCents, currency)} a year. Unlimited tickets, with no fee per ticket or per table. Includes up to {licence.maxStaff} staff.
+      </p>
+      {licence.state !== "active" && (
+        <p className="mt-2 rounded-md border border-line border-l-[3px] border-l-accent bg-canvas px-3 py-2 text-sm text-ink">
+          {licence.state === "expiring" && `Your licence ends in ${licence.daysLeft} day${licence.daysLeft === 1 ? "" : "s"}. Ask us to renew it, or pay your renewal invoice.`}
+          {licence.state === "grace" && "Your licence has ended. Everything still works for 30 days; renew to keep creating events."}
+          {licence.state === "lapsed" && "New events are paused until you renew. Events already on sale keep selling and your gate keeps scanning."}
+        </p>
+      )}
+      <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-line bg-canvas p-4 sm:grid-cols-3">
+        <UsageStat label="Term" value={`${longDate(licence.startsOn)} to ${longDate(licence.endsOn)}`} />
+        <UsageStat label="Gate devices paired" value={`${licence.gateDevices} of ${licence.maxGateDevices}`} />
+        <UsageStat label={licence.daysLeft < 0 ? "Ended" : "Renews by"} value={longDate(licence.endsOn)} emphasize />
+      </dl>
+    </section>
+  )
+}
+
 function EventsSection({ events }: { events: EventBillingInfo }) {
+  if (events.licence) return <LicenceCard licence={events.licence} currency={events.currency} />
   const { currency, planName, switchedOn, includedStaff, monthlyFeeCents, includedTickets, overageTickets, perTicketCents, ticketsThisMonth, estimatedCents } = events
   const hasPlanFee = monthlyFeeCents > 0
   return (
@@ -1113,7 +1147,7 @@ function InvoiceHistorySection({
               >
                 <div>
                   <p className="text-sm font-medium text-ink">
-                    {periodLabel(inv.periodStart)}
+                    {inv.detail?.licence ? `Licence from ${periodLabel(inv.periodStart)}` : periodLabel(inv.periodStart)}
                     <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-[11px] font-normal text-ink-muted">
                       {INVOICE_PRODUCT_LABEL[inv.product]}
                     </span>
@@ -1217,7 +1251,15 @@ function InvoiceHistorySection({
                 </dl>
               )}
 
-              {expanded && inv.product === "events" && (
+              {expanded && inv.product === "events" && inv.detail?.licence && (
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-line bg-canvas px-4 py-3 text-sm sm:grid-cols-3">
+                  <UsageStat label="Licence" value={`${inv.detail.licence.number} · ${inv.detail.licence.edition}`} />
+                  <UsageStat label="Term" value={`${longDate(inv.periodStart)} to ${longDate(inv.periodEnd)}`} />
+                  <UsageStat label="Total" value={formatCents(inv.amountCents, inv.currency)} emphasize />
+                </dl>
+              )}
+
+              {expanded && inv.product === "events" && !inv.detail?.licence && (
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-line bg-canvas px-4 py-3 text-sm sm:grid-cols-3">
                   {inv.detail?.plan && <UsageStat label="Plan" value={inv.detail.plan.name} />}
                   {inv.baseFeeCents > 0 && <UsageStat label="Monthly fee" value={formatCents(inv.baseFeeCents, inv.currency)} />}

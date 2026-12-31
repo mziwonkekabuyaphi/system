@@ -8,6 +8,7 @@ import { redirect } from "next/navigation"
 
 import { requirePlatformAdmin } from "@/lib/sales/auth"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
+import { onInvoiceStatus } from "@/lib/services/event-licence"
 import { runInvoiceJob } from "@/lib/services/run-invoices"
 
 /** Generates last month's invoices now (same job as the monthly cron; safe to run twice). */
@@ -34,12 +35,14 @@ export async function setInvoiceStatus(formData: FormData): Promise<void> {
     redirect("/platform/invoices?error=Invalid%20request")
   }
 
-  const { error } = await supabase
+  const { data: changed, error } = await supabase
     .from("tenant_invoices")
     .update({ status, paid_at: status === "paid" ? new Date().toISOString() : null })
     .eq("id", id)
     .in("status", ["issued", "overdue"])
+    .select("id")
 
+  if (!error && changed?.length) await onInvoiceStatus(supabase, id, status as "paid" | "void")
   if (error) redirect(`/platform/invoices?error=${encodeURIComponent(error.message)}`)
   revalidatePath("/platform/invoices")
   redirect(`/platform/invoices?done=${status}`)

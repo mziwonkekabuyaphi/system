@@ -13,7 +13,7 @@ import { DayList } from "./DayList"
 import { daysShort } from "@/lib/services/event-days"
 import { thumbUrl } from "@/lib/images/variants"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { cancelTicket, deleteEvent, loadBoxOfficeSettings, loadEventOrders, loadEvents, setEventStatus } from "./actions"
+import { cancelTicket, deleteEvent, loadBoxOfficeSettings, loadEventOrders, loadEvents, loadLicenceNotice, setEventStatus } from "./actions"
 import { DEFAULT_BOX_OFFICE_SETTINGS, type BoxOfficeSettings } from "@/lib/services/event-settings"
 import { AnalyticsPanel } from "./AnalyticsPanel"
 import { BoxOffice } from "./BoxOffice"
@@ -111,6 +111,10 @@ export function EventsManager({ section, onSectionChange, permissions, timezone,
     }
   }, [])
   useEffect(() => { void refresh() }, [refresh])
+  const [licenceNotice, setLicenceNotice] = useState<string | null>(null)
+  useEffect(() => {
+    if (permissions.eventsManage) void loadLicenceNotice().then((r) => { if (r.ok) setLicenceNotice(r.data) })
+  }, [permissions.eventsManage])
 
   // Till settings (Settings > Event settings > Box Office). Until they load, or if they can't, the till behaves as before: ask, admit on.
   const [boxOfficeSettings, setBoxOfficeSettings] = useState<BoxOfficeSettings>(DEFAULT_BOX_OFFICE_SETTINGS)
@@ -193,6 +197,7 @@ export function EventsManager({ section, onSectionChange, permissions, timezone,
 
   return (
     <div className="space-y-6">
+      {licenceNotice && <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{licenceNotice}</p>}
       {showAnalytics && events && (
         <AnalyticsPanel events={events} timezone={tz} currency={currency} canSeeSales={permissions.ticketsView} onClose={() => setShowAnalytics(false)} />
       )}

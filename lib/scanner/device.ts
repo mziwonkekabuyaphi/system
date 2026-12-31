@@ -5,6 +5,7 @@
 
 import type { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { hashToken } from "@/lib/clock/device"
+import { licenceRequiresPairing } from "@/lib/services/event-licence"
 
 type ServerClient = NonNullable<ReturnType<typeof getSupabaseServerClient>>
 
@@ -35,7 +36,8 @@ export async function scannerDeviceAllowed(db: ServerClient, tenantId: string, t
     .eq("tenant_id", tenantId)
     .maybeSingle()
   if (rule.error && !notMigrated(rule.error.code)) throw new Error(rule.error.message)
-  if (rule.data?.require_paired_device !== true) return remember()
+  // A licence counts gate devices, so a licensed shop's phones must always be paired.
+  if (rule.data?.require_paired_device !== true && !(await licenceRequiresPairing(db, tenantId))) return remember()
   if (!tokenHash) return false
 
   const { data, error } = await db

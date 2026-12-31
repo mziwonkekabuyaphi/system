@@ -1,6 +1,10 @@
 {
   "crons": [
     {
+      "path": "/api/cron/event-licences",
+      "schedule": "20 1 * * *"
+    },
+    {
       "path": "/api/cron/table-balances",
       "schedule": "10 8 * * *"
     },

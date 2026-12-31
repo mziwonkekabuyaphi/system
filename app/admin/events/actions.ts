@@ -21,6 +21,7 @@
  * counter, the ticket state and any Passport charge all change inside the database.
  */
 
+import { featureBlockedReason, getCurrentLicence, newEventBlockedReason } from "@/lib/services/event-licence"
 import { loadEventExtras } from "@/lib/services/event-extras"
 import { coveredDays, DAY_COLUMNS, loadCoverage, loadEventDays, mapDay, sortDays } from "@/lib/services/event-days"
 import { createSessionClient } from "@/lib/supabase/session-server"
@@ -274,6 +275,28 @@ function validateEvent(input: EventInput, soldByTier: Map<string, number>): stri
   return null
 }
 
+/** An event that has sold tickets isn't a new one: a lapsed venue may take it off sale and put it back. */
+async function hasTickets(db: NonNullable<ReturnType<typeof getSupabaseServerClient>>, tenantId: string, eventId: string): Promise<boolean> {
+  const { count } = await db.from("event_tickets").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("event_id", eventId)
+  return (count ?? 0) > 0
+}
+
+/** A line for the Events screen from 60 days before the licence ends. null when there's nothing to say. */
+export async function loadLicenceNotice(): Promise<ActionResult<string | null>> {
+  const c = await scoped("events.manage")
+  if (!c.ok) return c
+  const current = await getCurrentLicence(getSupabaseServerClient()!, c.tenantId)
+  if (!current || current.state === "active") return { ok: true, data: null }
+  const { licence, state, daysLeft } = current
+  const data =
+    state === "lapsed"
+      ? `Licence ${licence.licenceNo} expired on ${licence.endsOn}. New events are paused; events on sale and the gate still work.`
+      : state === "grace"
+        ? `Licence ${licence.licenceNo} expired on ${licence.endsOn}. Renew within the 30-day grace period to keep creating events.`
+        : `Licence ${licence.licenceNo} ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"} (${licence.endsOn}).`
+  return { ok: true, data }
+}
+
 export async function saveEvent(input: EventInput): Promise<ActionResult<SaveEventResult>> {
   const c = await scoped("events.manage")
   if (!c.ok) return c
@@ -324,6 +347,20 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<SaveEve
   let eventId = input.id ?? ""
   const creating = !input.id
 
+  // Licence limits. Only NEW use is refused: an event that already has seating or days keeps working.
+  const admin = getSupabaseServerClient()!
+  const { data: before } = input.id
+    ? await read.from("events").select("status,reserved_seating").eq("id", input.id).eq("tenant_id", tenantId).maybeSingle()
+    : { data: null }
+  if (creating || (before?.status === "draft" && input.status === "active" && !(await hasTickets(read, tenantId, input.id!)))) {
+    const blocked = await newEventBlockedReason(admin, tenantId)
+    if (blocked) return fail(blocked)
+  }
+  if (featureFields.reserved_seating && !before?.reserved_seating) {
+    const blocked = await featureBlockedReason(admin, tenantId, "reserved_seating")
+    if (blocked) return fail(blocked)
+  }
+
   // Days. event_save_days checks permission, capacity and sold tickets in the database.
   const days = input.days ?? []
   let wasMultiDay = false
@@ -333,6 +370,10 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<SaveEve
     wasMultiDay = (count ?? 0) > 0
   }
   const usesDays = days.length > 0 || wasMultiDay
+  if (days.length > 0 && !wasMultiDay) {
+    const blocked = await featureBlockedReason(admin, tenantId, "multi_day")
+    if (blocked) return fail(blocked)
+  }
   const tierSpec = (ids: Array<string | undefined>) =>
     input.ticketTypes.flatMap((t, i) => (ids[i] ? [{ type_id: ids[i], all_days: t.allDays !== false, days: t.dayIndexes ?? [] }] : []))
   const saveDays = (ids: Array<string | undefined>, dryRun: boolean) =>
@@ -467,6 +508,13 @@ export async function setEventStatus(eventId: string, status: "draft" | "active"
   const c = await scoped("events.manage")
   if (!c.ok) return c
   if (!isUuid(eventId) || !["draft", "active", "ended", "cancelled"].includes(status)) return fail(NOT_FOUND)
+  if (status === "active") {
+    const { data: current } = await c.read.from("events").select("status").eq("id", eventId).eq("tenant_id", c.tenantId).maybeSingle()
+    if (current && current.status !== "active" && !(await hasTickets(c.read, c.tenantId, eventId))) {
+      const blocked = await newEventBlockedReason(getSupabaseServerClient()!, c.tenantId)
+      if (blocked) return fail(blocked)
+    }
+  }
   const write = await sessionDb()
   const { error } = await write.from("events").update({ status }).eq("id", eventId).eq("tenant_id", c.tenantId)
   if (error) return fail(friendly(error))

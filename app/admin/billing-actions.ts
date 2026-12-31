@@ -32,6 +32,7 @@
  * that could drift out of sync with the data it's summarizing.
  */
 
+import { countGateDevices, getCurrentLicence } from "@/lib/services/event-licence"
 import { revalidatePath } from "next/cache"
 import { EVENT_ADDONS, ORDER_ADDONS, type AddonCharge } from "@/lib/services/addons"
 import { resolveOrderPlans, thisMonthRangeSast } from "@/lib/services/order-plans"
@@ -76,7 +77,7 @@ export interface TenantInvoice {
   /** Which module this invoice bills. Older rows are all Booking & Queue. */
   product: InvoiceProduct
   /** Shisha invoices: { sessions, session_fee_cents, refills, refill_fee_cents } (plus the plan fields on a paid plan). Lounge invoices: the active_members fields. Orders and Events invoices: `plan` and the included / overage counts. null otherwise. */
-  detail: { plan?: { key: string; name: string }; included_tickets?: number; overage_tickets?: number; included_staff?: number; billed_staff?: number; addons?: AddonCharge[]; addons_cents?: number; orders?: number; included_orders?: number; overage_orders?: number; usage_fee_cents?: number; tickets?: number; fee_per_ticket_cents?: number; staff?: number; fee_per_staff_cents?: number; sessions?: number; session_fee_cents?: number; refills?: number; refill_fee_cents?: number; requests?: number; cost_zar?: number; markup_percent?: number; input_tokens?: number; output_tokens?: number; plan_key?: string; plan_name?: string; included_uses?: number; overage_sessions?: number; overage_refills?: number; session_rate_cents?: number; refill_rate_cents?: number; active_members?: number; included_members?: number; overage_members?: number; member_rate_cents?: number; member_fee_cents?: number; staff_billed_here?: boolean } | null
+  detail: { licence?: { number: string; edition: string }; plan?: { key: string; name: string }; included_tickets?: number; overage_tickets?: number; included_staff?: number; billed_staff?: number; addons?: AddonCharge[]; addons_cents?: number; orders?: number; included_orders?: number; overage_orders?: number; usage_fee_cents?: number; tickets?: number; fee_per_ticket_cents?: number; staff?: number; fee_per_staff_cents?: number; sessions?: number; session_fee_cents?: number; refills?: number; refill_fee_cents?: number; requests?: number; cost_zar?: number; markup_percent?: number; input_tokens?: number; output_tokens?: number; plan_key?: string; plan_name?: string; included_uses?: number; overage_sessions?: number; overage_refills?: number; session_rate_cents?: number; refill_rate_cents?: number; active_members?: number; included_members?: number; overage_members?: number; member_rate_cents?: number; member_fee_cents?: number; staff_billed_here?: boolean } | null
   periodStart: string
   periodEnd: string
   visitCount: number
@@ -218,7 +219,22 @@ export interface OrderBillingInfo {
   estimatedCents: number
 }
 
+export interface EventLicenceInfo {
+  number: string
+  edition: string
+  startsOn: string
+  endsOn: string
+  state: "upcoming" | "active" | "expiring" | "grace" | "lapsed"
+  daysLeft: number
+  priceCents: number
+  gateDevices: number
+  maxGateDevices: number
+  maxStaff: number
+}
+
 export interface EventBillingInfo {
+  /** Set when the shop holds a yearly licence. Then nothing is billed per month or per ticket and estimatedCents is 0. */
+  licence: EventLicenceInfo | null
   /** The shop's Event plan: Standard, Plus or Pro. */
   planName: string
   /** False when Events is switched off but the shop still has charges this month (tickets or tables sold). */
@@ -285,6 +301,9 @@ async function loadStaffBilling(
 ): Promise<StaffBillingInfo | null> {
   // Booking, Queue, Lounge and a paid Shisha plan include staff. Shisha pay-as-you-go, Orders, Events and standalone Staff pay per head.
   if (!staffBilledPerHead(products, shishaOnPaidPlan)) return null
+  // A licence covers its staff. With nothing but Events there is no per-head bill at all.
+  const licensed = products.events ? (await getCurrentLicence(supabase, tenantId))?.licence : undefined
+  if (licensed && !products.staff && !products.shisha && !products.orders) return null
 
   const [ratesRes, countRes] = await Promise.all([
     supabase
@@ -302,8 +321,8 @@ async function loadStaffBilling(
   // Plans never stack: shops on Booking & Queue, Lounge or a paid Shisha plan never get here (their plan carries the staff); here the Orders plan's included staff win, then Events.
   const orderPlan = products.orders ? (await resolveOrderPlans(supabase, [tenantId])).get(tenantId) : undefined
   const eventPlan = products.events ? (await resolveEventPlans(supabase, [tenantId])).get(tenantId) : undefined
-  const paygStaff = products.shisha ? ((await supabase.from("shisha_plans").select("included_staff").eq("is_pay_as_you_go", true).maybeSingle()).data?.included_staff ?? 0) : 0
-  const includedStaff = Math.min(orderPlan?.includedStaff || eventPlan?.includedStaff || paygStaff, activeStaff)
+  const planStaff = licensed ? Math.max(licensed.maxStaff, orderPlan?.includedStaff ?? 0) : orderPlan?.includedStaff || eventPlan?.includedStaff || 0
+  const includedStaff = Math.min(planStaff, activeStaff)
   return { perStaffCents, currency: rate?.currency ?? "ZAR", activeStaff, includedStaff, estimatedCents: perStaffCents * (activeStaff - includedStaff) }
 }
 
@@ -349,6 +368,37 @@ async function loadEventBilling(
   tenantId: string,
   switchedOn: boolean,
 ): Promise<EventBillingInfo | null> {
+  const current = await getCurrentLicence(supabase, tenantId)
+  if (current) {
+    const { licence, state, daysLeft } = current
+    if (!switchedOn && state === "lapsed") return null
+    return {
+      licence: {
+        number: licence.licenceNo,
+        edition: licence.editionName,
+        startsOn: licence.startsOn,
+        endsOn: licence.endsOn,
+        state,
+        daysLeft,
+        priceCents: licence.priceCents,
+        gateDevices: await countGateDevices(supabase, tenantId),
+        maxGateDevices: licence.maxGateDevices,
+        maxStaff: licence.maxStaff,
+      },
+      planName: licence.editionName,
+      switchedOn,
+      includedStaff: licence.maxStaff,
+      monthlyFeeCents: 0,
+      includedTickets: 0,
+      overageTickets: 0,
+      perTicketCents: 0,
+      currency: licence.currency,
+      ticketsThisMonth: 0,
+      addons: [],
+      estimatedCents: 0,
+    }
+  }
+
   const { from, to } = thisMonthRangeSast() // same month and same terms as the invoice job
   const [plans, ticketsThisMonth, usageAddons] = await Promise.all([
     resolveEventPlans(supabase, [tenantId]),
@@ -367,6 +417,7 @@ async function loadEventBilling(
   const monthlyFeeCents = plan?.monthlyFeeCents ?? 0
   const addonsCents = addons.reduce((sum, a) => sum + a.feeCents, 0)
   return {
+    licence: null,
     planName: plan?.planName ?? "Standard",
     switchedOn,
     includedStaff: plan?.includedStaff ?? 0,
@@ -448,8 +499,7 @@ async function loadShishaBilling(
       const { count } = await supabase.from("staff").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("active", true)
       staffNow = count ?? 0
     }
-    // A yearly fee isn't part of a normal month's bill.
-    estimate = calculateShishaPlanBilling(plan, { sessions: thisMonthUsage.sessions, refills: thisMonthUsage.refills }, staffNow, false)
+    estimate = calculateShishaPlanBilling(plan, { sessions: thisMonthUsage.sessions, refills: thisMonthUsage.refills }, staffNow)
     thisMonthUsage.amountCents = estimate.totalCents
 
     // Last month: the real invoice if there is one, otherwise what it would have been (without staff).
@@ -462,7 +512,7 @@ async function loadShishaBilling(
       .maybeSingle()
     lastMonthUsage.amountCents = lastInvoice
       ? Number((lastInvoice as { amount_cents: number }).amount_cents)
-      : calculateShishaPlanBilling(plan, { sessions: lastMonthUsage.sessions, refills: lastMonthUsage.refills }, null, false).totalCents
+      : calculateShishaPlanBilling(plan, { sessions: lastMonthUsage.sessions, refills: lastMonthUsage.refills }, null).totalCents
   }
 
   return {

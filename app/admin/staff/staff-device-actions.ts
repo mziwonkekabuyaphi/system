@@ -1,6 +1,7 @@
 "use server"
 
 // Manager side of staff phones (staff.manage).
+import { gateLimitReason } from "@/lib/services/event-licence"
 import { PAIRING_CODE_TTL_MINUTES, hashPairingCode, newPairingCode } from "@/lib/clock/device"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isProductEnabled } from "@/lib/services/plans"
@@ -81,6 +82,11 @@ export async function setStaffScreen(staffId: string, screen: string, on: boolea
   if (!isStaffScreen(screen)) return { ok: false, error: "Unknown screen." }
   const staff = await c.db.from("staff").select("id").eq("tenant_id", c.tenantId).eq("id", String(staffId)).eq("active", true).maybeSingle()
   if (staff.error || !staff.data) return { ok: false, error: "Staff member not found." }
+  if (on && screen === "gate") {
+    const has = await c.db.from("staff_screen_access").select("staff_id").eq("tenant_id", c.tenantId).eq("staff_id", staff.data.id).eq("screen", "gate").maybeSingle()
+    const overLimit = has.data ? null : await gateLimitReason(c.db, c.tenantId)
+    if (overLimit) return { ok: false, error: overLimit }
+  }
   const table = c.db.from("staff_screen_access")
   const { error } = on
     ? await table.upsert([{ tenant_id: c.tenantId, staff_id: staff.data.id, screen, created_by: c.userId }], { onConflict: "staff_id,screen" })

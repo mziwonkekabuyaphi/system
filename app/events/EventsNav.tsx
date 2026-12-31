@@ -15,7 +15,7 @@ import { ProductSwitcher } from "@/components/marketing/ProductSwitcher"
 import styles from "./events.module.css"
 
 export const SIGN_IN_URL = "https://system-eta-azure.vercel.app/login"
-export const GET_EVENTS_MAILTO = "mailto:hello@ndithini.com?subject=Switch%20on%20ZozoEvents"
+export const GET_EVENTS_MAILTO = "mailto:hello@ndithini.com?subject=ZozoEvents%20licence"
 
 const LINKS = [
   { label: "Overview", href: "/events" },
@@ -82,7 +82,7 @@ export function EventsNav() {
         <div className={styles.actions}>
           <a className={styles.signIn} href={SIGN_IN_URL}>Sign in</a>
           <a className={styles.cta} href={GET_EVENTS_MAILTO}>
-            Get ZozoEvents <ArrowUpRight size={15} />
+            Request a licence <ArrowUpRight size={15} />
           </a>
           <button
             ref={burgerRef}
