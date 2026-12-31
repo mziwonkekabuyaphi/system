@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
     return [
       // The old booking-and-queue site lived at "/" and "/demo/*". It now lives at "/queue/*", and "/" is the ZozoApp
       // platform site. Old links and bookmarks keep working.
+      { source: "/queue/products/whatsapp-sms", destination: "/queue/products/whatsapp-ai", permanent: true },
       { source: "/queue/live", destination: "/queue/industries", permanent: true },
       { source: "/demo", destination: "/queue", permanent: true },
       { source: "/demo/:path*", destination: "/queue/:path*", permanent: true },
@@ -16,14 +17,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // Other websites can't put your pages inside a frame (clickjacking). The one exception is the booking
-        // widget under /embed, where middleware.ts allows only the shop's listed websites.
-        source: "/((?!embed/).*)",
-        headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
-      },
-      {
         source: "/:path*",
         headers: [
+          // Other websites can't put your admin or kiosk pages inside a frame (clickjacking). Your own pages can.
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
           // The browser must trust the Content-Type we send instead of guessing.
           { key: "X-Content-Type-Options", value: "nosniff" },
           // Links to other sites get the shop's domain only, never the full page address.

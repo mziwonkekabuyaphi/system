@@ -5,7 +5,7 @@ import hero from "../../liveHero.module.css"
 import own from "../../industries.module.css"
 import { QueueNav } from "../../QueueNav"
 import { QueueFooter } from "../../QueueFooter"
-import { DashboardDemo } from "../../DashboardDemo"
+import { SalonDiaryDemo } from "../../SalonDiaryDemo"
 
 export const metadata: Metadata = {
   title: "ZozoQueue appointment management — bookings, reminders and your diary",
@@ -58,7 +58,7 @@ export default function AppointmentManagementPage() {
           <div className={styles.sectionHead}>
             <h2>See bookings arrive.</h2>
           </div>
-          <DashboardDemo initialView="bookings" only />
+          <SalonDiaryDemo />
         </div>
       </section>
 
