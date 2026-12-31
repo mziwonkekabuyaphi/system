@@ -34,10 +34,11 @@ import type { AdminOrderSettings, AdminOrderVendor } from "./orders/types"
 import { WhatsAppSettingsPanels } from "./settings/WhatsAppSettingsPanels"
 import { EventSettingsPanel } from "./settings/EventSettingsPanel"
 import { SmsSettingsPanel } from "./settings/SmsSettingsPanel"
+import { EmailSettingsPanel } from "./settings/EmailSettingsPanel"
 import { SettingsPageHeader, SettingsStatTile } from "./settings/ui"
 import type { ModuleFlags } from "@/lib/tenant/effective-modules"
 
-export type SubTab = "general" | "locations" | "services" | "kiosk" | "display" | "private-label" | "staff" | "payments" | "shisha" | "passport" | "orders" | "events" | "whatsapp" | "website" | "sms"
+export type SubTab = "general" | "locations" | "services" | "kiosk" | "display" | "private-label" | "staff" | "payments" | "shisha" | "passport" | "orders" | "events" | "whatsapp" | "website" | "sms" | "email"
 
 // Small line icons for the collapsed settings rail (same style as the main sidebar's).
 function RailIcon({ children, ...props }: SVGProps<SVGSVGElement> & { children: ReactNode }) {
@@ -132,6 +133,12 @@ const SETTINGS_ICONS: Record<SubTab, (props: SVGProps<SVGSVGElement>) => ReactEl
     <RailIcon {...p}>
       <path d="M20 11.5a8 8 0 0 1-11.9 7L4 20l1.5-4A8 8 0 1 1 20 11.5Z" />
       <path d="M9 9.2c.3 2.4 2.4 4.5 4.8 4.8l1.2-1.2-1.7-.9-.8.6c-.9-.4-1.6-1.1-2-2l.6-.8-.9-1.7Z" />
+    </RailIcon>
+  ),
+  email: (p) => (
+    <RailIcon {...p}>
+      <path d="M4 6h16v12H4z" />
+      <path d="m4 7 8 6 8-6" />
     </RailIcon>
   ),
   sms: (p) => (
@@ -267,6 +274,13 @@ const SETTINGS_NAV: Array<{
         label: "SMS Settings",
         title: "SMS Settings",
         description: "Your SMS account and which booking and queue messages go by SMS.",
+        anyOf: ["booking", "queue"],
+      },
+      {
+        id: "email",
+        label: "Email Settings",
+        title: "Email Settings",
+        description: "Which messages go by email to your customers and to you.",
         anyOf: ["booking", "queue"],
       },
       {
@@ -622,6 +636,7 @@ export function SettingsManager({
       )}
       {activePage.id === "events" && <EventSettingsPanel />}
       {activePage.id === "sms" && <SmsSettingsPanel />}
+      {activePage.id === "email" && <EmailSettingsPanel />}
       {activePage.id === "shisha" && <ShishaSettingsPanel canManage={shishaManage} displayEnabled={flags.on.shisha_monitor === true} />}
       {activePage.id === "website" && <WebsitePanel />}
       {activePage.id === "passport" && <PassportSettingsPanel canManage={passportManage} />}
