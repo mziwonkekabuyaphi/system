@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react"
 import { getWidget } from "./actions"
 import { WidgetForm } from "./WidgetForm"
+import { WidgetPreview } from "./WidgetPreview"
 
 export function WidgetPanel() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getWidget>> | null>(null)
@@ -16,6 +17,7 @@ export function WidgetPanel() {
     <div className="flex max-w-xl flex-col gap-4">
       <p className="text-sm text-ink-muted">Customers book on your own website. It doesn’t take payment yet: it stays closed while “Customers pay when they book” is on.</p>
       <WidgetForm enabled={data.enabled} websites={data.websites} snippet={data.snippet} />
+      <WidgetPreview />
     </div>
   )
 }
