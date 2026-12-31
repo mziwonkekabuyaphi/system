@@ -3,7 +3,8 @@
 // ZozoQueue's own products, as listed in the "Products" menu in the top bar. Add one here when its page exists.
 export const QUEUE_PRODUCTS = [
   { label: "Display screen", hint: "The queue on your waiting-room TV", href: "/queue/products/display-screen" },
-  { label: "WhatsApp & SMS", hint: "Bookings in chat, updates by text", href: "/queue/products/whatsapp-sms" },
+  { label: "WhatsApp & AI", hint: "Bookings in chat, with your own AI", href: "/queue/products/whatsapp-ai" },
+  { label: "SMS & Email", hint: "Updates by text, email coming soon", href: "/queue/products/sms-email" },
   { label: "Kiosk", hint: "Walk-ins check themselves in", href: "/queue/products/kiosk" },
   { label: "Analytics", hint: "Visits, waits and busiest days", href: "/queue/products/analytics" },
   { label: "Queue management", hint: "Call the next person from one list", href: "/queue/products/queue-management" },

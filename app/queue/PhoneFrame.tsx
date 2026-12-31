@@ -5,9 +5,9 @@
 import type { ReactNode } from "react"
 import styles from "./demo.module.css"
 
-export function PhoneFrame({ title, initial, children }: { title: string; initial: string; children: ReactNode }) {
+export function PhoneFrame({ title, initial, subtitle = "WhatsApp Business", children }: { title: string; initial: string; subtitle?: string; children: ReactNode }) {
   return (
-    <div className={styles.phone} aria-label={`WhatsApp chat with ${title}`}>
+    <div className={styles.phone} aria-label={`${subtitle} chat with ${title}`}>
       <span className={styles.phoneNotch} aria-hidden="true" />
       <div className={styles.phoneStatus} aria-hidden="true">
         <span>9:41</span>
@@ -29,7 +29,7 @@ export function PhoneFrame({ title, initial, children }: { title: string; initia
         <span className={styles.phoneAvatar} aria-hidden="true">{initial}</span>
         <span>
           <strong>{title}</strong>
-          <small>WhatsApp Business</small>
+          <small>{subtitle}</small>
         </span>
       </div>
       {children}
