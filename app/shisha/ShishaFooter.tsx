@@ -23,12 +23,18 @@ export function ShishaFooter() {
               <Link href="/shisha/pricing">Pricing</Link>
             </div>
             <div>
+              <h2>More from Zozo</h2>
+              <Link href="/queue">ZozoQueue: bookings &amp; queues</Link>
+              <Link href="/lounge">Members’ lounges</Link>
+              <Link href="/events">Events &amp; ticketing</Link>
+              <Link href="/store">WhatsApp Online Store</Link>
+              <Link href="/">All products: ZozoApp</Link>
+            </div>
+            <div>
               <h2>Get started</h2>
               <a href="https://system-eta-azure.vercel.app/login">Sign in</a>
               <a href="mailto:hello@ndithini.com?subject=Switch%20on%20Shisha">Ask us to switch on Shisha</a>
               <a href="mailto:hello@ndithini.com">hello@ndithini.com</a>
-              <Link href="/queue">Also: ZozoQueue for bookings &amp; queues</Link>
-              <Link href="/">All products: ZozoApp</Link>
             </div>
           </nav>
         </div>

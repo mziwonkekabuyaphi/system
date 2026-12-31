@@ -45,8 +45,8 @@ const TABS: { key: Tab; label: string; who: string; icon: typeof Monitor; blurb:
   { key: "tv", label: "TV display", who: "Customers · on the wall", icon: Tv, blurb: "A screen for walk-ins. The hookah closest to running out takes centre stage, the rest sit in a live list, and the screen can rotate to your flavour menu." },
 ]
 
-export function ScreenShowcase() {
-  const [tab, setTab] = useState<Tab>("counter")
+export function ScreenShowcase({ only }: { only?: Tab } = {}) {
+  const [tab, setTab] = useState<Tab>(only ?? "counter")
   const [sessions, setSessions] = useState<Session[]>(START)
   const [reqs, setReqs] = useState<Req[]>([{ id: 100, station: "Lounge 2", flavour: "Watermelon", price: 120 }])
   const [sel, setSel] = useState<number>(2)
@@ -79,20 +79,20 @@ export function ScreenShowcase() {
   const cur = TABS.find((t) => t.key === tab)!
   return (
     <div className={styles.showcase}>
-      <div className={styles.tabs} role="tablist" aria-label="Choose a screen">
+      {!only && <div className={styles.tabs} role="tablist" aria-label="Choose a screen">
         {TABS.map((t) => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} className={styles.tab} data-on={tab === t.key} onClick={() => setTab(t.key)} type="button">
             <t.icon size={18} />
             <span><b>{t.label}</b><small>{t.who}</small></span>
           </button>
         ))}
-      </div>
+      </div>}
       <p className={styles.blurb}>{cur.blurb}</p>
 
       {tab === "counter" && <Counter sessions={sessions} reqs={reqs} sel={sel} setSel={setSel} refill={refill} patch={patch} end={end} approve={approve} full={freeCodes.length === 0} />}
       {tab === "floor" && <Floor sessions={sessions} reqs={reqs} send={sendFromFloor} refill={refill} />}
       {tab === "tv" && <TvScreen sessions={sessions} freeCount={freeCodes.length} />}
-      <p className={styles.note}>DEMO · SAMPLE DATA · THE THREE SCREENS SHARE THE SAME SESSIONS, SO TRY A REFILL ON THE COUNTER AND WATCH THE TV</p>
+      <p className={styles.note}>{only ? "DEMO · SAMPLE DATA" : "DEMO · SAMPLE DATA · THE THREE SCREENS SHARE THE SAME SESSIONS, SO TRY A REFILL ON THE COUNTER AND WATCH THE TV"}</p>
     </div>
   )
 }
