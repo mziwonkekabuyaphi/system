@@ -6,9 +6,8 @@
 // Keep in step with lib/services/booking.ts and lib/payments/settle.ts. No real payment is taken.
 import { useState } from "react"
 import { IndustryProvider, useIndustry } from "./IndustryContext"
-import { PhoneFrame } from "./PhoneFrame"
 import s from "./liveExtras.module.css"
-import c from "./payChat.module.css"
+import { PhoneFrame } from "./PhoneFrame"
 
 function Chat() {
   const { industry } = useIndustry()
@@ -37,27 +36,17 @@ function Chat() {
       </div>
 
       <div className={s.phoneWrap}>
-        <PhoneFrame time="09:41" light>
-          <div className={c.app}>
-            <header className={c.head}>
-              <span aria-hidden="true">‹</span>
-              <i aria-hidden="true">{industry.shop[0]}</i>
-              <div><b>{industry.shop}</b><small>Business account</small></div>
-            </header>
-            <div className={c.chat} aria-live="polite">
-              <span className={c.day}>Today</span>
-              <p className={c.me}>Please book {name} for Saturday at 10:30<time>09:40 ✓✓</time></p>
-              <p>Almost done! 💳 Total: R{price}. Pay to confirm your booking. We’re holding this time for you for 15 minutes.<time>09:41</time></p>
-              {end === "waiting" && <button type="button" onClick={() => setEnd("paid")}>Pay now (demo)</button>}
-              {end === "paid" && (
-                <p className={approval ? undefined : c.ok}>
-                  {approval ? "Payment received. We’ll message you once the shop confirms." : "✓ Payment received. Your booking is confirmed."}
-                  <time>09:43</time>
-                </p>
-              )}
-              {end === "expired" && <span className={c.day}>15 minutes pass. The time is released.</span>}
-            </div>
-            <div className={c.bar} aria-hidden="true"><b>+</b><span>Message</span><b>🎤</b></div>
+        <PhoneFrame title={industry.shop} initial={industry.initial}>
+          <div className={s.chat} aria-live="polite">
+            <span className={`${s.bubble} ${s.me}`}>Please book {name} for Saturday at 10:30</span>
+            <span className={s.bubble}>Almost done! 💳 Total: R{price}. Pay to confirm your booking. We’re holding this time for you for 15 minutes.</span>
+            {end === "waiting" && <button type="button" className={s.chipBtn} onClick={() => setEnd("paid")}>Pay now (demo)</button>}
+            {end === "paid" && (
+              <span className={`${s.bubble} ${approval ? "" : s.ok}`}>
+                {approval ? "Payment received. We’ll message you once the shop confirms." : "✓ Payment received. Your booking is confirmed."}
+              </span>
+            )}
+            {end === "expired" && <span className={`${s.bubble} ${s.system}`}>15 minutes pass. The time is released.</span>}
           </div>
         </PhoneFrame>
         <span className={s.fine}>An example chat with made-up names and prices.</span>

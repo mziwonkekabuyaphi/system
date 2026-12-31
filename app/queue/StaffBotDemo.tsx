@@ -9,6 +9,7 @@
 import { useIndustry } from "./IndustryContext"
 import { useState } from "react"
 import styles from "./liveExtras.module.css"
+import { PhoneFrame } from "./PhoneFrame"
 
 type Who = "staff" | "colleague" | "manager"
 type Stage = "idle" | "shifts" | "pickShift" | "pickColleague" | "asked" | "accepted" | "approved"
@@ -81,9 +82,8 @@ export function StaffBotDemo() {
       </div>
 
       <div className={styles.phoneWrap}>
-        <div className={styles.phone} aria-live="polite">
-          <div className={styles.phoneHead}>{industry.shop} · {who === "staff" ? "Staff" : "alert"}</div>
-          <div className={styles.chat}>
+        <PhoneFrame title={`${industry.shop} · ${who === "staff" ? "Staff" : "alert"}`} initial={industry.initial}>
+          <div className={styles.chat} aria-live="polite">
             {who === "staff" && (
               <>
                 {stage === "idle" && <span className={styles.bubble}>Hi Lerato! You’re in the staff area. What would you like to do?</span>}
@@ -130,7 +130,7 @@ export function StaffBotDemo() {
               </span>
             )}
           </div>
-        </div>
+        </PhoneFrame>
         <span className={styles.fine}>An example chat. Names, shifts and times are made up.</span>
       </div>
     </div>

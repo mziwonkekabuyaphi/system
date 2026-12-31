@@ -9,6 +9,7 @@
 import { useIndustry } from "./IndustryContext"
 import { useState } from "react"
 import styles from "./liveExtras.module.css"
+import { PhoneFrame } from "./PhoneFrame"
 
 type Provider = "anthropic" | "openai"
 
@@ -132,9 +133,8 @@ export function AiKeyDemo() {
       </div>
 
       <div className={styles.phoneWrap}>
-        <div className={styles.phone} aria-live="polite">
-          <div className={styles.phoneHead}>{industry.shop}</div>
-          <div className={styles.chat}>
+        <PhoneFrame title={industry.shop} initial={industry.initial}>
+          <div className={styles.chat} aria-live="polite">
             <span className={`${styles.bubble} ${styles.me}`}>Hi, any space for “{service}” on Saturday morning? And are you open late on weekdays?</span>
             {aiOn ? (
               <>
@@ -151,7 +151,7 @@ export function AiKeyDemo() {
               </span>
             )}
           </div>
-        </div>
+        </PhoneFrame>
         <span className={styles.status} data-on={aiOn}>
           {aiOn
             ? `AI on · ${active.label} · understands free text`

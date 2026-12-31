@@ -1,26 +1,39 @@
-// app/queue/PhoneFrame.tsx: the iPhone shell shared by the product demos.
+// app/queue/PhoneFrame.tsx
+//
+// The smartphone used by the chat demos: notch, status bar, chat header, tall scrolling screen and
+// home indicator. It uses the same classes as the phone in ChatDemo, so every page shows one handset.
 import type { ReactNode } from "react"
-import s from "./phoneFrame.module.css"
+import styles from "./demo.module.css"
 
-export function PhoneFrame({ time = "14:24", light = false, children }: { time?: string; light?: boolean; children: ReactNode }) {
+export function PhoneFrame({ title, initial, children }: { title: string; initial: string; children: ReactNode }) {
   return (
-    <div className={s.phone}>
-      <i className={s.action} /><i className={s.up} /><i className={s.down} /><i className={s.power} />
-      <div className={s.screen} data-light={light || undefined}>
-        <div className={s.status} aria-hidden="true">
-          <span>{time}</span>
-          <svg width="72" height="14" viewBox="0 0 72 14" fill="currentColor">
-            <path d="M0 9h3v4H0zM5 7h3v6H5zM10 4h3v9h-3zM15 1h3v12h-3z" />
-            <path d="M24 5q8-7 16 0l-2 2q-6-5-12 0zM28 9q4-3 8 0l-4 4z" />
-            <rect x="46" y="1.5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".45" />
-            <rect x="48" y="3.5" width="16" height="7" rx="2" />
-            <path d="M69.5 5q2.5 2 0 4z" opacity=".45" />
+    <div className={styles.phone} aria-label={`WhatsApp chat with ${title}`}>
+      <span className={styles.phoneNotch} aria-hidden="true" />
+      <div className={styles.phoneStatus} aria-hidden="true">
+        <span>9:41</span>
+        <span className={styles.phoneStatusIcons}>
+          <svg viewBox="0 0 18 12" width="15" height="10" fill="currentColor">
+            <rect x="0" y="8" width="3" height="4" rx="0.8" />
+            <rect x="5" y="5" width="3" height="7" rx="0.8" />
+            <rect x="10" y="2.5" width="3" height="9.5" rx="0.8" />
+            <rect x="15" y="0" width="3" height="12" rx="0.8" />
           </svg>
-        </div>
-        <div className={s.island} aria-hidden="true" />
-        {children}
-        <div className={s.home} aria-hidden="true" />
+          <svg viewBox="0 0 26 12" width="22" height="10" fill="none" stroke="currentColor" strokeWidth="1.2">
+            <rect x="0.6" y="0.6" width="21" height="10.8" rx="3" />
+            <rect x="2.4" y="2.4" width="14" height="7.2" rx="1.6" fill="currentColor" stroke="none" />
+            <rect x="23" y="4" width="2" height="4" rx="1" fill="currentColor" stroke="none" />
+          </svg>
+        </span>
       </div>
+      <div className={styles.phoneHead}>
+        <span className={styles.phoneAvatar} aria-hidden="true">{initial}</span>
+        <span>
+          <strong>{title}</strong>
+          <small>WhatsApp Business</small>
+        </span>
+      </div>
+      {children}
+      <span className={styles.phoneHome} aria-hidden="true" />
     </div>
   )
 }

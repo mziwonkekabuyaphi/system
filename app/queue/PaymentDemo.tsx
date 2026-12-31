@@ -9,6 +9,7 @@
 import { useIndustry } from "./IndustryContext"
 import { useEffect, useState } from "react"
 import styles from "./liveExtras.module.css"
+import { PhoneFrame } from "./PhoneFrame"
 
 type Timing = "full" | "deposit" | "after_service"
 type DepositType = "percentage" | "fixed"
@@ -123,9 +124,8 @@ export function PaymentDemo() {
       </div>
 
       <div className={styles.phoneWrap}>
-        <div className={styles.phone} aria-live="polite">
-          <div className={styles.phoneHead}>{industry.shop}</div>
-          <div className={styles.chat}>
+        <PhoneFrame title={industry.shop} initial={industry.initial}>
+          <div className={styles.chat} aria-live="polite">
             {step >= 1 && <span className={`${styles.bubble} ${styles.me}`}>Please book {SERVICE} for {SLOT}</span>}
             {step >= 2 && (
               <span className={styles.bubble}>
@@ -145,7 +145,7 @@ export function PaymentDemo() {
             )}
             {done && <span className={`${styles.bubble} ${styles.ok}`}>✓ Booked: {SERVICE}, {SLOT}.</span>}
           </div>
-        </div>
+        </PhoneFrame>
 
         {approval && ((needsPay && step === 3) || (!needsPay && step === 2)) && (
           <button type="button" className={styles.shopBtn} onClick={() => setStep(4)}>
