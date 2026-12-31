@@ -16,10 +16,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Other websites can't put your pages inside a frame (clickjacking). The one exception is the booking
+        // widget under /embed, where middleware.ts allows only the shop's listed websites.
+        source: "/((?!embed/).*)",
+        headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
+      },
+      {
         source: "/:path*",
         headers: [
-          // Other websites can't put your admin or kiosk pages inside a frame (clickjacking). Your own pages can.
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
           // The browser must trust the Content-Type we send instead of guessing.
           { key: "X-Content-Type-Options", value: "nosniff" },
           // Links to other sites get the shop's domain only, never the full page address.

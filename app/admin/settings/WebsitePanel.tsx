@@ -32,7 +32,17 @@ import { SettingsCard, inputClass, primaryButtonClass, secondaryButtonClass } fr
 /** What "saved" is compared against: the template plus every field, so any change at all makes the page dirty. */
 const keyOf = (content: SiteContent, t: SiteTemplate) => JSON.stringify([t, content])
 
+const TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "content", label: "Text & photos" },
+  { id: "contact", label: "Contact & hours" },
+  { id: "design", label: "Design" },
+  { id: "sections", label: "Page sections" },
+  { id: "search", label: "Search & sign-ups" },
+] as const
+
 export function WebsitePanel() {
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("overview")
   const [state, setState] = useState<WebsiteState | null>(null)
   const [c, setC] = useState<SiteContent | null>(null)
   const [template, setTemplate] = useState<SiteTemplate>("shisha")
@@ -267,6 +277,24 @@ export function WebsitePanel() {
         {freeHost && <p className="text-sm text-ink">Your free address: <b>{freeHost}</b></p>}
       </SettingsCard>
 
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Landing page settings">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={tab === t.id ? "rounded-md bg-accent-alt px-3 py-1.5 text-sm font-medium text-on-color" : "rounded-md border border-line-strong bg-card px-3 py-1.5 text-sm text-ink hover:bg-tint"}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Every tab stays mounted and is only hidden, so half-typed text and uploads survive switching. */}
+      <div className={tab === "overview" ? "space-y-6" : "hidden"}>
+        {!(state.isPublished && stats) && <p className="text-sm text-ink-muted">Visit numbers show here once your page is published. Use the other tabs to set it up.</p>}
       {state.isPublished && stats && (() => {
         const sum = (n: number, k: "views" | "whatsappTaps") => stats.days.slice(-n).reduce((a, d) => a + d[k], 0)
         const last14 = stats.days.slice(-14)
@@ -288,7 +316,9 @@ export function WebsitePanel() {
           </SettingsCard>
         )
       })()}
+      </div>
 
+      <div className={tab === "content" ? "space-y-6" : "hidden"}>
       <SettingsCard title="Write it for me" description="Claude writes your headline, the line under it and the About text from what your business sells. You can change all of it.">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Tone">
@@ -316,7 +346,6 @@ export function WebsitePanel() {
         </div>
         <p className="text-xs text-ink-muted">Always read the text before you publish. In isiZulu, isiXhosa and Afrikaans, ask someone who speaks it to check the wording.</p>
       </SettingsCard>
-
       <SettingsCard title="Words and photos">
         <Field label="Headline"><input className={inputClass} maxLength={80} value={c.headline} onChange={(e) => set("headline", e.target.value)} /></Field>
         <Field label="Line under the headline"><input className={inputClass} maxLength={160} value={c.subheadline} onChange={(e) => set("subheadline", e.target.value)} /></Field>
@@ -348,12 +377,31 @@ export function WebsitePanel() {
         </Field>
         {uploading && <p className="text-sm text-ink-muted">Uploading…</p>}
       </SettingsCard>
+      <AnnouncementCard c={c} set={set} />
+      </div>
 
+      <div className={tab === "contact" ? "space-y-6" : "hidden"}>
       <SettingsCard title="WhatsApp" description="Order, Buy tickets and Reserve buttons open a chat with this number. Booking pages use your booking link instead. Orders pages need this number.">
         <Field label="WhatsApp number"><input className={inputClass} inputMode="tel" placeholder="082 123 4567" value={c.whatsappNumber} onChange={(e) => set("whatsappNumber", e.target.value)} /></Field>
         <Field label="Message the customer starts with"><input className={inputClass} maxLength={200} value={c.whatsappMessage} onChange={(e) => set("whatsappMessage", e.target.value)} /></Field>
       </SettingsCard>
+      <SettingsCard title={liveHours ? "Address" : "Opening hours and address"} description={liveHours ? "Opening hours come from Settings > Business hours, so they are always right." : undefined}>
+        {!liveHours && c.hours.map((h, i) => (
+          <div key={i} className="flex gap-2">
+            <input aria-label="Days" className={inputClass} maxLength={40} value={h.label} onChange={(e) => set("hours", c.hours.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
+            <input aria-label="Hours" className={inputClass} maxLength={40} value={h.value} onChange={(e) => set("hours", c.hours.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
+            <button type="button" className={secondaryButtonClass} aria-label="Remove row" onClick={() => set("hours", c.hours.filter((_, j) => j !== i))}>Remove</button>
+          </div>
+        ))}
+        {!liveHours && c.hours.length < 7 && <button type="button" className={secondaryButtonClass} onClick={() => set("hours", [...c.hours, { label: "", value: "" }])}>Add a row</button>}
+        <Field label="Address"><input className={inputClass} maxLength={200} value={c.address} onChange={(e) => set("address", e.target.value)} /></Field>
+      </SettingsCard>
+      </div>
 
+      <div className={tab === "design" ? "space-y-6" : "hidden"}>
+      <LayoutCard c={c} set={set} template={template} />
+      {template === "events" && <EventsLookCard c={c} set={set} />}
+      {template === "orders" && <OrdersLookCard c={c} set={set} brandColor={state.brandColor} />}
       <SettingsCard title="Button wording" description="Change what the buttons on your page say, for example “Order on WhatsApp” to “Order your shisha”. Leave a box empty to keep the original wording. This changes the words only: each button still does the same thing.">
         {BUTTON_FIELDS[template].map((f) => (
           <Field key={f.key} label={f.label}>
@@ -371,19 +419,9 @@ export function WebsitePanel() {
           <button type="button" className={secondaryButtonClass} onClick={() => set("buttons", Object.fromEntries(Object.entries(c.buttons ?? {}).filter(([k]) => !BUTTON_FIELDS[template].some((f) => f.key === k))))}>Use the original wording</button>
         )}
       </SettingsCard>
+      </div>
 
-      <SettingsCard title={liveHours ? "Address" : "Opening hours and address"} description={liveHours ? "Opening hours come from Settings > Business hours, so they are always right." : undefined}>
-        {!liveHours && c.hours.map((h, i) => (
-          <div key={i} className="flex gap-2">
-            <input aria-label="Days" className={inputClass} maxLength={40} value={h.label} onChange={(e) => set("hours", c.hours.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
-            <input aria-label="Hours" className={inputClass} maxLength={40} value={h.value} onChange={(e) => set("hours", c.hours.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
-            <button type="button" className={secondaryButtonClass} aria-label="Remove row" onClick={() => set("hours", c.hours.filter((_, j) => j !== i))}>Remove</button>
-          </div>
-        ))}
-        {!liveHours && c.hours.length < 7 && <button type="button" className={secondaryButtonClass} onClick={() => set("hours", [...c.hours, { label: "", value: "" }])}>Add a row</button>}
-        <Field label="Address"><input className={inputClass} maxLength={200} value={c.address} onChange={(e) => set("address", e.target.value)} /></Field>
-      </SettingsCard>
-
+      <div className={tab === "sections" ? "space-y-6" : "hidden"}>
       <SettingsCard title="Sections" description="Turn parts of the page on or off. “Live” ones update by themselves from your Shisha setup.">
         {sectionsFor(template, "basic").map((d) => (
           <label key={d.key} className="flex items-center justify-between gap-3 border-t border-line pt-3 text-sm text-ink first:border-0 first:pt-0">
@@ -392,23 +430,21 @@ export function WebsitePanel() {
           </label>
         ))}
       </SettingsCard>
-
       <CustomSectionsCard c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />
       <GrowthCard c={c} set={set} />
-      {template === "events" && <EventsLookCard c={c} set={set} />}
-      {template === "orders" && <OrdersLookCard c={c} set={set} brandColor={state.brandColor} />}
       {template === "orders" && <OrdersExtrasCard c={c} set={set} facts={state.orders} />}
       {template === "events" && <EventsExtrasCard c={c} set={set} facts={state.events} uploadPhoto={uploadOne} busy={uploading || pending} />}
       {template === "shisha" && <ShishaExtrasCard c={c} set={set} facts={state.shisha} />}
       {template === "booking" && <BookingExtrasCard c={c} set={set} facts={state.booking} uploadPhoto={uploadOne} busy={uploading || pending} />}
-      <LayoutCard c={c} set={set} template={template} />
-      <AnnouncementCard c={c} set={set} />
-
       {template === "booking" && <BookingSectionsEditor c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />}
       {template === "shisha" && <ShishaSectionsEditor c={c} set={set} uploadPhoto={uploadOne} busy={uploading || pending} />}
       {(template === "events" || template === "orders") && <SharedSectionsEditor c={c} set={set} template={template} uploadPhoto={uploadOne} busy={uploading || pending} />}
+      </div>
+
+      <div className={tab === "search" ? "space-y-6" : "hidden"}>
       <SeoCard c={c} set={set} shopName={state.name} host={freeHost ?? ""} uploadPhoto={uploadOne} busy={uploading || pending} />
       <SignupsCard />
+      </div>
 
       {/* Always in view, because the section switches are far below the buttons in the first card. */}
       <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-card/95 px-4 py-3 shadow-lg backdrop-blur">

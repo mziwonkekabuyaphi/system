@@ -9,15 +9,23 @@
 // Before this change the hostname routing lived in an unused `middleware` export inside
 // lib/supabase/middleware.ts. Next.js only runs this root file, so it never executed.
 
-import { type NextRequest } from "next/server"
+import { NextResponse, type NextRequest } from "next/server"
 
 import { handleCustomDomain } from "@/lib/domains/handle-custom-domain"
 import { handleSitesDomain } from "@/lib/domains/handle-sites-domain"
 import { isSitesHostname } from "@/lib/domains/sites-domain"
 import { isPlatformHostname, normalizeHost } from "@/lib/domains/custom-domain-routing"
+import { frameAncestors } from "@/lib/widget-frame"
 import { updateSession } from "@/lib/supabase/middleware"
 
 export async function middleware(request: NextRequest) {
+  // The booking widget: only the shop's listed websites may frame it. next.config.ts leaves X-Frame-Options off here.
+  if (request.nextUrl.pathname.startsWith("/embed/")) {
+    const response = NextResponse.next()
+    response.headers.set("Content-Security-Policy", await frameAncestors(request.nextUrl.pathname.split("/")[2] ?? ""))
+    return response
+  }
+
   const host = normalizeHost(request.headers.get("host") ?? request.nextUrl.host)
 
   // Free subdomains ({slug}.<sites domain>) first: the sites domain may sit under a platform-looking name.
