@@ -571,6 +571,7 @@ export function ShishaCounter({
   /** Session shown in the right-hand ticket panel. null = the New session form. */
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [floorFilter, setFloorFilter] = useState<FloorFilter>("all")
+  const [stockOpen, setStockOpen] = useState(false)
 
   const panelRef = useRef<HTMLElement>(null)
   const prevExpiredIds = useRef<Set<string>>(new Set())
@@ -729,6 +730,63 @@ export function ShishaCounter({
     () => rows.reduce((sum, r) => sum + (r.s.totalAmount || 0), 0),
     [rows],
   )
+
+  // ---- Coal & stock quick view (read-only estimates from live sessions + product stock) ----
+  const coalTracking = Boolean((snap.settings as { coalTrackingEnabled?: boolean }).coalTrackingEnabled ?? true)
+  const coalsPerSession = Math.max(1, Number((snap.settings as { coalsPerSession?: number }).coalsPerSession) || 3)
+  const coalsPerRefill = Math.max(1, Number((snap.settings as { coalsPerRefill?: number }).coalsPerRefill) || 3)
+  const coalLowThreshold = Number((snap.settings as { coalLowStockThreshold?: number }).coalLowStockThreshold) || 30
+  const coalUnitCost = Number((snap.settings as { coalUnitCost?: number | null }).coalUnitCost) || 0
+
+  const coalStats = useMemo(() => {
+    let sessions = 0
+    let refills = 0
+    for (const r of rows) {
+      sessions += 1
+      refills += Math.max(0, r.s.refillCount || 0)
+    }
+    const coalsInUse = sessions * coalsPerSession + refills * coalsPerRefill
+    return { sessions, refills, coalsInUse }
+  }, [rows, coalsPerSession, coalsPerRefill])
+
+  type StockRow = {
+    id: string
+    name: string
+    stockGrams: number
+    lowGrams: number
+    gramsPerSession: number
+    sessionsLeft: number | null
+    isLow: boolean
+  }
+
+  const stockRows = useMemo((): StockRow[] => {
+    const list: StockRow[] = []
+    for (const f of snap.flavours) {
+      const track = Boolean((f as { trackStock?: boolean }).trackStock)
+      if (!track) continue
+      const stockGrams = Number((f as { stockGrams?: number }).stockGrams) || 0
+      const lowGrams = Number((f as { lowStockGrams?: number }).lowStockGrams) || 200
+      const gps = Number((f as { gramsPerSession?: number }).gramsPerSession) || 20
+      const sessionsLeft = gps > 0 ? Math.floor(stockGrams / gps) : null
+      list.push({
+        id: f.id,
+        name: f.name,
+        stockGrams,
+        lowGrams,
+        gramsPerSession: gps,
+        sessionsLeft,
+        isLow: stockGrams <= lowGrams,
+      })
+    }
+    // Low stock first, then by name
+    return list.sort((a, b) => {
+      if (a.isLow !== b.isLow) return a.isLow ? -1 : 1
+      return a.name.localeCompare(b.name)
+    })
+  }, [snap.flavours])
+
+  const lowStockCount = stockRows.filter((r) => r.isLow).length
+  const hasStockTracking = stockRows.length > 0
 
   function receiptFor(d: { deviceCode: string }, f: { name: string; currentPrice: number }): ReceiptData {
     return {
@@ -977,7 +1035,7 @@ export function ShishaCounter({
             </div>
           </div>
 
-          {/* Sound toggle (compact) */}
+          {/* Sound toggle + stock toggle (compact) */}
           <div className="flex flex-wrap items-center gap-3 text-sm text-ink-soft">
             <label className="flex min-h-[36px] cursor-pointer items-center gap-2">
               <input
@@ -988,12 +1046,103 @@ export function ShishaCounter({
               />
               Beep when time’s up
             </label>
+            {(coalTracking || hasStockTracking) && (
+              <button
+                type="button"
+                onClick={() => setStockOpen((v) => !v)}
+                className={`flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition-colors ${
+                  stockOpen ? "border-line-strong bg-tint text-ink" : "border-transparent hover:bg-tint"
+                }`}
+                aria-expanded={stockOpen}
+              >
+                Coal & stock
+                {lowStockCount > 0 && (
+                  <span className="rounded-full bg-warn/20 px-1.5 py-0.5 text-xs font-semibold text-warn">{lowStockCount}</span>
+                )}
+                <span className="text-ink-muted" aria-hidden>
+                  {stockOpen ? "▴" : "▾"}
+                </span>
+              </button>
+            )}
             {floorFilter !== "all" && (
               <button type="button" onClick={() => setFloorFilter("all")} className="text-sm font-medium text-ink underline-offset-2 hover:underline">
                 Clear filter
               </button>
             )}
           </div>
+
+          {/* Coal & stock quick view */}
+          {stockOpen && (coalTracking || hasStockTracking) && (
+            <div className={`${CARD} space-y-3 p-4`} role="region" aria-label="Coal and stock">
+              {coalTracking && (
+                <div className="space-y-2">
+                  <p className={LABEL}>Coals (live estimate)</p>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <div className="rounded-xl border border-line bg-canvas px-3 py-2">
+                      <p className={`${HEADING} text-lg font-bold tabular-nums`}>{coalStats.coalsInUse}</p>
+                      <p className="text-xs text-ink-soft">In use now</p>
+                    </div>
+                    <div className="rounded-xl border border-line bg-canvas px-3 py-2">
+                      <p className={`${HEADING} text-lg font-bold tabular-nums`}>{coalStats.sessions}</p>
+                      <p className="text-xs text-ink-soft">Sessions</p>
+                    </div>
+                    <div className="rounded-xl border border-line bg-canvas px-3 py-2">
+                      <p className={`${HEADING} text-lg font-bold tabular-nums`}>{coalStats.refills}</p>
+                      <p className="text-xs text-ink-soft">Refills</p>
+                    </div>
+                    <div className="rounded-xl border border-line bg-canvas px-3 py-2">
+                      <p className={`${HEADING} text-lg font-bold tabular-nums`}>
+                        {coalUnitCost > 0 ? formatMoney(coalStats.coalsInUse * coalUnitCost, snap.currency) : "—"}
+                      </p>
+                      <p className="text-xs text-ink-soft">Est. cost</p>
+                    </div>
+                  </div>
+                  <p className="text-xs text-ink-muted">
+                    {coalsPerSession} coal{coalsPerSession === 1 ? "" : "s"}/session · {coalsPerRefill} per refill
+                    {coalLowThreshold > 0 ? ` · low alert at ${coalLowThreshold}` : ""}
+                  </p>
+                </div>
+              )}
+
+              {hasStockTracking && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className={LABEL}>Flavour stock</p>
+                    {lowStockCount > 0 && (
+                      <span className="text-xs font-semibold text-warn">{lowStockCount} low</span>
+                    )}
+                  </div>
+                  <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
+                    {stockRows.map((row) => (
+                      <div
+                        key={row.id}
+                        className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm ${
+                          row.isLow ? "border-warn/40 bg-warn/[0.06]" : "border-line bg-canvas"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-ink">{row.name}</p>
+                          <p className="text-xs text-ink-soft">
+                            {row.stockGrams.toFixed(0)} g
+                            {row.sessionsLeft != null ? ` · ~${row.sessionsLeft} sessions` : ""}
+                          </p>
+                        </div>
+                        {row.isLow ? (
+                          <span className="shrink-0 rounded-full bg-warn/15 px-2 py-0.5 text-xs font-semibold text-warn">Low</span>
+                        ) : (
+                          <span className="shrink-0 text-xs text-ink-muted">OK</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {!coalTracking && !hasStockTracking && (
+                <p className="text-sm text-ink-muted">Coal tracking and flavour stock are not enabled.</p>
+              )}
+            </div>
+          )}
         </div>
 
         {requestsSlot}
