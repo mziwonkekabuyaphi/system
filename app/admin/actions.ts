@@ -51,6 +51,7 @@ import { getBookingSettings, getTenantTimezone } from "@/lib/services/shared/ten
 import { sendWhatsAppImageMessage, sendWhatsAppTextMessage } from "@/lib/whatsapp/send-message"
 import { notifyBooking } from "@/lib/sms/booking-notify"
 import { markBookingChangeByShop } from "@/lib/email/booking-hooks"
+import { isEmailAddress } from "@/lib/email/events"
 import { bookingApprovedMessage, bookingDeclinedMessage } from "@/lib/services/messages/booking"
 import { joinQueue, formatQueueTicketNumber } from "@/lib/services/queue"
 import { autoCallNext, callEntry, finishEntry, removeEntry } from "@/lib/services/queue-actions"
@@ -2654,6 +2655,30 @@ export async function loadCustomers(): Promise<
     console.error("[admin] loadCustomers failed", { tenantId, err })
     return { ok: false, error: "Couldn't load your customers." }
   }
+}
+
+/** The shop adds, corrects or removes (empty) a customer's email address. */
+export async function updateCustomerEmail(id: string, email: string): Promise<ActionResult> {
+  const { supabase, tenantId, error } = await getTenantScopedClient("settings.manage")
+  if (!supabase) return { ok: false, error: error! }
+
+  const value = String(email ?? "").trim().toLowerCase()
+  if (value && !isEmailAddress(value)) return { ok: false, error: "That doesn't look like an email address." }
+
+  const { data, error: updateError } = await supabase
+    .from("tenant_customers")
+    .update({ email: value || null })
+    .eq("id", id)
+    .eq("tenant_id", tenantId)
+    .select("id")
+  if (updateError) return { ok: false, error: updateError.message }
+  if (!data?.length) return { ok: false, error: "Customer not found." }
+
+  // Deliberately generic: don't write the customer's details into the log.
+  await logActivity(supabase, tenantId!, { category: "bookings", action: "Changed a customer's email" })
+
+  revalidatePath("/admin")
+  return { ok: true }
 }
 
 export async function deleteCustomer(id: string): Promise<ActionResult> {

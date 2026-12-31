@@ -46,7 +46,7 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
     if (queue.status === "ok") return <QueueTrack model={queue.model} shop={queue.shop} serverNow={queue.serverNow} />
     // Not a queue entry either: it may be a booking.
     const booking = await loadBookingTracking(token)
-    if (booking.status === "ok") return <BookingTrack model={booking.model} shop={booking.shop} calendarUrl={booking.calendarUrl} />
+    if (booking.status === "ok") return <BookingTrack model={booking.model} shop={booking.shop} calendarUrl={booking.calendarUrl} token={token} askEmail={booking.askEmail} />
     if (found.status === "not_found" && queue.status === "not_found" && booking.status === "not_found") notFound()
     return (
       <main className={styles.page}>

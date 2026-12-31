@@ -7,9 +7,10 @@
 import type { BookingTrackingModel } from "@/lib/services/booking.tracking-model"
 import type { TrackingShop } from "./data"
 import { AutoRefresh } from "./LiveStatus"
+import { EmailUpdates } from "./EmailUpdates"
 import styles from "./booking.module.css"
 
-export function BookingTrack({ model: m, shop, calendarUrl }: { model: BookingTrackingModel; shop: TrackingShop; calendarUrl: string | null }) {
+export function BookingTrack({ model: m, shop, calendarUrl, token, askEmail }: { model: BookingTrackingModel; shop: TrackingShop; calendarUrl: string | null; token: string; askEmail: boolean }) {
   const accentStyle = { ...(shop.accent ? { "--accent": shop.accent } : {}), "--on-accent": shop.onAccent } as React.CSSProperties
   const showHero = m.phase !== "cancelled"
   const wa = (msg: string) => (shop.contactPhone ? `https://wa.me/${shop.contactPhone}?text=${encodeURIComponent(msg)}` : null)
@@ -95,6 +96,8 @@ export function BookingTrack({ model: m, shop, calendarUrl }: { model: BookingTr
         ) : null}
         {m.ticketLabel ? <div className={styles.row}><span className={styles.rowKey}>Ticket</span><span className={styles.rowVal}>{m.ticketLabel}</span></div> : null}
       </section>
+
+      {askEmail ? <EmailUpdates token={token} /> : null}
 
       {m.changeNote ? (
         <section className={styles.card}>

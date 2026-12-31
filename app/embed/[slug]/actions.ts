@@ -7,6 +7,8 @@ import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { getBookableServices } from "@/lib/services/shared/services-catalog"
 import { buildDateOptions, createBooking, getAvailableSlots, getBookingServiceMode } from "@/lib/services/booking"
 import { updateCustomer } from "@/lib/services/tenant-customer"
+import { saveCustomerEmail } from "@/lib/email/customer-email"
+import { isEmailAddress } from "@/lib/email/events"
 import { isProductEnabled } from "@/lib/services/plans"
 import { isPlausiblePhoneNumber } from "@/lib/utils/phone"
 
@@ -42,7 +44,7 @@ export async function loadSlots(slug: string, serviceId: string, date: string) {
   }
 }
 
-export async function book(slug: string, input: { serviceId: string; date: string; start: string; name: string; phone: string; website: string }) {
+export async function book(slug: string, input: { serviceId: string; date: string; start: string; name: string; phone: string; email?: string; website: string }) {
   const fail = (error: string) => ({ ok: false as const, error })
   try {
     const { db, id, paid } = await shop(slug)
@@ -51,6 +53,8 @@ export async function book(slug: string, input: { serviceId: string; date: strin
     const phone = String(input.phone).trim()
     // "website" is a hidden field people never see; only bots fill it in.
     if (input.website || !name || !isPlausiblePhoneNumber(phone)) return fail("Check your name and cellphone number.")
+    const email = String(input.email ?? "").trim()
+    if (email && !isEmailAddress(email)) return fail("Check your email address, or leave it empty.")
 
     const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown"
     const limits = [
@@ -72,6 +76,7 @@ export async function book(slug: string, input: { serviceId: string; date: strin
     const result = await createBooking(id, { service, extraServices: [], dateISO: input.date, slot, phone, payment: "auto", channel: "kiosk" })
     // Never rename an existing customer from a public form.
     if (!result.customer.name) await updateCustomer(id, phone, { name })
+    await saveCustomerEmail(id, { id: result.customer.id }, email)
     if (result.status === "awaiting_payment") return fail("This shop takes payment when you book. Please contact them.")
     return { ok: true as const, reference: result.bookingReference, pending: result.status === "pending_approval", time: slot.label }
   } catch (error) {

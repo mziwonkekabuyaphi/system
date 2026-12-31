@@ -77,6 +77,7 @@ import { getBookingSettings } from "@/lib/services/shared/tenant-scheduling"
 import { sendWhatsAppTextMessage } from "@/lib/whatsapp/send-message"
 import { notifyBooking } from "@/lib/sms/booking-notify"
 import { isPlausiblePhoneNumber } from "@/lib/utils/phone"
+import { saveCustomerEmail } from "@/lib/email/customer-email"
 import { detailsFieldsFrom, isValidEmail, type KioskDetailsFields } from "@/lib/kiosk/detailsFields"
 
 export type KioskActionResult<T> = { ok: true; data: T } | { ok: false; error: string }
@@ -494,6 +495,7 @@ export async function submitKioskBooking(
     // both channels already use — one write path either way.
     if (name) await updateCustomer(tenantId, input.phone, { name })
 
+    await saveCustomerEmail(tenantId, { id: result.customer.id }, details.email)
     await saveCheckinDetails(tenantId, { kind: "booking", ticketRef: result.bookingReference, phone: input.phone }, details)
 
     const ticket: KioskBookingTicket = {
@@ -804,6 +806,7 @@ export async function submitKioskQueueJoin(slug: string, input: KioskQueueInput)
     // is safe to put on a piece of paper.
     const formattedTicketNumber = formatQueueTicketNumber(ticketNumber, ticketPrefix)
 
+    await saveCustomerEmail(tenantId, { phone: input.phone }, details.email)
     await saveCheckinDetails(tenantId, { kind: "queue", ticketRef: formattedTicketNumber, phone: input.phone }, details)
 
     const { showWait } = await getQueueCustomerRules(tenantId)

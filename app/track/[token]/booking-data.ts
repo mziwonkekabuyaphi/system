@@ -6,6 +6,7 @@
 
 import { cache } from "react"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
+import { sendsCustomerBookingEmails } from "@/lib/email/customer-email"
 import { TRACKING_TOKEN_RE } from "@/lib/services/orders/orders.tracking"
 import { buildBookingTrackingModel, type BookingTrackingModel, type BookingTrackingRow } from "@/lib/services/booking.tracking-model"
 import { buildGoogleCalendarUrl } from "@/lib/services/shared/calendar-link"
@@ -13,7 +14,7 @@ import { formatBookingTicketNumber, DEFAULT_BOOKING_NUMBER_PREFIX } from "@/lib/
 import { readableOn, safeTimezone, text, waDigits, type TrackingShop } from "./data"
 
 export type BookingTrackingLookup =
-  | { status: "ok"; model: BookingTrackingModel; shop: TrackingShop; calendarUrl: string | null; serverNow: string }
+  | { status: "ok"; model: BookingTrackingModel; shop: TrackingShop; calendarUrl: string | null; serverNow: string; askEmail: boolean }
   | { status: "not_found" }
   | { status: "error" }
 
@@ -53,7 +54,7 @@ export const loadBookingTracking = cache(async (token: string): Promise<BookingT
     db.from("tenant_settings").select("timezone,brand_name,currency,contact_phone").eq("tenant_id", tenantId).maybeSingle(),
     db.from("booking_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
     db.from("tenant_whatsapp_integrations").select("display_phone_number,status").eq("tenant_id", tenantId).limit(5),
-    row.customer_id ? db.from("tenant_customers").select("full_name").eq("tenant_id", tenantId).eq("id", row.customer_id).maybeSingle() : Promise.resolve({ data: null }),
+    row.customer_id ? db.from("tenant_customers").select("full_name, email").eq("tenant_id", tenantId).eq("id", row.customer_id).maybeSingle() : Promise.resolve({ data: null }),
     row.staff_id ? db.from("staff").select("name").eq("tenant_id", tenantId).eq("id", row.staff_id).maybeSingle() : Promise.resolve({ data: null }),
     row.location_id ? db.from("tenant_locations").select("name,address").eq("tenant_id", tenantId).eq("id", row.location_id).maybeSingle() : Promise.resolve({ data: null }),
   ])
@@ -103,9 +104,13 @@ export const loadBookingTracking = cache(async (token: string): Promise<BookingT
       })
     : null
 
+  const onFile = text((customer.data as { email?: string } | null)?.email)
+  const askEmail = !!row.customer_id && !!customer.data && !onFile && !model.terminal && (await sendsCustomerBookingEmails(tenantId))
+
   return {
     status: "ok",
     model,
+    askEmail,
     calendarUrl,
     serverNow: now.toISOString(),
     shop: {

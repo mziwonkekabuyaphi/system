@@ -6,8 +6,8 @@ import { book, loadSlots } from "./actions"
 
 const FIELD = { width: "100%", minHeight: 46, padding: "0 12px", border: "1px solid #94a3b8", borderRadius: 10, font: "inherit", background: "#fff", color: "#0f172a" }
 
-export function EmbedBooking({ slug, services, dates }: { slug: string; services: { id: string; name: string }[]; dates: { date: string; label: string }[] }) {
-  const [form, setForm] = useState({ serviceId: "", date: "", start: "", name: "", phone: "", website: "" })
+export function EmbedBooking({ slug, services, dates, askEmail }: { slug: string; services: { id: string; name: string }[]; dates: { date: string; label: string }[]; askEmail: boolean }) {
+  const [form, setForm] = useState({ serviceId: "", date: "", start: "", name: "", phone: "", email: "", website: "" })
   const [slots, setSlots] = useState<BookingSlot[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -59,6 +59,9 @@ export function EmbedBooking({ slug, services, dates }: { slug: string; services
       </select>
       <input required aria-label="Your name" placeholder="Your name" autoComplete="name" style={FIELD} value={form.name} onChange={(e) => set({ name: e.target.value })} />
       <input required type="tel" aria-label="Cellphone number" placeholder="Cellphone number" autoComplete="tel" style={FIELD} value={form.phone} onChange={(e) => set({ phone: e.target.value })} />
+      {askEmail && (
+        <input type="email" aria-label="Email address (optional)" placeholder="Email for booking updates (optional)" autoComplete="email" maxLength={254} style={FIELD} value={form.email} onChange={(e) => set({ email: e.target.value })} />
+      )}
       <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: -9999 }} value={form.website} onChange={(e) => set({ website: e.target.value })} />
       {error && <p role="alert" style={{ color: "#b91c1c", margin: 0 }}>{error}</p>}
       <button type="submit" disabled={busy} style={{ ...FIELD, background: "var(--accent)", color: "var(--accent-on)", border: 0, fontWeight: 700 }}>

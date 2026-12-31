@@ -2,7 +2,7 @@
 "use client"
 
 import { useEffect, useMemo, useState, useTransition } from "react"
-import { deleteCustomer, loadCustomers, type AdminCustomer } from "./actions"
+import { deleteCustomer, loadCustomers, updateCustomerEmail, type AdminCustomer } from "./actions"
 import { ConfirmDialog, NoticeModal, type Notice } from "./AdminModals"
 
 type SortKey = "name" | "bookings" | "latest"
@@ -29,6 +29,8 @@ export function CustomersManager({ timezone }: { timezone: string }) {
   const [deleteTarget, setDeleteTarget] = useState<AdminCustomer | null>(null)
   const [isDeleting, startDelete] = useTransition()
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [editing, setEditing] = useState<{ id: string; email: string } | null>(null)
+  const [isSaving, startSave] = useTransition()
 
   useEffect(() => {
     let cancelled = false
@@ -82,6 +84,21 @@ export function CustomersManager({ timezone }: { timezone: string }) {
       } else {
         setNotice({ title: "Couldn't delete", message: result.error })
       }
+    })
+  }
+
+  function saveEmail() {
+    if (!editing) return
+    const { id, email } = editing
+    startSave(async () => {
+      const result = await updateCustomerEmail(id, email)
+      if (!result.ok) {
+        setNotice({ title: "Couldn't save", message: result.error })
+        return
+      }
+      const saved = email.trim().toLowerCase() || null
+      setCustomers((prev) => (prev ? prev.map((c) => (c.id === id ? { ...c, email: saved } : c)) : prev))
+      setEditing(null)
     })
   }
 
@@ -176,6 +193,36 @@ export function CustomersManager({ timezone }: { timezone: string }) {
                   <p className="truncate text-sm text-ink-muted">
                     {[c.name?.trim() ? c.phone : null, c.email].filter(Boolean).join(" · ") || "No contact details"}
                   </p>
+                  {editing?.id === c.id ? (
+                    <form
+                      className="mt-1 flex flex-wrap items-center gap-3"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        saveEmail()
+                      }}
+                    >
+                      <input
+                        type="email"
+                        autoFocus
+                        maxLength={254}
+                        aria-label="Email address"
+                        placeholder="name@example.com"
+                        value={editing.email}
+                        onChange={(e) => setEditing({ id: c.id, email: e.target.value })}
+                        className="min-w-0 border-b border-line-strong bg-transparent text-sm text-ink outline-none focus:border-accent"
+                      />
+                      <button type="submit" disabled={isSaving} className="text-xs text-ink underline underline-offset-4 disabled:opacity-50">
+                        {isSaving ? "Saving…" : "Save"}
+                      </button>
+                      <button type="button" onClick={() => setEditing(null)} className="text-xs text-ink-muted">
+                        Cancel
+                      </button>
+                    </form>
+                  ) : (
+                    <button onClick={() => setEditing({ id: c.id, email: c.email ?? "" })} className="mt-0.5 text-xs text-ink-muted underline underline-offset-4">
+                      {c.email ? "Edit email" : "Add email"}
+                    </button>
+                  )}
                 </div>
               </div>
               <div className="shrink-0 text-right text-sm">

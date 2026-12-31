@@ -6,6 +6,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { getBookableServices } from "@/lib/services/shared/services-catalog"
 import { buildDateOptions } from "@/lib/services/booking"
 import { isProductEnabled } from "@/lib/services/plans"
+import { sendsCustomerBookingEmails } from "@/lib/email/customer-email"
 import { buildBrandVars } from "../../scan/[slug]/branding"
 import { EmbedBooking } from "./EmbedBooking"
 
@@ -27,11 +28,13 @@ export default async function EmbedPage({ params }: { params: Promise<{ slug: st
   const open = widget.data?.enabled && enabled && !rules.error && rules.data?.require_payment !== true
   const [services, dates] = open ? await Promise.all([getBookableServices(id), buildDateOptions(id)]) : [[], []]
 
+  const askEmail = open ? await sendsCustomerBookingEmails(id) : false
+
   return (
     <main style={{ ...(buildBrandVars(brand.data?.primary_color, brand.data?.secondary_color) as CSSProperties), minHeight: "100dvh", boxSizing: "border-box", padding: 20, background: "#fff", color: "#0f172a", fontFamily: "system-ui, sans-serif" }}>
       <h1 style={{ fontSize: 22, marginTop: 0 }}>{brand.data?.display_name || tenant.name}</h1>
       {open ? (
-        <EmbedBooking slug={slug} services={services.map((s) => ({ id: s.id, name: s.name }))} dates={dates} />
+        <EmbedBooking slug={slug} services={services.map((s) => ({ id: s.id, name: s.name }))} dates={dates} askEmail={askEmail} />
       ) : (
         <p>Online booking isn’t available here. Please contact the shop.</p>
       )}
