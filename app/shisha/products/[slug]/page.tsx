@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import styles from "../../shisha.module.css"
 import { ScreenShowcase } from "../../ScreenShowcase"
 import { SHISHA_PRODUCTS } from "../../products"
+import { AnalyticsDemo, PaymentDemo } from "../../MoneyDemos"
 
 type Props = { params: Promise<{ slug: string }> }
 
@@ -29,7 +30,7 @@ export default async function ShishaProductPage({ params }: Props) {
             <h2 role="heading" aria-level={1}>{p.headline}</h2>
             <p>{p.lead}</p>
           </div>
-          {p.demo && <ScreenShowcase key={p.demo} only={p.demo} />}
+          {p.demo === "payment" ? <PaymentDemo /> : p.demo === "analytics" ? <AnalyticsDemo /> : p.demo && <ScreenShowcase key={p.demo} only={p.demo} />}
         </div>
       </section>
       <section className={`${styles.section} ${styles.sectionAlt}`}>

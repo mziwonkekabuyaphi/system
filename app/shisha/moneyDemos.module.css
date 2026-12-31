@@ -1,0 +1,19 @@
+/* Payments and Analytics demos. Colours come from the .showcase admin variables. */
+.body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 16px; align-items: start; text-align: left; }
+.col { display: flex; flex-direction: column; gap: 14px; }
+.card { background: var(--adm-card); border: 1px solid var(--adm-line); border-radius: 14px; padding: 16px; font-size: 13px; }
+.card dl { margin: 10px 0 0; }
+.card dl div { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--adm-line); }
+.card dt { color: var(--adm-soft); } .card dd { margin: 0; font-weight: 700; }
+.card dl .total { font-size: 20px; border: 0; }
+.label { display: block; margin: 8px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--adm-soft); }
+.pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick button { font: inherit; font-size: 13px; font-weight: 700; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--adm-line); background: var(--adm-card); color: var(--adm-ink); cursor: pointer; }
+.pick button[aria-pressed="true"] { background: #14161a; border-color: #14161a; color: #fff; }
+.input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--adm-line); border-radius: 10px; background: #fff; color: var(--adm-ink); }
+.status { margin: 10px 0 0; color: var(--adm-soft); }
+.status[data-done="true"] { color: #15803d; font-weight: 700; }
+.bar { display: grid; grid-template-columns: 92px 1fr 24px; gap: 10px; align-items: center; margin-top: 10px; }
+.bar i { height: 8px; border-radius: 8px; background: var(--adm-line); overflow: hidden; }
+.bar u { display: block; height: 100%; background: var(--adm-blue); }
+@media (max-width: 700px) { .body { grid-template-columns: minmax(0, 1fr); } }

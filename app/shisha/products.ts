@@ -6,7 +6,7 @@ export type ShishaProduct = {
   hint: string
   headline: string
   lead: string
-  demo?: "counter" | "floor" | "tv"
+  demo?: "counter" | "floor" | "tv" | "payment" | "analytics"
   points: Array<[title: string, text: string]>
 }
 
@@ -44,7 +44,7 @@ export const SHISHA_PRODUCTS: ShishaProduct[] = [
     ],
   },
   {
-    slug: "payments", label: "Payments", hint: "Card, cash, EFT and pay links",
+    slug: "payments", label: "Payments", hint: "Card, cash, EFT and pay links", demo: "payment",
     headline: "Every session paid and accounted for.",
     lead: "Record Card, Cash or EFT at the counter, or connect Yoco and send customers a payment link.",
     points: [
@@ -56,7 +56,7 @@ export const SHISHA_PRODUCTS: ShishaProduct[] = [
     ],
   },
   {
-    slug: "analytics", label: "Analytics", hint: "Takings, flavours and busy hours",
+    slug: "analytics", label: "Analytics", hint: "Takings, flavours and busy hours", demo: "analytics",
     headline: "Know what the night really made.",
     lead: "Takings, flavours and busy hours, recorded as your team works.",
     points: [
