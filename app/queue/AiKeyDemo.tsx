@@ -147,7 +147,9 @@ export function AiKeyDemo() {
               </>
             ) : (
               <span className={styles.bubble}>
-                Welcome to {industry.shop}! Reply 1 to book a time, 2 to join the queue, or 3 for our opening hours.
+                Welcome to {industry.shop}! Tap below to choose what you’d like to do 👇
+                <br />
+                <strong>☰ View Options</strong>
               </span>
             )}
           </div>

@@ -6,16 +6,13 @@
 // visitor sees what THEIR customers will see. It is a demo, not a live bot:
 // every message is written in buildScenarios() below.
 //
-// The wording follows the real bot where we have it:
-//   - menus and confirmations: lib/services/messages/booking.ts
-//   - queue messages and the waitlist alert: the approved/pending WhatsApp
-//     templates in the whatsapp_templates table
-// Names, prices and times are made up. If you change the bot's wording, edit
-// the matching line here so the demo stays honest.
-//
-// NOT from the real bot: the "Change a booking" chat (cancel / too late). The page copy says
-// customers can cancel or move a booking up to a cut-off and are told politely when it is too
-// late, but the exact wording below was written for this demo. Replace it with the real lines.
+// Screens and wording follow the real bot: customers tap a list menu or reply buttons.
+//   - main menu: lib/whatsapp/utils/services-list.ts
+//   - booking screens: lib/services/booking.ts and lib/services/messages/booking.ts
+//   - cancelling: lib/services/messages/cancel.ts
+//   - queue and waitlist messages: lib/services/messages/queue.ts, lib/services/waitlist-reply.ts
+// Names, prices and times are made up. If you change the bot's menus or wording, change them here too.
+// Picking a service for the queue, and a time from a waitlist alert, are still typed numbers in the bot.
 //
 // The shop, services, prices, days and times come from the chosen industry
 // (industries.ts + IndustryContext.tsx). Left to run, the demo plays each of its
@@ -31,6 +28,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import styles from "./demo.module.css"
 import admin from "./adminDemo.module.css"
+import menuCss from "./waMenu.module.css"
 import { useIndustry } from "./IndustryContext"
 import type { Industry } from "./industries"
 
@@ -39,6 +37,8 @@ type Message = {
   text: string
   /** Quick-reply buttons shown under a bot message. */
   chips?: string[]
+  /** A tap-to-open WhatsApp list under a bot message. */
+  list?: { button: string; sections: { title: string; rows: { title: string; desc?: string }[] }[] }
   /** Marks the message a setting changes, so the phone can scroll to it. */
   focus?: string
 }
@@ -79,6 +79,24 @@ const BOOKING_IN_HOURS = 18
 
 const rand = (n: number) => `R${n}`
 
+const MENU: NonNullable<Message["list"]> = {
+  button: "View Options",
+  sections: [
+    {
+      title: "What can I do for you?",
+      rows: [
+        { title: "👤 My Profile", desc: "See where you stand with this shop" },
+        { title: "📅 Book Now", desc: "Pick a service, a day and a time" },
+        { title: "🚶 Join Queue", desc: "Walk-in? Get a ticket and wait your turn" },
+        { title: "🔎 Check Status", desc: "See your booking or your place in the queue" },
+        { title: "🔁 Reschedule", desc: "Move your booking to another day or time" },
+        { title: "❌ Cancel Now", desc: "Cancel your booking or leave the queue" },
+      ],
+    },
+  ],
+}
+const MENU_PROMPT = "Tap below to choose what you’d like to do 👇"
+
 /**
  * The example chats for one kind of shop. The wording is the bot's; the shop, services,
  * prices, days and times come from the chosen industry (industries.ts), so a nail studio, a
@@ -94,58 +112,93 @@ export function buildScenarios(x: Industry, cfg: ChatConfig = DEFAULT_CHAT_CONFI
   const pick = Math.min(2, t.length - 1)
   const when = t[pick]
 
-  const menuLine = (m: (typeof c.menu)[number], i: number) => `${i + 1}. *${m.name}* — ${rand(m.price)} (${m.mins} min)`
-  const menuText = `Here’s what we offer ${c.emoji}\n\n${offered.map(menuLine).join("\n")}\n\nReply with a number to pick a service.`
-  const dayMenu = `Which day works for you? 📅\n\n1. Today\n2. Tomorrow\n3. ${c.day}\n\nReply with a number.`
-  const timeMenu = (name: string, list: string[]) =>
-    `Available times for *${name}* on ${c.day}:\n\n${list.map((tm, i) => `${i + 1}. ${tm}`).join("\n")}\n\nReply with a number.`
   const ahead = cfg.notifyAhead === 1 ? "1 person ahead of you" : `${cfg.notifyAhead} people ahead of you`
   const cancelOk = cfg.cutoffHours < BOOKING_IN_HOURS
+
+  const menu: Message = { from: "bot", text: MENU_PROMPT, list: MENU }
+  const [hh, mm] = when.split(":").map(Number)
+  const endMins = hh * 60 + mm + m0.mins
+  const end = `${String(Math.floor(endMins / 60) % 24).padStart(2, "0")}:${String(endMins % 60).padStart(2, "0")}`
+  const booking = `*${m0.name}* on ${c.day} at ${when}`
+  const confirm: Message = {
+    from: "bot",
+    text: `Just to confirm ✅\n\n*Service:* ${m0.name}\n*Price:* ${rand(m0.price)}\n*When:* ${c.day}, ${when} to ${end}\n*Duration:* ${m0.mins} min\n\nTap *Yes* to confirm, or *Other time* to pick a different one.`,
+    chips: ["✅ Yes", "🕒 Other time", "❌ No"],
+  }
+  const booked: Message = {
+    from: "bot",
+    text: `You’re booked, ${c.name}! 🎉\n\n${booking}\nReference: *${c.ref}*\n\nSee you then!`,
+    chips: ["❌ Cancel Now", "🔁 Reschedule"],
+  }
 
   return [
     {
       tab: "Book a time",
-      caption: `A customer books after hours. Nobody at ${x.shop} picked up a phone.`,
+      caption: `A customer books after hours by tapping through the menus. Nobody at ${x.shop} picked up a phone.`,
       messages: [
         { from: "me", text: "Hi" },
+        { from: "bot", text: `Hello, ${c.name}! 👋\n\nWelcome to *${x.shop}*. I can help you book an appointment or join the walk-in queue.` },
+        menu,
+        { from: "me", text: "📅 Book Now" },
         {
           from: "bot",
-          text: `Would you like to book a specific time, or join today’s walk-in queue? ${c.emoji}`,
-          chips: ["📅 Book a time", "🚶 Join the queue"],
+          text: `Here’s what we offer ${c.emoji}`,
+          list: {
+            button: "Choose service",
+            sections: [{ title: "Services", rows: offered.map((m) => ({ title: m.name, desc: `${rand(m.price)} · ${m.mins} min` })) }],
+          },
+          focus: "services",
         },
-        { from: "me", text: "📅 Book a time" },
-        { from: "bot", text: menuText, focus: "services" },
-        { from: "me", text: "1" },
-        { from: "bot", text: dayMenu },
-        { from: "me", text: "3" },
-        { from: "bot", text: timeMenu(m0.name, t), focus: "times" },
-        { from: "me", text: String(pick + 1) },
+        { from: "me", text: m0.name },
         {
           from: "bot",
-          text: `Just to confirm ✅\n\n*Service:* ${m0.name}\n*Price:* ${rand(m0.price)}\n*When:* ${c.day} at ${when}\n\nReply *yes* to confirm, or *no* to cancel.`,
-          chips: ["✅ Yes", "❌ No"],
+          text: `${c.emoji} *${m0.name}* · ${rand(m0.price)}\n\nEarliest free times 👇`,
+          list: {
+            button: "Choose time",
+            sections: [
+              // The row the demo taps comes from this list, so it follows the "last booking" setting.
+              { title: c.day, rows: t.map((tm) => ({ title: tm })) },
+              { title: "More", rows: [{ title: "📅 Other day" }] },
+            ],
+          },
+          focus: "times",
         },
+        { from: "me", text: when },
+        confirm,
         { from: "me", text: "✅ Yes" },
-        {
-          from: "bot",
-          text: `You’re booked, ${c.name}! 🎉\n\n*${m0.name}* on ${c.day} at ${when}\nReference: *${c.ref}*\n\nSee you then!`,
-        },
+        booked,
       ],
     },
     {
       tab: "Join the queue",
       caption: cfg.requireService
-        ? "A walk-in joins from the street, picks what they’re here for, then waits wherever they like. They are messaged when it’s nearly their turn."
+        ? "A walk-in joins from the street, says what they’re here for, then waits wherever they like. They are messaged when it’s nearly their turn."
         : "A walk-in joins from the street with no questions asked, then waits wherever they like. They are messaged when it’s nearly their turn.",
       messages: [
-        { from: "me", text: "🚶 Join the queue" },
+        menu,
+        { from: "me", text: "🚶 Join Queue" },
         ...(cfg.requireService
-          ? ([{ from: "bot", text: menuText, focus: "service" }, { from: "me", text: "1" }] as Message[])
+          ? ([
+              {
+                from: "bot",
+                text: `What are you here for? 🚶\n\n${offered.map((m, i) => `${i + 1}. *${m.name}* — ${rand(m.price)} (${m.mins} min)`).join("\n")}\n\nReply with a number to join the queue.`,
+                focus: "service",
+              },
+              { from: "me", text: "1" },
+            ] as Message[])
           : []),
         {
           from: "bot",
-          text: `Hi ${c.name}, you’re in the queue at ${x.shop}${cfg.requireService ? ` for ${m0.name}` : ""}. Your ticket is ${c.ticket}. There are ${c.ahead} people ahead of you, with an estimated wait of ${c.waitMin} minutes. We’ll message you when it’s nearly your turn.`,
+          text: `${cfg.requireService ? `You’re in the queue for *${m0.name}* 🚶` : "You’re in the queue ✅"}\n\n*Position:* ${c.ahead + 1}\nEstimated wait: about ${c.waitMin} min\n\nWe’ll message you the moment we’re ready for you.`,
           focus: "joined",
+        },
+        {
+          from: "bot",
+          text: "Need anything else while you wait? 👇",
+          list: {
+            button: MENU.button,
+            sections: [{ title: MENU.sections[0].title, rows: MENU.sections[0].rows.filter((r) => /Profile|Status|Cancel/.test(r.title)) }],
+          },
         },
         { from: "note", text: "20 minutes later" },
         {
@@ -154,38 +207,30 @@ export function buildScenarios(x: Industry, cfg: ChatConfig = DEFAULT_CHAT_CONFI
           focus: "nearly",
         },
         { from: "note", text: "5 minutes later" },
-        {
-          from: "bot",
-          text: `Hi ${c.name}, it’s your turn at ${x.shop}. Your Ticket number ${c.ticket}, please come to the front now.`,
-        },
+        { from: "bot", text: `Hi ${c.name}, it’s your turn at ${x.shop}. Your Ticket number ${c.ticket}, please come to the front now.` },
       ],
     },
     {
-      tab: "Day is full",
+      tab: "Waitlist",
       caption: cfg.waitlist
-        ? `${c.day} is fully booked. Instead of losing the customer, the shop keeps them. When someone cancels, they hear first.`
-        : `${c.day} is fully booked, and the waitlist is off. The customer hears “fully booked” and the shop has no way to win them back.`,
+        ? `${c.day} was fully booked and this customer is on the waitlist. When someone cancels, they hear first.`
+        : `${c.day} is fully booked and the waitlist is off, so nobody is told when a time opens up.`,
       messages: [
-        { from: "bot", text: dayMenu },
-        { from: "me", text: "3" },
-        cfg.waitlist
-          ? {
-              from: "bot",
-              text: `${c.day} is fully booked, sorry! Want us to message you on WhatsApp if a time opens up?`,
-              chips: ["🔔 Notify me", "No thanks"],
-              focus: "waitlist",
-            }
-          : { from: "bot", text: `${c.day} is fully booked, sorry! Please pick another day.`, focus: "waitlist" },
+        { from: "note", text: `${c.day} is fully booked` },
+        { from: "note", text: `${c.day} 16:12 · another customer cancels` },
         ...(cfg.waitlist
           ? ([
-              { from: "me", text: "🔔 Notify me" },
-              { from: "bot", text: `Done ✅ You’re on the waitlist for ${c.day}. We’ll message you if a time opens up.` },
-              { from: "note", text: `${c.day} 16:12 · another customer cancels` },
-              { from: "bot", text: `Hi ${c.name}, a time may have opened up at ${x.shop} on ${c.day}. Reply *book* to see available times.` },
-              { from: "me", text: "book" },
-              { from: "bot", text: timeMenu(m0.name, [c.times[2]]) },
+              {
+                from: "bot",
+                text: `Hi ${c.name}, a time may have opened up at ${x.shop} on ${c.day}.`,
+                chips: ["See times"],
+                focus: "waitlist",
+              },
+              { from: "me", text: "See times" },
+              { from: "bot", text: `Available times for *${m0.name}* on ${c.day}:\n\n1. ${c.times[2]}\n\nReply with a number.` },
+              { from: "me", text: "1" },
             ] as Message[])
-          : ([{ from: "note", text: "Waitlist is off · this customer is lost" }] as Message[])),
+          : ([{ from: "note", text: "Waitlist is off · no message is sent" }] as Message[])),
       ],
     },
     {
@@ -194,24 +239,27 @@ export function buildScenarios(x: Industry, cfg: ChatConfig = DEFAULT_CHAT_CONFI
         cancelOk ? "it goes through." : "the assistant politely says it’s too late."
       }`,
       messages: [
-        { from: "me", text: "I need to cancel my booking" },
-        {
-          from: "bot",
-          text: `Hi ${c.name}, I found your booking:\n\n*${m0.name}* on ${c.day} at ${when}\nReference: *${c.ref}*\n\nWould you like to cancel it?`,
-          chips: ["❌ Cancel it", "Keep it"],
-        },
-        { from: "me", text: "❌ Cancel it" },
+        menu,
+        { from: "me", text: "❌ Cancel Now" },
         { from: "note", text: `The booking starts in ${BOOKING_IN_HOURS} hours` },
-        cancelOk
-          ? { from: "bot", text: `Done ✅ Your booking has been cancelled. The time is free for someone else.`, focus: "cutoff" }
-          : {
-              from: "bot",
-              text: `Sorry ${c.name}, bookings can only be changed or cancelled up to ${cfg.cutoffHours} hours before they start, and yours starts in ${BOOKING_IN_HOURS} hours. Please contact us directly and we’ll help.`,
-              focus: "cutoff",
-            },
-        ...(cancelOk && cfg.waitlist
-          ? ([{ from: "note", text: "Whoever is on the waitlist for that day is messaged" }] as Message[])
-          : []),
+        ...(cancelOk
+          ? ([
+              {
+                from: "bot",
+                text: `Are you sure you want to cancel this?\n\n${booking}\n\nTap *Yes, cancel it* or *No, keep it*.`,
+                chips: ["Yes, cancel it", "No, keep it"],
+              },
+              { from: "me", text: "Yes, cancel it" },
+              { from: "bot", text: `✅ Done — your booking has been cancelled.\n\n${booking}\n\nWe hope to see you another time!`, focus: "cutoff" },
+            ] as Message[])
+          : ([
+              {
+                from: "bot",
+                text: `Sorry, I can’t cancel this one — bookings can only be cancelled at least ${cfg.cutoffHours} hours before they start. Please contact the shop directly and they’ll help you.`,
+                focus: "cutoff",
+              },
+            ] as Message[])),
+        { from: "bot", text: "Is there anything else I can help you with? 👇", list: MENU },
       ],
     },
   ]
@@ -235,6 +283,13 @@ export function ChatDemo() {
   const scenario = scenarios[active]
   const total = scenario.messages.length
   const shop = industry.shop
+
+  // Which message's list is open over the chat, and whether the visitor opened it themselves.
+  const [openList, setOpenList] = useState<number | null>(null)
+  const sheet = openList === null ? undefined : scenario.messages[openList]?.list
+  const pinned = useRef<number | null>(null)
+  // The demo's next reply, highlighted in the open list as the row being tapped.
+  const tapped = openList === null || openList !== shown - 1 ? undefined : scenario.messages[openList + 1]?.text
 
   // Set when a setting changed: show the whole chat at once, scrolled to the message it changed.
   const instant = useRef(false)
@@ -295,6 +350,19 @@ export function ChatDemo() {
     }
   }, [active, run, total, onScreen, industry.id, scenarios.length])
 
+  // Play the tap: before the customer's choice appears, open the list it was chosen from.
+  useEffect(() => {
+    // After a settings change, the changed list stays open.
+    if (pinned.current !== null) {
+      setOpenList(pinned.current)
+      return
+    }
+    setOpenList(null)
+    if (!onScreen || !scenario.messages[shown - 1]?.list || scenario.messages[shown]?.from !== "me") return
+    const open = setTimeout(() => setOpenList(shown - 1), 500)
+    return () => clearTimeout(open)
+  }, [shown, active, run, onScreen, industry.id])
+
   useEffect(() => {
     const el = bodyRef.current
     if (!el) return
@@ -316,6 +384,8 @@ export function ChatDemo() {
     setCfg((c) => ({ ...c, ...next }))
     instant.current = true
     focusKey.current = focus
+    const at = buildScenarios(industry, { ...cfg, ...next })[scenarioIndex].messages.findIndex((m) => m.focus === focus && m.list)
+    pinned.current = at >= 0 ? at : null
     setActive(scenarioIndex)
     setRun((r) => r + 1)
   }
@@ -342,6 +412,7 @@ export function ChatDemo() {
                 aria-selected={i === active}
                 className={i === active ? `${styles.demoTab} ${styles.demoTabActive}` : styles.demoTab}
                 onClick={() => {
+                  pinned.current = null
                   setActive(i)
                   setRun((r) => r + 1)
                   choose(industry.id) // the visitor is exploring: stop rotating industries
@@ -357,6 +428,7 @@ export function ChatDemo() {
               type="button"
               className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSm}`}
               onClick={() => {
+                pinned.current = null
                 setRun((r) => r + 1)
                 choose(industry.id)
               }}
@@ -367,7 +439,10 @@ export function ChatDemo() {
               type="button"
               className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSm}`}
               onClick={() => {
-                setShown(total)
+                // Restart in "instant" mode, so the running playback can't overwrite the full chat.
+                pinned.current = null
+                instant.current = true
+                setRun((r) => r + 1)
                 choose(industry.id)
               }}
             >
@@ -413,6 +488,11 @@ export function ChatDemo() {
                   <div className={m.from === "me" ? `${styles.bubble} ${styles.bubbleMe}` : `${styles.bubble} ${styles.bubbleBot}`}>
                     {rich(m.text)}
                   </div>
+                  {m.list && (
+                    <button type="button" className={menuCss.open} onClick={() => { choose(industry.id); setOpenList(i) }}>
+                      ☰ {m.list.button}
+                    </button>
+                  )}
                   {m.chips && (
                     <div className={styles.chips}>
                       {m.chips.map((chip) => (
@@ -426,6 +506,30 @@ export function ChatDemo() {
               ),
             )}
           </div>
+          {sheet && (
+            <div className={menuCss.shade} onClick={() => { pinned.current = null; setOpenList(null) }}>
+              <div className={menuCss.sheet} role="dialog" aria-label={sheet.button}>
+                <div className={menuCss.head}>
+                  <button type="button" aria-label="Close list">✕</button>
+                  <strong>{sheet.button}</strong>
+                </div>
+                {sheet.sections.map((sec) => (
+                  <div key={sec.title}>
+                    <p className={menuCss.section}>{sec.title}</p>
+                    {sec.rows.map((r) => (
+                      <div key={r.title} className={menuCss.row} data-tapped={r.title === tapped}>
+                        <span>
+                          {r.title}
+                          {r.desc && <small>{r.desc}</small>}
+                        </span>
+                        <i aria-hidden="true" />
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <span className={styles.phoneHome} aria-hidden="true" />
         </div>
       </div>
