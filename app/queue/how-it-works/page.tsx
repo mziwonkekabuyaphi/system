@@ -8,7 +8,7 @@ import { BookingJourney } from "../BookingJourney";
 export const metadata = {
   title: "How ZozoQueue works — WhatsApp & kiosk booking and queueing",
   description:
-    "See how a customer goes from a WhatsApp message or a kiosk tap to a confirmed spot and what a day in the shop looks like with ZozoQueue.",
+    "See how a customer goes from a WhatsApp message or a kiosk tap to a confirmed spot.",
 };
 
 const SIGN_UP_URL = "https://system-eta-azure.vercel.app/signup";
@@ -94,6 +94,8 @@ export default function HowItWorksPage() {
         </div>
       </section>
 
+      <BookingJourney />
+
       <section className={styles.flow} id="day">
         <div className={styles.wrap}>
           <p className={styles.sectionLabel}>A day in the shop</p>
@@ -113,8 +115,6 @@ export default function HowItWorksPage() {
           </ol>
         </div>
       </section>
-
-      <BookingJourney />
 
       <section className={styles.closing}>
         <div className={styles.wrap} style={{ textAlign: "center" }}>
