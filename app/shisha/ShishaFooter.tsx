@@ -1,6 +1,7 @@
 // app/shisha/ShishaFooter.tsx
 import Link from "next/link"
 import styles from "./shisha.module.css"
+import { SHISHA_PRODUCTS, productHref } from "./products"
 
 export function ShishaFooter() {
   return (
@@ -21,6 +22,10 @@ export function ShishaFooter() {
               <Link href="/shisha/how-it-works">How it works</Link>
               <Link href="/shisha/guide">Guide</Link>
               <Link href="/shisha/pricing">Pricing</Link>
+            </div>
+            <div>
+              <h2>Products</h2>
+              {SHISHA_PRODUCTS.map((p) => <Link key={p.slug} href={productHref(p.slug)}>{p.label}</Link>)}
             </div>
             <div>
               <h2>More from Zozo</h2>
