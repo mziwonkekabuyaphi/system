@@ -76,7 +76,11 @@ export function KioskWithPrinter({
   const queue = receipt === "queue"
   return (
     <div className={m.kpWrap}>
-      <div className={`${m.kiosk} ${m.kioskLg}`}>{children}</div>
+      <div className={m.stand}>
+        <div className={`${m.kiosk} ${m.kioskLg}`}>{children}</div>
+        <span className={m.neck} aria-hidden="true" />
+        <span className={m.base}>KIOSK POS</span>
+      </div>
       <div className={m.printer} aria-hidden="true">
         <div className={m.paper}>
           <div className={m.receipt} style={delay(d)}>

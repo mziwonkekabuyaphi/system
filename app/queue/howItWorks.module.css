@@ -288,3 +288,17 @@
   .kioskLg { padding: 10px; }
   .kioskLg .kioskScreen { height: 236px; font-size: 13px; }
 }
+
+/* ---------- Counter stand under the kiosk tablet ---------- */
+
+.stand { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; min-width: 0; max-width: 420px; }
+.stand .kioskLg { position: relative; z-index: 1; flex: none; width: 100%; box-shadow: 0 0 0 1px #3a404a inset, 0 14px 22px -14px rgba(0, 0, 0, 0.6); }
+/* front camera */
+.stand .kioskLg::before { content: ""; position: absolute; top: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #3b5273; }
+.neck { width: 22%; height: 52px; margin-top: -4px; background: linear-gradient(90deg, #7d828c, #e4e7ec 45%, #8b909a); clip-path: polygon(14% 0, 86% 0, 100% 100%, 0 100%); }
+.base { width: 72%; padding: 6px 0 7px; border-radius: 14px 14px 6px 6px; background: linear-gradient(180deg, #e4e7ec, #9ba0aa); box-shadow: 0 12px 18px -8px rgba(0, 0, 0, 0.5); color: #14181f; font-size: 11px; font-weight: 800; letter-spacing: 0.2em; text-align: center; }
+
+@media (max-width: 520px) {
+  .neck { height: 36px; }
+  .base { font-size: 9px; letter-spacing: 0.12em; }
+}
