@@ -1,52 +1,43 @@
 /* app/queue/featureShowcase.module.css
-   Styles for FeatureShowcase.tsx only (the "What's included" section). The stage, smartphone,
+   Styles for FeatureShowcase.tsx only (the /queue/features rows). The stage, smartphone,
    bubbles, panes, cards and mini dashboard come from howItWorks.module.css; this file holds the
-   feature-specific scenes and the clickable cards. The grid keeps the page's own `features`
-   (columns) and `feature` classes from demo.module.css. */
+   feature-specific scenes and the card + animation rows. */
 
-.root { min-width: 0; }
-.stage { margin-bottom: 18px; }
-
-@keyframes fsFill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes fsPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 @keyframes fsTap { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 0.4em color-mix(in srgb, var(--qless-amber, #f5a524) 45%, transparent); } }
 
-/* ---------- The feature cards ---------- */
+/* ---------- One row per feature: card beside animation ---------- */
 
-.root .grid { margin-top: 0; gap: 12px; }
-
+.list { display: flex; flex-direction: column; gap: 24px; margin: 40px 0 0; padding: 0; list-style: none; }
+.row { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: stretch; }
 .card {
-  position: relative;
-  padding: 16px 16px 18px;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-}
-.card:hover { border-color: var(--qless-line, #e3ded2); }
-.cardOn {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 28px 26px;
+  border: 1px solid var(--qless-line, #e3ded2);
+  border-radius: 18px;
   background: #ffffff;
-  border-color: var(--qless-line, #e3ded2);
-  box-shadow: 0 14px 30px -22px rgba(11, 28, 54, 0.4);
+  text-align: left;
 }
-.card h3, .card p { transition: opacity 0.25s ease; }
-.card:not(.cardOn) h3, .card:not(.cardOn) p { opacity: 0.7; }
-.card:hover h3, .card:hover p { opacity: 1; }
-.bar {
-  position: absolute;
-  top: -1px;
-  left: 14px;
-  right: 14px;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
-  background: var(--qless-navy, #14325c);
-  transform-origin: left;
-  animation: fsFill var(--fs-ms, 6500ms) linear forwards;
+.icon { width: 30px; height: 30px; margin-bottom: 16px; color: var(--qless-navy, #14325c); }
+.list .title { margin: 0 0 10px; font-size: 1.25rem; line-height: 1.25; }
+.list .title span { color: #ffffff; }
+.list .text { margin: 0; font-size: 0.95rem; line-height: 1.55; color: var(--qless-ink-soft, #4a5260); }
+.list .anim { display: grid; align-items: center; min-width: 0; margin: 0; container-type: inline-size; }
+
+@container (max-width: 620px) {
+  .anim .scene { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .ticket { grid-template-columns: 1fr; }
+  .stub { flex-direction: row; border-right: 0; border-bottom: 2px dashed rgba(255, 255, 255, 0.45); }
+  .qr { margin: 0 1.2em 1em; }
 }
-.rootIdle .bar { animation-play-state: paused; }
-.iconBtn { display: block; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
-.iconBtn:focus-visible { outline: 3px solid var(--qless-amber, #f5a524); outline-offset: 3px; border-radius: 6px; }
-.cardOn .iconBtn { color: var(--qless-navy, #14325c); }
+
+@media (max-width: 900px) {
+  .list { gap: 40px; }
+  .row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
 
 /* ---------- Shared bits inside scenes ---------- */
 
@@ -58,13 +49,13 @@
 
 /* ---------- Kiosk ---------- */
 
-.kTitle { font-size: 1.4em; font-weight: 800; }
-.tiles { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; }
-.tile { display: flex; flex-direction: column; justify-content: center; gap: 0.4em; padding: 0.9em; border-radius: 0.9em; }
+.kTitle { font-size: 1.2em; font-weight: 800; }
+.tiles { flex: 1; display: grid; grid-template-columns: 1fr; gap: 0.6em; }
+.tile { display: flex; flex-direction: column; justify-content: center; gap: 0.1em; padding: 0.5em 0.9em; border-radius: 0.9em; }
 .tile b { font-size: 1.15em; }
 .tile span { opacity: 0.85; }
 .tileA { background: var(--qless-navy, #14325c); color: #ffffff; }
-.tileB { background: var(--qless-amber, #f5a524); color: #0b1c36; }
+.tileB { background: var(--qless-amber, #f5a524); color: #ffffff; }
 .tapped { animation: fsTap 1.4s ease-in-out 1s infinite; }
 .ready { margin-top: 0.3em; padding: 0.6em; border-radius: 0.6em; background: var(--qless-navy, #14325c); color: #ffffff; font-weight: 700; text-align: center; animation: fsPulse 1.8s ease-in-out infinite; }
 
@@ -139,15 +130,8 @@
 
 /* ---------- Small screens / reduced motion ---------- */
 
-@media (max-width: 760px) {
-  .ticket { grid-template-columns: 1fr; }
-  .stub { flex-direction: row; border-right: 0; border-bottom: 2px dashed rgba(255, 255, 255, 0.45); }
-  .qr { margin: 0 1.2em 1em; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .tapped, .ready, .bTap { animation: none; }
-  .bar { display: none; }
 }
 
 /* ---------- Payments, domain and theme scenes ---------- */

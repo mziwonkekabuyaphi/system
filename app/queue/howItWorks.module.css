@@ -302,3 +302,9 @@
   .neck { height: 36px; }
   .base { font-size: 9px; letter-spacing: 0.12em; }
 }
+
+/* Narrow animation columns (the /queue/features rows) */
+@container (max-width: 620px) {
+  .dRow { grid-template-columns: 3.2em minmax(0, 1fr) auto; }
+  .dRow i, .dRow em { display: none; }
+}
