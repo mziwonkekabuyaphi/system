@@ -1748,14 +1748,14 @@
 }
 .kioskResume:focus-visible { outline: 2px solid var(--qless-amber-dim); outline-offset: 2px; }
 
-/* The kiosk: a portrait iPad on a floor stand. */
-.kiosk { justify-self: center; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 380px; }
+/* The kiosk: a landscape iPad on a floor stand. */
+.kiosk { justify-self: center; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 640px; }
 .tablet {
   position: relative;
   z-index: 1;
   width: 100%;
-  padding: 4.2%;
-  border-radius: 34px;
+  padding: 3.4%;
+  border-radius: 30px;
   background: #101114;
   box-shadow: 0 0 0 3px #b9bcc2, 0 0 0 4px #7d8087, 0 30px 50px -24px rgba(11, 22, 40, 0.55);
 }
@@ -1763,19 +1763,19 @@
 .tablet::after {
   content: "";
   position: absolute;
-  left: 50%;
-  top: 1.1%;
+  left: 1.4%;
+  top: 50%;
   width: 7px;
   height: 7px;
-  transform: translateX(-50%);
+  transform: translateY(-50%);
   border-radius: 50%;
   background: #05060a;
   box-shadow: inset 0 0 0 1.5px #2a2f3d;
 }
 /* neck and pole, then a flat weighted base */
 .kPole {
-  width: 9%;
-  height: 130px;
+  width: 6%;
+  height: 120px;
   background: linear-gradient(90deg, #6f737b, #e4e6ea 45%, #8b8f97);
 }
 .kPole::before {
@@ -1788,7 +1788,7 @@
   background: linear-gradient(90deg, #7d8189, #d9dbe0 45%, #8b8f97);
 }
 .kBase {
-  width: 56%;
+  width: 36%;
   height: 24px;
   margin-top: -6px;
   border-radius: 50%;
@@ -1801,7 +1801,7 @@
 .tabletScreen {
   container-type: inline-size;
   display: flex;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
   border-radius: 14px;
   background: var(--qless-paper);
@@ -1976,32 +1976,22 @@
   .kioskTabs .demoTab { text-align: left; border-radius: 12px; }
 }
 
-/* Portrait screen sizing for the kiosk */
-.tabletScreen .kScreen { gap: 5cqw; padding: 7cqw 6cqw; }
-.tabletScreen .kLogo { width: 28cqw; height: 28cqw; font-size: 13cqw; }
-.tabletScreen .kShop { font-size: 9cqw; }
-.tabletScreen .kTapLine { font-size: 4.6cqw; text-align: center; }
-.tabletScreen .kTitle { font-size: 6cqw; }
-.tabletScreen .kTiles { grid-template-columns: 1fr; gap: 4cqw; }
-.tabletScreen .kTile { gap: 1.8cqw; padding: 6cqw; border-radius: 4cqw; }
-.tabletScreen .kTileIcon { width: 10cqw; height: 10cqw; }
-.tabletScreen .kTileTitle { font-size: 6cqw; }
-.tabletScreen .kTileSub { font-size: 4cqw; }
-.tabletScreen .kServices { gap: 3.5cqw; }
-.tabletScreen .kService { min-height: 22cqw; font-size: 4.6cqw; border-radius: 3.5cqw; }
-.tabletScreen .kForm { width: 100%; gap: 4cqw; }
-.tabletScreen .kFieldLabel { font-size: 3.4cqw; }
-.tabletScreen .kFieldBox { padding: 3.4cqw; font-size: 4.6cqw; border-radius: 2.6cqw; }
-.tabletScreen .kOptIn { font-size: 3.8cqw; }
-.tabletScreen .kCheck { width: 6cqw; height: 6cqw; font-size: 4cqw; }
-.tabletScreen .kConfirm { padding: 4cqw; font-size: 5cqw; border-radius: 3cqw; }
-.tabletScreen .kStub { width: 90%; border-radius: 3.5cqw; }
-.tabletScreen .kEyebrow { font-size: 3.4cqw; }
-.tabletScreen .kNumber { font-size: 15cqw; }
-.tabletScreen .kRow { font-size: 4.2cqw; }
-.tabletScreen .kStubBottom { gap: 2cqw; padding: 4.5cqw 5cqw 5cqw; }
-.tabletScreen .kDone { padding: 3cqw 14cqw; font-size: 4.6cqw; border-radius: 3cqw; }
-.tabletScreen .kTarget::after { width: 9cqw; height: 9cqw; }
+/* Small phones: tighten the kiosk screens so they fit the landscape shape */
+@media (max-width: 520px) {
+  .tablet { border-radius: 18px; }
+  .tablet .tabletScreen { border-radius: 8px; }
+  .tabletScreen .kScreen { gap: 2cqw; padding: 2cqw 4cqw; }
+  .tabletScreen .kForm { width: 86%; gap: 1.2cqw; }
+  .tabletScreen .kField { gap: 0.3cqw; }
+  .tabletScreen .kFieldBox { padding: 0.8cqw 2cqw; }
+  .tabletScreen .kConfirm { padding: 1cqw; }
+  .tabletScreen .kStub { width: 76%; }
+  .tabletScreen .kStubTop { gap: 0; padding: 1.4cqw; }
+  .tabletScreen .kNumber { font-size: 22px; }
+  .tabletScreen .kStubBottom { gap: 0; padding: 1.4cqw 3cqw; }
+  .tabletScreen .kDone { padding: 1cqw 7cqw; }
+  .kPole { height: 70px; }
+}
 
 /* ---------- Industry picker ---------- */
 
