@@ -1,5 +1,5 @@
 // app/events/page.tsx: ZozoEvents overview (the front page of the Events site).
-// A server component. The prices come from the same tables the invoices use (lib/services/event-pricing.ts), so they
+// A server component. The edition prices come from the table licences are issued from (lib/services/event-pricing.ts), so they
 // can't drift from what is billed. Every feature below was checked against app/admin/events, app/scan, the WhatsApp
 // ticket flow (lib/services/event-tickets.ts, vvip-tables.ts) and the Event settings.
 // Tickets are sold on WhatsApp and at the box office today. The website lists events and tiers, and its Buy button opens
@@ -12,7 +12,7 @@ import {
   Percent, ReceiptText, ShieldCheck, Smartphone, Sparkles, Ticket, Users, Wallet, Wine,
 } from "lucide-react"
 
-import { getEventPublicPricing, randsFromCents } from "@/lib/services/event-pricing"
+import { getPublicEditions, randsFromCents } from "@/lib/services/event-pricing"
 import { Faq, type FaqItem } from "./Faq"
 import { LiveGateDemo } from "./LiveGateDemo"
 import { GET_EVENTS_MAILTO, SIGN_IN_URL } from "./EventsNav"
@@ -55,7 +55,7 @@ const FEATURES: ReadonlyArray<readonly [Icon, string, string]> = [
   [Globe, "Your website, kept up to date", "On a Ndithini website, an event you add in admin appears by itself, with its tiers and tables. Buy buttons open WhatsApp with the event already named."],
   [CalendarDays, "Early bird windows", "Give a tier its own opening and closing time, so one price closes and the next opens without you touching it."],
   [BellRing, "Reminders and cancellations", "Send a WhatsApp reminder the day before. Cancel an event and unused tickets are cancelled and refunded, with holders told."],
-  [Smartphone, "Box office on a staff phone", "Staff you allow sell cash, card or EFT from their own phone, behind their PIN. Needs the Box office add-on and Staff Management."],
+  [Smartphone, "Box office on a staff phone", "Staff you allow sell cash, card or EFT from their own phone, behind their PIN. Needs an edition with Box office, and Staff Management."],
   [Sparkles, "Complimentary tickets", "Event managers can issue free tickets for guests and staff. They get a QR code and scan like any other."],
   [ReceiptText, "Every scan on record", "Valid scans, duplicates and refusals are all kept in the event’s scan log, with the gate and the time."],
   [Users, "One customer list", "People who buy a ticket are in the same customer list as everything else you run with Ndithini."],
@@ -73,18 +73,17 @@ const FAQS: readonly FaqItem[] = [
   ["Can customers buy tickets on my website?", "Today tickets are sold on WhatsApp and at the box office. If your website is built with Ndithini, it lists your events and tiers on its own, and each Buy tickets button opens WhatsApp with the event named, so the customer is one tap from buying."],
   ["How do customers pay?", "From their Passport balance, or by card, with the money going into your own card account and not ours. Free tiers need no payment. Tickets are issued once the payment is confirmed."],
   ["What do I need at the gate?", "A phone with a camera, opened on your scanner page. A hardware QR scanner also works, and so does typing a ticket number, phone number or email when a code won’t scan."],
-  ["Do you take a cut of my ticket sales?", "No percentage. We bill a fixed fee per ticket, set by your plan, and the prices on this page are read from our billing tables. Card payments go into your account."],
-  ["Can I sell tables as well as tickets?", "Yes, with the Tables and Tabs add-on. A table package has its own price, a bar-tab credit and a number of tables, and customers can book one in WhatsApp."],
+  ["Do you take a cut of my ticket sales?", "No. ZozoEvents is licensed yearly, with no percentage and no fee per ticket. Card payments go into your account."],
+  ["Can I sell tables as well as tickets?", "Yes, on editions that include Tables and tabs. A table package has its own price, a bar-tab credit and a number of tables, and customers can book one in WhatsApp."],
   ["Can I refund a ticket?", "Yes. Cancel and refund it from the order, and the money returns to the customer’s Passport. If they paid another way, it’s recorded as refunded and you hand the money back yourself."],
   ["Who can sell, scan and refund?", "Each staff member gets only the permissions they need. Selling, scanning, viewing sales and refunding are all separate."],
   ["Does it work with ZozoLounge or ZozoShisha?", "Yes, and none of them needs another. They share one admin, one staff list and one customer list, so a ticket buyer is the same person in all of them."],
 ]
 
 export default async function EventsOverview() {
-  const pricing = await getEventPublicPricing()
-  const standard = pricing.plans[0]
-  const f = (c: number) => randsFromCents(c, pricing.currency)
-  const headline = standard && standard.monthlyFeeCents === 0 ? `${f(standard.perTicketCents)} a ticket` : standard ? `From ${f(standard.monthlyFeeCents)} a month` : "Simple pricing"
+  const editions = await getPublicEditions()
+  const lowest = editions[0]
+  const headline = `From ${randsFromCents(lowest.annualPriceCents, lowest.currency)} a year`
 
   return (
     <>
@@ -92,18 +91,18 @@ export default async function EventsOverview() {
         <div className={styles.wrap}>
           <div className={styles.heroGrid}>
             <div>
-              <div className={styles.eyebrow}><span className={styles.dot} /> TICKETING FOR CLUBS, PROMOTERS AND VENUES</div>
+              <div className={styles.eyebrow}><span className={styles.dot} /> EVENT MANAGEMENT SOFTWARE FOR VENUES AND PROMOTERS</div>
               <h1>Sell it on WhatsApp. <em>Scan it at the gate.</em></h1>
               <p className={styles.lead}>
-                ZozoEvents sells your tickets on WhatsApp and at the box office, puts a QR code in every customer’s hand, and
+                ZozoEvents is software that sells your tickets on WhatsApp and at the box office, puts a QR code in every customer’s hand, and
                 checks people in at the gate from any phone. You see sold, inside and refused numbers live.
               </p>
               <div className={styles.btnRow}>
-                <a className={styles.btnPrimary} href={GET_EVENTS_MAILTO}>Get ZozoEvents for your venue <ArrowUpRight size={17} /></a>
+                <a className={styles.btnPrimary} href={GET_EVENTS_MAILTO}>Request a licence <ArrowUpRight size={17} /></a>
                 <Link className={styles.btnGhost} href="/events/how-it-works">See how it works <ArrowRight size={16} /></Link>
               </div>
               <div className={styles.proof}>
-                <div><b>{headline}</b>{standard && standard.monthlyFeeCents === 0 ? "No monthly fee" : "Billed monthly"}</div>
+                <div><b>{headline}</b>Unlimited tickets</div>
                 <div><b>Tickets on WhatsApp</b>No app for customers</div>
                 <div><b>Gate in any phone</b>Or a hardware scanner</div>
               </div>
@@ -285,12 +284,12 @@ export default async function EventsOverview() {
         <div className={styles.wrap}>
           <div className={styles.center}>
             <span className={styles.kicker}>Simple pricing</span>
-            <h2>Pay per ticket, <em>or go flat.</em></h2>
-            <p>Start on Standard with no monthly fee, and move to a monthly plan when you sell enough to make it cheaper. All prices are in rands.</p>
+            <h2>One licence, <em>unlimited tickets.</em></h2>
+            <p>Choose an edition by the size of your operation and license it for the year. All prices are in rands.</p>
           </div>
-          <PlanCards pricing={pricing} />
+          <PlanCards editions={editions} />
           <div className={styles.btnRow} style={{ justifyContent: "center" }}>
-            <Link className={styles.btnPrimary} href="/events/pricing">Estimate your monthly bill <ArrowRight size={16} /></Link>
+            <Link className={styles.btnPrimary} href="/events/pricing">Compare editions <ArrowRight size={16} /></Link>
           </div>
         </div>
       </section>

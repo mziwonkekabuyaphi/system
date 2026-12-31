@@ -16,12 +16,12 @@ import styles from "./events.module.css"
 const bricolage = Bricolage_Grotesque({ subsets: ["latin"], display: "swap", variable: "--font-bricolage" })
 
 export const metadata: Metadata = {
-  title: { default: "ZozoEvents: sell tickets on WhatsApp, scan them at the gate", template: "%s · ZozoEvents" },
+  title: { default: "ZozoEvents: event management software", template: "%s · ZozoEvents" },
   description:
-    "Ticketing for clubs, promoters and venues. Sell on WhatsApp and at the box office, scan at the gate from any phone, and book tables with a bar tab. No monthly fee on Standard.",
+    "Event management software for venues and promoters. Sell on WhatsApp, scan at the gate from any phone, and run your box office and tables. Licensed yearly.",
   openGraph: {
     title: "ZozoEvents by Ndithini",
-    description: "Ticketing and gate control: WhatsApp sales, box office, gate scanning and VIP tables in one place.",
+    description: "Event management software: WhatsApp sales, box office, gate scanning and VIP tables in one place.",
     type: "website",
   },
 }

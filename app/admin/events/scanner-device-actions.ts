@@ -9,6 +9,7 @@
 
 import { PAIRING_CODE_TTL_MINUTES, hashPairingCode, newPairingCode } from "@/lib/clock/device"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
+import { gateLimitReason, getCurrentLicence } from "@/lib/services/event-licence"
 import { isProductEnabled } from "@/lib/services/plans"
 import { isModuleEnabled } from "@/lib/tenant/modules"
 import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
@@ -57,7 +58,7 @@ export async function getScannerDevices(): Promise<Result<{ data: ScannerDevices
         createdAt: d.created_at as string,
         lastSeenAt: (d.last_seen_at as string | null) ?? null,
       })),
-      requirePaired: rule.data?.require_paired_device === true,
+      requirePaired: rule.data?.require_paired_device === true || !!(await getCurrentLicence(c.db, c.tenantId)),
     },
   }
 }
@@ -73,6 +74,9 @@ export async function createScannerPairingCode(name: string): Promise<Result<{ c
   const { data: existing, error: countError } = await activeDevices(c.db, c.tenantId)
   if (countError) return { ok: false, error: GENERIC }
   if ((existing?.length ?? 0) >= MAX_DEVICES) return { ok: false, error: `You can pair up to ${MAX_DEVICES} phones. Remove one first.` }
+
+  const overLimit = await gateLimitReason(c.db, c.tenantId)
+  if (overLimit) return { ok: false, error: overLimit }
 
   // Any earlier unused codes are void once a new one is made.
   await c.db.from("scanner_pairing_codes").update({ used_at: new Date().toISOString() }).eq("tenant_id", c.tenantId).is("used_at", null)
@@ -97,7 +101,7 @@ export async function removeScannerDevice(id: string): Promise<Result> {
   if (!UUID.test(id)) return { ok: false, error: "Phone not found." }
   const [dev, rule] = await Promise.all([activeDevices(c.db, c.tenantId), requireRule(c.db, c.tenantId)])
   if (dev.error || rule.error) return { ok: false, error: GENERIC }
-  if (rule.data?.require_paired_device === true && (dev.data?.length ?? 0) <= 1 && (await staffPhones(c.db, c.tenantId)) === 0) {
+  if ((rule.data?.require_paired_device === true || (await getCurrentLicence(c.db, c.tenantId))) && (dev.data?.length ?? 0) <= 1 && (await staffPhones(c.db, c.tenantId)) === 0) {
     return { ok: false, error: "This is your only paired phone. Turn off “Only paired phones can scan” first." }
   }
   const { error } = await c.db.from("scanner_devices").update({ revoked_at: new Date().toISOString() }).eq("tenant_id", c.tenantId).eq("id", id)
@@ -107,6 +111,7 @@ export async function removeScannerDevice(id: string): Promise<Result> {
 export async function setRequirePairedScanner(enabled: boolean): Promise<Result> {
   const c = await ctx()
   if (!c.ok) return c
+  if (enabled !== true && (await getCurrentLicence(c.db, c.tenantId))) return { ok: false, error: "Your licence counts gate devices, so phones must be paired." }
   if (enabled === true) {
     const { data, error } = await activeDevices(c.db, c.tenantId)
     if (error) return { ok: false, error: GENERIC }

@@ -28,6 +28,7 @@
  * the ActionResult error return happens first.
  */
 
+import { gateLimitReason } from "@/lib/services/event-licence"
 import { randomInt, randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
@@ -49,9 +50,6 @@ import {
 } from "@/lib/services/booking"
 import { getBookingSettings, getTenantTimezone } from "@/lib/services/shared/tenant-scheduling"
 import { sendWhatsAppImageMessage, sendWhatsAppTextMessage } from "@/lib/whatsapp/send-message"
-import { notifyBooking } from "@/lib/sms/booking-notify"
-import { markBookingChangeByShop } from "@/lib/email/booking-hooks"
-import { isEmailAddress } from "@/lib/email/events"
 import { bookingApprovedMessage, bookingDeclinedMessage } from "@/lib/services/messages/booking"
 import { joinQueue, formatQueueTicketNumber } from "@/lib/services/queue"
 import { autoCallNext, callEntry, finishEntry, removeEntry } from "@/lib/services/queue-actions"
@@ -208,24 +206,6 @@ export async function cancelBooking(bookingId: string): Promise<ActionResult> {
   if (!updated || updated.length === 0) {
     return { ok: false, error: "This booking was already changed — please refresh and try again." }
   }
-  await markBookingChangeByShop(tenantId!, bookingId)
-
-  // SMS only (Settings > SMS Settings); best effort, the booking is cancelled either way.
-  try {
-    const notice = await loadBookingNotice(supabase, tenantId!, bookingId)
-    if (notice?.phone) {
-      await notifyBooking({
-        tenantId: tenantId!,
-        phone: notice.phone,
-        event: "booking_cancelled",
-        bookingId,
-        sms: `your booking on ${notice.slotLabel} has been cancelled. Please contact us if you have questions.`,
-        whatsapp: null,
-      })
-    }
-  } catch (err) {
-    console.error("[admin] cancelBooking: customer SMS failed (booking is already cancelled)", { tenantId, bookingId, err })
-  }
 
   await logActivity(supabase, tenantId!, { category: "bookings", action: "Cancelled a booking" })
 
@@ -346,7 +326,6 @@ export async function approveBooking(bookingId: string): Promise<ActionResult> {
     .select("id")
   if (updateError) return { ok: false, error: updateError.message }
   if (!updated || updated.length === 0) return { ok: false, error: "This booking was already changed. Please refresh and try again." }
-  await markBookingChangeByShop(tenantId!, bookingId)
 
   // Tell the customer. Best effort: the booking is confirmed whether or not the message goes.
   try {
@@ -358,29 +337,19 @@ export async function approveBooking(bookingId: string): Promise<ActionResult> {
         notice.ticketNumber == null
           ? null
           : formatBookingTicketNumber(notice.ticketNumber, (prefixRow?.booking_number_prefix as string | undefined)?.trim() || "B")
-      const phone = notice.phone
-      const { whatsappSent } = await notifyBooking({
-        tenantId: tenantId!,
-        phone,
-        event: "booking_decision",
-        bookingId,
-        sms: `your booking on ${notice.slotLabel} is confirmed. Ref ${notice.reference}.`,
-        includeLink: true,
-        whatsapp: () =>
-          sendWhatsAppTextMessage(
-            tenantId!,
-            phone,
-            bookingApprovedMessage({
-              customerName: notice.customerName,
-              serviceName: notice.serviceNames.join(" + ") || "Appointment",
-              slotLabel: notice.slotLabel,
-              bookingReference: notice.reference,
-              ticketLabel,
-            }),
-          ),
-      })
+      await sendWhatsAppTextMessage(
+        tenantId!,
+        notice.phone,
+        bookingApprovedMessage({
+          customerName: notice.customerName,
+          serviceName: notice.serviceNames.join(" + ") || "Appointment",
+          slotLabel: notice.slotLabel,
+          bookingReference: notice.reference,
+          ticketLabel,
+        }),
+      )
       const { tryGenerateBookingTicketUrl } = await import("@/lib/whatsapp/booking-ticket-image")
-      const ticketUrl = !whatsappSent ? null : await tryGenerateBookingTicketUrl(tenantId!, {
+      const ticketUrl = await tryGenerateBookingTicketUrl(tenantId!, {
         bookingId,
         bookingReference: notice.reference,
         customerName: notice.customerName,
@@ -438,24 +407,14 @@ export async function declineBooking(bookingId: string): Promise<ActionResult & 
     .select("id")
   if (updateError) return { ok: false, error: updateError.message }
   if (!updated || updated.length === 0) return { ok: false, error: "This booking was already changed. Please refresh and try again." }
-  await markBookingChangeByShop(tenantId!, bookingId)
 
   try {
     if (notice?.phone) {
-      const phone = notice.phone
-      await notifyBooking({
-        tenantId: tenantId!,
-        phone,
-        event: "booking_decision",
-        bookingId,
-        sms: `sorry, we couldn't confirm your booking on ${notice.slotLabel}.${paid ? " You'll be refunded in full." : ""}`,
-        whatsapp: () =>
-          sendWhatsAppTextMessage(
-            tenantId!,
-            phone,
-            bookingDeclinedMessage({ serviceName: notice.serviceNames.join(" + ") || "Appointment", slotLabel: notice.slotLabel, paid }),
-          ),
-      })
+      await sendWhatsAppTextMessage(
+        tenantId!,
+        notice.phone,
+        bookingDeclinedMessage({ serviceName: notice.serviceNames.join(" + ") || "Appointment", slotLabel: notice.slotLabel, paid }),
+      )
     }
   } catch (err) {
     console.error("[admin] declineBooking: customer message failed (booking is already cancelled)", { tenantId, bookingId, err })
@@ -653,30 +612,6 @@ export async function createAdminBooking(input: {
           }
         }
       }
-    }
-
-    // SMS only (Settings > SMS Settings): one message for the first appointment, mentioning any repeats.
-    try {
-      const { data: row } = await supabase
-        .from("bookings")
-        .select("id")
-        .eq("tenant_id", tenantId)
-        .eq("booking_reference", result.bookingReference)
-        .maybeSingle()
-      const notice = row ? await loadBookingNotice(supabase, tenantId!, row.id as string) : null
-      if (row && notice?.phone) {
-        await notifyBooking({
-          tenantId: tenantId!,
-          phone: notice.phone,
-          event: "booking_confirmation",
-          bookingId: row.id as string,
-          sms: `you're booked for ${notice.slotLabel}${created > 1 ? ` (${created} repeat visits)` : ""}. Ref ${result.bookingReference}.`,
-          includeLink: true,
-          whatsapp: null,
-        })
-      }
-    } catch (err) {
-      console.error("[admin] createAdminBooking: customer SMS failed (booking is already made)", { tenantId, err })
     }
 
     await logActivity(supabase, tenantId!, {
@@ -1656,6 +1591,10 @@ export async function toggleStaffActive(id: string, active: boolean): Promise<Ac
   if (active) {
     const limitError = await staffLimitError(supabase, tenantId!)
     if (limitError) return { ok: false, error: limitError }
+    // Deactivating keeps the gate tick, so bringing someone back counts as adding a gate device again.
+    const gate = await supabase.from("staff_screen_access").select("staff_id, staff!inner(active)").eq("tenant_id", tenantId!).eq("staff_id", id).eq("screen", "gate").eq("staff.active", false).maybeSingle()
+    const gateError = gate.data ? await gateLimitReason(supabase, tenantId!) : null
+    if (gateError) return { ok: false, error: `${gateError} Or untick the gate screen for this person first.` }
   }
 
   const { data: row, error: updateError } = await supabase
@@ -2655,30 +2594,6 @@ export async function loadCustomers(): Promise<
     console.error("[admin] loadCustomers failed", { tenantId, err })
     return { ok: false, error: "Couldn't load your customers." }
   }
-}
-
-/** The shop adds, corrects or removes (empty) a customer's email address. */
-export async function updateCustomerEmail(id: string, email: string): Promise<ActionResult> {
-  const { supabase, tenantId, error } = await getTenantScopedClient("settings.manage")
-  if (!supabase) return { ok: false, error: error! }
-
-  const value = String(email ?? "").trim().toLowerCase()
-  if (value && !isEmailAddress(value)) return { ok: false, error: "That doesn't look like an email address." }
-
-  const { data, error: updateError } = await supabase
-    .from("tenant_customers")
-    .update({ email: value || null })
-    .eq("id", id)
-    .eq("tenant_id", tenantId)
-    .select("id")
-  if (updateError) return { ok: false, error: updateError.message }
-  if (!data?.length) return { ok: false, error: "Customer not found." }
-
-  // Deliberately generic: don't write the customer's details into the log.
-  await logActivity(supabase, tenantId!, { category: "bookings", action: "Changed a customer's email" })
-
-  revalidatePath("/admin")
-  return { ok: true }
 }
 
 export async function deleteCustomer(id: string): Promise<ActionResult> {

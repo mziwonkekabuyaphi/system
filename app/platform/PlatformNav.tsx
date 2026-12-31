@@ -34,6 +34,7 @@ const GROUPS: Group[] = [
   {
     title: "Products",
     items: [
+      { href: "/platform/licences", label: "Licences", icon: ico("M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM9 12l2 2 4-4") },
       { href: "/platform/pricing", label: "Pricing", icon: ico("M12 3v18M16 7.5H10a2.5 2.5 0 000 5h4a2.5 2.5 0 010 5H8") },
       { href: "/platform/modules", label: "Modules & add-ons", icon: ico("M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM17 13v7M13.5 16.5h7") },
       { href: "/platform/shisha", label: "Shisha", icon: ico("M12 3c2 3-2 4-2 7a2 2 0 004 0M8 21h8M10 21v-4h4v4") },
