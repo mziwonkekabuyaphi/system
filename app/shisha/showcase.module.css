@@ -5,8 +5,8 @@
 .showcase { --adm-bg: #f9fafb; --adm-card: #fff; --adm-ink: #14161a; --adm-soft: #5b6270; --adm-line: #e5e7eb; --adm-ok: #16a34a; --adm-warn: #d97706; --adm-late: #dc2626; --adm-hold: #7c5cc4; --adm-blue: #2b8bb8; }
 .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .tab { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; color: var(--muted); cursor: pointer; font: inherit; transition: border-color .2s, background .2s, color .2s; }
-.tab:hover { color: var(--ink); border-color: rgba(240, 138, 60, .4); }
-.tab[data-on="true"] { background: var(--card2); border-color: var(--ember); color: var(--ink); box-shadow: 0 0 0 1px rgba(240, 138, 60, .25); }
+.tab:hover { color: var(--ink); border-color: rgba(91, 141, 239, .4); }
+.tab[data-on="true"] { background: var(--card2); border-color: var(--ember); color: var(--ink); box-shadow: 0 0 0 1px rgba(91, 141, 239, .25); }
 .tab svg { color: var(--ember); flex: none; }
 .tab b { display: block; font-size: 15px; }
 .tab small { display: block; font-size: 11px; color: var(--faint); margin-top: 1px; }
@@ -93,8 +93,8 @@
 
 /* ---- Floor POS (phone) ---- */
 .phoneWrap { display: flex; justify-content: center; padding: 8px 0 4px; }
-.phone { position: relative; width: 340px; max-width: 100%; height: 640px; background: var(--adm-bg); color: var(--adm-ink); border-radius: 38px; border: 9px solid #0b0908; box-shadow: 0 0 0 1.5px #3a302a, 0 30px 80px rgba(0, 0, 0, .55); overflow: hidden; }
-.notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 110px; height: 22px; background: #0b0908; border-radius: 0 0 14px 14px; z-index: 2; }
+.phone { position: relative; width: 340px; max-width: 100%; height: 640px; background: var(--adm-bg); color: var(--adm-ink); border-radius: 38px; border: 9px solid #07090c; box-shadow: 0 0 0 1.5px #262f3e, 0 30px 80px rgba(0, 0, 0, .55); overflow: hidden; }
+.notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 110px; height: 22px; background: #07090c; border-radius: 0 0 14px 14px; z-index: 2; }
 .pBody { height: 100%; overflow-y: auto; padding: 34px 14px 18px; }
 .pHead { display: flex; align-items: center; justify-content: space-between; } .pHead h4 { margin: 0; font-size: 22px; }
 .pHead > button:not(.pri) { background: none; border: 0; font: inherit; font-weight: 600; color: var(--adm-soft); cursor: pointer; }
@@ -117,28 +117,28 @@
 .tvPills button { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 99px; padding: 7px 15px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .tvPills button[data-on="true"] { background: var(--ember); color: var(--on-ember); border-color: var(--ember); }
 .tvPills span { font-size: 12px; color: var(--faint); margin-left: 6px; }
-.tv { position: relative; min-height: 520px; background: radial-gradient(900px 500px at 12% 0%, rgba(240, 138, 60, .16), transparent 60%), radial-gradient(700px 420px at 100% 100%, rgba(242, 196, 107, .1), transparent 60%), #0e0b09; border: 10px solid #1b1612; border-radius: 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, .55); padding: 22px 28px 64px; color: #f5ede3; display: flex; flex-direction: column; overflow: hidden; }
-.tvTop { display: flex; align-items: baseline; gap: 14px; } .tvTop b { font-size: 24px; font-family: var(--font-fraunces, Georgia), serif; } .tvTop span { color: #b9aa98; font-size: 14px; } .tvTop time { margin-left: auto; font-size: 20px; font-variant-numeric: tabular-nums; color: #b9aa98; }
+.tv { position: relative; min-height: 520px; background: radial-gradient(900px 500px at 12% 0%, rgba(91, 141, 239, .16), transparent 60%), radial-gradient(700px 420px at 100% 100%, rgba(157, 187, 255, .1), transparent 60%), #090b0e; border: 10px solid #11151c; border-radius: 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, .55); padding: 22px 28px 64px; color: #e9ebef; display: flex; flex-direction: column; overflow: hidden; }
+.tvTop { display: flex; align-items: baseline; gap: 14px; } .tvTop b { font-size: 24px; font-family: var(--font-fraunces, Georgia), serif; } .tvTop span { color: #9ca5b5; font-size: 14px; } .tvTop time { margin-left: auto; font-size: 20px; font-variant-numeric: tabular-nums; color: #9ca5b5; }
 .tvLounge { flex: 1; display: grid; grid-template-columns: 1.05fr 1fr; gap: 28px; align-items: center; margin-top: 8px; }
 .hero { position: relative; display: flex; align-items: center; justify-content: center; }
 .ring { width: min(100%, 290px); height: auto; }
 .heroTxt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.heroTxt small { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #b9aa98; } .heroTxt h3 { margin: 2px 0; font-size: 22px; font-family: var(--font-fraunces, Georgia), serif; }
-.heroTxt strong { font-size: 42px; line-height: 1.05; font-variant-numeric: tabular-nums; } .heroTxt span { font-size: 13px; color: #b9aa98; margin-top: 2px; }
+.heroTxt small { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #9ca5b5; } .heroTxt h3 { margin: 2px 0; font-size: 22px; font-family: var(--font-fraunces, Georgia), serif; }
+.heroTxt strong { font-size: 42px; line-height: 1.05; font-variant-numeric: tabular-nums; } .heroTxt span { font-size: 13px; color: #9ca5b5; margin-top: 2px; }
 .burn { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
 .burn li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .07); border-radius: 12px; padding: 7px 13px; }
-.burn li span b { display: block; font-size: 15px; } .burn li small { font-size: 11px; color: #b9aa98; }
+.burn li span b { display: block; font-size: 15px; } .burn li small { font-size: 11px; color: #9ca5b5; }
 .burn li em { font-style: normal; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; align-self: center; }
 .burn li i { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; } .burn li i u { display: block; height: 100%; border-radius: 4px; transition: width 1s linear; }
 .burn .freeRow { background: rgba(62, 155, 110, .12); border-color: rgba(62, 155, 110, .3); }
 .tvBoard { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; align-content: center; }
 .tvCard { display: flex; flex-direction: column; gap: 3px; align-items: center; text-align: center; background: rgba(255, 255, 255, .04); border: 2px solid; border-radius: 16px; padding: 14px 8px; }
-.tvCard small { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; } .tvCard b { font-size: 16px; } .tvCard strong { font-size: 30px; font-variant-numeric: tabular-nums; } .tvCard span { font-size: 12px; color: #b9aa98; }
+.tvCard small { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; } .tvCard b { font-size: 16px; } .tvCard strong { font-size: 30px; font-variant-numeric: tabular-nums; } .tvCard span { font-size: 12px; color: #9ca5b5; }
 .tvCard i { width: 80%; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; margin-top: 6px; } .tvCard i u { display: block; height: 100%; }
 .tvMenu { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; } .tvMenu h3 { margin: 0 0 12px; font-size: 30px; font-family: var(--font-fraunces, Georgia), serif; color: #f2c46b; }
 .tvMenu > div { width: min(520px, 100%); } .tvMenu p { display: flex; align-items: baseline; gap: 8px; margin: 7px 0; font-size: 19px; } .tvMenu p i { flex: 1; border-bottom: 1px dotted rgba(255, 255, 255, .25); } .tvMenu p b { color: #f2c46b; }
-.tvMenu .tvFine { justify-content: center; font-size: 13px; color: #b9aa98; margin-top: 14px; }
-.ticker { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 28px; background: rgba(240, 138, 60, .14); border-top: 1px solid rgba(240, 138, 60, .3); font-size: 14px; color: #f2c46b; text-align: center; }
+.tvMenu .tvFine { justify-content: center; font-size: 13px; color: #9ca5b5; margin-top: 14px; }
+.ticker { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 28px; background: rgba(91, 141, 239, .14); border-top: 1px solid rgba(91, 141, 239, .3); font-size: 14px; color: #f2c46b; text-align: center; }
 
 @media (max-width: 900px) {
   .counter { grid-template-columns: 1fr; }

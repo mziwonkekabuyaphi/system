@@ -1,43 +1,43 @@
 /* Lounge colours over ../queue/heroShowcase.module.css. Selectors carry an extra class so they win.
-   bg #120F0D, card #1D1713, ink #F5EDE3, muted #B9AA98, ember #F08A3C, gold #F2C46B. */
-section.lounge { background: linear-gradient(180deg, #120f0d, #17120f); color: #f5ede3; font-family: var(--font-dm, "DM Sans"), sans-serif; }
+   bg #0c0f13, card #12161e, ink #e9ebef, muted #9ca5b5, ember #F08A3C, gold #F2C46B. */
+section.lounge { background: linear-gradient(180deg, #0c0f13, #0e1218); color: #e9ebef; font-family: var(--font-dm, "DM Sans"), sans-serif; }
 .lounge h2, .lounge h2 em { font-family: var(--font-fraunces), Georgia, serif; }
 .lounge h2 em, .lounge :global(.sc-kicker) { color: #f08a3c; }
-.lounge p { color: #b9aa98; }
+.lounge p { color: #9ca5b5; }
 
-.lounge :global(.sc-blob) { background: radial-gradient(circle, rgba(240, 138, 60, .45), transparent 70%); }
-.lounge :global(.sc-orb) { background: #e2612b; color: #1a0f08; box-shadow: 0 1.2em 2.4em -.6em rgba(226, 97, 43, .5); }
-.lounge :global(.sc-float), .lounge :global(.sc-card):not(:global(.sc-cardTop)):not(:global(.sc-cardActions)) { background: #241d18; border-color: rgba(245, 237, 227, .1); color: #f5ede3; }
-.lounge :global(.sc-floatTitle), .lounge :global(.sc-rateTitle), .lounge li b { color: #f5ede3; }
-.lounge li, .lounge :global(.sc-statLabel) { color: #b9aa98; }
+.lounge :global(.sc-blob) { background: radial-gradient(circle, rgba(91, 141, 239, .45), transparent 70%); }
+.lounge :global(.sc-orb) { background: #e2612b; color: #0d1015; box-shadow: 0 1.2em 2.4em -.6em rgba(91, 141, 239, .5); }
+.lounge :global(.sc-float), .lounge :global(.sc-card):not(:global(.sc-cardTop)):not(:global(.sc-cardActions)) { background: #171c25; border-color: rgba(238, 241, 245, .1); color: #e9ebef; }
+.lounge :global(.sc-floatTitle), .lounge :global(.sc-rateTitle), .lounge li b { color: #e9ebef; }
+.lounge li, .lounge :global(.sc-statLabel) { color: #9ca5b5; }
 .lounge .donut.donut { background: conic-gradient(#f08a3c 0 68%, #f2c46b 68% 100%); }
-.lounge .donut span { background: #241d18; }
-.lounge :global(.sc-statValue) em { background: rgba(242, 196, 107, .16); color: #f2c46b; }
-.lounge :global(.sc-statBar), .lounge :global(.sc-nextBar) { background: #3a2f27; }
+.lounge .donut span { background: #171c25; }
+.lounge :global(.sc-statValue) em { background: rgba(157, 187, 255, .16); color: #f2c46b; }
+.lounge :global(.sc-statBar), .lounge :global(.sc-nextBar) { background: #252d3c; }
 .lounge :global(.sc-statBar) i, .lounge :global(.sc-nextBar) i { background: #f08a3c; }
 
-.lounge :global(.sc-tablet), .lounge :global(.sc-phone):not(:global(.sc-phoneScreen)) { background: #050403; }
-.lounge :global(.sc-screen), .lounge :global(.sc-phoneScreen) { background: #17120f; }
-.lounge :global(.sc-side):not(:global(.sc-sideOn)) { background: #120f0d; border-color: #2c231d; color: #8e8071; }
-.lounge :global(.sc-sideOn), .lounge :global(.sc-chip):not(:global(.sc-chips)) { background: #3a2f27; color: #f5ede3; }
-.lounge :global(.sc-topbar) { border-color: #2c231d; }
-.lounge :global(.sc-shop), .lounge h3, .lounge :global(.sc-colHead) strong, .lounge :global(.sc-ghostBtn) { color: #f5ede3; }
-.lounge :global(.sc-shop) b, .lounge :global(.sc-waAvatar), .lounge :global(.sc-nextMark) { background: #f08a3c; color: #1a0f08; }
-.lounge :global(.sc-nextMark) i { background: #1a0f08; }
-.lounge :global(.sc-col), .lounge :global(.sc-col) { background: #1d1713; }
-.lounge :global(.sc-colHead) small, .lounge :global(.sc-nextText) small { color: #b9aa98; }
-.lounge :global(.sc-ghostBtn) { border-color: #4a3c32; }
-.lounge :global(.sc-plusBtn), .lounge :global(.sc-okBtn), .lounge :global(.sc-compose) i { background: #e2612b; color: #1a0f08; }
+.lounge :global(.sc-tablet), .lounge :global(.sc-phone):not(:global(.sc-phoneScreen)) { background: #030405; }
+.lounge :global(.sc-screen), .lounge :global(.sc-phoneScreen) { background: #0e1218; }
+.lounge :global(.sc-side):not(:global(.sc-sideOn)) { background: #0c0f13; border-color: #1c222d; color: #6e7b91; }
+.lounge :global(.sc-sideOn), .lounge :global(.sc-chip):not(:global(.sc-chips)) { background: #252d3c; color: #e9ebef; }
+.lounge :global(.sc-topbar) { border-color: #1c222d; }
+.lounge :global(.sc-shop), .lounge h3, .lounge :global(.sc-colHead) strong, .lounge :global(.sc-ghostBtn) { color: #e9ebef; }
+.lounge :global(.sc-shop) b, .lounge :global(.sc-waAvatar), .lounge :global(.sc-nextMark) { background: #f08a3c; color: #0d1015; }
+.lounge :global(.sc-nextMark) i { background: #0d1015; }
+.lounge :global(.sc-col), .lounge :global(.sc-col) { background: #12161e; }
+.lounge :global(.sc-colHead) small, .lounge :global(.sc-nextText) small { color: #9ca5b5; }
+.lounge :global(.sc-ghostBtn) { border-color: #2f3a4d; }
+.lounge :global(.sc-plusBtn), .lounge :global(.sc-okBtn), .lounge :global(.sc-compose) i { background: #e2612b; color: #0d1015; }
 
-.lounge :global(.sc-status), .lounge :global(.sc-status), .lounge :global(.sc-waHead) { background: #2a1c12; }
-.lounge :global(.sc-waHead) small { color: #d9b98f; }
-.lounge :global(.sc-bubble) { background: #241d18; color: #f5ede3; }
-.lounge :global(.sc-bubbleOut) { background: #3d2a1b; }
-.lounge :global(.sc-bubbleDone) { background: #f2c46b; color: #1a0f08; }
-.lounge :global(.sc-quick) span { background: #241d18; border-color: #6a4a30; color: #f2c46b; }
-.lounge :global(.sc-quickOn):global(.sc-quickOn) { background: #f08a3c; color: #1a0f08; }
-.lounge :global(.sc-compose) { background: #241d18; color: #8e8071; }
+.lounge :global(.sc-status), .lounge :global(.sc-status), .lounge :global(.sc-waHead) { background: #171c25; }
+.lounge :global(.sc-waHead) small { color: #aab1be; }
+.lounge :global(.sc-bubble) { background: #171c25; color: #e9ebef; }
+.lounge :global(.sc-bubbleOut) { background: #212937; }
+.lounge :global(.sc-bubbleDone) { background: #f2c46b; color: #0d1015; }
+.lounge :global(.sc-quick) span { background: #171c25; border-color: #3b485f; color: #f2c46b; }
+.lounge :global(.sc-quickOn):global(.sc-quickOn) { background: #f08a3c; color: #0d1015; }
+.lounge :global(.sc-compose) { background: #171c25; color: #6e7b91; }
 
 .flavours { display: flex; flex-wrap: wrap; gap: .7em; }
-.flavours span { padding: .5em 1em; border: 1px solid #4a3c32; border-radius: 2em; font-size: 1.1em; font-weight: 600; }
-.flavours .soldOut { border-style: dashed; color: #8e8071; }
+.flavours span { padding: .5em 1em; border: 1px solid #2f3a4d; border-radius: 2em; font-size: 1.1em; font-weight: 600; }
+.flavours .soldOut { border-style: dashed; color: #6e7b91; }
