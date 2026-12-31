@@ -158,13 +158,3 @@
 
 /* Light colours for the Products menu (the shared switcher's fallbacks are for dark bars). */
 .productMenu { --ink: #14221d; --muted: #536159; --line: #d5ddd3; --card: #fff; --card2: #f1f5ef; --accent: #126849; }
-
-/* Seven links: tighten the spacing on narrower laptops so "Try it free" stays on screen. */
-@media (min-width: 861px) and (max-width: 1260px) {
-  .inner { padding: 0 20px; gap: 14px; }
-  .links { gap: 14px; }
-  .bar .links .link { font-size: 13px; white-space: nowrap; }
-}
-@media (min-width: 861px) and (max-width: 960px) {
-  .bar .signIn { display: none; }
-}

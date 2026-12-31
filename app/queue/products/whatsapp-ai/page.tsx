@@ -6,7 +6,7 @@ import own from "../../industries.module.css"
 import { QueueNav } from "../../QueueNav"
 import { QueueFooter } from "../../QueueFooter"
 import { IndustryProvider } from "../../IndustryContext"
-import { ChatDemo } from "../../ChatDemo"
+import { TryBot } from "./TryBot"
 import { AiKeyDemo } from "../../AiKeyDemo"
 
 export const metadata: Metadata = {
@@ -33,9 +33,7 @@ export default function WhatsAppAiPage() {
           <div className={styles.sectionHead}>
             <h2>Try a WhatsApp booking.</h2>
           </div>
-          <IndustryProvider locked>
-            <ChatDemo />
-          </IndustryProvider>
+          <TryBot />
         </div>
       </section>
 
