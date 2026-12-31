@@ -364,7 +364,7 @@ export async function loadShishaSnapshot(
               ? "out_of_stock"
               : null,
       issueLabel: r.request_type === "issue_report" ? (r.request_data?.issueLabel ?? null) : null,
-      source: r.request_data?.source === "floor_pos" ? "floor" : "whatsapp",
+      source: r.request_data?.source === "floor_pos" ? "floor" : r.request_data?.source === "counter_qr" ? "qr" : "whatsapp",
       floorStaff: r.request_data?.source === "floor_pos" ? (r.request_data?.staffName ?? null) : null,
       floorPayment: r.request_data?.source === "floor_pos" ? (r.request_data?.paymentMethod ?? null) : null,
       createdAt: r.created_at,
