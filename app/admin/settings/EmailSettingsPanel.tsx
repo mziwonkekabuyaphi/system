@@ -120,7 +120,7 @@ export function EmailSettingsPanel() {
 
       <SettingsCard
         title="Which messages go by email"
-        description="Your choices are saved now. Booking and queue emails start going out after the next update."
+        description="Booking emails go out within about two minutes. “Joined the queue” doesn't send yet."
         footer={
           <CardSaveRow
             dirty={dirty}

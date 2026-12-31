@@ -50,6 +50,7 @@ import {
 import { getBookingSettings, getTenantTimezone } from "@/lib/services/shared/tenant-scheduling"
 import { sendWhatsAppImageMessage, sendWhatsAppTextMessage } from "@/lib/whatsapp/send-message"
 import { notifyBooking } from "@/lib/sms/booking-notify"
+import { markBookingChangeByShop } from "@/lib/email/booking-hooks"
 import { bookingApprovedMessage, bookingDeclinedMessage } from "@/lib/services/messages/booking"
 import { joinQueue, formatQueueTicketNumber } from "@/lib/services/queue"
 import { autoCallNext, callEntry, finishEntry, removeEntry } from "@/lib/services/queue-actions"
@@ -206,6 +207,7 @@ export async function cancelBooking(bookingId: string): Promise<ActionResult> {
   if (!updated || updated.length === 0) {
     return { ok: false, error: "This booking was already changed — please refresh and try again." }
   }
+  await markBookingChangeByShop(tenantId!, bookingId)
 
   // SMS only (Settings > SMS Settings); best effort, the booking is cancelled either way.
   try {
@@ -343,6 +345,7 @@ export async function approveBooking(bookingId: string): Promise<ActionResult> {
     .select("id")
   if (updateError) return { ok: false, error: updateError.message }
   if (!updated || updated.length === 0) return { ok: false, error: "This booking was already changed. Please refresh and try again." }
+  await markBookingChangeByShop(tenantId!, bookingId)
 
   // Tell the customer. Best effort: the booking is confirmed whether or not the message goes.
   try {
@@ -434,6 +437,7 @@ export async function declineBooking(bookingId: string): Promise<ActionResult & 
     .select("id")
   if (updateError) return { ok: false, error: updateError.message }
   if (!updated || updated.length === 0) return { ok: false, error: "This booking was already changed. Please refresh and try again." }
+  await markBookingChangeByShop(tenantId!, bookingId)
 
   try {
     if (notice?.phone) {

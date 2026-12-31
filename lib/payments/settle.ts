@@ -37,6 +37,7 @@ import type { StoredConnection } from "./credentials"
 import type { CardProvider, NormalisedWebhook } from "./providers"
 import { bookingTrackingNote } from "@/lib/services/booking.tracking"
 import { notifyBooking } from "@/lib/sms/booking-notify"
+import { emailPaymentRefund } from "@/lib/email/booking-hooks"
 
 type Db = NonNullable<ReturnType<typeof getSupabaseServerClient>>
 
@@ -750,6 +751,7 @@ async function notifyBookingPaid(
 
 /** Best effort: tells the customer why their booking payment is being refunded. */
 async function notifyBookingRefund(db: Db, provider: CardProvider, tenantId: string, metadata: Record<string, unknown> | null, refunded: boolean) {
+  await emailPaymentRefund(tenantId, (metadata?.customer_id as string | undefined) ?? undefined, refunded)
   try {
     const whatsappAllowed = !(metadata?.channel === "kiosk" && !(await mayMessageKioskCustomer(db, tenantId)))
     const phone = await phoneForCustomer(db, tenantId, (metadata?.customer_id as string | undefined) ?? undefined)
