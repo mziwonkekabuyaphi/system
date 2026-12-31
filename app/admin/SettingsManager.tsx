@@ -26,9 +26,10 @@ import { KioskPanel } from "./settings/KioskPanels"
 import { LocationsPanel } from "./settings/LocationsPanel"
 import { DomainPanel } from "./settings/DomainPanel"
 import { WebsitePanel } from "./settings/WebsitePanel"
+import { WidgetPanel } from "./widget/WidgetPanel"
 import { PaymentsPanel } from "./payments/PaymentsPanel"
 import { PassportSettingsPanel } from "./settings/PassportSettingsPanel"
-import { ShishaSettingsPanel, type ShishaSettingsTab } from "./settings/ShishaSettingsPanel"
+import { ShishaSettingsPanel } from "./settings/ShishaSettingsPanel"
 import { OrderSettingsPanel } from "./orders/OrderSettingsPanel"
 import type { AdminOrderSettings, AdminOrderVendor } from "./orders/types"
 import { WhatsAppSettingsPanels } from "./settings/WhatsAppSettingsPanels"
@@ -38,7 +39,7 @@ import { EmailSettingsPanel } from "./settings/EmailSettingsPanel"
 import { SettingsPageHeader, SettingsStatTile } from "./settings/ui"
 import type { ModuleFlags } from "@/lib/tenant/effective-modules"
 
-export type SubTab = "general" | "locations" | "services" | "kiosk" | "display" | "private-label" | "staff" | "payments" | "shisha" | "passport" | "orders" | "events" | "whatsapp" | "website" | "sms" | "email"
+export type SubTab = "widget" | "general" | "locations" | "services" | "kiosk" | "display" | "private-label" | "staff" | "payments" | "shisha" | "passport" | "orders" | "events" | "whatsapp" | "website" | "sms" | "email"
 
 // Small line icons for the collapsed settings rail (same style as the main sidebar's).
 function RailIcon({ children, ...props }: SVGProps<SVGSVGElement> & { children: ReactNode }) {
@@ -71,6 +72,11 @@ const SETTINGS_ICONS: Record<SubTab, (props: SVGProps<SVGSVGElement>) => ReactEl
     <RailIcon {...p}>
       <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" />
       <circle cx="12" cy="10" r="2.4" />
+    </RailIcon>
+  ),
+  widget: (p) => (
+    <RailIcon {...p}>
+      <path d="M8 9l-4 3 4 3M16 9l4 3-4 3" />
     </RailIcon>
   ),
   website: (p) => (
@@ -209,7 +215,6 @@ const SETTINGS_NAV: Array<{
         label: "Locations",
         title: "Locations",
         description: "Your branches: add a location, choose who works there, set its opening hours and get its kiosk and TV links.",
-        anyOf: ["booking", "queue"],
       },
       {
         id: "private-label",
@@ -288,7 +293,7 @@ const SETTINGS_NAV: Array<{
         id: "shisha",
         label: "Shisha settings",
         title: "Shisha settings",
-        description: "Session length, flavours, stations, hookahs and the lounge TV screen.",
+        description: "Session length, refill warning, stations and the lounge TV screen.",
         anyOf: ["shisha"],
       },
       {
@@ -297,6 +302,13 @@ const SETTINGS_NAV: Array<{
         title: "Landing Page",
         description: "Your public page: look, words, sections and publishing.",
         anyOf: ["web"],
+      },
+      {
+        id: "widget",
+        label: "Booking widget",
+        title: "Booking widget for your own website",
+        description: "Already have a website? Add a Book now button to it.",
+        anyOf: ["booking"],
       },
       {
         id: "passport",
@@ -341,9 +353,6 @@ function ShopSummaryTiles({ info, hours }: { info: AdminTenantSettings; hours: A
 }
 
 export function SettingsManager({
-  shishaOperate = false,
-  shishaPosEnabled = false,
-  initialShishaTab,
   initialPlan,
   tenantSlug,
   initialSettings,
@@ -418,9 +427,6 @@ export function SettingsManager({
   queueEnabled?: boolean
   /** Shisha switched on for this shop. Shows Settings > Shisha settings. */
   shishaEnabled?: boolean
-  shishaOperate?: boolean
-  shishaPosEnabled?: boolean
-  initialShishaTab?: ShishaSettingsTab
   /** Caller has shisha.manage (can save Shisha settings). */
   shishaManage?: boolean
   /** Passport (customer wallet) switched on for this shop and the caller has wallet.view. Shows Settings > Passport settings. */
@@ -644,8 +650,9 @@ export function SettingsManager({
       {activePage.id === "events" && <EventSettingsPanel />}
       {activePage.id === "sms" && <SmsSettingsPanel />}
       {activePage.id === "email" && <EmailSettingsPanel />}
-      {activePage.id === "shisha" && <ShishaSettingsPanel canManage={shishaManage} canOperate={shishaOperate} posEnabled={shishaPosEnabled} timezone={shopInfo.timezone} initialTab={initialShishaTab} displayEnabled={flags.on.shisha_monitor === true} />}
+      {activePage.id === "shisha" && <ShishaSettingsPanel canManage={shishaManage} displayEnabled={flags.on.shisha_monitor === true} />}
       {activePage.id === "website" && <WebsitePanel />}
+      {activePage.id === "widget" && <WidgetPanel />}
       {activePage.id === "passport" && <PassportSettingsPanel canManage={passportManage} />}
       {activePage.id === "orders" &&
         (ordersSettings && onOrdersSettingsSaved ? (

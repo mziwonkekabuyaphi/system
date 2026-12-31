@@ -1,0 +1,21 @@
+"use client"
+
+// Settings > Booking widget: loads the shop's widget settings and shows the form.
+import { useEffect, useState } from "react"
+import { getWidget } from "./actions"
+import { WidgetForm } from "./WidgetForm"
+
+export function WidgetPanel() {
+  const [data, setData] = useState<Awaited<ReturnType<typeof getWidget>> | null>(null)
+  useEffect(() => {
+    getWidget().then(setData, () => setData({ ok: false, error: "Couldn’t load. Refresh and try again." }))
+  }, [])
+  if (!data) return <p className="text-sm text-ink-muted">Loading…</p>
+  if (!data.ok) return <p className="text-sm text-ink">{data.error}</p>
+  return (
+    <div className="flex max-w-xl flex-col gap-4">
+      <p className="text-sm text-ink-muted">Customers book on your own website. It doesn’t take payment yet: it stays closed while “Customers pay when they book” is on.</p>
+      <WidgetForm enabled={data.enabled} websites={data.websites} snippet={data.snippet} />
+    </div>
+  )
+}
