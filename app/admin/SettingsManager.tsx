@@ -209,6 +209,7 @@ const SETTINGS_NAV: Array<{
         label: "Locations",
         title: "Locations",
         description: "Your branches: add a location, choose who works there, set its opening hours and get its kiosk and TV links.",
+        anyOf: ["booking", "queue"],
       },
       {
         id: "private-label",
