@@ -9,9 +9,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { EmptyState, btn, cardCls, cx, inputCls, money, useNotice } from "../orders/ui"
-import { createSale, getTillData } from "./actions"
+import { createSale, getTillData, voidSale } from "./actions"
 import { splitPayment, toCents } from "./split"
-import type { ItemKind, PayMethod, TillData, TillItem } from "./types"
+import type { ItemKind, PayMethod, RecentSale, TillData, TillItem } from "./types"
 
 const METHODS: { id: PayMethod; label: string }[] = [
   { id: "cash", label: "Cash" },
@@ -21,7 +21,7 @@ const METHODS: { id: PayMethod; label: string }[] = [
 const NO_AMOUNTS = { cash: "", card: "", eft: "" }
 const keyOf = (i: { kind: ItemKind; id: string }) => `${i.kind}:${i.id}`
 
-export function TillPanel({ currency, timezone }: { currency: string; timezone: string }) {
+export function TillPanel({ currency, timezone, canVoid }: { currency: string; timezone: string; canVoid: boolean }) {
   const router = useRouter()
   const { show, node } = useNotice()
   const [data, setData] = useState<TillData | null>(null)
@@ -32,6 +32,7 @@ export function TillPanel({ currency, timezone }: { currency: string; timezone: 
   const [amounts, setAmounts] = useState(NO_AMOUNTS)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<string | null>(null)
+  const [voiding, setVoiding] = useState<string | null>(null)
   // One id per checkout: pressing Complete again after a dropped connection can't sell twice.
   const clientRef = useRef<string | null>(null)
 
@@ -96,6 +97,23 @@ export function TillPanel({ currency, timezone }: { currency: string; timezone: 
       router.refresh() // so Products and Stock take show the new counts
     } catch {
       show("The sale wasn't confirmed. Press Complete sale again: it won't be recorded twice.", true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function confirmVoid(sale: RecentSale, reason: string, restock: boolean) {
+    setBusy(true)
+    try {
+      const res = await voidSale({ saleId: sale.id, reason, restock })
+      if (!res.ok) return show(res.error, true)
+      setVoiding(null)
+      setDone(null)
+      show(`Sale #${res.data.saleNumber} voided.`)
+      await load()
+      router.refresh()
+    } catch {
+      show("Couldn't reach the server. Check Latest sales before trying again.", true)
     } finally {
       setBusy(false)
     }
@@ -217,20 +235,65 @@ export function TillPanel({ currency, timezone }: { currency: string; timezone: 
             {data.recent.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm text-admin-text">
                 <span className="min-w-0 flex-1">
-                  #{s.number} · {s.summary}
+                  #{s.number} · <span className={s.voidReason != null ? "line-through" : undefined}>{s.summary}</span>
+                  {s.voidReason != null && <span className="block text-xs text-red-600 dark:text-red-400">Voided: {s.voidReason}</span>}
                   <span className="block text-xs text-admin-text/60">
                     {new Intl.DateTimeFormat("en-ZA", { timeZone: timezone, dateStyle: "medium", timeStyle: "short" }).format(new Date(s.createdAt))}
                     {" · "}
                     {s.payments.map((p) => `${METHODS.find((m) => m.id === p.method)?.label ?? p.method} ${money(p.amount, currency)}`).join(" + ")}
                   </span>
                 </span>
-                <span className="tabular-nums">{money(s.total, currency)}</span>
+                <span className={cx("tabular-nums", s.voidReason != null && "line-through opacity-60")}>{money(s.total, currency)}</span>
+                {canVoid && s.voidReason == null && voiding !== s.id && (
+                  <button type="button" className={btn.ghost} disabled={busy} onClick={() => setVoiding(s.id)}>Void</button>
+                )}
+                {voiding === s.id && (
+                  <VoidForm
+                    sale={s}
+                    amount={money(s.total, currency)}
+                    busy={busy}
+                    onCancel={() => setVoiding(null)}
+                    onConfirm={(reason, restock) => void confirmVoid(s, reason, restock)}
+                  />
+                )}
               </li>
             ))}
           </ul>
         </section>
       )}
       {node}
+    </div>
+  )
+}
+
+function VoidForm({ sale, amount, busy, onCancel, onConfirm }: {
+  sale: RecentSale
+  amount: string
+  busy: boolean
+  onCancel: () => void
+  onConfirm: (reason: string, restock: boolean) => void
+}) {
+  const [reason, setReason] = useState("")
+  const [restock, setRestock] = useState(true)
+  return (
+    <div className="w-full space-y-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3">
+      <input className={inputCls} placeholder="Why is this sale being voided?" aria-label="Reason" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
+      {sale.hasProducts && (
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={restock} onChange={(e) => setRestock(e.target.checked)} />
+          <span>
+            Put the products back in stock
+            <span className="block text-xs text-admin-text/60">Untick if they are damaged, not returned, or already counted in a stock take.</span>
+          </span>
+        </label>
+      )}
+      <p className="text-xs">Give back {amount} yourself. Voiding doesn&apos;t refund the card or EFT payment.</p>
+      <div className="flex gap-2">
+        <button type="button" className={btn.danger} disabled={busy || reason.trim().length < 3} onClick={() => onConfirm(reason, sale.hasProducts && restock)}>
+          {busy ? "Voiding…" : `Void sale #${sale.number}`}
+        </button>
+        <button type="button" className={btn.ghost} disabled={busy} onClick={onCancel}>Keep sale</button>
+      </div>
     </div>
   )
 }

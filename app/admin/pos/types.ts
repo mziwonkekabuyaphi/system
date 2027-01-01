@@ -18,6 +18,9 @@ export interface RecentSale {
   number: number
   total: number
   createdAt: string
+  /** null = not voided. */
+  voidReason: string | null
+  hasProducts: boolean
   summary: string
   payments: PaymentPart[]
 }
