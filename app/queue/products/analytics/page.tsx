@@ -1,16 +1,23 @@
 import type { Metadata } from "next"
+import { Inter, Space_Grotesk } from "next/font/google"
 import "../../../auth/theme.css"
 import styles from "../../demo.module.css"
 import hero from "../../liveHero.module.css"
 import own from "../../industries.module.css"
 import { QueueNav } from "../../QueueNav"
 import { QueueFooter } from "../../QueueFooter"
-import { DashboardDemo } from "../../DashboardDemo"
+import { SalonSidebar } from "../../SalonSidebar"
+import { AnalyticsDashboard } from "../../dashboard/analytics/AnalyticsDashboard"
+import frame from "./frame.module.css"
 
 export const metadata: Metadata = {
   title: "ZozoQueue analytics — visits, waits and busiest days",
   description: "See waiting times, busiest hours, returning customers and demand by service for your shop.",
 }
+
+// Same two fonts as the real admin (app/admin/layout.tsx).
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" })
+const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk", display: "swap" })
 
 // Keep in step with app/admin/analytics/AnalyticsDashboard.tsx.
 const REPORTS = [
@@ -38,11 +45,17 @@ export default function AnalyticsPage() {
       </section>
 
       <section className={styles.dashSection}>
-        <div className={styles.wrapWide}>
+        <div className={styles.wrapWide} style={{ maxWidth: 1160 }}>
           <div className={styles.sectionHead}>
-            <h2>An example week.</h2>
+            <h2>Try the reports.</h2>
           </div>
-          <DashboardDemo initialView="analytics" only />
+          <p className={styles.dashIntro}>The same Analytics screen you get, with made-up figures. Change the dates or open another tab.</p>
+          <div className={`${frame.window} ${inter.variable} ${spaceGrotesk.variable}`}>
+            <SalonSidebar active="Analytics" shop={{ name: "Mzido’s Barbershop", initial: "M", services: [] }} />
+            <div data-admin-theme="cream" className={`text-ink [font-family:var(--font-inter)] ${frame.main}`}>
+              <AnalyticsDashboard />
+            </div>
+          </div>
         </div>
       </section>
 

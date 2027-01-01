@@ -1,0 +1,16 @@
+/* The analytics example: the real screen beside the same sidebar as the other product-page demos. */
+.window { display: flex; margin-top: 24px; overflow: hidden; border-radius: 14px; background: #eceff3; font-size: 13px; line-height: 1.4; box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.6); text-align: left; }
+.window small { display: block; }
+.main { flex: 1; min-width: 0; height: 760px; overflow: auto; padding: 18px; }
+
+/* The shop's green instead of the dashboard's default accent. */
+.window .main { --color-accent: #126849; --color-primary: #126849; --color-on-primary: #ffffff; }
+/* The public pages pad every <section>; the report cards need their own spacing back. */
+.main.main section { padding: 16px; }
+
+@media (max-width: 800px) {
+  .main { height: 640px; padding: 12px; }
+}
+
+/* The page section behind is dark green and turns headings white; keep the report headings dark. */
+.main.main h2, .main.main h3 { color: #0f172a; }
