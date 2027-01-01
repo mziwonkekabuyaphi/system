@@ -1471,7 +1471,7 @@ function RejectForm({
 // Sessions
 // ============================================================================
 
-function SessionsPanel({
+export function SessionsPanel({
   snap,
   timezone,
   canOperate,

@@ -51,14 +51,14 @@ export function useShishaDemo() {
     setSnap((p) => ({ ...p, sessions: p.sessions.map((s) => (s.id === id ? { ...s, ...next(s) } : s)) }))
   const now = () => new Date().toISOString()
 
-  function start(input: { productId: string; deviceId: string; locationId: string; customerPhone: string; paymentMethod: string | null }) {
+  function start(input: { productId: string; deviceId: string; locationId: string; customerPhone: string; paymentMethod?: string | null }) {
     const f = snap.flavours.find((x) => x.id === input.productId)
     if (!f || !input.deviceId) return false
     const station = snap.stations.find((x) => x.id === input.locationId)?.name ?? ""
     const made: ShishaSession = {
       ...session(crypto.randomUUID(), Number(input.deviceId.slice(1)), f.name, station, f.currentPrice, 0),
       customerPhone: input.customerPhone || null,
-      paymentMethod: input.paymentMethod,
+      paymentMethod: input.paymentMethod ?? null,
     }
     setSnap((p) => ({
       ...p,
