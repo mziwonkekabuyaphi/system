@@ -17,8 +17,8 @@ export function SessionsDemo({ demo }: { demo: ShishaDemo }) {
       onPause={demo.pause}
       onResume={demo.resume}
       onRefill={demo.refill}
-      onEnd={async (s) => {
-        demo.end(s.id)
+      onEnd={async (s, method, tip) => {
+        demo.end(s, method, tip)
         return true
       }}
     />

@@ -11,7 +11,7 @@
 // for the filters, and whether the person may save a cash count.
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 
 import { BRAND_BG, BRAND_ON } from "@/components/admin/brand"
 
@@ -52,6 +52,9 @@ function prettyDay(day: string): string {
   const d = new Date(`${day}T12:00:00Z`)
   return d.toLocaleDateString("en-ZA", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" })
 }
+
+/** Where this screen gets its data. The public demo swaps in sample data. */
+export const HistoryApi = createContext({ exportShishaHistoryCsv, loadDayReport, loadFlavourProfit, loadShishaHistory, saveDayClose })
 
 export function ShishaHistory({
   timezone,
@@ -133,6 +136,7 @@ function SessionsHistory({
   flavours: ShishaFlavour[]
   stations: ShishaStation[]
 }) {
+  const { loadShishaHistory, exportShishaHistoryCsv } = useContext(HistoryApi)
   const today = businessToday(timezone, startHour)
   const [filters, setFilters] = useState<HistoryFilters>({
     fromDay: addDaysKey(today, -6),
@@ -469,6 +473,7 @@ function EndOfDay({
   canOperate: boolean
   shopName: string
 }) {
+  const { loadDayReport, saveDayClose } = useContext(HistoryApi)
   const [day, setDay] = useState<string>(() => businessToday(timezone, startHour))
   const [today, setToday] = useState<string>(() => businessToday(timezone, startHour))
   const [report, setReport] = useState<DayReport | null>(null)
@@ -847,6 +852,7 @@ ${r.close?.note ? `<p class="muted">Note: ${esc(r.close.note)}</p>` : ""}
 // ============================================================================
 
 function FlavourProfit({ timezone, currency, startHour }: { timezone: string; currency: string; startHour: number }) {
+  const { loadFlavourProfit } = useContext(HistoryApi)
   const today = businessToday(timezone, startHour)
   const [fromDay, setFromDay] = useState(addDaysKey(today, -29))
   const [toDay, setToDay] = useState(today)

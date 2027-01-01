@@ -5,6 +5,7 @@ import { CounterDemo } from "./CounterDemo"
 import { useShishaDemo } from "./demoState"
 import { DemoSidebar, type DemoTab } from "./DemoSidebar"
 import { FloorDemo } from "./FloorDemo"
+import { HistoryDemo } from "./HistoryDemo"
 import { SessionsDemo } from "./SessionsDemo"
 
 export function LiveDemo() {
@@ -32,7 +33,7 @@ export function LiveDemo() {
 
         {/* Phones have no sidebar, so they get buttons. */}
         <div className="mt-4 flex flex-wrap gap-2 md:hidden">
-          {([["shishaCounter", "Counter"], ["shishaFloor", "Floor POS"], ["shishaSessions", "Sessions"]] as const).map(([id, label]) => (
+          {([["shishaCounter", "Counter"], ["shishaFloor", "Floor POS"], ["shishaSessions", "Sessions"], ["shishaHistory", "History"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}
               className={`min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold ${tab === id ? "bg-slate-900 text-white" : "bg-white"}`}>
               {label}
@@ -53,6 +54,11 @@ export function LiveDemo() {
         {tab === "shishaSessions" && (
           <div data-admin-theme="cream" className="mt-4 text-ink">
             <SessionsDemo demo={demo} />
+          </div>
+        )}
+        {tab === "shishaHistory" && (
+          <div data-admin-theme="cream" className="mt-4 text-ink">
+            <HistoryDemo demo={demo} />
           </div>
         )}
       </div>

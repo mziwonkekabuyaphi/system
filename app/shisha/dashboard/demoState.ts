@@ -4,6 +4,7 @@
 // Everything stays in this browser tab.
 
 import { useState } from "react"
+import type { HistoryRow } from "../../admin/shisha/shisha-history-types"
 import {
   liveRemainingSeconds,
   type ShishaRequest,
@@ -43,7 +44,21 @@ const seed = (): ShishaSnapshot => ({
   usage: null,
 })
 
+// Six sessions already closed today, so the day starts with money in it (with the 3 live ones: 9, R1 580).
+const seedClosed = (): HistoryRow[] =>
+  [180, 160, 170, 190, 180, 190].map((total, i) => {
+    const flavourName = ({ 180: "Double apple", 160: "Mint", 170: "Blueberry", 190: "Watermelon mint" } as Record<number, string>)[total]
+    const at = (mins: number) => new Date(Date.now() - mins * 60_000).toISOString()
+    return {
+      id: `c${i}`, startedAt: at(100 + i * 25), endedAt: at(40 + i * 25), status: "completed", customerName: null,
+      customerPhone: null, flavourName, deviceCode: `H${(i % 5) + 1}`, stationName: STATIONS[i % 5], refillCount: 0,
+      refillTotal: 0, total, tip: i % 3 === 0 ? 20 : 0, tipMethod: i % 3 === 0 ? "cash" : null, tipStaffName: i % 3 === 0 ? "Sipho" : null,
+      paymentMethod: ["card", "cash", "card", "eft"][i % 4],
+    }
+  })
+
 export function useShishaDemo() {
+  const [closed, setClosed] = useState(seedClosed)
   const [snap, setSnap] = useState(seed)
   const occupiedDeviceIds = new Set(snap.sessions.flatMap((s) => (s.deviceId ? [s.deviceId] : [])))
 
@@ -77,7 +92,19 @@ export function useShishaDemo() {
     }))
     setSnap((p) => ({ ...p, today: { ...p.today, revenue: p.today.revenue + s.refillPrice } }))
   }
-  const end = (id: string) => setSnap((p) => ({ ...p, sessions: p.sessions.filter((x) => x.id !== id) }))
+  function end(s: ShishaSession, method?: string | null, tip?: { amount: number; method?: string | null } | null) {
+    const paidBy = s.paymentMethod ?? method ?? null
+    setClosed((rows) => [
+      {
+        id: s.id, startedAt: s.startTime, endedAt: now(), status: "completed", customerName: s.customerName,
+        customerPhone: s.customerPhone, flavourName: s.flavourName, deviceCode: s.deviceCode, stationName: s.stationName,
+        refillCount: s.refillCount, refillTotal: s.refillTotal, total: s.totalAmount, tip: tip?.amount ?? 0,
+        tipMethod: tip ? (tip.method ?? paidBy) : null, tipStaffName: tip ? "Sipho" : null, paymentMethod: paidBy,
+      },
+      ...rows.filter((r) => r.id !== s.id),
+    ])
+    setSnap((p) => ({ ...p, sessions: p.sessions.filter((x) => x.id !== s.id) }))
+  }
 
   // ---- Floor POS: files a request; the counter accepts or rejects it ----
   function file(requestType: "order_session" | "maintenance" | "end_session", d: Partial<ShishaRequest>) {
@@ -128,14 +155,14 @@ export function useShishaDemo() {
       if (!ok) return false
     } else if (s) {
       if (req.requestType === "maintenance") refill(s)
-      else end(s.id)
+      else end(s, input.paymentMethod ?? req.floorPayment)
     }
     answer(req.id, "approved")
     return true
   }
 
   return {
-    snap, occupiedDeviceIds, start, pause, resume, refill, end, accept,
+    closed, snap, occupiedDeviceIds, start, pause, resume, refill, end, accept,
     reject: (req: ShishaRequest, reason: string) => answer(req.id, "rejected", reason),
     floorOrder: (i: { productId: string; locationId: string; customerPhone: string; paymentMethod: string }) => {
       const f = snap.flavours.find((x) => x.id === i.productId)
