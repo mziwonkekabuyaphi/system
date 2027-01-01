@@ -1,5 +1,5 @@
 /* app/queue/featureShowcase.module.css
-   Styles for FeatureShowcase.tsx only (the /queue/features rows). The stage, smartphone,
+   Styles for FeatureShowcase.tsx only (feature rows on /queue and /queue/features). The stage, smartphone,
    bubbles, panes, cards and mini dashboard come from howItWorks.module.css; this file holds the
    feature-specific scenes and the card + animation rows. */
 
@@ -148,3 +148,20 @@
 .themeDark { background: #15110d; color: #f5f1ea; border-color: #2c2620; }
 .themeDark .themeSide { background: #0d0a07; }
 .themeDark .themeRow { background: #221c16; border: 1px solid #332b23; }
+
+/* ---------- The same colours on the overview page ---------- */
+
+.theme {
+  --qless-navy: #0b4938;
+  --qless-amber: #126849;
+  --qless-amber-dim: #0f5e45;
+  --qless-paper: #f7f8f4;
+  --qless-line: #dfe8de;
+  --qless-ink: #14221d;
+  --qless-ink-soft: #68736d;
+  --qless-green: #126849;
+  max-width: 1104px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+.theme .list { margin-top: 40px; }

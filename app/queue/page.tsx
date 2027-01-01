@@ -19,6 +19,9 @@ import { QueueNav } from "./QueueNav"
 import { INDUSTRY_PAGES, industryHref } from "./industryPages"
 import { HeroShowcase } from "./HeroShowcase"
 import { BookingJourney } from "./BookingJourney"
+import { FeatureShowcase } from "./FeatureShowcase"
+import { OVERVIEW_FEATURES } from "./featureData"
+import showcase from "./featureShowcase.module.css"
 
 const faqs = [
   ["How do booked customers check in?", "Staff can scan the QR code on their booking ticket with a phone. Branded QR tickets are part of the Business plan."],
@@ -77,6 +80,12 @@ function LandingPage() {
     </div></section>
 
     <BookingJourney />
+
+    <section className={styles.storySection} aria-labelledby="control-title"><div className={showcase.theme}>
+      <span className={styles.kicker}>Your shop, your rules</span>
+      <div className={styles.featureIntro}><h2 id="control-title">Run the day<br /><em>your way.</em></h2></div>
+      <FeatureShowcase features={OVERVIEW_FEATURES} />
+    </div></section>
 
     <section className={styles.featureSection} id="features"><div className={styles.sectionWrap}><div className={styles.featureIntro}><span className={styles.kicker}>Everything in its right place</span><h2>Less juggling.<br /><em>More running your business.</em></h2><p>A front desk that brings your bookings, queue, team, and customer conversations into one thoughtful system.</p></div><div className={styles.featureGrid}><article className={styles.featureCard}><span className={styles.featureIndex}>01</span><CalendarDays /><h3>Bookings that fit</h3><p>Real staff availability, business hours, booking rules, deposits, and a waitlist that fills cancellations.</p></article><article className={styles.featureCard}><span className={styles.featureIndex}>02</span><Users /><h3>One live queue</h3><p>Appointments and walk-ins together, with wait estimates, a shared board, and a screen for your waiting area.</p></article><article className={styles.featureCard}><span className={styles.featureIndex}>03</span><Sparkles /><h3>People stay in control</h3><p>AI handles the routine. Your staff can step into any conversation with one tap, whenever they need to.</p></article><article className={styles.featureCard}><span className={styles.featureIndex}>04</span><ShieldCheck /><h3>Privacy by design</h3><p>Business data stays separate. Phone numbers are masked on public screens. WhatsApp updates are opt-in.</p></article></div></div></section>
 
