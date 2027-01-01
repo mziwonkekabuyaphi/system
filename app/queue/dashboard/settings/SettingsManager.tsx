@@ -23,6 +23,8 @@ import { PrivateLabelPanel } from "./BrandingPanels"
 import { BusinessInfoPanel, OpeningHoursPanel, todayIndex } from "./BusinessPanels"
 import { ClockPanel } from "./ClockPanels"
 import { EmployerDetailsPanel } from "./EmployerPanels"
+import { KioskPanel } from "./KioskPanels"
+import { getDemoSettings } from "./demoActions"
 import { LocationsPanel } from "./LocationsPanel"
 import { PaymentsPanel } from "./PaymentsPanel"
 import type { AdminOrderSettings, AdminOrderVendor } from "@/app/admin/orders/types"
@@ -327,7 +329,7 @@ const SETTINGS_NAV: Array<{
   },
 ]
 
-const READY = new Set(["general", "locations", "private-label", "staff", "payments", "services"])
+const READY = new Set(["general", "locations", "private-label", "staff", "payments", "services", "kiosk"])
 
 /** Four quick facts at the top of Shop details. */
 function ShopSummaryTiles({ info, hours }: { info: AdminTenantSettings; hours: AdminBusinessHours }) {
@@ -604,6 +606,14 @@ export function SettingsManager({
       )}
       {activePage.id === "locations" && <LocationsPanel tenantSlug={tenantSlug} />}
       {activePage.id === "services" && <ServicesManager initialServices={initialServices} />}
+      {activePage.id === "kiosk" && (
+        <KioskPanel
+          initialEnabled={getDemoSettings().kioskEnabled}
+          includedInPlan={kioskIncludedInPlan}
+          tenantSlug={tenantSlug}
+          initialKioskSettings={getDemoSettings().kiosk}
+        />
+      )}
       {activePage.id === "staff" && (
         <ClockPanel
           tenantSlug={tenantSlug}

@@ -1,6 +1,6 @@
 // Stand-ins for every server action the demo's Settings pages call. Nothing leaves the browser tab:
 // no database, uploads or payment provider, and typed-in payment keys are thrown away.
-import type { AdminBranding, AdminBusinessHours, AdminClockSettings, AdminLocation, AdminLocationStaff, AdminTenantSettings } from "../../../admin/types"
+import type { AdminKioskSettings, AdminBranding, AdminBusinessHours, AdminClockSettings, AdminLocation, AdminLocationStaff, AdminTenantSettings } from "../../../admin/types"
 import type { AdminEmployerDetails } from "../../../admin/payroll-types"
 import type { LocationsData } from "../../../admin/locations-actions"
 import type { PaymentSettings } from "../../../admin/payments/actions"
@@ -17,6 +17,8 @@ function seed() {
     employer: { legalName: "Mzido’s Barbershop (sample)", tradingName: "Mzido’s Barbershop", registrationNumber: null, payeReference: null, uifReference: null, sdlReference: null } as AdminEmployerDetails,
     branding: { displayName: "Mzido’s Barbershop", logoUrl: null, primaryColor: null, secondaryColor: null, removePoweredBy: false, sidebarColor: null, sidebarTextColor: null, accentColor: null, adminTheme: "cream" } as AdminBranding,
     clock: { theme: "dark", backgroundColor: null, tagline: null, title: null, prompt: null, clockedInLabel: null, clockedOutLabel: null, invalidPinText: null } as AdminClockSettings,
+    kioskEnabled: true,
+    kiosk: { tagline: null, idleRefreshSeconds: 60, confirmationRefreshSeconds: 10, registrationType: "both", choiceLayout: "cards", choiceTitle: null, bookingCardTitle: null, bookingCardSubtitle: null, queueCardTitle: null, queueCardSubtitle: null, serviceScreenTitle: null } as AdminKioskSettings,
     switches: {} as Record<string, boolean>,
     staff: ["Sipho", "Thandi", "Lwazi"].map((name, i) => ({ id: `staff-${i}`, name, active: true })) as AdminLocationStaff[],
     locations: [
@@ -48,6 +50,17 @@ export async function updateEmployerDetails(input: AdminEmployerDetails): Promis
 export async function updateBranding(input: Partial<AdminBranding>): Promise<Saved> { db.branding = { ...db.branding, ...input }; return ok }
 export async function uploadLogo(_form: FormData): Promise<{ success: true; logoUrl: string } | Fail> { return fail("Logo uploads are switched off in the demo.") }
 export async function removeLogo(): Promise<Saved> { db.branding.logoUrl = null; return ok }
+
+// Kiosk
+export async function setKioskEnabled(enabled: boolean): Promise<Saved> { db.kioskEnabled = enabled; return ok }
+export async function updateKioskSettings(input: Partial<AdminKioskSettings>): Promise<Saved> {
+  const within = (n: number | undefined, min: number, max: number) => n === undefined || (n >= min && n <= max)
+  if (!within(input.idleRefreshSeconds, 10, 600)) return fail("Idle refresh must be between 10 and 600 seconds.")
+  if (!within(input.confirmationRefreshSeconds, 3, 120)) return fail("Confirmation refresh must be between 3 and 120 seconds.")
+  if (input.showPhone === false) return fail("Cellphone number can't be switched off: bookings and the queue identify each customer by their number.")
+  db.kiosk = { ...db.kiosk, ...input }
+  return ok
+}
 
 // Staff settings
 export async function updateClockSettings(input: AdminClockSettings): Promise<Saved> { db.clock = { ...input }; return ok }
