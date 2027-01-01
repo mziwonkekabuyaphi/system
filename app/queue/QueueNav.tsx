@@ -21,7 +21,7 @@ const LINKS = [
   { key: "home", label: "Overview", href: "/queue" },
   { key: "features", label: "Features", href: "/queue/features" },
   { key: "how", label: "How it works", href: "/queue/how-it-works" },
-  { key: "demo", label: "Live demo", href: "/queue/dashboard" },
+  { key: "try", label: "Live demo", href: "/queue/try-it" },
   { key: "industries", label: "Industries", href: "/queue/industries" },
   { key: "docs", label: "Docs", href: "/queue/docs" },
   { key: "pricing", label: "Pricing", href: "/queue/pricing" },
