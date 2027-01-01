@@ -6,9 +6,10 @@ import { useState } from "react"
 import { splitPayment } from "../../admin/pos/split"
 import { initialQueue } from "../DashboardDemo"
 import { DemoSidebar, type DemoTab } from "./DemoSidebar"
+import { TodayBookings } from "./appointments/Appointments"
+import { TZ, resetDemoBookings, useDemoBookings } from "./appointments/demoActions"
 
 type Method = "cash" | "card" | "eft"
-type Booking = { id: number; time: string; name: string; service: string; status: "pending" | "booked" | "done" }
 
 const PRICES: Record<string, number> = { Haircut: 120, "Beard trim": 70, "Haircut + beard": 180, Braids: 350, "Kids cut": 90, "Gel set": 220, "Beard oil": 120 }
 const SERVICES = Object.keys(PRICES)
@@ -21,11 +22,6 @@ function start() {
     queue: q.queue,
     next: q.next,
     served: q.served,
-    bookings: [
-      { id: 1, time: "09:30", name: "Lerato M.", service: "Braids", status: "booked" },
-      { id: 2, time: "11:00", name: "Sizwe N.", service: "Haircut", status: "pending" },
-      { id: 3, time: "14:00", name: "Chloe A.", service: "Gel set", status: "booked" },
-    ] as Booking[],
     cart: {} as Record<string, number>,
     takings: 0,
   }
@@ -41,10 +37,11 @@ export function LiveDemo() {
   const [tab, setTab] = useState<DemoTab>("queue")
   const [name, setName] = useState("")
   const [service, setService] = useState(SERVICES[0])
-  const [time, setTime] = useState("12:00")
   const [method, setMethod] = useState<Method | null>(null)
   const [cash, setCash] = useState("")
   const [message, setMessage] = useState("")
+  const [round, setRound] = useState(0) // bumping this remounts Appointments on reset
+  const bookings = useDemoBookings()
 
   const total = Object.entries(s.cart).reduce((sum, [n, q]) => sum + PRICES[n] * q, 0)
   const pay = splitPayment(total * 100, {
@@ -54,6 +51,8 @@ export function LiveDemo() {
   })
 
   function reset() {
+    resetDemoBookings()
+    setRound((r) => r + 1)
     setS(start())
     setName("")
     setMethod(null)
@@ -69,14 +68,7 @@ export function LiveDemo() {
     e.preventDefault()
     const who = name.trim()
     if (!who) return
-    if (tab === "queue") {
-      setS((v) => ({ ...v, next: v.next + 1, queue: [...v.queue, { ticket: `A${String(v.next).padStart(3, "0")}`, name: who, service, src: "Kiosk" }] }))
-    } else {
-      setS((v) => ({
-        ...v,
-        bookings: [...v.bookings, { id: Date.now(), time, name: who, service, status: "booked" as const }].sort((a, b) => a.time.localeCompare(b.time)),
-      }))
-    }
+    setS((v) => ({ ...v, next: v.next + 1, queue: [...v.queue, { ticket: `A${String(v.next).padStart(3, "0")}`, name: who, service, src: "Kiosk" }] }))
     setName("")
   }
 
@@ -102,7 +94,6 @@ export function LiveDemo() {
       <select className={field} value={service} onChange={(e) => setService(e.target.value)} aria-label="Service">
         {SERVICES.filter((x) => x !== "Beard oil").map((x) => <option key={x}>{x}</option>)}
       </select>
-      {tab === "today" && <input type="time" required className={field} value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" />}
       <button className={solid} disabled={!name.trim()}>{label}</button>
     </form>
   )
@@ -162,26 +153,9 @@ export function LiveDemo() {
         )}
 
         {tab === "today" && (
-          <>
-            {addForm("Add booking")}
-            <ul className={`${card} divide-y divide-slate-100`}>
-              {s.bookings.length === 0 && <li className="py-3 text-sm text-slate-600">No bookings. Add one above.</li>}
-              {s.bookings.map((b) => (
-                <li key={b.id} className="flex flex-wrap items-center gap-3 py-2">
-                  <b>{b.time}</b>
-                  <span className="min-w-0 flex-1">{b.name}<span className="block text-sm text-slate-600">{b.service}, {b.status}</span></span>
-                  {b.status !== "done" && (
-                    <>
-                      <button type="button" className={ghost} onClick={() => setS((v) => ({ ...v, bookings: v.bookings.filter((x) => x.id !== b.id) }))}>Cancel</button>
-                      <button type="button" className={solid} onClick={() => setS((v) => ({ ...v, bookings: v.bookings.map((x) => (x.id === b.id ? { ...x, status: b.status === "pending" ? "booked" : "done" } : x)) }))}>
-                        {b.status === "pending" ? "Approve" : "Complete"}
-                      </button>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
+          <div data-admin-theme="cream" className="text-ink">
+            <TodayBookings key={round} initialBookings={bookings} timezone={TZ} bookingSettings={null} onBookingSettingsSaved={() => {}} />
+          </div>
         )}
 
         {tab === "posTill" && (
