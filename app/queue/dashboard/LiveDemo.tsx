@@ -11,6 +11,7 @@ import { CatalogueSetup } from "./products/CatalogueSetup"
 import { resetDemoProducts, setDemoCategories, setDemoProducts, useDemoCategories, useDemoProducts } from "./products/demoActions"
 import { InboxManager } from "./inbox/InboxManager"
 import { getDemoConversations, getDemoInboxStats, resetDemoInbox } from "./inbox/demoActions"
+import { AnalyticsDashboard } from "./analytics/AnalyticsDashboard"
 import { MonitorView } from "./monitor/MonitorView"
 import { TillPanel } from "./till/TillPanel"
 import { resetDemoTill } from "./till/demoActions"
@@ -61,7 +62,7 @@ export function LiveDemo() {
         </div>
 
         <div className="flex flex-wrap gap-2 md:hidden">
-          {([["today", "Appointments"], ["queue", "Live Queue"], ["monitor", "Monitor"], ["inbox", "Inbox"], ["posTill", "Till"], ["ordersProducts", "Products"], ["ordersCatalogue", "Categories"]] as const).map(([id, label]) => (
+          {([["today", "Appointments"], ["queue", "Live Queue"], ["monitor", "Monitor"], ["inbox", "Inbox"], ["posTill", "Till"], ["ordersProducts", "Products"], ["ordersCatalogue", "Categories"], ["analytics", "Analytics"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? solid : ghost} onClick={() => setTab(id)}>
               {label}
             </button>
@@ -89,6 +90,12 @@ export function LiveDemo() {
         {tab === "inbox" && (
           <div data-admin-theme="cream" className="text-ink">
             <InboxManager key={round} initialConversations={getDemoConversations()} initialStats={getDemoInboxStats()} timezone={TZ} />
+          </div>
+        )}
+
+        {tab === "analytics" && (
+          <div data-admin-theme="cream" className="text-ink">
+            <AnalyticsDashboard key={round} />
           </div>
         )}
 
