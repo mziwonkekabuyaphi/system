@@ -7,7 +7,7 @@
 import styles from "./demo.module.css"
 import hero from "./liveHero.module.css"
 import own from "./industries.module.css"
-import { IndustryProvider, useIndustry } from "./IndustryContext"
+import { IndustryProvider } from "./IndustryContext"
 import type { IndustryPage, SectionId } from "./industryPages"
 import { HeroRotator } from "./HeroRotator"
 import { ChatDemo } from "./ChatDemo"
@@ -20,13 +20,8 @@ import { DisplayDemo } from "./DisplayDemo"
 import { LandingPageDemo } from "./LandingPageDemo"
 import { StaffBotDemo } from "./StaffBotDemo"
 import { LocationsDemo } from "./LocationsDemo"
-import { DashboardDemo } from "./DashboardDemo"
+import { IndustryDashboard } from "./IndustryDashboard"
 import { SetupDemo } from "./SetupDemo"
-
-function Dashboard() {
-  const { industry } = useIndustry()
-  return <DashboardDemo shop={industry.shop} services={industry.services} />
-}
 
 const SECTIONS: Record<SectionId, { label: string; title: string; intro?: string; demo: () => React.ReactNode }> = {
   whatsapp: {
@@ -88,7 +83,7 @@ const SECTIONS: Record<SectionId, { label: string; title: string; intro?: string
     label: "Your side of the counter",
     title: "And this is what you see, live.",
     intro: "Every WhatsApp chat, kiosk check-in and booking lands on one dashboard the moment it happens.",
-    demo: () => <Dashboard />,
+    demo: () => <IndustryDashboard />,
   },
   setup: {
     label: "Set it up yourself",

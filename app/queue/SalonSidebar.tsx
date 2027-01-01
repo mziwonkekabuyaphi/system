@@ -1,13 +1,16 @@
-// The dashboard sidebar shared by the spa and salon demos. Mirrors the <aside> in app/admin/AdminView.tsx.
+// The dashboard sidebar shared by the queue and appointments demos. Mirrors the <aside> in app/admin/AdminView.tsx.
 import { ChevronsRight, LogOut, PanelLeft } from "lucide-react"
 import s from "./salonDiary.module.css"
 
 const NAV = [["Control Centre", "Appointments", "Live Queue", "Monitor", "Inbox"], ["Analytics", "Analytics"], ["System", "Workforce", "Billing & Plans", "Settings"]]
 
-export function SalonSidebar({ active }: { active: string }) {
+/** The example shop a demo shows. Left out, the demos show the spa and salon. */
+export type DemoShop = { name: string; initial: string; services: readonly string[] }
+
+export function SalonSidebar({ active, shop }: { active: string; shop?: DemoShop }) {
   return (
     <div className={s.side} aria-hidden="true">
-      <div className={s.brand}><i>S</i>Serenity Spa &amp; Salon</div>
+      <div className={s.brand}><i>{shop?.initial ?? "S"}</i>{shop?.name ?? "Serenity Spa & Salon"}</div>
       {NAV.map(([group, ...items]) => (
         <div key={group}>
           <small>{group}</small>

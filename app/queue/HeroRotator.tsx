@@ -4,7 +4,7 @@
 //
 // The hero's preview: instead of one dashboard, it rotates through the four things a shop
 // actually puts in front of people:
-//   1. the live dashboard     (your real <DashboardDemo compact />)
+//   1. the live queue screen  (<SalonQueueDemo compact />, as on the product pages)
 //   2. the waiting-room TV    (light theme)
 //   3. the kiosk
 //   4. WhatsApp
@@ -26,7 +26,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react"
 import styles from "./heroRotator.module.css"
-import { DashboardDemo } from "./DashboardDemo"
+import { SalonQueueDemo } from "./SalonQueueDemo"
 import { IndustryProvider, useIndustry } from "./IndustryContext"
 import type { Industry } from "./industries"
 
@@ -363,7 +363,7 @@ function Rotator({ rotateIndustry }: { rotateIndustry: boolean }) {
               aria-hidden={!on}
               className={`${styles.slide} ${on ? styles.slideOn : ""} ${s.id === "dashboard" ? styles.slideWide : ""}`}
             >
-              {s.id === "dashboard" && <DashboardDemo compact shop={industry.shop} services={industry.services} />}
+              {s.id === "dashboard" && <SalonQueueDemo compact shop={{ name: industry.shop, initial: industry.initial, services: industry.services }} />}
               {s.id === "tv" && <TvPreview x={industry} active={on && running} still={reduced} />}
               {s.id === "kiosk" && <KioskPreview x={industry} active={on && running} still={reduced} />}
               {s.id === "whatsapp" && <PhonePreview x={industry} active={on && running} still={reduced} />}

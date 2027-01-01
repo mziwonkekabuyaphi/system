@@ -3,11 +3,11 @@
 // app/queue/SalonDiaryDemo.tsx
 //
 // An animated copy of the real Appointments screen (app/admin/booking/TodayBookings.tsx) for an example
-// spa and salon. Names and times are made up. If the real screen changes, change this too.
+// spa and salon, or for the shop passed in (industry pages). Names and times are made up. If the real screen changes, change this too.
 
 import { useEffect, useRef, useState } from "react"
 import s from "./salonDiary.module.css"
-import { SalonSidebar } from "./SalonSidebar"
+import { SalonSidebar, type DemoShop } from "./SalonSidebar"
 
 type Status = "Confirmed" | "Needs approval" | "Completed" | "Cancelled"
 type Row = { time: string; mins: number; service: string; who: string; ref: string; status: Status }
@@ -29,7 +29,7 @@ const STEPS: { rows: Row[]; notice?: string; press?: string }[] = [
   { rows: [{ ...ROWS[0], status: "Completed" }, ...ROWS.slice(1), { ...NEW, status: "Confirmed" }], notice: "Appointment marked as completed." },
 ]
 
-export function SalonDiaryDemo() {
+export function SalonDiaryDemo({ shop }: { shop?: DemoShop }) {
   const [step, setStep] = useState(0)
   const [run, setRun] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -48,13 +48,16 @@ export function SalonDiaryDemo() {
     return () => clearTimeout(t)
   }, [run, step])
 
-  const { rows, notice, press } = STEPS[step]
+  const { rows: base, notice, press } = STEPS[step]
+  // Another shop keeps the same day and people, with its own services. The last digit of the
+  // booking number (B0041…) picks the service, so a row keeps it from step to step.
+  const rows = shop ? base.map((r) => ({ ...r, service: shop.services[(Number(r.ref.slice(4, 5)) - 1) % shop.services.length] })) : base
   const count = (st: Status) => rows.filter((r) => r.status === st).length
   const cards = [["Today", rows.length - count("Cancelled"), "Not cancelled"], ["Upcoming", count("Confirmed"), "Confirmed, next 14 days"], ["Completed", count("Completed"), "This day"], ["Cancelled", count("Cancelled"), "This day"]]
 
   return (
-    <div ref={ref} className={s.window} role="img" aria-label="Animated example of the Appointments screen for a spa and salon">
-      <SalonSidebar active="Appointments" />
+    <div ref={ref} className={s.window} role="img" aria-label={`Animated example of the Appointments screen for ${shop?.name ?? "a spa and salon"}`}>
+      <SalonSidebar active="Appointments" shop={shop} />
 
       <div className={s.main} aria-hidden="true">
         <div className={s.page}><small>Control Centre</small><b>Appointments</b></div>

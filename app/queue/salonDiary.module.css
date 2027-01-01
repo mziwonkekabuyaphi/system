@@ -49,6 +49,9 @@
 .ticket { flex: none; min-width: 58px; text-align: center; padding: 4px 8px; border-radius: 6px; background: #126849; color: #fff; font-family: monospace; }
 .title { font-size: 13px; font-weight: 600; }
 
+/* The small preview at the top of an industry page: same screen, cut off lower down. */
+.compact .main { height: 480px; }
+
 @media (max-width: 800px) {
   .queue { grid-template-columns: 1fr; }
   .side { display: none; }
@@ -58,3 +61,13 @@
   .actions { width: 100%; }
   .bar .search { min-width: 100%; }
 }
+
+@media (max-width: 800px) {
+  .compact .main { height: 420px; }
+}
+
+/* Screen switcher above the industry-page dashboard, which sits on a dark green section. */
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.tabs .tab { min-height: 42px; padding: 8px 20px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.tabs .tab[aria-pressed="true"] { background: #fff; border-color: #fff; color: #0b4938; }
+.tabs .tab:focus-visible { outline: 3px solid #8fe3bd; outline-offset: 2px; }

@@ -3,11 +3,11 @@
 // app/queue/SalonQueueDemo.tsx
 //
 // An animated copy of the real Live Queue screen (app/admin/queue/QueueManager.tsx) for an example
-// spa and salon. Names and times are made up. If the real screen changes, change this too.
+// spa and salon, or for the shop passed in (industry pages). Names and times are made up. If the real screen changes, change this too.
 
 import { useEffect, useRef, useState } from "react"
 import s from "./salonDiary.module.css"
-import { SalonSidebar } from "./SalonSidebar"
+import { SalonSidebar, type DemoShop } from "./SalonSidebar"
 
 type Person = { ticket: string; name: string; service: string; phone: string; source: "Walk-in" | "Appointment"; joined: string }
 const P: Person[] = [
@@ -28,7 +28,9 @@ const STEPS: Step[] = [
   { serving: [1], waiting: [2, 3, 4], done: 8, notice: "A012 · Naledi P. marked as done." },
 ]
 
-export function SalonQueueDemo() {
+export function SalonQueueDemo({ shop, compact }: { shop?: DemoShop; compact?: boolean }) {
+  // Another shop keeps the same people and tickets, with its own services.
+  const people = shop ? P.map((p, i) => ({ ...p, service: shop.services[i % shop.services.length] })) : P
   const [step, setStep] = useState(0)
   const [run, setRun] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -50,8 +52,8 @@ export function SalonQueueDemo() {
   const { serving, waiting, done, press, notice } = STEPS[step]
 
   return (
-    <div ref={ref} className={s.window} role="img" aria-label="Animated example of the Live Queue screen for a spa and salon">
-      <SalonSidebar active="Live Queue" />
+    <div ref={ref} className={compact ? `${s.window} ${s.compact}` : s.window} role="img" aria-label={`Animated example of the Live Queue screen for ${shop?.name ?? "a spa and salon"}`}>
+      <SalonSidebar active="Live Queue" shop={shop} />
       <div className={s.main} aria-hidden="true">
         <div className={s.page}><small>Control Centre</small><b>Live Queue</b></div>
         <div className={s.head}>
@@ -65,11 +67,11 @@ export function SalonQueueDemo() {
         <div className={s.title}>Now serving</div>
         <div className={s.queue}>
           {serving.map((i) => (
-            <div key={P[i].ticket} className={s.serving}>
-              <span className={s.badge}>{P[i].source}</span>
-              <strong>{P[i].ticket}</strong>
-              <br />{P[i].name}
-              <small>{P[i].service}</small>
+            <div key={people[i].ticket} className={s.serving}>
+              <span className={s.badge}>{people[i].source}</span>
+              <strong>{people[i].ticket}</strong>
+              <br />{people[i].name}
+              <small>{people[i].service}</small>
               <div><em className={s.primary} data-press={press === `done-${i}`}>Done</em><u>Remove</u></div>
             </div>
           ))}
@@ -78,14 +80,14 @@ export function SalonQueueDemo() {
         <div className={s.title}>Waiting {waiting.length}</div>
         <ul className={s.list}>
           {waiting.map((i, pos) => (
-            <li key={P[i].ticket}>
-              <span className={s.ticket}>{P[i].ticket}</span>
+            <li key={people[i].ticket}>
+              <span className={s.ticket}>{people[i].ticket}</span>
               <div className={s.what}>
-                {P[i].name} {pos === 0 && <span className={s.badge}>Next</span>}
-                <small>{P[i].service} · {P[i].phone}</small>
-                <small>#{pos + 1} in line · joined {P[i].joined} · est. ~{(pos + 1) * 12} min</small>
+                {people[i].name} {pos === 0 && <span className={s.badge}>Next</span>}
+                <small>{people[i].service} · {people[i].phone}</small>
+                <small>#{pos + 1} in line · joined {people[i].joined} · est. ~{(pos + 1) * 12} min</small>
               </div>
-              <span className={s.badge}>{P[i].source}</span>
+              <span className={s.badge}>{people[i].source}</span>
               <div className={s.actions}><em>Call</em><u>Remove</u></div>
             </li>
           ))}
