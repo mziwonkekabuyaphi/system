@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import s from "./salonDiary.module.css"
+import { SalonSidebar } from "./SalonSidebar"
 
 type Status = "Confirmed" | "Needs approval" | "Completed" | "Cancelled"
 type Row = { time: string; mins: number; service: string; who: string; ref: string; status: Status }
@@ -27,8 +28,6 @@ const STEPS: { rows: Row[]; notice?: string; press?: string }[] = [
   { rows: [...ROWS, { ...NEW, status: "Confirmed" }], press: "0-Complete" },
   { rows: [{ ...ROWS[0], status: "Completed" }, ...ROWS.slice(1), { ...NEW, status: "Confirmed" }], notice: "Appointment marked as completed." },
 ]
-
-const NAV = [["Control Centre", "Appointments", "Live Queue", "Monitor", "Inbox"], ["Analytics", "Analytics"], ["System", "Workforce", "Billing & Plans", "Settings"]]
 
 export function SalonDiaryDemo() {
   const [step, setStep] = useState(0)
@@ -55,15 +54,7 @@ export function SalonDiaryDemo() {
 
   return (
     <div ref={ref} className={s.window} role="img" aria-label="Animated example of the Appointments screen for a spa and salon">
-      <div className={s.side} aria-hidden="true">
-        <div className={s.brand}><i>S</i>Serenity Spa &amp; Salon</div>
-        {NAV.map(([group, ...items]) => (
-          <div key={group}>
-            <small>{group}</small>
-            {items.map((n) => <span key={n} data-on={n === "Appointments"}>{n}</span>)}
-          </div>
-        ))}
-      </div>
+      <SalonSidebar active="Appointments" />
 
       <div className={s.main} aria-hidden="true">
         <div className={s.page}><small>Control Centre</small><b>Appointments</b></div>
