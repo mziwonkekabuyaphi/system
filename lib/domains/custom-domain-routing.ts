@@ -58,7 +58,7 @@ export type CustomDomainRoute =
   | { kind: "not-found" }
 
 /** Public pages that exist per shop, as /{page}/[slug]. */
-const SLUG_PAGES = new Set(["web", "kiosk", "display", "clock", "scan", "checkin", "staff", "site"])
+const SLUG_PAGES = new Set(["web", "kiosk", "display", "clock", "scan", "checkin", "staff", "site", "menu"])
 /** Shared routes that don't belong to one shop. */
 // "track" = order-tracking links (/track/<token>): the token already identifies the order, so it is not slug-scoped.
 const PASS_PREFIXES = new Set(["api", "pay", "refer", "track"])

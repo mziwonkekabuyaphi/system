@@ -60,14 +60,14 @@ const fieldStyle = { borderColor: "var(--sh-line)", background: "var(--sh-bg)", 
 
 const METHOD_LABEL: Record<WebOrderMethod, string> = { collection: "Collect", delivery: "Delivery", dine_in: "Eat in" }
 
-export function ShopProvider({ options, children }: { options: ShopOptions; children: ReactNode }) {
+export function ShopProvider({ options, children, initialTable = "" }: { options: ShopOptions; children: ReactNode; /** From a table QR code: starts the cart on dine-in at this table. */ initialTable?: string }) {
   const { items, areas, methods, payMethods, currency } = options
   const [cart, setCart] = useState<Record<string, number>>({})
   const [isOpen, setOpen] = useState(false)
-  const [method, setMethod] = useState<WebOrderMethod | null>(methods[0] ?? null)
+  const [method, setMethod] = useState<WebOrderMethod | null>(initialTable && methods.includes("dine_in") ? "dine_in" : (methods[0] ?? null))
   const [areaId, setAreaId] = useState(areas[0]?.id ?? "")
   const [address, setAddress] = useState("")
-  const [table, setTable] = useState("")
+  const [table, setTable] = useState(initialTable)
   const [pay, setPay] = useState<WebOrderPay | null>(payMethods.includes("card") ? "card" : (payMethods[0] ?? null))
   const [adult, setAdult] = useState(false)
   const [pending, setPending] = useState<{ id: string; by: number }[] | null>(null)
