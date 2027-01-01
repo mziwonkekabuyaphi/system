@@ -1,10 +1,11 @@
 "use client"
 
 import { useState } from "react"
+import { CounterDemo } from "./CounterDemo"
 import { DemoSidebar, type DemoTab } from "./DemoSidebar"
 
 export function LiveDemo() {
-  const [tab, setTab] = useState<DemoTab | null>(null)
+  const [tab, setTab] = useState<DemoTab | null>("shishaCounter")
 
   return (
     <div className="flex min-h-screen bg-slate-100 text-slate-900">
@@ -21,9 +22,16 @@ export function LiveDemo() {
           </a>
           <div>
             <div className="text-2xl font-bold">Mzido’s Lounge</div>
-            <div className="text-sm text-slate-600">Live demo with sample data. Screens are coming next.</div>
+            <div className="text-sm text-slate-600">Live demo with sample data. Nothing is saved or sent.</div>
           </div>
         </div>
+
+        {/* Phones have no sidebar, so the open screen simply shows. */}
+        {tab === "shishaCounter" && (
+          <div data-admin-theme="cream" className="mt-4 text-ink">
+            <CounterDemo />
+          </div>
+        )}
       </div>
     </div>
   )

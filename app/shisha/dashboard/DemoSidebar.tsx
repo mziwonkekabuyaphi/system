@@ -6,7 +6,7 @@
 import { useEffect, useState, type JSX, type SVGProps } from "react"
 
 export type DemoTab = "shishaCounter" | "shishaFloor" | "shishaSessions" | "shishaHistory" | "inbox" | "analytics" | "staff" | "billing" | "settings"
-const OPEN: readonly DemoTab[] = []
+const OPEN: readonly DemoTab[] = ["shishaCounter"]
 
 function ChartIcon(props: SVGProps<SVGSVGElement>) {
   return (

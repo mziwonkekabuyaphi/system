@@ -527,6 +527,7 @@ export function ShishaCounter({
   onRefill,
   onEnd,
   phone: onPhone = false,
+  noPrinter = false,
 }: {
   snap: ShishaSnapshot
   timezone: string
@@ -543,6 +544,8 @@ export function ShishaCounter({
   onEnd: (s: ShishaSession, method: string | null, tip: ShishaTipInput | null) => Promise<boolean>
   /** A staff phone: no printing (the printer is on the shop PC), and picking something scrolls to it. */
   phone?: boolean
+  /** The public demo: never talk to a printer. */
+  noPrinter?: boolean
 }) {
   const now = useNow(1000)
 
@@ -823,6 +826,7 @@ export function ShishaCounter({
   /** Silent print through the local print agent. Only if no agent exists on this
    *  PC (connection refused) does it fall back to the browser's print window. */
   async function printReceipt(receipt: ReceiptData) {
+    if (noPrinter) return setFlash({ kind: "ok", text: "Demo: a receipt would print here." })
     if (printingRef.current) return
     printingRef.current = true
     setPrinting(true)
