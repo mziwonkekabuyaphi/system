@@ -7,7 +7,7 @@ import type { JSX, SVGProps } from "react"
 
 export type DemoTab = "today" | "queue" | "posTill"
 const OPEN: readonly string[] = ["today", "queue", "posTill"]
-type Tab = "today" | "queue" | "monitor" | "inbox" | "posTill" | "analytics" | "staff" | "billing" | "settings"
+type Tab = "ordersProducts" | "ordersCatalogue" | "today" | "queue" | "monitor" | "inbox" | "posTill" | "analytics" | "staff" | "billing" | "settings"
 
 function CalendarIcon(props: SVGProps<SVGSVGElement>) {
   return (
@@ -95,11 +95,57 @@ function WhatsAppIcon({ className }: { className?: string }) {
   )
 }
 
+function OrdersProductsIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M12 3.5 20 7.8v8.4L12 20.5 4 16.2V7.8z" />
+      <path d="M4 7.8 12 12l8-4.2M12 12v8.5" />
+    </svg>
+  )
+}
+
+function OrdersCatalogueIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M4 6h16M4 12h16M4 18h10" />
+    </svg>
+  )
+}
+
+function ChevronIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  )
+}
+
+function PanelLeftIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
+    </svg>
+  )
+}
+
+function LogoutIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M15 4.5H7.8A1.8 1.8 0 0 0 6 6.3v11.4a1.8 1.8 0 0 0 1.8 1.8H15" />
+      <path d="M11 12h9.5" />
+      <path d="m17 8 4 4-4 4" />
+    </svg>
+  )
+}
+
 const TABS: Array<{ id: Tab; label: string; icon: (props: SVGProps<SVGSVGElement>) => JSX.Element }> = [
   { id: "today", label: "Appointments", icon: CalendarIcon },
   { id: "queue", label: "Live Queue", icon: TicketIcon },
   { id: "monitor", label: "Monitor", icon: MonitorIcon },
   { id: "posTill", label: "Till", icon: OrdersBoardIcon },
+  { id: "ordersProducts", label: "Products", icon: OrdersProductsIcon },
+  { id: "ordersCatalogue", label: "Categories & vendors", icon: OrdersCatalogueIcon },
   { id: "inbox", label: "Inbox", icon: WhatsAppIcon },
   { id: "staff", label: "Workforce", icon: UsersIcon },
   { id: "analytics", label: "Analytics", icon: ChartIcon },
@@ -110,7 +156,7 @@ const TABS: Array<{ id: Tab; label: string; icon: (props: SVGProps<SVGSVGElement
 // Only what a booking and queue shop uses.
 const NAV_GROUPS: Array<{ label: string; ids: Tab[] }> = [
   { label: "Control Centre", ids: ["today", "queue", "monitor", "inbox"] },
-  { label: "Retail", ids: ["posTill"] },
+  { label: "Retail", ids: ["posTill", "ordersProducts", "ordersCatalogue"] },
   { label: "Analytics", ids: ["analytics"] },
   { label: "System", ids: ["staff", "billing", "settings"] },
 ]
@@ -162,6 +208,18 @@ export function DemoSidebar({ active, onSelect }: { active: DemoTab; onSelect: (
           </div>
         ))}
       </nav>
+
+      {/* Footer: shown as in the real sidebar, switched off in the demo */}
+      {[[{ label: "Sign out", Icon: LogoutIcon }], [{ label: "Keep open", Icon: ChevronIcon }, { label: "Always show", Icon: PanelLeftIcon }]].map((rows, i) => (
+        <div key={i} className="border-t border-admin-on-sidebar/10 px-3 py-3">
+          {rows.map(({ label, Icon }) => (
+            <button key={label} type="button" disabled title={`${label}: not part of this demo`} className="flex w-full cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-sm text-admin-on-sidebar/35">
+              <Icon className="h-5 w-5 shrink-0" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+      ))}
     </div>
   )
 }
