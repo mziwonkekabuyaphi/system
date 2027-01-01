@@ -24,6 +24,7 @@ const LINKS = [
   { key: "industries", label: "Industries", href: "/queue/industries" },
   { key: "docs", label: "Docs", href: "/queue/docs" },
   { key: "pricing", label: "Pricing", href: "/queue/pricing" },
+  { key: "demo", label: "Live demo", href: "/queue/dashboard" },
 ] as const
 
 export type QueueNavPage = (typeof LINKS)[number]["key"] | "products"
