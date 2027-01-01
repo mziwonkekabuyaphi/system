@@ -1,0 +1,5 @@
+/* The try-it till on /queue/products/till. The public pages pad every <section>; the till's own
+   panels must not get that. */
+.frame { margin-top: 24px; text-align: left; }
+.frame.frame section { padding: 0; }
+.frame.frame section[aria-label="Current sale"] { padding: 20px; }
