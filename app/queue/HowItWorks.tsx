@@ -2,18 +2,15 @@
 
 // app/queue/HowItWorks.tsx
 //
-// The "How it works" section's body: a mockup stage with one scene per step, and the step list
-// underneath acting as its controls. Click a step (or its number) to jump to its scene; otherwise
-// it advances by itself while on screen, pauses on hover / focus, and never auto-plays for
-// visitors who prefer reduced motion.
+// The "How it works" section's body: one row per step, its text beside its mockup scene, with the sides
+// swapping from row to row. Each scene animates when it first scrolls into view.
 //
 // The five scenes follow the five steps in page.tsx (STEPS), using one example shop
 // ("Mzansi Cuts", customer Naledi P.) throughout:
 //   1 arrives (WhatsApp or kiosk)  2 checked live  3 confirmed  4 lands on the dashboard
 //   5 kept in the loop (WhatsApp heads-up, waitlist)
 //
-// The step list re-uses the page's own classes (flowSteps / flowStep / flowNum) from
-// demo.module.css so it looks exactly as before; the stage styles live in howItWorks.module.css.
+// The step number re-uses the page's flowNum class from demo.module.css; the stage styles live in howItWorks.module.css.
 // No <p>/<h*> inside the mockup on purpose: the page has global heading styles.
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
@@ -21,9 +18,6 @@ import page from "./demo.module.css"
 import m from "./howItWorks.module.css"
 
 type Step = { title: string; text: string }
-
-const STEP_MS = 6500
-const SHORT = ["A customer arrives", "Checked live", "Confirmed on the spot", "Lands on your dashboard", "Kept in the loop"]
 
 // ---------------------------------------------------------------------------
 // Small building blocks
@@ -293,106 +287,50 @@ const SCENES = [SceneArrive, SceneCheck, SceneConfirm, SceneDashboard, SceneLoop
 // The section body
 // ---------------------------------------------------------------------------
 
-export function HowItWorks({ steps }: { steps: Step[] }) {
-  const [active, setActive] = useState(0)
-  const [epoch, setEpoch] = useState(0) // bumped to restart the timer and the step's progress bar
-  const [onScreen, setOnScreen] = useState(false)
-  const [paused, setPaused] = useState(false)
-  const [reduced, setReduced] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const count = Math.min(steps.length, SCENES.length)
+function StepRow({ step, index, Scene }: { step: Step; index: number; Scene: () => ReactNode }) {
+  // A scene starts its animation the first time it scrolls into view.
+  const [seen, setSeen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
-    setReduced(mq.matches)
-    const onChange = () => setReduced(mq.matches)
-    mq.addEventListener?.("change", onChange)
-    return () => mq.removeEventListener?.("change", onChange)
-  }, [])
-
-  useEffect(() => {
-    const el = rootRef.current
+    const el = ref.current
     if (!el || typeof IntersectionObserver === "undefined") {
-      setOnScreen(true)
+      setSeen(true)
       return
     }
-    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.3 })
+    const io = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      setSeen(true)
+      io.disconnect()
+    }, { threshold: 0.25 })
     io.observe(el)
     return () => io.disconnect()
   }, [])
 
-  const running = onScreen && !paused && !reduced
-
-  useEffect(() => {
-    if (running) setEpoch((e) => e + 1)
-  }, [running])
-
-  useEffect(() => {
-    if (!running) return
-    const t = setTimeout(() => setActive((a) => (a + 1) % count), STEP_MS)
-    return () => clearTimeout(t)
-  }, [running, active, epoch, count])
-
-  function go(i: number) {
-    setActive(i)
-    setEpoch((e) => e + 1)
-  }
-
   return (
-    <div
-      ref={rootRef}
-      className={running ? m.root : `${m.root} ${m.rootIdle}`}
-      style={{ "--hw-ms": `${STEP_MS}ms` } as CSSProperties}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
-    >
-      <div className={m.stage} role="group" aria-label="Illustration of the selected step">
-        <div className={m.stageHead}>
-          <span className={m.stageStep}>Step {active + 1} of {count}</span>
-          <span className={m.stageTitle}>{SHORT[active]}</span>
-        </div>
+    <div ref={ref} className={index % 2 ? `${m.featureRow} ${m.featureRowRev}` : m.featureRow}>
+      <div className={m.featureText}>
+        <span className={page.flowNum}>{index + 1}</span>
+        <h3>{step.title}</h3>
+        <p>{step.text}</p>
+      </div>
+      <div className={m.stage}>
         <div className={m.scenes}>
-          {SCENES.slice(0, count).map((Scene, i) => (
-            <div
-              key={i}
-              aria-hidden={i !== active}
-              className={i === active ? `${m.scene} ${m.sceneOn}` : m.scene}
-            >
-              <Scene />
-            </div>
-          ))}
+          <div className={seen ? `${m.scene} ${m.sceneOn}` : m.scene}>
+            <Scene />
+          </div>
         </div>
       </div>
+    </div>
+  )
+}
 
-      <div className={page.flowSteps}>
-        {steps.map((step, i) => (
-          <div
-            key={step.title}
-            className={i === active ? `${page.flowStep} ${m.step} ${m.stepOn}` : `${page.flowStep} ${m.step}`}
-            onClick={() => go(i)}
-          >
-            {i === active && <span key={epoch} className={m.stepBar} aria-hidden="true" />}
-            <button
-              type="button"
-              className={`${page.flowNum} ${m.numBtn}`}
-              aria-label={`Show step ${i + 1}: ${step.title}`}
-              aria-current={i === active ? "step" : undefined}
-              onClick={(e) => {
-                e.stopPropagation()
-                go(i)
-              }}
-            >
-              {i + 1}
-            </button>
-            <div>
-              <h3>{step.title}</h3>
-              <p>{step.text}</p>
-            </div>
-          </div>
-        ))}
-      </div>
+export function HowItWorks({ steps }: { steps: Step[] }) {
+  return (
+    <div className={m.root}>
+      {steps.slice(0, SCENES.length).map((step, i) => (
+        <StepRow key={step.title} step={step} index={i} Scene={SCENES[i]} />
+      ))}
     </div>
   )
 }
