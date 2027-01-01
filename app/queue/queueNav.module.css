@@ -101,13 +101,13 @@
 .bar a:focus-visible,
 .bar button:focus-visible { outline: 3px solid #126849; outline-offset: 3px; border-radius: 6px; }
 
-@media (max-width: 960px) {
+@media (max-width: 1240px) {
   .inner { padding: 0 24px; gap: 20px; }
   .links { gap: 16px; }
 }
 
 /* Phones and small tablets: logo, Try it free and a burger. The page links open in a dropdown. */
-@media (max-width: 860px) {
+@media (max-width: 1080px) {
   .bar { height: 68px; }
   .inner { padding: 0 18px; }
   .links {
