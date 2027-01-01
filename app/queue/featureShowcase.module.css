@@ -165,3 +165,10 @@
   line-height: 1.6;
 }
 .theme .list { margin-top: 40px; }
+
+/* ---------- Zig-zag: every second row has the card on the right (wide screens only) ---------- */
+
+@media (min-width: 901px) {
+  .row:nth-child(even) { grid-template-columns: minmax(0, 1fr) minmax(0, 320px); }
+  .row:nth-child(even) .card { order: 2; }
+}
