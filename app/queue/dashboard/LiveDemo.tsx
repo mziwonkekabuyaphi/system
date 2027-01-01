@@ -7,7 +7,8 @@ import { DemoSidebar, type DemoTab } from "./DemoSidebar"
 import { TodayBookings } from "./appointments/Appointments"
 import { TZ, resetDemoBookings, useDemoBookings } from "./appointments/demoActions"
 import { ProductsPanel } from "./products/ProductsPanel"
-import { DEMO_CATEGORIES, resetDemoProducts, setDemoProducts, useDemoProducts } from "./products/demoActions"
+import { CatalogueSetup } from "./products/CatalogueSetup"
+import { resetDemoProducts, setDemoCategories, setDemoProducts, useDemoCategories, useDemoProducts } from "./products/demoActions"
 import { InboxManager } from "./inbox/InboxManager"
 import { getDemoConversations, getDemoInboxStats, resetDemoInbox } from "./inbox/demoActions"
 import { MonitorView } from "./monitor/MonitorView"
@@ -25,6 +26,7 @@ export function LiveDemo() {
   const [round, setRound] = useState(0) // bumping this remounts the screens on reset
   const bookings = useDemoBookings()
   const products = useDemoProducts()
+  const categories = useDemoCategories()
   const queue = useMemo(getDemoQueue, [tab, round])
 
   function reset() {
@@ -59,7 +61,7 @@ export function LiveDemo() {
         </div>
 
         <div className="flex flex-wrap gap-2 md:hidden">
-          {([["today", "Appointments"], ["queue", "Live Queue"], ["monitor", "Monitor"], ["inbox", "Inbox"], ["posTill", "Till"], ["ordersProducts", "Products"]] as const).map(([id, label]) => (
+          {([["today", "Appointments"], ["queue", "Live Queue"], ["monitor", "Monitor"], ["inbox", "Inbox"], ["posTill", "Till"], ["ordersProducts", "Products"], ["ordersCatalogue", "Categories"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? solid : ghost} onClick={() => setTab(id)}>
               {label}
             </button>
@@ -74,7 +76,13 @@ export function LiveDemo() {
 
         {tab === "ordersProducts" && (
           <div data-admin-theme="cream" className="text-ink">
-            <ProductsPanel key={round} products={products} onProductsChange={setDemoProducts} categories={DEMO_CATEGORIES} vendors={[]} defaultVendorId={null} canManage currency="ZAR" timezone={TZ} stockTakeEnabled barcodeEnabled retailOnly />
+            <ProductsPanel key={round} products={products} onProductsChange={setDemoProducts} categories={categories} vendors={[]} defaultVendorId={null} canManage currency="ZAR" timezone={TZ} stockTakeEnabled barcodeEnabled retailOnly />
+          </div>
+        )}
+
+        {tab === "ordersCatalogue" && (
+          <div data-admin-theme="cream" className="text-ink">
+            <CatalogueSetup key={round} categories={categories} onCategoriesChange={setDemoCategories} vendors={[]} onVendorsChange={() => {}} products={products} canManage retailOnly />
           </div>
         )}
 

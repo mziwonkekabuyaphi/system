@@ -1,6 +1,6 @@
 // Stand-ins for the product and stock take actions: everything stays in this browser tab.
 import { useSyncExternalStore } from "react"
-import type { ActionResult, AdminProduct, AdminProductCategory, ProductInput, StockTakeDetail, StockTakeResult, StockTakeSummary } from "../../../admin/orders/types"
+import type { ActionResult, AdminOrderVendor, AdminProduct, AdminProductCategory, CategoryInput, VendorInput, ProductInput, StockTakeDetail, StockTakeResult, StockTakeSummary } from "../../../admin/orders/types"
 
 export const DEMO_CATEGORIES: AdminProductCategory[] = ["Hair care", "Beard care"].map((label, i) => ({
   id: `cat-${i}`, key: label.toLowerCase().replace(" ", "_"), label, groupKey: null, groupLabel: null,
@@ -16,6 +16,7 @@ function product(n: number, name: string, cat: number, price: number, stockQuant
 const seed = () => [product(1, "Beard oil", 1, 120, 8), product(2, "Shampoo", 0, 85, 0), product(3, "Styling wax", 0, 95, 5)]
 
 let products = seed()
+let categories = DEMO_CATEGORIES
 let takes: StockTakeDetail[] = []
 let nextId = 4
 const listeners = new Set<() => void>()
@@ -29,7 +30,14 @@ export function setDemoProducts(next: AdminProduct[] | ((prev: AdminProduct[]) =
   listeners.forEach((l) => l())
 }
 export const useDemoProducts = () => useSyncExternalStore(subscribe, getDemoProducts, getDemoProducts)
+export const getDemoCategories = () => categories
+export function setDemoCategories(next: AdminProductCategory[] | ((prev: AdminProductCategory[]) => AdminProductCategory[])) {
+  categories = typeof next === "function" ? next(categories) : next
+  listeners.forEach((l) => l())
+}
+export const useDemoCategories = () => useSyncExternalStore(subscribe, getDemoCategories, getDemoCategories)
 export function resetDemoProducts() {
+  categories = DEMO_CATEGORIES
   takes = []
   nextId = 4
   setDemoProducts(seed())
@@ -90,7 +98,7 @@ export async function startStockTake(name: string, notes?: string): Promise<Acti
     .map((p) => ({
       productId: p.id,
       name: p.name,
-      categoryLabel: DEMO_CATEGORIES.find((c) => c.id === p.categoryId)?.label ?? null,
+      categoryLabel: categories.find((c) => c.id === p.categoryId)?.label ?? null,
       expected: p.stockQuantity ?? 0,
       counted: null,
       appliedDelta: null,
@@ -138,3 +146,22 @@ export async function cancelStockTake(id: string): Promise<ActionResult> {
   put({ ...t, summary: { ...t.summary, status: "cancelled" } })
   return good<void>(undefined)
 }
+
+export async function createCategory(input: CategoryInput): Promise<ActionResult<AdminProductCategory>> {
+  const label = input.label.trim()
+  const key = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+  if (!key) return bad("Category name needs at least one letter or number.")
+  return good({ ...input, label, id: `cat-new-${nextId++}`, key })
+}
+export async function updateCategory(id: string, input: CategoryInput): Promise<ActionResult<AdminProductCategory>> {
+  const c = categories.find((x) => x.id === id)
+  return c ? good({ ...c, ...input }) : bad("Category not found.")
+}
+export async function deleteCategory(id: string): Promise<ActionResult> {
+  if (products.some((p) => p.categoryId === id)) return bad("Products still use this category. Move them first, or switch the category off.")
+  return good<void>(undefined)
+}
+// The demo shop sells at the Till only, so the Vendors card is hidden and these are never used.
+export const createVendor = async (input: VendorInput) => good<AdminOrderVendor>({ ...input, id: `v-${nextId++}` })
+export const updateVendor = async (id: string, input: VendorInput) => good<AdminOrderVendor>({ ...input, id })
+export const deleteVendor = async (_id: string) => good<void>(undefined)
