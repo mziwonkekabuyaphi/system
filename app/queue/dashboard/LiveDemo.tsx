@@ -5,8 +5,8 @@
 import { useState } from "react"
 import { splitPayment } from "../../admin/pos/split"
 import { initialQueue } from "../DashboardDemo"
+import { DemoSidebar, type DemoTab } from "./DemoSidebar"
 
-type Tab = "queue" | "bookings" | "till"
 type Method = "cash" | "card" | "eft"
 type Booking = { id: number; time: string; name: string; service: string; status: "pending" | "booked" | "done" }
 
@@ -38,7 +38,7 @@ const field = "min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 bg-whi
 
 export function LiveDemo() {
   const [s, setS] = useState(start)
-  const [tab, setTab] = useState<Tab>("queue")
+  const [tab, setTab] = useState<DemoTab>("queue")
   const [name, setName] = useState("")
   const [service, setService] = useState(SERVICES[0])
   const [time, setTime] = useState("12:00")
@@ -102,14 +102,15 @@ export function LiveDemo() {
       <select className={field} value={service} onChange={(e) => setService(e.target.value)} aria-label="Service">
         {SERVICES.filter((x) => x !== "Beard oil").map((x) => <option key={x}>{x}</option>)}
       </select>
-      {tab === "bookings" && <input type="time" required className={field} value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" />}
+      {tab === "today" && <input type="time" required className={field} value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" />}
       <button className={solid} disabled={!name.trim()}>{label}</button>
     </form>
   )
 
   return (
-    <main className="min-h-screen bg-slate-100 px-4 py-8 text-slate-900">
-      <div className="mx-auto max-w-5xl space-y-4">
+    <main className="flex min-h-screen bg-slate-100 text-slate-900">
+      <DemoSidebar active={tab} onSelect={(t) => { setTab(t); setName("") }} />
+      <div className="mx-auto min-w-0 max-w-5xl flex-1 space-y-4 px-4 py-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-2xl font-bold">Mzido’s Barbershop</div>
@@ -118,8 +119,8 @@ export function LiveDemo() {
           <button type="button" className={ghost} onClick={reset}>Reset demo</button>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {([["queue", "Live queue"], ["bookings", "Appointments"], ["till", "Till"]] as const).map(([id, label]) => (
+        <div className="flex flex-wrap gap-2 md:hidden">
+          {([["today", "Appointments"], ["queue", "Live Queue"], ["posTill", "Till"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? solid : ghost} onClick={() => { setTab(id); setName("") }}>
               {label}
             </button>
@@ -152,7 +153,7 @@ export function LiveDemo() {
           </>
         )}
 
-        {tab === "bookings" && (
+        {tab === "today" && (
           <>
             {addForm("Add booking")}
             <ul className={`${card} divide-y divide-slate-100`}>
@@ -175,8 +176,8 @@ export function LiveDemo() {
           </>
         )}
 
-        {tab === "till" && (
-          <div className="grid gap-4 md:grid-cols-[1fr_22rem]">
+        {tab === "posTill" && (
+          <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
             <div className="grid grid-cols-2 content-start gap-3 sm:grid-cols-3">
               {SERVICES.map((x) => (
                 <button key={x} type="button" onClick={() => setQty(x, (s.cart[x] ?? 0) + 1)} className={`${card} min-h-28 text-left`}>
