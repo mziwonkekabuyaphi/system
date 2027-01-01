@@ -184,10 +184,11 @@ export function TillPanel({ currency, timezone, canVoid }: { currency: string; t
 
           <div className="p-4">
             {shown.length === 0 ? (
-              <EmptyState
-                title="Nothing to show"
-                {tab === "product" ? "Add products under Products and set them to active." : "Add services in Settings."}
-              />
+              <EmptyState title="Nothing to show">
+                {tab === "product"
+                  ? "Add products under Products and set them to active."
+                  : "Add services in Settings."}
+              </EmptyState>
             ) : (
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
                 {shown.map((i) => {
