@@ -15,6 +15,8 @@ const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space
 export default function Page() {
   return (
     <div className={`${inter.variable} ${spaceGrotesk.variable} [font-family:var(--font-inter)]`}>
+      {/* Font Awesome, for the WhatsApp and Monitor icons (same file the real admin loads). */}
+      <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" precedence="default" />
       <LiveDemo />
     </div>
   )

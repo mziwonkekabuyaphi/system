@@ -5,8 +5,8 @@
 
 import { useEffect, useState, type JSX, type SVGProps } from "react"
 
-export type DemoTab = "today" | "queue" | "monitor" | "posTill"
-const OPEN: readonly string[] = ["today", "queue", "monitor", "posTill"]
+export type DemoTab = "today" | "queue" | "monitor" | "inbox" | "posTill"
+const OPEN: readonly string[] = ["today", "queue", "monitor", "inbox", "posTill"]
 type Tab = "ordersProducts" | "ordersCatalogue" | "today" | "queue" | "monitor" | "inbox" | "posTill" | "analytics" | "staff" | "billing" | "settings"
 
 function CalendarIcon(props: SVGProps<SVGSVGElement>) {
@@ -88,11 +88,11 @@ function UsersIcon(props: SVGProps<SVGSVGElement>) {
 }
 
 // The admin uses a Font Awesome glyph here, which only loads inside /admin, so the demo draws a chat bubble.
-function WhatsAppIcon(props: SVGProps<SVGSVGElement>) {
+function WhatsAppIcon({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" {...props}>
-      <path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z" />
-    </svg>
+    <span className={`flex items-center justify-center ${className ?? ""}`} aria-hidden="true">
+      <i className="fa-brands fa-whatsapp text-[1.35rem] leading-none" />
+    </span>
   )
 }
 

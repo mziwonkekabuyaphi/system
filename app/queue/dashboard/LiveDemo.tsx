@@ -6,6 +6,8 @@ import { useMemo, useState } from "react"
 import { DemoSidebar, type DemoTab } from "./DemoSidebar"
 import { TodayBookings } from "./appointments/Appointments"
 import { TZ, resetDemoBookings, useDemoBookings } from "./appointments/demoActions"
+import { InboxManager } from "./inbox/InboxManager"
+import { getDemoConversations, getDemoInboxStats, resetDemoInbox } from "./inbox/demoActions"
 import { MonitorView } from "./monitor/MonitorView"
 import { TillPanel } from "./till/TillPanel"
 import { resetDemoTill } from "./till/demoActions"
@@ -26,6 +28,7 @@ export function LiveDemo() {
     resetDemoBookings()
     resetDemoQueue()
     resetDemoTill()
+    resetDemoInbox()
     setQueueSettings(DEMO_QUEUE_SETTINGS)
     setRound((r) => r + 1)
   }
@@ -33,8 +36,9 @@ export function LiveDemo() {
   return (
     <main className="flex min-h-screen bg-slate-100 text-slate-900">
       <DemoSidebar active={tab} onSelect={setTab} />
-      <div className="min-w-0 flex-1 space-y-4 px-4 py-6 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Inbox is full-screen and has its own header, as in the real dashboard. */}
+      <div className={`min-w-0 flex-1 ${tab === "inbox" ? "" : "space-y-4 px-4 py-6 sm:px-6"}`}>
+        <div className={tab === "inbox" ? "hidden" : "flex flex-wrap items-center justify-between gap-3"}>
           <a
             href="/queue"
             aria-label="Back to ZozoQueue"
@@ -51,7 +55,7 @@ export function LiveDemo() {
         </div>
 
         <div className="flex flex-wrap gap-2 md:hidden">
-          {([["today", "Appointments"], ["queue", "Live Queue"], ["monitor", "Monitor"], ["posTill", "Till"]] as const).map(([id, label]) => (
+          {([["today", "Appointments"], ["queue", "Live Queue"], ["monitor", "Monitor"], ["inbox", "Inbox"], ["posTill", "Till"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? solid : ghost} onClick={() => setTab(id)}>
               {label}
             </button>
@@ -64,10 +68,14 @@ export function LiveDemo() {
           </div>
         )}
 
+        {tab === "inbox" && (
+          <div data-admin-theme="cream" className="text-ink">
+            <InboxManager key={round} initialConversations={getDemoConversations()} initialStats={getDemoInboxStats()} timezone={TZ} />
+          </div>
+        )}
+
         {tab === "monitor" && (
           <div data-admin-theme="cream" className="text-ink">
-            {/* Font Awesome, for the Monitor's icons (same file the real admin loads). */}
-            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" precedence="default" />
             <MonitorView key={round} />
           </div>
         )}
