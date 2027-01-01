@@ -1,4 +1,5 @@
 // Stand-ins for app/admin/pos actions and printing: everything stays in this browser tab.
+import { getDemoProducts, setDemoProducts } from "../products/demoActions"
 import type { SaleReceipt } from "../../../admin/pos/print"
 import type { ActionResult, PaymentPart, RecentSale, SaleLineInput, TillData, TillItem } from "../../../admin/pos/types"
 
@@ -14,27 +15,31 @@ const seedItems = () => [
   item("service", "braids", "Braids", 350),
   item("service", "kids", "Kids cut", 90),
   item("service", "gel", "Gel set", 220),
-  item("product", "oil", "Beard oil", 120, 8),
-  item("product", "wax", "Styling wax", 95, 5),
 ]
 
 type Line = SaleLineInput & { name: string }
-let items = seedItems()
+const services = seedItems()
+const allItems = () => [
+  ...services,
+  ...getDemoProducts()
+    .filter((p) => p.status === "active" && p.isAvailable)
+    .map((p) => item("product", p.id, p.name, p.price, p.trackInventory ? (p.stockQuantity ?? 0) : null)),
+]
 let sales: (RecentSale & { lines: Line[]; clientRef: string })[] = []
 export const resetDemoTill = () => {
-  items = seedItems()
   sales = []
 }
 
-const moveStock = (lines: Line[], by: 1 | -1) => {
-  items = items.map((i) => {
-    const line = lines.find((l) => l.kind === i.kind && l.id === i.id)
-    return line && i.stock != null ? { ...i, stock: i.stock + by * line.quantity } : i
-  })
-}
+const moveStock = (lines: Line[], by: 1 | -1) =>
+  setDemoProducts((prev) =>
+    prev.map((p) => {
+      const line = lines.find((l) => l.kind === "product" && l.id === p.id)
+      return line && p.trackInventory ? { ...p, stockQuantity: (p.stockQuantity ?? 0) + by * line.quantity } : p
+    }),
+  )
 
 export async function getTillData(): Promise<ActionResult<TillData>> {
-  return { ok: true, data: { items, recent: sales.slice(0, 10) } }
+  return { ok: true, data: { items: allItems(), recent: sales.slice(0, 10) } }
 }
 
 export async function createSale(input: {
@@ -45,7 +50,7 @@ export async function createSale(input: {
 }): Promise<ActionResult<{ saleNumber: number; repeat: boolean }>> {
   const before = sales.find((s) => s.clientRef === input.clientRef)
   if (before) return { ok: true, data: { saleNumber: before.number, repeat: true } }
-  const lines = input.lines.map((l) => ({ ...l, name: items.find((i) => i.kind === l.kind && i.id === l.id)?.name ?? "Item" }))
+  const lines = input.lines.map((l) => ({ ...l, name: allItems().find((i) => i.kind === l.kind && i.id === l.id)?.name ?? "Item" }))
   const number = sales.length + 1
   sales = [
     {
