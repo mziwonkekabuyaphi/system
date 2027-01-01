@@ -12,6 +12,8 @@ import { resetDemoProducts, setDemoCategories, setDemoProducts, useDemoCategorie
 import { InboxManager } from "./inbox/InboxManager"
 import { getDemoConversations, getDemoInboxStats, resetDemoInbox } from "./inbox/demoActions"
 import { AnalyticsDashboard } from "./analytics/AnalyticsDashboard"
+import { BillingPanel } from "./billing/BillingPanel"
+import { resetDemoBilling } from "./billing/demoActions"
 import { MonitorView } from "./monitor/MonitorView"
 import { TillPanel } from "./till/TillPanel"
 import { resetDemoTill } from "./till/demoActions"
@@ -36,6 +38,7 @@ export function LiveDemo() {
     resetDemoTill()
     resetDemoProducts()
     resetDemoInbox()
+    resetDemoBilling()
     setQueueSettings(DEMO_QUEUE_SETTINGS)
     setRound((r) => r + 1)
   }
@@ -62,7 +65,7 @@ export function LiveDemo() {
         </div>
 
         <div className="flex flex-wrap gap-2 md:hidden">
-          {([["today", "Appointments"], ["queue", "Live Queue"], ["monitor", "Monitor"], ["inbox", "Inbox"], ["posTill", "Till"], ["ordersProducts", "Products"], ["ordersCatalogue", "Categories"], ["analytics", "Analytics"]] as const).map(([id, label]) => (
+          {([["today", "Appointments"], ["queue", "Live Queue"], ["monitor", "Monitor"], ["inbox", "Inbox"], ["posTill", "Till"], ["ordersProducts", "Products"], ["ordersCatalogue", "Categories"], ["analytics", "Analytics"], ["billing", "Billing & Plans"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? solid : ghost} onClick={() => setTab(id)}>
               {label}
             </button>
@@ -96,6 +99,12 @@ export function LiveDemo() {
         {tab === "analytics" && (
           <div data-admin-theme="cream" className="text-ink">
             <AnalyticsDashboard key={round} />
+          </div>
+        )}
+
+        {tab === "billing" && (
+          <div data-admin-theme="cream" className="text-ink">
+            <BillingPanel key={round} />
           </div>
         )}
 

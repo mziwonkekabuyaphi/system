@@ -4,6 +4,7 @@ import { addDaysKey, dateKeyInTz } from "../../../admin/tz"
 import { previousRange, resolveRange, dayCount, type AnalyticsResult, type DailyRow, type Ops, type Preset, type Range } from "../../../admin/analytics/model"
 import { TZ, getDemoBookings } from "../appointments/demoActions"
 import { getDemoQueue } from "../queue/demoActions"
+import { demoInvoices } from "../billing/invoices"
 
 const STAFF = ["Sipho", "Thandi", "Lwazi"]
 const SERVICES = [
@@ -176,23 +177,15 @@ export async function getAnalytics(input: { preset: Preset; from?: string; to?: 
   const prevRange = input.compare ? previousRange(range) : null
   const current = ops(range)
 
-  // The last three monthly invoices that start inside the chosen period.
-  const today = dateKeyInTz(new Date(), TZ)
-  const trend = [2, 1, 0]
-    .map((back) => {
-      const d = new Date(`${today.slice(0, 7)}-01T12:00:00Z`)
-      d.setUTCMonth(d.getUTCMonth() - back)
-      const start = d.toISOString().slice(0, 10)
-      d.setUTCMonth(d.getUTCMonth() + 1, 0)
-      return {
-        invoice_id: `inv-${start}`, period_start: start, period_end: d.toISOString().slice(0, 10), plan_key: "growth",
-        currency: "ZAR", status: back ? "paid" : "open", amount_cents: PRICE_CENTS, base_fee_cents: PRICE_CENTS,
-        extra_staff_fee_cents: 0, visit_count: back ? 420 : current.daily.at(-1)?.completed_visits ?? 0,
-        overage_visits: 0, paid_at: back ? start : null,
-      }
-    })
+  // The sample invoices that start inside the chosen period.
+  const trend = demoInvoices(TZ)
+    .map((i) => ({
+      invoice_id: i.id, period_start: i.start, period_end: i.end, plan_key: "growth",
+      currency: "ZAR", status: i.status, amount_cents: PRICE_CENTS, base_fee_cents: PRICE_CENTS,
+      extra_staff_fee_cents: 0, visit_count: i.visits, overage_visits: 0, paid_at: i.status === "paid" ? i.end : null,
+    }))
     .filter((t) => t.period_start >= range.start && t.period_start < range.end)
-  const statuses = ["paid", "open"]
+  const statuses = ["paid"]
     .map((status) => ({ currency: "ZAR", status, count: trend.filter((t) => t.status === status).length }))
     .filter((s) => s.count)
     .map((s) => ({ ...s, amount_cents: s.count * PRICE_CENTS }))
@@ -215,7 +208,7 @@ export async function getAnalytics(input: { preset: Preset; from?: string; to?: 
         visit_limit_period: "monthly", staff_limit: 5, included_staff: 5, price_per_visit_cents: null,
       },
       by_status: statuses,
-      outstanding_all_time: [{ currency: "ZAR", count: 1, amount_cents: PRICE_CENTS, overdue_count: 0, overdue_amount_cents: 0 }],
+      outstanding_all_time: [],
       trend,
       plan_distribution: [],
       visits: { total: current.customers.completed_visits, by_source: [] },
