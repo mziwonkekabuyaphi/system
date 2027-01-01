@@ -87,11 +87,12 @@ function UsersIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-function WhatsAppIcon({ className }: { className?: string }) {
+// The admin uses a Font Awesome glyph here, which only loads inside /admin, so the demo draws a chat bubble.
+function WhatsAppIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <span className={`flex items-center justify-center ${className ?? ""}`} aria-hidden="true">
-      <i className="fa-brands fa-whatsapp text-[1.35rem] leading-none" />
-    </span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z" />
+    </svg>
   )
 }
 

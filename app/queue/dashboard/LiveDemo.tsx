@@ -101,7 +101,7 @@ export function LiveDemo() {
   return (
     <main className="flex min-h-screen bg-slate-100 text-slate-900">
       <DemoSidebar active={tab} onSelect={(t) => { setTab(t); setName("") }} />
-      <div className="mx-auto min-w-0 max-w-5xl flex-1 space-y-4 px-4 py-8">
+      <div className="min-w-0 flex-1 space-y-4 px-4 py-6 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <a
             href="/queue"
