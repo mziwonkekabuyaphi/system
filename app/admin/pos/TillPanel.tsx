@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation"
 
 import { EmptyState, btn, cardCls, cx, inputCls, money, useNotice } from "../orders/ui"
 import { createSale, getTillData, voidSale } from "./actions"
+import { printSaleReceipt, type SaleReceipt } from "./print"
 import { splitPayment, toCents } from "./split"
 import type { ItemKind, PayMethod, RecentSale, TillData, TillItem } from "./types"
 
@@ -21,7 +22,17 @@ const METHODS: { id: PayMethod; label: string }[] = [
 const NO_AMOUNTS = { cash: "", card: "", eft: "" }
 const keyOf = (i: { kind: ItemKind; id: string }) => `${i.kind}:${i.id}`
 
-export function TillPanel({ currency, timezone, canVoid }: { currency: string; timezone: string; canVoid: boolean }) {
+export function TillPanel({
+  shopName,
+  currency,
+  timezone,
+  canVoid,
+}: {
+  shopName: string
+  currency: string
+  timezone: string
+  canVoid: boolean
+}) {
   const router = useRouter()
   const { show, node } = useNotice()
   const [data, setData] = useState<TillData | null>(null)
@@ -33,6 +44,8 @@ export function TillPanel({ currency, timezone, canVoid }: { currency: string; t
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<string | null>(null)
   const [voiding, setVoiding] = useState<string | null>(null)
+  const [receipt, setReceipt] = useState<SaleReceipt | null>(null) // the last sale, for printing again
+  const [printing, setPrinting] = useState(false)
   // One id per checkout: pressing Complete again after a dropped connection can't sell twice.
   const clientRef = useRef<string | null>(null)
 
@@ -74,6 +87,13 @@ export function TillPanel({ currency, timezone, canVoid }: { currency: string; t
     setAmounts((a) => ({ ...a, [method]: others.remaining ? (others.remaining / 100).toFixed(2) : "" }))
   }
 
+  async function print(r: SaleReceipt) {
+    setPrinting(true)
+    const problem = await printSaleReceipt(r, shopName)
+    setPrinting(false)
+    if (problem) show(problem, true)
+  }
+
   async function complete() {
     if (busy || lines.length === 0 || !split.ready) return
     setBusy(true)
@@ -95,6 +115,25 @@ export function TillPanel({ currency, timezone, canVoid }: { currency: string; t
           ? `Sale #${res.data.saleNumber} was already recorded.`
           : `Sale #${res.data.saleNumber} saved.${split.change ? ` Give ${fmt(split.change)} change.` : ""}`,
       )
+      const saved: SaleReceipt = {
+        saleNumber: res.data.saleNumber,
+        lines: lines.map((l) => ({
+          name: l.item.name,
+          quantity: l.quantity,
+          unitText: fmt(toCents(l.item.price)),
+          totalText: fmt(toCents(l.item.price) * l.quantity),
+        })),
+        totalText: fmt(totalCents),
+        // Cash shows what the customer handed over, so it adds up with the change.
+        payments: split.payments.map((p) => ({
+          label: METHODS.find((m) => m.id === p.method)?.label ?? p.method,
+          amountText: fmt(toCents(p.amount) + (p.method === "cash" ? split.change : 0)),
+        })),
+        changeText: split.change ? fmt(split.change) : undefined,
+        dateText: new Intl.DateTimeFormat("en-ZA", { timeZone: timezone, dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+      }
+      setReceipt(saved)
+      void print(saved) // not awaited: a slow printer must not hold up the till
       clientRef.current = null
       setCart({})
       setAmounts(NO_AMOUNTS)
@@ -237,6 +276,12 @@ export function TillPanel({ currency, timezone, canVoid }: { currency: string; t
               <p role="status" className="mb-4 rounded-lg bg-emerald-500/15 px-3 py-2.5 text-sm font-medium text-emerald-800 dark:text-emerald-200">
                 {done}
               </p>
+            )}
+
+            {done && receipt && (
+              <button type="button" className={cx(btn.ghost, "mb-4 w-full")} disabled={printing} onClick={() => void print(receipt)}>
+                {printing ? "Printing…" : "Print receipt again"}
+              </button>
             )}
 
             {lines.length === 0 ? (

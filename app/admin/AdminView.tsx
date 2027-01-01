@@ -1221,7 +1221,7 @@ export function AdminView({
           {/* One Order management page for the four sidebar entries, so orders, products and the catalogue
               stay loaded while moving between them (same idea as Shisha/Events above). */}
           {tab === "posTill" && isTabVisible(tab) && (
-            <TillPanel currency={initialTenantSettings?.currency ?? "ZAR"} timezone={timezone} canVoid={ordersPermissions.manage} />
+            <TillPanel shopName={brandName} currency={initialTenantSettings?.currency ?? "ZAR"} timezone={timezone} canVoid={ordersPermissions.manage} />
           )}
           {ordersSection && isTabVisible(tab) && initialOrdersData && ordersSettings && (
             <OrdersManager
