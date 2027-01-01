@@ -115,9 +115,18 @@ const NAV_GROUPS: Array<{ label: string; ids: Tab[] }> = [
   { label: "System", ids: ["staff", "billing", "settings"] },
 ]
 
+const SHOP = "Mzido’s Barbershop" // sample shop name
+
 export function DemoSidebar({ active, onSelect }: { active: DemoTab; onSelect: (tab: DemoTab) => void }) {
   return (
     <div data-admin-theme="cream" className="hidden w-60 shrink-0 border-r border-admin-on-sidebar/10 bg-admin-sidebar md:block">
+      {/* Brand: same block as the real sidebar */}
+      <div className="flex h-16 items-center gap-3 border-b border-admin-on-sidebar/10 px-4">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-admin-accent font-[family-name:var(--font-admin-serif)] text-base text-admin-on-accent">
+          {SHOP.charAt(0)}
+        </span>
+        <span className="truncate font-[family-name:var(--font-admin-serif)] text-base text-admin-on-sidebar">{SHOP}</span>
+      </div>
       <nav aria-label="Demo dashboard" className="flex flex-col gap-1 px-3 py-4">
         {NAV_GROUPS.map((group, gi) => (
           <div key={group.label} className="flex flex-col gap-1">
