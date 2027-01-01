@@ -2,7 +2,7 @@
 
 // Everything here lives in the visitor's browser. No server actions, database, messages or payments.
 
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ComponentProps } from "react"
 import { DemoSidebar, type DemoTab } from "./DemoSidebar"
 import { TodayBookings } from "./appointments/Appointments"
 import { TZ, resetDemoBookings, useDemoBookings } from "./appointments/demoActions"
@@ -18,6 +18,9 @@ import { SettingsManager } from "./settings/SettingsManager"
 import { ServicesManager } from "./settings/ServicesManager"
 import { getDemoSettings, resetDemoSettings } from "./settings/demoActions"
 import { demoServices, resetDemoServices, useServicesVersion } from "./services"
+import { StaffManager } from "./staff/StaffManager"
+import { StaffPhones } from "./staff/StaffPhones"
+import { resetDemoStaff, useDemoActiveShifts, useDemoStaff } from "./staff/demoActions"
 import { MonitorView } from "./monitor/MonitorView"
 import { TillPanel } from "./till/TillPanel"
 import { resetDemoTill } from "./till/demoActions"
@@ -26,6 +29,9 @@ import { DEMO_QUEUE_SETTINGS, getDemoQueue, resetDemoQueue } from "./queue/demoA
 
 const ghost = "min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold disabled:opacity-40"
 const solid = "min-h-11 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-40"
+
+// The owner, on a plan without the Shifts and Payroll add-ons. Workforce only reads these.
+const STAFF_PERMISSIONS = { staffView: true, staffManage: true, payrollView: false, payrollManage: false, shiftsView: false } as ComponentProps<typeof StaffManager>["permissions"]
 
 function DemoSettings() {
   const db = getDemoSettings()
@@ -58,6 +64,8 @@ export function LiveDemo() {
   const bookings = useDemoBookings()
   const products = useDemoProducts()
   const categories = useDemoCategories()
+  const staff = useDemoStaff()
+  const activeShifts = useDemoActiveShifts()
   const queue = useMemo(getDemoQueue, [tab, round])
 
   function reset() {
@@ -69,6 +77,7 @@ export function LiveDemo() {
     resetDemoProducts()
     resetDemoInbox()
     resetDemoBilling()
+    resetDemoStaff()
     setQueueSettings(DEMO_QUEUE_SETTINGS)
     setRound((r) => r + 1)
   }
@@ -95,7 +104,7 @@ export function LiveDemo() {
         </div>
 
         <div className="flex flex-wrap gap-2 md:hidden">
-          {([["today", "Appointments"], ["queue", "Live Queue"], ["monitor", "Monitor"], ["inbox", "Inbox"], ["posTill", "Till"], ["ordersProducts", "Products"], ["ordersCatalogue", "Categories"], ["analytics", "Analytics"], ["billing", "Billing & Plans"], ["settings", "Settings"]] as const).map(([id, label]) => (
+          {([["today", "Appointments"], ["queue", "Live Queue"], ["monitor", "Monitor"], ["inbox", "Inbox"], ["posTill", "Till"], ["ordersProducts", "Products"], ["ordersCatalogue", "Categories"], ["staff", "Workforce"], ["analytics", "Analytics"], ["billing", "Billing & Plans"], ["settings", "Settings"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? solid : ghost} onClick={() => setTab(id)}>
               {label}
             </button>
@@ -123,6 +132,13 @@ export function LiveDemo() {
         {tab === "inbox" && (
           <div data-admin-theme="cream" className="text-ink">
             <InboxManager key={round} initialConversations={getDemoConversations()} initialStats={getDemoInboxStats()} timezone={TZ} />
+          </div>
+        )}
+
+        {tab === "staff" && (
+          <div data-admin-theme="cream" className="text-ink">
+            <StaffManager key={round} initialStaff={staff} initialActiveShifts={activeShifts} permissions={STAFF_PERMISSIONS} tenantSlug="mzidos-barbershop" timezone={TZ} shiftsEnabled={false} whatsappEnabled />
+            <StaffPhones key={`phones-${round}`} slug="mzidos-barbershop" />
           </div>
         )}
 

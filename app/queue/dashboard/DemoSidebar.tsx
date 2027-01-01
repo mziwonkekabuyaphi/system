@@ -5,8 +5,8 @@
 
 import { useEffect, useState, type JSX, type SVGProps } from "react"
 
-export type DemoTab = "today" | "queue" | "monitor" | "inbox" | "posTill" | "ordersProducts" | "ordersCatalogue" | "analytics" | "billing" | "settings"
-const OPEN: readonly string[] = ["today", "queue", "monitor", "inbox", "posTill", "ordersProducts", "ordersCatalogue", "analytics", "billing", "settings"]
+export type DemoTab = "today" | "queue" | "monitor" | "inbox" | "posTill" | "ordersProducts" | "ordersCatalogue" | "analytics" | "staff" | "billing" | "settings"
+const OPEN: readonly string[] = ["today", "queue", "monitor", "inbox", "posTill", "ordersProducts", "ordersCatalogue", "analytics", "staff", "billing", "settings"]
 type Tab = "ordersProducts" | "ordersCatalogue" | "today" | "queue" | "monitor" | "inbox" | "posTill" | "analytics" | "staff" | "billing" | "settings"
 
 function CalendarIcon(props: SVGProps<SVGSVGElement>) {

@@ -6,6 +6,7 @@ import { dateKeyInTz } from "../../../admin/tz"
 import { getAnalytics } from "../analytics/demoActions"
 import { TZ } from "../appointments/demoActions"
 import { demoInvoices } from "./invoices"
+import { getDemoStaffCounts } from "../staff/demoActions"
 
 const plan = (key: string, name: string, priceCents: number, includedStaff: number, staffLimit: number | null, visitLimit: number | null = null): Plan => ({
   key, name, priceCents, currency: "ZAR", visitLimit, visitLimitPeriod: "monthly", staffLimit,
@@ -38,6 +39,7 @@ export async function getBillingSummary(): Promise<{ ok: true; data: BillingSumm
   const month = await getAnalytics({ preset: "custom", from: `${today.slice(0, 7)}-01`, to: today, compare: false })
   const visits = month.ok ? month.current.customers.completed_visits : 0
   const queueVisits = Math.round(visits * 0.75)
+  const activeStaff = getDemoStaffCounts().active
   const invoices = demoInvoices(TZ).reverse().map((i) => ({
     id: i.id, product: "booking_queue", detail: null, periodStart: i.start, periodEnd: i.end, visitCount: i.visits,
     rateCents: 0, amountCents: current.priceCents, currency: "ZAR", status: i.status, baseFeeCents: current.priceCents,
@@ -52,7 +54,7 @@ export async function getBillingSummary(): Promise<{ ok: true; data: BillingSumm
       currentPlan: current,
       usage: {
         plan: current, visitsUsed: visits, visitsThisMonth: visits, visitsRemaining: null, atLimit: false,
-        currentBilling: calculateBilling(current, visits, STAFF), staffCount: STAFF, staffLimit: 5,
+        currentBilling: calculateBilling(current, visits, activeStaff), staffCount: activeStaff, staffLimit: 5,
       },
       visitBreakdown: { queueVisits, bookingVisits: visits - queueVisits, total: visits },
       allPlans: PLANS,

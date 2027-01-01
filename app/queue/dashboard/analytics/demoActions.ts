@@ -5,6 +5,7 @@ import { previousRange, resolveRange, dayCount, type AnalyticsResult, type Daily
 import { TZ, getDemoBookings } from "../appointments/demoActions"
 import { getDemoQueue } from "../queue/demoActions"
 import { demoInvoices } from "../billing/invoices"
+import { getDemoStaffCounts } from "../staff/demoActions"
 
 const STAFF = ["Sipho", "Thandi", "Lwazi"]
 const SERVICES = [
@@ -129,8 +130,8 @@ function ops(range: Range): Ops {
       })),
     },
     staff: {
-      active_count: STAFF.length,
-      clocked_in_now: 2,
+      active_count: getDemoStaffCounts().active,
+      clocked_in_now: getDemoStaffCounts().clockedIn,
       completed_shifts: shifts,
       shift_hours: hours,
       avg_shift_hours: 8.5,
