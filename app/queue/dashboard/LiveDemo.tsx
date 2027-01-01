@@ -2,12 +2,13 @@
 
 // Everything here lives in the visitor's browser. No server actions, database, messages or payments.
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { splitPayment } from "../../admin/pos/split"
-import { initialQueue } from "../DashboardDemo"
 import { DemoSidebar, type DemoTab } from "./DemoSidebar"
 import { TodayBookings } from "./appointments/Appointments"
 import { TZ, resetDemoBookings, useDemoBookings } from "./appointments/demoActions"
+import { QueueManager } from "./queue/QueueManager"
+import { DEMO_QUEUE_SETTINGS, getDemoQueue, resetDemoQueue } from "./queue/demoActions"
 
 type Method = "cash" | "card" | "eft"
 
@@ -16,15 +17,7 @@ const SERVICES = Object.keys(PRICES)
 const rand = (n: number) => `R${n.toFixed(2)}`
 
 function start() {
-  const q = initialQueue()
-  return {
-    serving: q.serving as typeof q.serving | null,
-    queue: q.queue,
-    next: q.next,
-    served: q.served,
-    cart: {} as Record<string, number>,
-    takings: 0,
-  }
+  return { cart: {} as Record<string, number>, takings: 0 }
 }
 
 const card = "rounded-2xl border border-slate-200 bg-white p-4"
@@ -35,13 +28,13 @@ const field = "min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 bg-whi
 export function LiveDemo() {
   const [s, setS] = useState(start)
   const [tab, setTab] = useState<DemoTab>("queue")
-  const [name, setName] = useState("")
-  const [service, setService] = useState(SERVICES[0])
+  const [queueSettings, setQueueSettings] = useState(DEMO_QUEUE_SETTINGS)
   const [method, setMethod] = useState<Method | null>(null)
   const [cash, setCash] = useState("")
   const [message, setMessage] = useState("")
-  const [round, setRound] = useState(0) // bumping this remounts Appointments on reset
+  const [round, setRound] = useState(0) // bumping this remounts the screens on reset
   const bookings = useDemoBookings()
+  const queue = useMemo(getDemoQueue, [tab, round])
 
   const total = Object.entries(s.cart).reduce((sum, [n, q]) => sum + PRICES[n] * q, 0)
   const pay = splitPayment(total * 100, {
@@ -52,24 +45,13 @@ export function LiveDemo() {
 
   function reset() {
     resetDemoBookings()
+    resetDemoQueue()
+    setQueueSettings(DEMO_QUEUE_SETTINGS)
     setRound((r) => r + 1)
     setS(start())
-    setName("")
     setMethod(null)
     setCash("")
     setMessage("")
-  }
-
-  function callNext() {
-    setS((v) => ({ ...v, serving: v.queue[0] ?? null, queue: v.queue.slice(1), served: v.served + (v.serving ? 1 : 0) }))
-  }
-
-  function add(e: React.FormEvent) {
-    e.preventDefault()
-    const who = name.trim()
-    if (!who) return
-    setS((v) => ({ ...v, next: v.next + 1, queue: [...v.queue, { ticket: `A${String(v.next).padStart(3, "0")}`, name: who, service, src: "Kiosk" }] }))
-    setName("")
   }
 
   function setQty(item: string, qty: number) {
@@ -88,19 +70,9 @@ export function LiveDemo() {
     setCash("")
   }
 
-  const addForm = (label: string) => (
-    <form onSubmit={add} className={`${card} flex flex-wrap gap-2`}>
-      <input className={field} value={name} onChange={(e) => setName(e.target.value)} placeholder="Customer name" aria-label="Customer name" maxLength={40} />
-      <select className={field} value={service} onChange={(e) => setService(e.target.value)} aria-label="Service">
-        {SERVICES.filter((x) => x !== "Beard oil").map((x) => <option key={x}>{x}</option>)}
-      </select>
-      <button className={solid} disabled={!name.trim()}>{label}</button>
-    </form>
-  )
-
   return (
     <main className="flex min-h-screen bg-slate-100 text-slate-900">
-      <DemoSidebar active={tab} onSelect={(t) => { setTab(t); setName("") }} />
+      <DemoSidebar active={tab} onSelect={setTab} />
       <div className="min-w-0 flex-1 space-y-4 px-4 py-6 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <a
@@ -120,36 +92,16 @@ export function LiveDemo() {
 
         <div className="flex flex-wrap gap-2 md:hidden">
           {([["today", "Appointments"], ["queue", "Live Queue"], ["posTill", "Till"]] as const).map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? solid : ghost} onClick={() => { setTab(id); setName("") }}>
+            <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? solid : ghost} onClick={() => setTab(id)}>
               {label}
             </button>
           ))}
         </div>
 
         {tab === "queue" && (
-          <>
-            <div className={`${card} flex flex-wrap items-center justify-between gap-3`}>
-              <div>
-                <div className="text-sm text-slate-600">Now serving ({s.served} served today)</div>
-                <div className="text-2xl font-bold">{s.serving ? `${s.serving.ticket} ${s.serving.name}` : "Chair is free"}</div>
-              </div>
-              <div className="flex gap-2">
-                <button type="button" className={ghost} disabled={!s.serving} onClick={() => setS((v) => ({ ...v, serving: null, served: v.served + 1 }))}>Mark done</button>
-                <button type="button" className={solid} disabled={!s.queue.length} onClick={callNext}>Call next</button>
-              </div>
-            </div>
-            {addForm("Add walk-in")}
-            <ul className={`${card} divide-y divide-slate-100`}>
-              {s.queue.length === 0 && <li className="py-3 text-sm text-slate-600">The queue is empty. Add a walk-in.</li>}
-              {s.queue.map((e) => (
-                <li key={e.ticket} className="flex items-center gap-3 py-2">
-                  <b>{e.ticket}</b>
-                  <span className="min-w-0 flex-1">{e.name}<span className="block text-sm text-slate-600">{e.service}, {e.src}</span></span>
-                  <button type="button" className={ghost} onClick={() => setS((v) => ({ ...v, queue: v.queue.filter((x) => x.ticket !== e.ticket) }))}>Remove</button>
-                </li>
-              ))}
-            </ul>
-          </>
+          <div data-admin-theme="cream" className="text-ink">
+            <QueueManager key={round} initialQueue={queue} timezone={TZ} queueSettings={queueSettings} onQueueSettingsSaved={setQueueSettings} />
+          </div>
         )}
 
         {tab === "today" && (
