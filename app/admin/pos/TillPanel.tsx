@@ -38,9 +38,14 @@ export function TillPanel({ currency, timezone, canVoid }: { currency: string; t
 
   const load = useCallback(async () => {
     const res = await getTillData().catch(() => ({ ok: false as const, error: "Couldn't reach the server." }))
-    if (res.ok) { setData(res.data); setLoadError(null) } else setLoadError(res.error)
+    if (res.ok) {
+      setData(res.data)
+      setLoadError(null)
+    } else setLoadError(res.error)
   }, [])
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    void load()
+  }, [load])
 
   const byKey = useMemo(() => new Map((data?.items ?? []).map((i) => [keyOf(i), i])), [data])
   const lines = Object.entries(cart).flatMap(([k, quantity]) => {
@@ -121,12 +126,17 @@ export function TillPanel({ currency, timezone, canVoid }: { currency: string; t
 
   if (!data) {
     return (
-      <div className={cx(cardCls, "p-6 text-sm text-admin-text/70")}>
+      <div className={cx(cardCls, "p-8 text-center text-sm text-admin-text/60")}>
         {loadError ? (
-          <>
-            {loadError} <button type="button" className={btn.ghost} onClick={() => void load()}>Try again</button>
-          </>
-        ) : "Loading the till…"}
+          <div className="space-y-3">
+            <p>{loadError}</p>
+            <button type="button" className={btn.ghost} onClick={() => void load()}>
+              Try again
+            </button>
+          </div>
+        ) : (
+          "Loading the till…"
+        )}
       </div>
     )
   }
@@ -135,118 +145,241 @@ export function TillPanel({ currency, timezone, canVoid }: { currency: string; t
   const shown = data.items.filter((i) => i.kind === tab && i.name.toLowerCase().includes(term))
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-6 lg:grid-cols-[1fr_24rem]">
-        <section className={cx(cardCls, "space-y-3 p-4")}>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={tab === "service" ? btn.primary : btn.ghost} onClick={() => setTab("service")}>Services</button>
-            <button type="button" className={tab === "product" ? btn.primary : btn.ghost} onClick={() => setTab("product")}>Products</button>
-            <input className={cx(inputCls, "min-w-40 flex-1")} placeholder="Search" aria-label="Search items" value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-          {shown.length === 0 ? (
-            <EmptyState title="Nothing to show">{tab === "product" ? "Add products under Products and set them to active." : "Add services in Settings."}</EmptyState>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
-              {shown.map((i) => (
-                <button
-                  key={keyOf(i)}
-                  type="button"
-                  disabled={busy || i.stock === 0}
-                  onClick={() => setQty(i, (cart[keyOf(i)] ?? 0) + 1)}
-                  className="min-h-[4.5rem] rounded-lg border border-admin-text/15 bg-card p-3 text-left hover:bg-admin-text/[0.05] disabled:opacity-40"
-                >
-                  <span className="block text-sm font-medium text-admin-text">{i.name}</span>
-                  <span className="block text-xs text-admin-text/60">
-                    {money(i.price, currency)}{i.stock != null && ` · ${i.stock} left`}
-                  </span>
-                </button>
-              ))}
+    <div className="space-y-8">
+      {/* Main till */}
+      <div className="grid gap-6 lg:grid-cols-[1fr_22rem] xl:grid-cols-[1fr_24rem]">
+        {/* Catalogue */}
+        <section className={cx(cardCls, "overflow-hidden")}>
+          <div className="flex flex-wrap items-center gap-2 border-b border-admin-text/10 px-4 py-3">
+            <div className="flex rounded-lg bg-admin-text/[0.04] p-0.5">
+              <button
+                type="button"
+                className={cx(
+                  "rounded-md px-3 py-1.5 text-sm font-medium transition",
+                  tab === "service" ? "bg-card text-admin-text shadow-sm" : "text-admin-text/60 hover:text-admin-text",
+                )}
+                onClick={() => setTab("service")}
+              >
+                Services
+              </button>
+              <button
+                type="button"
+                className={cx(
+                  "rounded-md px-3 py-1.5 text-sm font-medium transition",
+                  tab === "product" ? "bg-card text-admin-text shadow-sm" : "text-admin-text/60 hover:text-admin-text",
+                )}
+                onClick={() => setTab("product")}
+              >
+                Products
+              </button>
             </div>
-          )}
+            <input
+              className={cx(inputCls, "min-w-[10rem] flex-1")}
+              placeholder="Search…"
+              aria-label="Search items"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+
+          <div className="p-4">
+            {shown.length === 0 ? (
+              <EmptyState
+                title="Nothing to show"
+                {tab === "product" ? "Add products under Products and set them to active." : "Add services in Settings."}
+              />
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
+                {shown.map((i) => {
+                  const qty = cart[keyOf(i)] ?? 0
+                  return (
+                    <button
+                      key={keyOf(i)}
+                      type="button"
+                      disabled={busy || i.stock === 0}
+                      onClick={() => setQty(i, qty + 1)}
+                      className={cx(
+                        "group relative flex min-h-[5.25rem] flex-col justify-between rounded-xl border p-3.5 text-left transition",
+                        "border-admin-text/10 bg-card hover:border-admin-text/20 hover:bg-admin-text/[0.03]",
+                        "disabled:pointer-events-none disabled:opacity-40",
+                        qty > 0 && "border-emerald-500/40 bg-emerald-500/[0.06]",
+                      )}
+                    >
+                      <span className="line-clamp-2 text-sm font-medium leading-snug text-admin-text">{i.name}</span>
+                      <div className="mt-2 flex items-end justify-between gap-2">
+                        <span className="text-sm tabular-nums text-admin-text/80">{money(i.price, currency)}</span>
+                        {i.stock != null && (
+                          <span className="text-[11px] text-admin-text/50">{i.stock} left</span>
+                        )}
+                      </div>
+                      {qty > 0 && (
+                        <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[11px] font-semibold text-white shadow-sm">
+                          {qty}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
         </section>
 
-        <section className={cx(cardCls, "space-y-4 self-start p-4")}>
-          <h2 className="text-base font-medium text-admin-text">Current sale</h2>
-          {done && <p role="status" className="rounded-lg bg-emerald-500/15 px-3 py-2 text-sm text-admin-text">{done}</p>}
-          {lines.length === 0 ? (
-            <p className="text-sm text-admin-text/60">Tap a service or product to start.</p>
-          ) : (
-            <>
-              <ul className="divide-y divide-admin-text/10">
-                {lines.map(({ item, quantity }) => (
-                  <li key={keyOf(item)} className="flex items-center gap-2 py-2 text-sm text-admin-text">
-                    <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                    <button type="button" className={btn.ghost} disabled={busy} aria-label={`One less ${item.name}`} onClick={() => setQty(item, quantity - 1)}>−</button>
-                    <span className="w-6 text-center tabular-nums">{quantity}</span>
-                    <button type="button" className={btn.ghost} disabled={busy} aria-label={`One more ${item.name}`} onClick={() => setQty(item, quantity + 1)}>+</button>
-                    <span className="w-24 text-right tabular-nums">{fmt(toCents(item.price) * quantity)}</span>
-                  </li>
-                ))}
-              </ul>
+        {/* Current sale */}
+        <section className={cx(cardCls, "flex flex-col self-start")}>
+          <div className="border-b border-admin-text/10 px-4 py-3">
+            <h2 className="text-sm font-semibold tracking-wide text-admin-text/80">Current sale</h2>
+          </div>
 
-              <div className="flex items-baseline justify-between border-t border-admin-text/10 pt-3 text-admin-text">
-                <span className="text-sm">Total</span>
-                <span className="text-2xl font-semibold tabular-nums">{fmt(totalCents)}</span>
-              </div>
-
-              <div className="space-y-2">
-                {METHODS.map((m) => (
-                  <div key={m.id} className="flex items-center gap-2">
-                    <label htmlFor={`pay-${m.id}`} className="w-12 text-sm text-admin-text">{m.label}</label>
-                    <input
-                      id={`pay-${m.id}`}
-                      className={cx(inputCls, "flex-1 text-right tabular-nums")}
-                      inputMode="decimal"
-                      placeholder="0.00"
-                      disabled={busy}
-                      value={amounts[m.id]}
-                      onChange={(e) => setAmounts((a) => ({ ...a, [m.id]: e.target.value }))}
-                    />
-                    <button type="button" className={btn.ghost} disabled={busy} onClick={() => fillRest(m.id)}>Rest</button>
-                  </div>
-                ))}
-              </div>
-
-              <p className="text-sm text-admin-text" aria-live="polite">
-                {split.overCharged
-                  ? "Card and EFT are more than the total."
-                  : split.remaining > 0
-                    ? `Still to pay: ${fmt(split.remaining)}`
-                    : split.change > 0
-                      ? `Change to give: ${fmt(split.change)}`
-                      : "Paid in full."}
+          <div className="flex flex-1 flex-col p-4">
+            {done && (
+              <p role="status" className="mb-4 rounded-lg bg-emerald-500/15 px-3 py-2.5 text-sm font-medium text-emerald-800 dark:text-emerald-200">
+                {done}
               </p>
-              {split.payments.some((p) => p.method !== "cash") && (
-                <p className="text-xs text-admin-text/60">Check the card or EFT payment went through before you complete the sale.</p>
-              )}
+            )}
 
-              <button type="button" className={cx(btn.primary, "w-full py-3")} disabled={busy || !split.ready} onClick={() => void complete()}>
-                {busy ? "Saving…" : "Complete sale"}
-              </button>
-            </>
-          )}
+            {lines.length === 0 ? (
+              <p className="py-10 text-center text-sm text-admin-text/50">Tap a service or product to start</p>
+            ) : (
+              <>
+                <ul className="mb-4 max-h-56 space-y-1 overflow-y-auto">
+                  {lines.map(({ item, quantity }) => (
+                    <li key={keyOf(item)} className="flex items-center gap-1.5 rounded-lg py-1.5 text-sm">
+                      <span className="min-w-0 flex-1 truncate font-medium text-admin-text">{item.name}</span>
+                      <div className="flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          className="flex h-7 w-7 items-center justify-center rounded-md text-admin-text/70 hover:bg-admin-text/10 hover:text-admin-text disabled:opacity-40"
+                          disabled={busy}
+                          aria-label={`One less ${item.name}`}
+                          onClick={() => setQty(item, quantity - 1)}
+                        >
+                          −
+                        </button>
+                        <span className="w-6 text-center tabular-nums font-medium">{quantity}</span>
+                        <button
+                          type="button"
+                          className="flex h-7 w-7 items-center justify-center rounded-md text-admin-text/70 hover:bg-admin-text/10 hover:text-admin-text disabled:opacity-40"
+                          disabled={busy}
+                          aria-label={`One more ${item.name}`}
+                          onClick={() => setQty(item, quantity + 1)}
+                        >
+                          +
+                        </button>
+                      </div>
+                      <span className="w-20 text-right tabular-nums text-admin-text/90">
+                        {fmt(toCents(item.price) * quantity)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mb-5 flex items-baseline justify-between border-t border-admin-text/10 pt-4">
+                  <span className="text-sm text-admin-text/60">Total</span>
+                  <span className="text-2xl font-semibold tabular-nums tracking-tight text-admin-text">{fmt(totalCents)}</span>
+                </div>
+
+                <div className="mb-4 space-y-2.5">
+                  {METHODS.map((m) => (
+                    <div key={m.id} className="flex items-center gap-2">
+                      <label htmlFor={`pay-${m.id}`} className="w-11 shrink-0 text-sm text-admin-text/70">
+                        {m.label}
+                      </label>
+                      <input
+                        id={`pay-${m.id}`}
+                        className={cx(inputCls, "flex-1 text-right tabular-nums")}
+                        inputMode="decimal"
+                        placeholder="0.00"
+                        disabled={busy}
+                        value={amounts[m.id]}
+                        onChange={(e) => setAmounts((a) => ({ ...a, [m.id]: e.target.value }))}
+                      />
+                      <button
+                        type="button"
+                        className="shrink-0 rounded-md px-2.5 py-1.5 text-xs font-medium text-admin-text/60 hover:bg-admin-text/10 hover:text-admin-text disabled:opacity-40"
+                        disabled={busy}
+                        onClick={() => fillRest(m.id)}
+                      >
+                        Rest
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <p className="mb-1 text-sm" aria-live="polite">
+                  {split.overCharged ? (
+                    <span className="text-amber-700 dark:text-amber-400">Card and EFT are more than the total.</span>
+                  ) : split.remaining > 0 ? (
+                    <span className="text-admin-text/70">
+                      Still to pay: <span className="font-medium tabular-nums text-admin-text">{fmt(split.remaining)}</span>
+                    </span>
+                  ) : split.change > 0 ? (
+                    <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                      Change to give: {fmt(split.change)}
+                    </span>
+                  ) : (
+                    <span className="text-admin-text/60">Paid in full</span>
+                  )}
+                </p>
+
+                {split.payments.some((p) => p.method !== "cash") && (
+                  <p className="mb-4 text-xs text-admin-text/50">Check the card or EFT payment went through before completing.</p>
+                )}
+
+                <button
+                  type="button"
+                  className={cx(btn.primary, "mt-auto w-full py-3.5 text-base font-semibold")}
+                  disabled={busy || !split.ready}
+                  onClick={() => void complete()}
+                >
+                  {busy ? "Saving…" : "Complete sale"}
+                </button>
+              </>
+            )}
+          </div>
         </section>
       </div>
 
+      {/* Latest sales */}
       {data.recent.length > 0 && (
-        <section className={cardCls}>
-          <h2 className="border-b border-admin-text/10 px-4 py-3 text-base font-medium text-admin-text">Latest sales</h2>
-          <ul className="divide-y divide-admin-text/10">
+        <section className={cx(cardCls, "overflow-hidden")}>
+          <div className="border-b border-admin-text/10 px-4 py-3">
+            <h2 className="text-sm font-semibold tracking-wide text-admin-text/80">Latest sales</h2>
+          </div>
+          <ul className="divide-y divide-admin-text/8">
             {data.recent.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm text-admin-text">
-                <span className="min-w-0 flex-1">
-                  #{s.number} · <span className={s.voidReason != null ? "line-through" : undefined}>{s.summary}</span>
-                  {s.voidReason != null && <span className="block text-xs text-red-600 dark:text-red-400">Voided: {s.voidReason}</span>}
-                  <span className="block text-xs text-admin-text/60">
-                    {new Intl.DateTimeFormat("en-ZA", { timeZone: timezone, dateStyle: "medium", timeStyle: "short" }).format(new Date(s.createdAt))}
+              <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-medium text-admin-text">#{s.number}</span>
+                    <span className={cx(s.voidReason != null && "line-through opacity-60")}>{s.summary}</span>
+                  </div>
+                  {s.voidReason != null && (
+                    <p className="mt-0.5 text-xs text-red-600 dark:text-red-400">Voided: {s.voidReason}</p>
+                  )}
+                  <p className="mt-0.5 text-xs text-admin-text/50">
+                    {new Intl.DateTimeFormat("en-ZA", {
+                      timeZone: timezone,
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }).format(new Date(s.createdAt))}
                     {" · "}
-                    {s.payments.map((p) => `${METHODS.find((m) => m.id === p.method)?.label ?? p.method} ${money(p.amount, currency)}`).join(" + ")}
-                  </span>
+                    {s.payments
+                      .map((p) => `${METHODS.find((m) => m.id === p.method)?.label ?? p.method} ${money(p.amount, currency)}`)
+                      .join(" + ")}
+                  </p>
+                </div>
+
+                <span className={cx("tabular-nums font-medium", s.voidReason != null && "line-through opacity-50")}>
+                  {money(s.total, currency)}
                 </span>
-                <span className={cx("tabular-nums", s.voidReason != null && "line-through opacity-60")}>{money(s.total, currency)}</span>
+
                 {canVoid && s.voidReason == null && voiding !== s.id && (
-                  <button type="button" className={btn.ghost} disabled={busy} onClick={() => setVoiding(s.id)}>Void</button>
+                  <button type="button" className={btn.ghost} disabled={busy} onClick={() => setVoiding(s.id)}>
+                    Void
+                  </button>
                 )}
+
                 {voiding === s.id && (
                   <VoidForm
                     sale={s}
@@ -266,7 +399,13 @@ export function TillPanel({ currency, timezone, canVoid }: { currency: string; t
   )
 }
 
-function VoidForm({ sale, amount, busy, onCancel, onConfirm }: {
+function VoidForm({
+  sale,
+  amount,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
   sale: RecentSale
   amount: string
   busy: boolean
@@ -275,24 +414,46 @@ function VoidForm({ sale, amount, busy, onCancel, onConfirm }: {
 }) {
   const [reason, setReason] = useState("")
   const [restock, setRestock] = useState(true)
+
   return (
-    <div className="w-full space-y-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3">
-      <input className={inputCls} placeholder="Why is this sale being voided?" aria-label="Reason" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
+    <div className="w-full basis-full space-y-3 rounded-xl border border-red-500/25 bg-red-500/[0.06] p-4">
+      <input
+        className={inputCls}
+        placeholder="Why is this sale being voided?"
+        aria-label="Reason"
+        maxLength={200}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+      />
       {sale.hasProducts && (
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1" checked={restock} onChange={(e) => setRestock(e.target.checked)} />
+        <label className="flex items-start gap-2.5 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={restock}
+            onChange={(e) => setRestock(e.target.checked)}
+          />
           <span>
             Put the products back in stock
-            <span className="block text-xs text-admin-text/60">Untick if they are damaged, not returned, or already counted in a stock take.</span>
+            <span className="mt-0.5 block text-xs text-admin-text/55">
+              Untick if they are damaged, not returned, or already counted in a stock take.
+            </span>
           </span>
         </label>
       )}
-      <p className="text-xs">Give back {amount} yourself. Voiding doesn&apos;t refund the card or EFT payment.</p>
+      <p className="text-xs text-admin-text/60">Give back {amount} yourself. Voiding doesn’t refund the card or EFT payment.</p>
       <div className="flex gap-2">
-        <button type="button" className={btn.danger} disabled={busy || reason.trim().length < 3} onClick={() => onConfirm(reason, sale.hasProducts && restock)}>
+        <button
+          type="button"
+          className={btn.danger}
+          disabled={busy || reason.trim().length < 3}
+          onClick={() => onConfirm(reason, sale.hasProducts && restock)}
+        >
           {busy ? "Voiding…" : `Void sale #${sale.number}`}
         </button>
-        <button type="button" className={btn.ghost} disabled={busy} onClick={onCancel}>Keep sale</button>
+        <button type="button" className={btn.ghost} disabled={busy} onClick={onCancel}>
+          Keep sale
+        </button>
       </div>
     </div>
   )
