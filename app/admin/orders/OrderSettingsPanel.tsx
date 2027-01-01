@@ -39,7 +39,9 @@ export function OrderSettingsPanel({
   onSaved,
   vendors,
   canManage,
+  tenantSlug,
 }: {
+  tenantSlug: string
   settings: AdminOrderSettings
   onSaved: (s: AdminOrderSettings) => void
   vendors: AdminOrderVendor[]
@@ -112,6 +114,17 @@ export function OrderSettingsPanel({
       )}
 
       {/* A disabled fieldset switches off every control inside it for a caller who can't manage orders. */}
+      <SettingsCard title="Digital menu and QR codes" description="Your website must be published with the orders template for these to open.">
+        <div className="flex flex-wrap gap-2">
+          <a href={`/menu/${encodeURIComponent(tenantSlug)}/qr`} target="_blank" rel="noopener noreferrer" className={secondaryButtonClass}>
+            Print QR codes
+          </a>
+          <a href={`/menu/${encodeURIComponent(tenantSlug)}`} target="_blank" rel="noopener noreferrer" className={secondaryButtonClass}>
+            View menu
+          </a>
+        </div>
+      </SettingsCard>
+
       <fieldset disabled={!canManage} className="min-w-0 space-y-4">
         <SettingsCard title="How customers get their order" description="When more than one is on, customers are asked to choose at checkout.">
           <div className="space-y-4">
