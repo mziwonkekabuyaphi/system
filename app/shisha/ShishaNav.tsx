@@ -21,6 +21,7 @@ const LINKS = [
   { label: "How it works", href: "/shisha/how-it-works" },
   { label: "Docs", href: "/shisha/guide" },
   { label: "Pricing", href: "/shisha/pricing" },
+  { label: "Live demo", href: "/shisha/dashboard" },
 ] as const
 
 export function ShishaNav() {

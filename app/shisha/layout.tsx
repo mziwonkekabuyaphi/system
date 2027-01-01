@@ -10,6 +10,7 @@ import { IBM_Plex_Sans } from "next/font/google"
 
 import { ShishaNav } from "./ShishaNav"
 import { ShishaFooter } from "./ShishaFooter"
+import { HideOnDemo } from "./HideOnDemo"
 import styles from "./shisha.module.css"
 
 const plex = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-shisha" })
@@ -24,9 +25,9 @@ export const metadata: Metadata = {
 export default function ShishaLayout({ children }: { children: ReactNode }) {
   return (
     <div className={`${styles.page} ${plex.variable}`}>
-      <ShishaNav />
+      <HideOnDemo><ShishaNav /></HideOnDemo>
       <main id="main">{children}</main>
-      <ShishaFooter />
+      <HideOnDemo><ShishaFooter /></HideOnDemo>
     </div>
   )
 }
