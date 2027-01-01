@@ -3,7 +3,7 @@
 // A copy of the admin sidebar (labels, order and icons from app/admin/AdminView.tsx) for the public demo.
 // Only the tabs in OPEN can be clicked. Copied, so update this when the real sidebar changes.
 
-import type { JSX, SVGProps } from "react"
+import { useEffect, useState, type JSX, type SVGProps } from "react"
 
 export type DemoTab = "today" | "queue" | "posTill"
 const OPEN: readonly string[] = ["today", "queue", "posTill"]
@@ -163,63 +163,155 @@ const NAV_GROUPS: Array<{ label: string; ids: Tab[] }> = [
 
 const SHOP = "Mzido’s Barbershop" // sample shop name
 
-export function DemoSidebar({ active, onSelect }: { active: DemoTab; onSelect: (tab: DemoTab) => void }) {
-  return (
-    <div data-admin-theme="cream" className="hidden w-60 shrink-0 border-r border-admin-on-sidebar/10 bg-admin-sidebar md:block">
-      {/* Brand: same block as the real sidebar */}
-      <div className="flex h-16 items-center gap-3 border-b border-admin-on-sidebar/10 px-4">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-admin-accent font-[family-name:var(--font-admin-serif)] text-base text-admin-on-accent">
-          {SHOP.charAt(0)}
-        </span>
-        <span className="truncate font-[family-name:var(--font-admin-serif)] text-base text-admin-on-sidebar">{SHOP}</span>
-      </div>
-      <nav aria-label="Demo dashboard" className="flex flex-col gap-1 px-3 py-4">
-        {NAV_GROUPS.map((group, gi) => (
-          <div key={group.label} className="flex flex-col gap-1">
-            {gi > 0 && <div className="mx-1 my-2 border-t border-admin-on-sidebar/10" />}
-            <div className="px-3 text-[0.65rem] font-bold uppercase tracking-[0.1em] text-admin-on-sidebar/50">{group.label}</div>
-            {group.ids.map((id) => {
-              const t = TABS.find((x) => x.id === id)
-              if (!t) return null
-              const Icon = t.icon
-              const open = OPEN.includes(id)
-              const on = active === id
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  disabled={!open}
-                  title={open ? t.label : `${t.label}: not part of this demo`}
-                  aria-current={on ? "page" : undefined}
-                  onClick={() => onSelect(id as DemoTab)}
-                  className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors ${
-                    on
-                      ? "border-admin-accent/25 bg-admin-accent/[0.08] font-medium text-admin-nav-active"
-                      : open
-                        ? "border-transparent text-admin-on-sidebar/80 hover:bg-admin-on-sidebar/[0.07]"
-                        : "cursor-not-allowed border-transparent text-admin-on-sidebar/35"
-                  }`}
-                >
-                  <Icon className="h-5 w-5 shrink-0" />
-                  <span>{t.label}</span>
-                </button>
-              )
-            })}
-          </div>
-        ))}
-      </nav>
+const HIDDEN_KEY = "zozoq.demo.sidebarHidden"
 
-      {/* Footer: shown as in the real sidebar, switched off in the demo */}
-      {[[{ label: "Sign out", Icon: LogoutIcon }], [{ label: "Keep open", Icon: ChevronIcon }, { label: "Always show", Icon: PanelLeftIcon }]].map((rows, i) => (
-        <div key={i} className="border-t border-admin-on-sidebar/10 px-3 py-3">
-          {rows.map(({ label, Icon }) => (
-            <button key={label} type="button" disabled title={`${label}: not part of this demo`} className="flex w-full cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-sm text-admin-on-sidebar/35">
-              <Icon className="h-5 w-5 shrink-0" />
-              <span>{label}</span>
-            </button>
-          ))}
+// Collapses, opens on hover, pins and hides the same way as the sidebar in AdminView.tsx.
+export function DemoSidebar({ active, onSelect }: { active: DemoTab; onSelect: (tab: DemoTab) => void }) {
+  const [hovered, setHovered] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const [hidden, setHiddenState] = useState(false)
+  const [peek, setPeek] = useState(false)
+  const expanded = hovered || pinned || (hidden && peek)
+  const out = hidden && !peek
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(HIDDEN_KEY) === "1") setHiddenState(true)
+    } catch {
+      // storage blocked: hide mode just isn't remembered
+    }
+  }, [])
+
+  function setHidden(hide: boolean) {
+    setHiddenState(hide)
+    setPeek(false)
+    setHovered(false)
+    try {
+      window.localStorage.setItem(HIDDEN_KEY, hide ? "1" : "0")
+    } catch {
+      // not remembered, still works for this visit
+    }
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
+        e.preventDefault()
+        setHidden(!hidden)
+      } else if (e.key === "Escape") setPeek(false)
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+  }, [hidden])
+
+  const fade = `whitespace-nowrap transition-opacity duration-150 ${expanded ? "opacity-100 delay-100" : "opacity-0"}`
+  const foot = "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm"
+  const live = `${foot} text-admin-on-sidebar/60 hover:bg-admin-on-sidebar/[0.07] hover:text-admin-on-sidebar`
+
+  return (
+    <div data-admin-theme="cream" className="hidden md:block">
+      {/* Keeps room for the collapsed rail; the open sidebar floats over the page. */}
+      <div className="transition-[width] duration-200" style={{ width: hidden ? 0 : 65 }} />
+
+      <aside
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => {
+          setHovered(false)
+          setPeek(false)
+        }}
+        onFocus={() => {
+          setHovered(true)
+          if (hidden) setPeek(true)
+        }}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+            setHovered(false)
+            setPeek(false)
+          }
+        }}
+        style={{ width: expanded ? 240 : 65 }}
+        className={`fixed inset-y-0 left-0 z-30 flex flex-col overflow-hidden border-r border-admin-on-sidebar/10 bg-admin-sidebar transition-[width,transform] duration-200 ease-out motion-reduce:transition-none ${
+          expanded ? "shadow-2xl" : ""
+        } ${out ? "-translate-x-full" : "translate-x-0"}`}
+      >
+        <div className="flex h-16 shrink-0 items-center gap-3 border-b border-admin-on-sidebar/10 px-4">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-admin-accent font-[family-name:var(--font-admin-serif)] text-base text-admin-on-accent">
+            {SHOP.charAt(0)}
+          </span>
+          <span className={`truncate font-[family-name:var(--font-admin-serif)] text-base text-admin-on-sidebar ${fade}`}>{SHOP}</span>
         </div>
-      ))}
+
+        <nav aria-label="Demo dashboard" className="flex flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden px-3 py-4">
+          {NAV_GROUPS.map((group, gi) => (
+            <div key={group.label} className="flex flex-col gap-1">
+              {gi > 0 && <div className="mx-1 my-2 border-t border-admin-on-sidebar/10" />}
+              <div className="relative h-5 px-3 text-[0.65rem] font-bold uppercase tracking-[0.1em] text-admin-on-sidebar/50">
+                {!expanded && <span aria-hidden="true" className="absolute left-[20px] top-2 h-1 w-1 rounded-full bg-current" />}
+                <span className={fade}>{group.label}</span>
+              </div>
+              {group.ids.map((id) => {
+                const t = TABS.find((x) => x.id === id)
+                if (!t) return null
+                const Icon = t.icon
+                const open = OPEN.includes(id)
+                const on = active === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    disabled={!open}
+                    title={open ? t.label : `${t.label}: not part of this demo`}
+                    aria-current={on ? "page" : undefined}
+                    onClick={() => {
+                      onSelect(id as DemoTab)
+                      setPeek(false)
+                    }}
+                    className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors ${
+                      on
+                        ? "border-admin-accent/25 bg-admin-accent/[0.08] font-medium text-admin-nav-active"
+                        : open
+                          ? "border-transparent text-admin-on-sidebar/80 hover:bg-admin-on-sidebar/[0.07]"
+                          : "cursor-not-allowed border-transparent text-admin-on-sidebar/35"
+                    }`}
+                  >
+                    <Icon className="h-5 w-5 shrink-0" />
+                    <span className={fade}>{t.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className="border-t border-admin-on-sidebar/10 px-3 py-3">
+          <button type="button" disabled title="Sign out: not part of this demo" className={`${foot} cursor-not-allowed text-admin-on-sidebar/35`}>
+            <LogoutIcon className="h-5 w-5 shrink-0" />
+            <span className={fade}>Sign out</span>
+          </button>
+        </div>
+        <div className="border-t border-admin-on-sidebar/10 px-3 py-3">
+          <button type="button" className={live} aria-pressed={pinned} onClick={() => setPinned((v) => !v)}>
+            <ChevronIcon className={`h-5 w-5 shrink-0 transition-transform ${pinned ? "rotate-180" : ""}`} />
+            <span className={fade}>{pinned ? "Collapse" : "Keep open"}</span>
+          </button>
+          <button type="button" className={`${live} mt-1`} aria-pressed={hidden} onClick={() => setHidden(!hidden)} title="Ctrl+\\">
+            <PanelLeftIcon className="h-5 w-5 shrink-0" />
+            <span className={fade}>{hidden ? "Always show" : "Hide sidebar"}</span>
+          </button>
+        </div>
+      </aside>
+
+      {out && (
+        <button
+          type="button"
+          onClick={() => setPeek(true)}
+          onMouseEnter={() => setPeek(true)}
+          aria-label="Show sidebar"
+          className="fixed left-0 top-1/2 z-30 flex h-14 w-5 -translate-y-1/2 items-center justify-center rounded-r-lg bg-admin-sidebar text-admin-on-sidebar opacity-70 shadow-md hover:opacity-100"
+        >
+          <ChevronIcon className="h-4 w-4" />
+        </button>
+      )}
     </div>
   )
 }
