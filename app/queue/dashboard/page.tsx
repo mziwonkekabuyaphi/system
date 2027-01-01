@@ -1,6 +1,5 @@
 // app/queue/dashboard/page.tsx: public, interactive demo. Sample data only.
 import type { Metadata } from "next"
-import { QueueNav } from "../QueueNav"
 import { LiveDemo } from "./LiveDemo"
 
 export const metadata: Metadata = {
@@ -9,10 +8,5 @@ export const metadata: Metadata = {
 }
 
 export default function Page() {
-  return (
-    <>
-      <QueueNav current="demo" />
-      <LiveDemo />
-    </>
-  )
+  return <LiveDemo />
 }

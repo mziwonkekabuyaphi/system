@@ -111,6 +111,13 @@ export function LiveDemo() {
     <main className="flex min-h-screen bg-slate-100 text-slate-900">
       <DemoSidebar active={tab} onSelect={(t) => { setTab(t); setName("") }} />
       <div className="mx-auto min-w-0 max-w-5xl flex-1 space-y-4 px-4 py-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white">
+          <span>You’re in the ZozoQueue live demo. Call a customer, add a booking or ring up a sale.</span>
+          <a href="/queue" className="flex min-h-11 items-center rounded-xl bg-white px-4 font-semibold text-slate-900">
+            Back to ZozoQueue
+          </a>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-2xl font-bold">Mzido’s Barbershop</div>
