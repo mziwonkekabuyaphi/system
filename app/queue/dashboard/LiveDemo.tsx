@@ -6,6 +6,7 @@ import { useMemo, useState } from "react"
 import { DemoSidebar, type DemoTab } from "./DemoSidebar"
 import { TodayBookings } from "./appointments/Appointments"
 import { TZ, resetDemoBookings, useDemoBookings } from "./appointments/demoActions"
+import { MonitorView } from "./monitor/MonitorView"
 import { TillPanel } from "./till/TillPanel"
 import { resetDemoTill } from "./till/demoActions"
 import { QueueManager } from "./queue/QueueManager"
@@ -50,7 +51,7 @@ export function LiveDemo() {
         </div>
 
         <div className="flex flex-wrap gap-2 md:hidden">
-          {([["today", "Appointments"], ["queue", "Live Queue"], ["posTill", "Till"]] as const).map(([id, label]) => (
+          {([["today", "Appointments"], ["queue", "Live Queue"], ["monitor", "Monitor"], ["posTill", "Till"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? solid : ghost} onClick={() => setTab(id)}>
               {label}
             </button>
@@ -60,6 +61,14 @@ export function LiveDemo() {
         {tab === "queue" && (
           <div data-admin-theme="cream" className="text-ink">
             <QueueManager key={round} initialQueue={queue} timezone={TZ} queueSettings={queueSettings} onQueueSettingsSaved={setQueueSettings} />
+          </div>
+        )}
+
+        {tab === "monitor" && (
+          <div data-admin-theme="cream" className="text-ink">
+            {/* Font Awesome, for the Monitor's icons (same file the real admin loads). */}
+            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" precedence="default" />
+            <MonitorView key={round} />
           </div>
         )}
 

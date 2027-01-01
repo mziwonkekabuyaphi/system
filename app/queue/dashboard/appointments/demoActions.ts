@@ -59,6 +59,7 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l)
 }
 export const useDemoBookings = () => useSyncExternalStore(subscribe, () => bookings, () => bookings)
+export const getDemoBookings = () => bookings
 export const resetDemoBookings = () => emit(seed())
 
 function setStatus(id: string, status: AdminBooking["status"]) {
