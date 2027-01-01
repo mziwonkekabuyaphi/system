@@ -2,10 +2,13 @@
 
 import { useState } from "react"
 import { CounterDemo } from "./CounterDemo"
+import { useShishaDemo } from "./demoState"
 import { DemoSidebar, type DemoTab } from "./DemoSidebar"
+import { FloorDemo } from "./FloorDemo"
 
 export function LiveDemo() {
   const [tab, setTab] = useState<DemoTab | null>("shishaCounter")
+  const demo = useShishaDemo()
 
   return (
     <div className="flex min-h-screen bg-slate-100 text-slate-900">
@@ -26,10 +29,24 @@ export function LiveDemo() {
           </div>
         </div>
 
-        {/* Phones have no sidebar, so the open screen simply shows. */}
+        {/* Phones have no sidebar, so they get buttons. */}
+        <div className="mt-4 flex gap-2 md:hidden">
+          {([["shishaCounter", "Counter"], ["shishaFloor", "Floor POS"]] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}
+              className={`min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold ${tab === id ? "bg-slate-900 text-white" : "bg-white"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+
         {tab === "shishaCounter" && (
           <div data-admin-theme="cream" className="mt-4 text-ink">
-            <CounterDemo />
+            <CounterDemo demo={demo} />
+          </div>
+        )}
+        {tab === "shishaFloor" && (
+          <div data-admin-theme="cream" className="mt-4 text-ink">
+            <FloorDemo demo={demo} />
           </div>
         )}
       </div>
