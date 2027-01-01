@@ -1,13 +1,9 @@
 // Stand-ins for the queue server actions: everything stays in this browser tab.
+import { activeServices, demoServices } from "../services"
 import type { AdminQueueEntry, AdminQueueSettings } from "../../../admin/types"
 
 export type AdminBookableService = { id: string; name: string; durationMinutes: number }
-const SERVICES: AdminBookableService[] = [
-  { id: "cut", name: "Haircut", durationMinutes: 30 },
-  { id: "beard", name: "Beard trim", durationMinutes: 15 },
-  { id: "braids", name: "Braids", durationMinutes: 120 },
-  { id: "gel", name: "Gel set", durationMinutes: 60 },
-]
+const SERVICES = demoServices
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
 let count = 0
 
@@ -61,7 +57,7 @@ export const removeFromQueue = async (id: string) => {
   entries = entries.filter((e) => e.id !== id)
   return ok
 }
-export const getWalkInOptions = async () => ({ ...ok, services: SERVICES, requireServiceSelection: false })
+export const getWalkInOptions = async () => ({ ...ok, services: activeServices(), requireServiceSelection: false })
 export async function addWalkIn(input: { serviceId: string | null; phone: string; name: string }) {
   const entry = make(SERVICES.findIndex((s) => s.id === input.serviceId), input.name.trim() || null, input.phone.trim(), 0)
   entries = [...entries, entry]

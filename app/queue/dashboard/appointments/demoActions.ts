@@ -1,15 +1,11 @@
 // Stand-ins for app/admin/actions.ts: same names and results, but everything stays in this browser tab.
+import { activeServices, demoServices } from "../services"
 import { useSyncExternalStore } from "react"
 import { addDaysKey, dateKeyInTz, formatDateShort } from "../../../admin/tz"
 import type { AdminBooking } from "../../../admin/types"
 
 export const TZ = "Africa/Johannesburg"
-const SERVICES = [
-  { id: "cut", name: "Haircut", durationMinutes: 30 },
-  { id: "beard", name: "Beard trim", durationMinutes: 15 },
-  { id: "braids", name: "Braids", durationMinutes: 120 },
-  { id: "gel", name: "Gel set", durationMinutes: 60 },
-]
+const SERVICES = demoServices
 const STAFF = ["Sipho", "Thandi", "Lwazi"]
 const today = () => dateKeyInTz(new Date(), TZ)
 const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+02:00`).toISOString()
@@ -71,7 +67,7 @@ export const declineBooking = async (id: string) => setStatus(id, "cancelled")
 export const approveBooking = async (id: string) => setStatus(id, "confirmed")
 export const completeBooking = async (id: string) => setStatus(id, "completed")
 
-export const getAdminBookableServices = async () => ({ ok: true as const, services: SERVICES, error: "" })
+export const getAdminBookableServices = async () => ({ ok: true as const, services: activeServices(), error: "" })
 export const getAdminRecurringAllowed = async () => true
 export const getAdminBookingDates = async () => ({
   ok: true as const,

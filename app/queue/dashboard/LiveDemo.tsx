@@ -14,6 +14,10 @@ import { getDemoConversations, getDemoInboxStats, resetDemoInbox } from "./inbox
 import { AnalyticsDashboard } from "./analytics/AnalyticsDashboard"
 import { BillingPanel } from "./billing/BillingPanel"
 import { resetDemoBilling } from "./billing/demoActions"
+import { SettingsManager } from "./settings/SettingsManager"
+import { ServicesManager } from "./settings/ServicesManager"
+import { getDemoSettings, resetDemoSettings } from "./settings/demoActions"
+import { demoServices, resetDemoServices, useServicesVersion } from "./services"
 import { MonitorView } from "./monitor/MonitorView"
 import { TillPanel } from "./till/TillPanel"
 import { resetDemoTill } from "./till/demoActions"
@@ -22,6 +26,30 @@ import { DEMO_QUEUE_SETTINGS, getDemoQueue, resetDemoQueue } from "./queue/demoA
 
 const ghost = "min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold disabled:opacity-40"
 const solid = "min-h-11 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-40"
+
+function DemoSettings() {
+  const db = getDemoSettings()
+  useServicesVersion() // re-render when a service is added, changed or removed
+  return (
+    <SettingsManager
+      initialPlan="growth"
+      tenantSlug="mzidos-barbershop"
+      initialSettings={db.info}
+      initialBranding={db.branding}
+      initialBusinessHours={db.hours}
+      initialClockSettings={db.clock}
+      initialQueueSettings={DEMO_QUEUE_SETTINGS}
+      initialKioskEnabled
+      initialKioskSettings={{} as never}
+      initialDisplaySettings={{} as never}
+      initialMessageSettings={{} as never}
+      initialServices={[...demoServices]}
+      modules={{ on: { booking: true, queue: true, whatsapp: true }, available: { kiosk: true, display: true } } as never}
+      canCustomizeBranding={false}
+      canRemovePoweredBy={false}
+    />
+  )
+}
 
 export function LiveDemo() {
   const [tab, setTab] = useState<DemoTab>("queue")
@@ -33,6 +61,8 @@ export function LiveDemo() {
   const queue = useMemo(getDemoQueue, [tab, round])
 
   function reset() {
+    resetDemoServices()
+    resetDemoSettings()
     resetDemoBookings()
     resetDemoQueue()
     resetDemoTill()
@@ -65,7 +95,7 @@ export function LiveDemo() {
         </div>
 
         <div className="flex flex-wrap gap-2 md:hidden">
-          {([["today", "Appointments"], ["queue", "Live Queue"], ["monitor", "Monitor"], ["inbox", "Inbox"], ["posTill", "Till"], ["ordersProducts", "Products"], ["ordersCatalogue", "Categories"], ["analytics", "Analytics"], ["billing", "Billing & Plans"]] as const).map(([id, label]) => (
+          {([["today", "Appointments"], ["queue", "Live Queue"], ["monitor", "Monitor"], ["inbox", "Inbox"], ["posTill", "Till"], ["ordersProducts", "Products"], ["ordersCatalogue", "Categories"], ["analytics", "Analytics"], ["billing", "Billing & Plans"], ["settings", "Settings"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? solid : ghost} onClick={() => setTab(id)}>
               {label}
             </button>
@@ -105,6 +135,12 @@ export function LiveDemo() {
         {tab === "billing" && (
           <div data-admin-theme="cream" className="text-ink">
             <BillingPanel key={round} />
+          </div>
+        )}
+
+        {tab === "settings" && (
+          <div data-admin-theme="cream" className="text-ink">
+            <DemoSettings key={round} />
           </div>
         )}
 

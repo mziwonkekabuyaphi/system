@@ -1,0 +1,100 @@
+// app/admin/settings/EmployerPanels.tsx
+"use client"
+
+// COPY of app/admin/settings/EmployerPanels.tsx for the public demo: same screen, stand-in actions.
+
+// "Employer details" card (Settings > Shop details). Holds the legal / tax
+// references printed on payslips. Styled with the same primitives as
+// BusinessPanels.tsx. Loaded on demand through a settings.manage-gated server
+// action (these are not part of the general settings payload: tenant_settings
+// is readable by every tenant member, this table is not), and saved with
+// updateEmployerDetails() in ../settings-actions.ts.
+//
+// Address, phone and email on the payslip come from the "Contact & defaults"
+// card above, so they aren't repeated here.
+
+import { useEffect, useState, useTransition } from "react"
+
+import { getEmployerDetails, updateEmployerDetails } from "./demoActions"
+import type { AdminEmployerDetails } from "@/app/admin/payroll-types"
+import { FieldRow, SaveRow, SettingsCard, inputClass } from "@/app/admin/settings/ui"
+
+const EMPTY: AdminEmployerDetails = {
+  legalName: null,
+  tradingName: null,
+  registrationNumber: null,
+  payeReference: null,
+  uifReference: null,
+  sdlReference: null,
+}
+
+const FIELDS: Array<{ key: keyof AdminEmployerDetails; label: string; placeholder: string }> = [
+  { key: "legalName", label: "Legal name", placeholder: "e.g. Mzansi Cuts (Pty) Ltd" },
+  { key: "tradingName", label: "Trading name", placeholder: "Only if different from the legal name" },
+  { key: "registrationNumber", label: "Registration number", placeholder: "e.g. 2019/123456/07" },
+  { key: "payeReference", label: "PAYE reference number", placeholder: "Your SARS employer PAYE reference" },
+  { key: "uifReference", label: "UIF reference number", placeholder: "e.g. U12345678" },
+  { key: "sdlReference", label: "SDL reference number", placeholder: "e.g. L123456789" },
+]
+
+export function EmployerDetailsPanel() {
+  const [form, setForm] = useState<AdminEmployerDetails>(EMPTY)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [isPending, startTransition] = useTransition()
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void getEmployerDetails().then((res) => {
+      if (cancelled) return
+      setLoading(false)
+      if (res.success) setForm(res.details)
+      else setLoadError(res.error)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  function save() {
+    setMessage(null)
+    startTransition(async () => {
+      const result = await updateEmployerDetails(form)
+      setMessage(result.success ? { ok: true, text: "Saved." } : { ok: false, text: result.error })
+    })
+  }
+
+  return (
+    <SettingsCard
+      title="Employer details"
+      description="Printed on staff payslips. Your address, phone and email come from the contact details above. Only people with payroll or settings access can see these."
+    >
+      {loading ? (
+        <p className="text-sm text-ink-muted">Loading…</p>
+      ) : loadError ? (
+        <p role="alert" className="text-sm text-danger">
+          {loadError}
+        </p>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {FIELDS.map((f) => (
+              <FieldRow key={f.key} label={f.label}>
+                <input
+                  className={inputClass}
+                  value={form[f.key] ?? ""}
+                  placeholder={f.placeholder}
+                  maxLength={120}
+                  autoComplete="off"
+                  onChange={(e) => setForm({ ...form, [f.key]: e.target.value || null })}
+                />
+              </FieldRow>
+            ))}
+          </div>
+          <SaveRow isPending={isPending} onSave={save} message={message} />
+        </>
+      )}
+    </SettingsCard>
+  )
+}

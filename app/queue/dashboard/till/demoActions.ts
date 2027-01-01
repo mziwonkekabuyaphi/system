@@ -1,4 +1,5 @@
 // Stand-ins for app/admin/pos actions and printing: everything stays in this browser tab.
+import { activeServices } from "../services"
 import { getDemoProducts, setDemoProducts } from "../products/demoActions"
 import type { SaleReceipt } from "../../../admin/pos/print"
 import type { ActionResult, PaymentPart, RecentSale, SaleLineInput, TillData, TillItem } from "../../../admin/pos/types"
@@ -8,19 +9,10 @@ export type { SaleReceipt }
 export const printSaleReceipt = async (_receipt: SaleReceipt, _shopName: string): Promise<string | null> => null
 
 const item = (kind: TillItem["kind"], id: string, name: string, price: number, stock: number | null = null): TillItem => ({ kind, id, name, price, stock })
-const seedItems = () => [
-  item("service", "cut", "Haircut", 120),
-  item("service", "beard", "Beard trim", 70),
-  item("service", "combo", "Haircut + beard", 180),
-  item("service", "braids", "Braids", 350),
-  item("service", "kids", "Kids cut", 90),
-  item("service", "gel", "Gel set", 220),
-]
 
 type Line = SaleLineInput & { name: string }
-const services = seedItems()
 const allItems = () => [
-  ...services,
+  ...activeServices().map((s) => item("service", s.id, s.name, s.price)),
   ...getDemoProducts()
     .filter((p) => p.status === "active" && p.isAvailable)
     .map((p) => item("product", p.id, p.name, p.price, p.trackInventory ? (p.stockQuantity ?? 0) : null)),
