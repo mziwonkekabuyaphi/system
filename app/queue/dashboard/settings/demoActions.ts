@@ -1,6 +1,6 @@
 // Stand-ins for every server action the demo's Settings pages call. Nothing leaves the browser tab:
 // no database, uploads or payment provider, and typed-in payment keys are thrown away.
-import type { AdminKioskSettings, AdminBranding, AdminBusinessHours, AdminClockSettings, AdminLocation, AdminLocationStaff, AdminTenantSettings } from "../../../admin/types"
+import type { AdminDisplaySettings, AdminKioskSettings, AdminBranding, AdminBusinessHours, AdminClockSettings, AdminLocation, AdminLocationStaff, AdminTenantSettings } from "../../../admin/types"
 import type { AdminEmployerDetails } from "../../../admin/payroll-types"
 import type { LocationsData } from "../../../admin/locations-actions"
 import type { PaymentSettings } from "../../../admin/payments/actions"
@@ -19,6 +19,7 @@ function seed() {
     clock: { theme: "dark", backgroundColor: null, tagline: null, title: null, prompt: null, clockedInLabel: null, clockedOutLabel: null, invalidPinText: null } as AdminClockSettings,
     kioskEnabled: true,
     kiosk: { tagline: null, idleRefreshSeconds: 60, confirmationRefreshSeconds: 10, registrationType: "both", choiceLayout: "cards", choiceTitle: null, bookingCardTitle: null, bookingCardSubtitle: null, queueCardTitle: null, queueCardSubtitle: null, serviceScreenTitle: null } as AdminKioskSettings,
+    display: { theme: "dark", layout: "rotation", welcomeSeconds: 5, menuBookingsSeconds: 10, queueSeconds: 20, splitSeconds: 15, callAlertSeconds: 8, waitRangeMinutes: 0, showServices: true, showBookings: true, showQueue: true, callAlertEnabled: true, showQueueTicketNumber: true, showQueueService: true, showQueueWaitEstimate: true, showQueueReference: true, showQueueSurname: true, showSplit: false, showQueuePhone: false, showQueueDuration: false, showQueueEmail: false, showQueueCustom: false, backgroundColor: null, tagline: null, menuTitle: null, bookingsTitle: null, queueTitle: null, nowServingLabel: null, waitingLabel: null, waitingEmptyText: null, servingEmptyText: null, bookingsEmptyText: null, walkInBadgeLabel: null, bookingBadgeLabel: null, liveLabel: null, offlineLabel: null, nextUpLabel: null, guestLabel: null, servingTimerLabel: null, waitingTimerLabel: null } as AdminDisplaySettings,
     switches: {} as Record<string, boolean>,
     staff: ["Sipho", "Thandi", "Lwazi"].map((name, i) => ({ id: `staff-${i}`, name, active: true })) as AdminLocationStaff[],
     locations: [
@@ -59,6 +60,16 @@ export async function updateKioskSettings(input: Partial<AdminKioskSettings>): P
   if (!within(input.confirmationRefreshSeconds, 3, 120)) return fail("Confirmation refresh must be between 3 and 120 seconds.")
   if (input.showPhone === false) return fail("Cellphone number can't be switched off: bookings and the queue identify each customer by their number.")
   db.kiosk = { ...db.kiosk, ...input }
+  return ok
+}
+
+// Public display
+export async function updateDisplaySettings(input: Partial<AdminDisplaySettings>): Promise<Saved> {
+  const next = { ...db.display, ...input }
+  const limits = [["Welcome slide", next.welcomeSeconds, 2, 30], ["Services and bookings slides", next.menuBookingsSeconds, 3, 120], ["Queue slide", next.queueSeconds, 3, 300], ["Split screen slide", next.splitSeconds, 3, 300], ["Call alert", next.callAlertSeconds, 3, 60]] as const
+  for (const [label, value, min, max] of limits) if (!(value >= min && value <= max)) return fail(`${label} duration must be between ${min} and ${max} seconds.`)
+  if (next.backgroundColor && !/^#[0-9a-f]{6}$/i.test(next.backgroundColor)) return fail("Background colour must be a hex value like #15110D.")
+  db.display = next
   return ok
 }
 

@@ -23,6 +23,7 @@ import { PrivateLabelPanel } from "./BrandingPanels"
 import { BusinessInfoPanel, OpeningHoursPanel, todayIndex } from "./BusinessPanels"
 import { ClockPanel } from "./ClockPanels"
 import { EmployerDetailsPanel } from "./EmployerPanels"
+import { DisplayPanel } from "./DisplayPanels"
 import { KioskPanel } from "./KioskPanels"
 import { getDemoSettings } from "./demoActions"
 import { LocationsPanel } from "./LocationsPanel"
@@ -329,7 +330,7 @@ const SETTINGS_NAV: Array<{
   },
 ]
 
-const READY = new Set(["general", "locations", "private-label", "staff", "payments", "services", "kiosk"])
+const READY = new Set(["general", "locations", "private-label", "staff", "payments", "services", "kiosk", "display"])
 
 /** Four quick facts at the top of Shop details. */
 function ShopSummaryTiles({ info, hours }: { info: AdminTenantSettings; hours: AdminBusinessHours }) {
@@ -612,6 +613,14 @@ export function SettingsManager({
           includedInPlan={kioskIncludedInPlan}
           tenantSlug={tenantSlug}
           initialKioskSettings={getDemoSettings().kiosk}
+        />
+      )}
+      {activePage.id === "display" && (
+        <DisplayPanel
+          tenantSlug={tenantSlug}
+          initial={getDemoSettings().display}
+          canCustomizeBranding={canCustomizeBranding ?? initialPlan === "business"}
+          queueEnabled={queueEnabled}
         />
       )}
       {activePage.id === "staff" && (
