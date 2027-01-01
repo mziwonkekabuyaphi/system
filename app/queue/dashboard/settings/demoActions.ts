@@ -5,10 +5,44 @@ import type { AdminEmployerDetails } from "../../../admin/payroll-types"
 import type { LocationsData } from "../../../admin/locations-actions"
 import type { PaymentSettings } from "../../../admin/payments/actions"
 import { DEFAULT_PAYMENT_POLICY, type PaymentPolicies, type PaymentPolicy, type PaymentScope } from "../../../admin/payments/policy-types"
+import type { AdminMessageSettings } from "../../../admin/types"
+import type { AiSettingsDto } from "../../../admin/ai-settings-actions"
+import type { WhatsAppTemplateDto } from "../../../admin/whatsapp-template-actions"
+import type { SmsSettings } from "../../../admin/settings/sms-actions"
+import type { EmailSettings } from "../../../admin/settings/email-actions"
+import type { ConnectionPanelData } from "../../../onboarding/whatsapp/actions"
+import { SMS_EVENTS, type SmsRules } from "../../../../lib/sms/events"
+import type { SmsProvider } from "../../../../lib/sms/providers"
+import { EMAIL_EVENTS, type EmailRules } from "../../../../lib/email/events"
 import { demoServices, servicesChanged } from "../services"
 
 const hoursSeed = (): AdminBusinessHours =>
   [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({ dayOfWeek, isClosed: dayOfWeek === 0, openTime: "09:00", closeTime: dayOfWeek === 6 ? "16:00" : "18:00" }))
+
+function aiSeed(): AiSettingsDto {
+  const models = [{ id: "standard", label: "Standard model", inputUsdPer1m: 0.4, outputUsdPer1m: 1.6 }]
+  const keyPlaceholder = "demo only, never paste a real key"
+  return {
+    mode: "managed", enabled: true, provider: "demo", providerLabel: "Demo AI provider", keyHelpUrl: "#", model: "standard", models,
+    providers: [{ id: "demo", label: "Demo AI provider", keyHelpUrl: "#", keyPlaceholder, models }],
+    keyStatus: "none", keyLast4: null, keySavedAt: null, monthlyLimitZar: 100, warnAtPercent: 80,
+    lastError: null, lastErrorAt: null, blockedReason: null, managedMarkupPercent: 0,
+    month: { periodStart: new Date().toISOString().slice(0, 8) + "01", requests: 38, errors: 0, inputTokens: 52000, outputTokens: 9000, costZar: 0.6, percentUsed: 0.6 },
+    breakdown: [{ purpose: "WhatsApp replies", model: "standard", requests: 38, errors: 0, inputTokens: 52000, outputTokens: 9000, costZar: 0.6 }],
+  }
+}
+
+function templateSeed(): WhatsAppTemplateDto[] {
+  return (
+    [
+      ["booking_confirmation", "Hi {{1}}, your {{2}} is booked."],
+      ["booking_reminder", "Hi {{1}}, a reminder of your {{2}}."],
+      ["queue_joined", "Hi {{1}}, you are in the queue with ticket {{2}}."],
+      ["queue_almost_turn", "Hi {{1}}, ticket {{2}} is almost up."],
+      ["queue_called", "Hi {{1}}, it is your turn. Ticket {{2}}."],
+    ] as const
+  ).map(([key, body]) => ({ key, metaName: `demo_${key}`, body, variables: ["name", "detail"], exampleValues: ["Sam", "Haircut"], status: "approved" as const, rejectionReason: null, enabled: true }))
+}
 
 function seed() {
   return {
@@ -27,6 +61,12 @@ function seed() {
     ] as AdminLocation[],
     payment: null as PaymentSettings["active"],
     policies: { booking: DEFAULT_PAYMENT_POLICY, order: DEFAULT_PAYMENT_POLICY } as Record<PaymentScope, PaymentPolicy>,
+    messages: { aiEnabledDefault: true, bookingConfirmationTemplate: null, bookingReminderTemplate: null, queueJoinedTemplate: null, queueAlmostTurnTemplate: null, queueCalledTemplate: null } as AdminMessageSettings,
+    ai: aiSeed(),
+    templates: templateSeed(),
+    sms: { connected: null, enabled: false, rules: Object.fromEntries(SMS_EVENTS.map((e) => [e.key, "fallback"])) as SmsRules, shopName: "Mzido’s Barbershop", products: { booking: true, queue: true }, recent: [] } as SmsSettings,
+    email: { configured: true, testMode: false, contactEmail: "hello@mzido.example", enabled: true, rules: Object.fromEntries(EMAIL_EVENTS.map((e) => [e.key, true])) as EmailRules, products: { booking: true, queue: true }, recent: [] } as EmailSettings,
+    widget: { enabled: false, websites: "" },
     next: 2,
   }
 }
@@ -170,4 +210,58 @@ export async function loadPaymentPolicies(): Promise<Payment<PaymentPolicies>> {
 export async function updatePaymentPolicy(scope: PaymentScope, input: PaymentPolicy): Promise<Payment<PaymentPolicy>> {
   db.policies = { ...db.policies, [scope]: input }
   return { ok: true as const, data: input }
+}
+
+// Message wording, AI assistant, WhatsApp, SMS, email and booking widget. Nothing is ever sent.
+export async function updateMessageSettings(input: AdminMessageSettings): Promise<Saved> { db.messages = { ...input }; return ok }
+
+type Result<T = object> = ({ success: true } & T) | Fail
+
+// AI assistant (a typed key is never read or kept)
+export async function getAiSettings(): Promise<Result<{ settings: AiSettingsDto }>> { return { success: true, settings: { ...db.ai } } }
+export async function updateAiSettings(input: { enabled: boolean; model: string; monthlyLimitZar: number | null; warnAtPercent: number }): Promise<Result> { db.ai = { ...db.ai, ...input }; return { success: true } }
+export async function saveAiKey(_key: string, _provider?: string, _model?: string): Promise<Result> { db.ai = { ...db.ai, mode: "byok", keyStatus: "active", keyLast4: "demo", keySavedAt: new Date().toISOString() }; return { success: true } }
+export async function switchToManagedAi(): Promise<Result> { db.ai = { ...db.ai, mode: "managed", keyStatus: "none", keyLast4: null }; return { success: true } }
+export async function removeAiKey(): Promise<Result> { return switchToManagedAi() }
+
+// WhatsApp number and templates
+export async function getWhatsAppConnectionPanelAction(): Promise<ConnectionPanelData> {
+  return {
+    success: true, block: null, config: { appId: "", configId: "", graphVersion: "" },
+    status: { state: "connected", displayPhone: "+27 00 000 0000", displayPhoneVerified: true, phoneNumberId: null, connectedVia: "embedded_signup", lastError: null, lastErrorAt: null },
+  }
+}
+const template = (key: string, patch: Partial<WhatsAppTemplateDto>): Result<{ template: WhatsAppTemplateDto }> => {
+  db.templates = db.templates.map((t) => (t.key === key ? { ...t, ...patch } : t))
+  const found = db.templates.find((t) => t.key === key)
+  return found ? { success: true, template: found } : fail("Template not found.")
+}
+export async function loadWhatsAppTemplates(): Promise<Result<{ templates: WhatsAppTemplateDto[]; connected: boolean }>> { return { success: true, templates: db.templates, connected: true } }
+export async function seedWhatsAppTemplates(): Promise<Result> { return { success: true } }
+export async function saveWhatsAppTemplateBody(key: string, body: string) { return template(key, { body, status: "draft" }) }
+export async function submitWhatsAppTemplate(key: string) { return template(key, { status: "pending" }) }
+export async function setWhatsAppTemplateEnabled(key: string, enabled: boolean): Promise<Result> { template(key, { enabled }); return { success: true } }
+export async function syncWhatsAppTemplateStatuses(): Promise<Result<{ templates: WhatsAppTemplateDto[] }>> {
+  db.templates = db.templates.map((t) => (t.status === "pending" ? { ...t, status: "approved" } : t))
+  return { success: true, templates: db.templates }
+}
+
+// SMS and email: nothing is ever sent
+const sent = { ok: true as const, data: undefined }
+export async function loadSmsSettings(): Promise<Payment<SmsSettings>> { return { ok: true, data: { ...db.sms } } }
+export async function connectSms(provider: SmsProvider, _id: string, _secret: string): Promise<Payment<undefined>> { db.sms.connected = { provider, clientId: "demo", keyHint: "demo", lastError: null }; return sent }
+export async function disconnectSms(): Promise<Payment<undefined>> { db.sms.connected = null; db.sms.enabled = false; return sent }
+export async function saveSmsSettings(enabled: boolean, rules: SmsRules): Promise<Payment<undefined>> { db.sms.enabled = enabled; db.sms.rules = { ...rules }; return sent }
+export async function sendTestSms(_phone: string, _checkOnly: boolean): Promise<Payment<{ segments: number }>> { return { ok: false, error: "This is a demo, so no SMS is sent." } }
+export async function loadEmailSettings(): Promise<Payment<EmailSettings>> { return { ok: true, data: { ...db.email } } }
+export async function saveEmailSettings(enabled: boolean, rules: EmailRules): Promise<Payment<undefined>> { db.email.enabled = enabled; db.email.rules = { ...rules }; return sent }
+export async function sendTestEmail(_address: string): Promise<Payment<undefined>> { return { ok: false, error: "This is a demo, so no email is sent." } }
+
+// Booking widget
+export async function getWidget(): Promise<{ ok: true; enabled: boolean; websites: string; snippet: string } | { ok: false; error: string }> {
+  return { ok: true as const, ...db.widget, snippet: '<script src="https://example.com/widget.js" data-shop="mzidos-barbershop"></script>' }
+}
+export async function saveWidget(enabled: boolean, websites: string) {
+  db.widget = { enabled, websites }
+  return { ok: true as const, message: "Saved." }
 }

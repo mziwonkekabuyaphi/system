@@ -48,7 +48,7 @@ function DemoSettings() {
       initialKioskEnabled
       initialKioskSettings={{} as never}
       initialDisplaySettings={{} as never}
-      initialMessageSettings={{} as never}
+      initialMessageSettings={db.messages}
       initialServices={[...demoServices]}
       modules={{ on: { booking: true, queue: true, whatsapp: true }, available: { kiosk: true, display: true } } as never}
       canCustomizeBranding={false}

@@ -26,6 +26,10 @@ import { EmployerDetailsPanel } from "./EmployerPanels"
 import { DisplayPanel } from "./DisplayPanels"
 import { KioskPanel } from "./KioskPanels"
 import { getDemoSettings } from "./demoActions"
+import { WidgetPanel } from "./WidgetPanel"
+import { WhatsAppSettingsPanels } from "./WhatsAppSettingsPanels"
+import { SmsSettingsPanel } from "./SmsSettingsPanel"
+import { EmailSettingsPanel } from "./EmailSettingsPanel"
 import { LocationsPanel } from "./LocationsPanel"
 import { PaymentsPanel } from "./PaymentsPanel"
 import type { AdminOrderSettings, AdminOrderVendor } from "@/app/admin/orders/types"
@@ -330,7 +334,7 @@ const SETTINGS_NAV: Array<{
   },
 ]
 
-const READY = new Set(["general", "locations", "private-label", "staff", "payments", "services", "kiosk", "display"])
+const READY = new Set(["general", "locations", "private-label", "staff", "payments", "services", "kiosk", "display", "whatsapp", "sms", "email", "widget"])
 
 /** Four quick facts at the top of Shop details. */
 function ShopSummaryTiles({ info, hours }: { info: AdminTenantSettings; hours: AdminBusinessHours }) {
@@ -631,6 +635,17 @@ export function SettingsManager({
         />
       )}
       {activePage.id === "payments" && <PaymentsPanel />}
+      {activePage.id === "whatsapp" && initialMessageSettings && (
+        <WhatsAppSettingsPanels
+          messageSettings={initialMessageSettings}
+          modules={flags.on}
+          initialTab={legacyAi ? "ai" : undefined}
+          aiExtra={voiceNotesSlot}
+        />
+      )}
+      {activePage.id === "sms" && <SmsSettingsPanel />}
+      {activePage.id === "email" && <EmailSettingsPanel />}
+      {activePage.id === "widget" && <WidgetPanel />}
       {activePage.id === "private-label" && (
         <PrivateLabelPanel
           plan={initialPlan}
