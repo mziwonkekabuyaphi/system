@@ -27,6 +27,7 @@ export function OrdersManager({
   currency,
   stockTakeEnabled,
   barcodeEnabled,
+  retailOnly = false,
 }: {
   section: OrdersSection
   initialData: OrdersData
@@ -41,6 +42,8 @@ export function OrdersManager({
   /** Add-ons of Order management (Stock take, Barcode / label printing), from the module flags. */
   stockTakeEnabled: boolean
   barcodeEnabled: boolean
+  /** POS without Order management: no vendors, drivers or online-order wording. */
+  retailOnly?: boolean
 }) {
   const [orders, setOrders] = useState(initialData.orders)
   const [products, setProducts] = useState(initialData.products)
@@ -76,11 +79,13 @@ export function OrdersManager({
           timezone={timezone}
           stockTakeEnabled={stockTakeEnabled}
           barcodeEnabled={barcodeEnabled}
+          retailOnly={retailOnly}
         />
       )}
       {section === "catalogue" && (
         <div className="space-y-6">
-          <CatalogueSetup categories={categories} onCategoriesChange={setCategories} vendors={vendors} onVendorsChange={onVendorsChange} products={products} canManage={canManage} />
+          <CatalogueSetup categories={categories} onCategoriesChange={setCategories} vendors={vendors} onVendorsChange={onVendorsChange} products={products} canManage={canManage} retailOnly={retailOnly} />
+          {!retailOnly && (
           <DriversPanel
             drivers={drivers}
             onChange={setDrivers}
@@ -90,7 +95,8 @@ export function OrdersManager({
             defaultFeeMode={settings.driverFeeMode}
             defaultFeeValue={settings.driverFeeValue}
           />
-          {canManage && <DriverEarningsPanel currency={currency} timezone={timezone} />}
+          )}
+          {!retailOnly && canManage && <DriverEarningsPanel currency={currency} timezone={timezone} />}
         </div>
       )}
     </>

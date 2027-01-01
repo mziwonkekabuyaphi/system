@@ -56,6 +56,7 @@ export function ProductsPanel({
   timezone,
   stockTakeEnabled,
   barcodeEnabled,
+  retailOnly = false,
 }: {
   products: AdminProduct[]
   onProductsChange: SetProducts
@@ -69,6 +70,8 @@ export function ProductsPanel({
   /** Add-ons of Order management, switched per shop (platform admin > Modules). */
   stockTakeEnabled: boolean
   barcodeEnabled: boolean
+  /** POS without Order management: hide vendors and online-order wording. */
+  retailOnly?: boolean
 }) {
   const [query, setQuery] = useState("")
   const [categoryFilter, setCategoryFilter] = useState("")
@@ -158,7 +161,7 @@ export function ProductsPanel({
         )}
       </div>
 
-      {canManage && vendors.length === 0 && (
+      {!retailOnly && canManage && vendors.length === 0 && (
         <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-admin-text">
           No vendors yet. Orders need a collection point: add one under Categories &amp; vendors before customers can order.
         </p>
@@ -167,7 +170,7 @@ export function ProductsPanel({
       <div className={cx(cardCls, "overflow-x-auto")}>
         {filtered.length === 0 ? (
           <EmptyState title={products.length === 0 ? "No products yet" : "No products match"}>
-            {products.length === 0 ? (canManage ? "Add your first product to start taking orders on WhatsApp." : "Ask a manager to add products.") : "Try a different search or filter."}
+            {products.length === 0 ? (canManage ? retailOnly ? "Add your first product, then count it with Stock take." : "Add your first product to start taking orders on WhatsApp." : "Ask a manager to add products.") : "Try a different search or filter."}
           </EmptyState>
         ) : (
           <table className="w-full min-w-[56rem] text-left text-sm">
@@ -185,7 +188,7 @@ export function ProductsPanel({
             </thead>
             <tbody className="divide-y divide-admin-text/10">
               {filtered.map((p) => {
-                const noVendor = !p.vendorId && !defaultVendorId
+                const noVendor = !retailOnly && !p.vendorId && !defaultVendorId
                 return (
                   <tr key={p.id} className="align-middle">
                     <td className="px-3 py-2">
@@ -304,6 +307,7 @@ export function ProductsPanel({
 
       {drawer && (drawer.mode === "add" || editing) && (
         <ProductDrawer
+          retailOnly={retailOnly}
           key={drawer.mode === "edit" ? drawer.id : "new"}
           product={editing}
           categories={categories}
@@ -355,6 +359,7 @@ function ProductDrawer({
   canManage,
   onClose,
   onSaved,
+  retailOnly,
   onDuplicated,
   onDeleted,
   onError,
@@ -365,6 +370,7 @@ function ProductDrawer({
   canManage: boolean
   onClose: () => void
   onSaved: (p: AdminProduct, isNew: boolean) => void
+  retailOnly: boolean
   onDuplicated: (p: AdminProduct) => void
   onDeleted: (id: string) => void
   onError: (m: string) => void
@@ -443,7 +449,7 @@ function ProductDrawer({
           <Field label="Name">
             <input className={inputCls} value={d.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Hennessy VS 750ml" />
           </Field>
-          <Field label="Short description" hint="Shown in WhatsApp menus, so keep it brief.">
+          <Field label="Short description" hint={retailOnly ? "Keep it brief." : "Shown in WhatsApp menus, so keep it brief."}>
             <input className={inputCls} value={d.shortDescription ?? ""} onChange={(e) => set("shortDescription", e.target.value)} />
           </Field>
           <Field label="Full description">
@@ -474,6 +480,7 @@ function ProductDrawer({
                 ))}
               </select>
             </Field>
+            {!retailOnly && (
             <Field label="Vendor" hint="Where customers collect this from.">
               <select className={inputCls} value={d.vendorId ?? ""} onChange={(e) => set("vendorId", e.target.value || null)}>
                 <option value="">Use the default vendor</option>
@@ -485,6 +492,7 @@ function ProductDrawer({
                 ))}
               </select>
             </Field>
+            )}
           </div>
         </section>
 
@@ -493,10 +501,10 @@ function ProductDrawer({
           <Field label="Price">
             <input type="number" min={0} step="0.01" className={cx(inputCls, "max-w-40 tabular-nums")} value={Number.isFinite(d.price) ? d.price : ""} onChange={(e) => set("price", e.target.value === "" ? NaN : parseFloat(e.target.value))} />
           </Field>
-          <ToggleRow label="Can be ordered" hint="Switch off to hide it from customers without changing its status." checked={d.isAvailable} onChange={(v) => set("isAvailable", v)} />
+          <ToggleRow label={retailOnly ? "Available for sale" : "Can be ordered"} hint={retailOnly ? "Switch off to stop selling it without changing its status." : "Switch off to hide it from customers without changing its status."} checked={d.isAvailable} onChange={(v) => set("isAvailable", v)} />
           <ToggleRow
             label="Track stock"
-            hint="Orders reduce the count, and customers can't order more than you have."
+            hint={retailOnly ? "The number you have on hand." : "Orders reduce the count, and customers can't order more than you have."}
             checked={d.trackInventory}
             onChange={(v) => setD((prev) => ({ ...prev, trackInventory: v, stockQuantity: v ? (prev.stockQuantity ?? 0) : prev.stockQuantity }))}
           />

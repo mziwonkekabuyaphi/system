@@ -68,13 +68,14 @@ const VIEW = ["orders.view", "orders.operate", "orders.manage"] as PermissionKey
 const OPERATE = ["orders.operate", "orders.manage"] as PermissionKey[]
 const MANAGE = ["orders.manage"] as PermissionKey[]
 
-/** `addon` = an add-on module under Order management (e.g. "stock_take") that must also be on. */
-async function guard(anyOf: PermissionKey[], addon?: { key: string; name: string }) {
+/** `addon` = an add-on module under Order management (e.g. "stock_take") that must also be on.
+ *  `catalogue` = products, categories and stock, which a POS shop may use without Order management. */
+async function guard(anyOf: PermissionKey[], addon?: { key: string; name: string }, catalogue = false) {
   const { tenantId, userId } = await requireTenantMember()
   const supabase = getSupabaseServerClient()
   if (!supabase) throw new UserError("The server isn't configured.")
   const mods = await getEffectiveModules(tenantId)
-  if (!mods.on("orders")) throw new UserError("Order management isn't switched on for this shop.")
+  if (!mods.on("orders") && !(catalogue && mods.on("pos"))) throw new UserError("Order management isn't switched on for this shop.")
   if (addon && !mods.on(addon.key)) throw new UserError(`${addon.name} isn't switched on for this shop.`)
   const { granted } = await getTenantPermissions(anyOf)
   if (!anyOf.some((k) => granted.has(k))) throw new UserError("You don't have permission to do that.")
@@ -85,9 +86,10 @@ async function run<T>(
   anyOf: PermissionKey[],
   fn: (c: Awaited<ReturnType<typeof guard>>) => Promise<T>,
   addon?: { key: string; name: string },
+  catalogue = false,
 ): Promise<ActionResult<T>> {
   try {
-    return { ok: true, data: await fn(await guard(anyOf, addon)) }
+    return { ok: true, data: await fn(await guard(anyOf, addon, catalogue)) }
   } catch (e) {
     // requireTenantMember() redirects by throwing; let Next handle that.
     if (e && typeof e === "object" && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_REDIRECT")) throw e
@@ -95,6 +97,15 @@ async function run<T>(
     console.error("[orders] action failed", e)
     return { ok: false, error: "Something went wrong. Try again." }
   }
+}
+
+/** For actions on the shared catalogue: allowed with Order management OR POS. */
+function runCatalogue<T>(
+  anyOf: PermissionKey[],
+  fn: (c: Awaited<ReturnType<typeof guard>>) => Promise<T>,
+  addon?: { key: string; name: string },
+) {
+  return run(anyOf, fn, addon, true)
 }
 
 /** Turns a Postgres error into a sentence the owner can act on. */
@@ -480,7 +491,7 @@ const PRODUCT_COLUMNS =
   "id, category_id, vendor_id, name, brand, description, short_description, price, status, is_available, track_inventory, stock_quantity, image_url"
 
 export async function createProduct(input: ProductInput): Promise<ActionResult<AdminProduct>> {
-  return run(MANAGE, async ({ supabase, tenantId }) => {
+  return runCatalogue(MANAGE, async ({ supabase, tenantId }) => {
     const row = productRow(input)
     if (row.track_inventory && row.stock_quantity == null) row.stock_quantity = 0
     const { data, error } = await supabase
@@ -495,7 +506,7 @@ export async function createProduct(input: ProductInput): Promise<ActionResult<A
 }
 
 export async function updateProduct(id: string, patch: Partial<ProductInput>): Promise<ActionResult<AdminProduct>> {
-  return run(MANAGE, async ({ supabase, tenantId }) => {
+  return runCatalogue(MANAGE, async ({ supabase, tenantId }) => {
     const row = productRow(patch)
     if (row.track_inventory === true && row.stock_quantity === undefined) {
       // Turning tracking on with no number would leave stock null ("unlimited"): start at 0 instead.
@@ -516,7 +527,7 @@ export async function updateProduct(id: string, patch: Partial<ProductInput>): P
 }
 
 export async function duplicateProduct(id: string): Promise<ActionResult<AdminProduct>> {
-  return run(MANAGE, async ({ supabase, tenantId }) => {
+  return runCatalogue(MANAGE, async ({ supabase, tenantId }) => {
     const { data: src, error: readErr } = await supabase
       .from("products")
       .select(PRODUCT_COLUMNS)
@@ -538,7 +549,7 @@ export async function duplicateProduct(id: string): Promise<ActionResult<AdminPr
 }
 
 export async function deleteProduct(id: string): Promise<ActionResult> {
-  return run(MANAGE, async ({ supabase, tenantId }) => {
+  return runCatalogue(MANAGE, async ({ supabase, tenantId }) => {
     const { error } = await supabase.from("products").delete().eq("tenant_id", tenantId).eq("id", id)
     if (error?.code === "23503") {
       throw new UserError("This product is on past orders, so it can't be deleted. Set its status to Archived instead.")
@@ -549,7 +560,7 @@ export async function deleteProduct(id: string): Promise<ActionResult> {
 
 /** FormData: file. Stored under <tenantId>/ so one shop's files never mix with another's. */
 export async function uploadProductImage(formData: FormData): Promise<ActionResult<string>> {
-  return run(MANAGE, async ({ supabase, tenantId }) => {
+  return runCatalogue(MANAGE, async ({ supabase, tenantId }) => {
     const file = formData.get("file")
     if (!(file instanceof File)) throw new UserError("Choose an image first.")
     const ext = IMAGE_TYPES[file.type]
@@ -585,7 +596,7 @@ function categoryRow(c: CategoryInput) {
 }
 
 export async function createCategory(input: CategoryInput): Promise<ActionResult<AdminProductCategory>> {
-  return run(MANAGE, async ({ supabase, tenantId }) => {
+  return runCatalogue(MANAGE, async ({ supabase, tenantId }) => {
     const row = categoryRow(input)
     const key = row.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
     if (!key) throw new UserError("Category name needs at least one letter or number.")
@@ -600,7 +611,7 @@ export async function createCategory(input: CategoryInput): Promise<ActionResult
 }
 
 export async function updateCategory(id: string, input: CategoryInput): Promise<ActionResult<AdminProductCategory>> {
-  return run(MANAGE, async ({ supabase, tenantId }) => {
+  return runCatalogue(MANAGE, async ({ supabase, tenantId }) => {
     const { data, error } = await supabase
       .from("product_categories")
       .update(categoryRow(input))
@@ -615,7 +626,7 @@ export async function updateCategory(id: string, input: CategoryInput): Promise<
 }
 
 export async function deleteCategory(id: string): Promise<ActionResult> {
-  return run(MANAGE, async ({ supabase, tenantId }) => {
+  return runCatalogue(MANAGE, async ({ supabase, tenantId }) => {
     const { error } = await supabase.from("product_categories").delete().eq("tenant_id", tenantId).eq("id", id)
     if (error?.code === "23503") throw new UserError("Products still use this category. Move them first, or switch the category off.")
     if (error) fail(error, "Delete category")
@@ -878,7 +889,7 @@ const STOCK_TAKE = { key: "stock_take", name: "Stock take" }
 const TAKE_COLUMNS = "id, name, notes, status, created_at, completed_at"
 
 export async function listStockTakes(): Promise<ActionResult<StockTakeSummary[]>> {
-  return run(VIEW, async ({ supabase, tenantId }) => {
+  return runCatalogue(VIEW, async ({ supabase, tenantId }) => {
     const { data: takes, error } = await supabase
       .from("stock_takes")
       .select(TAKE_COLUMNS)
@@ -906,7 +917,7 @@ export async function listStockTakes(): Promise<ActionResult<StockTakeSummary[]>
 }
 
 export async function getStockTake(id: string): Promise<ActionResult<StockTakeDetail>> {
-  return run(VIEW, async ({ supabase, tenantId }) => {
+  return runCatalogue(VIEW, async ({ supabase, tenantId }) => {
     const { data: take, error } = await supabase.from("stock_takes").select(TAKE_COLUMNS).eq("tenant_id", tenantId).eq("id", id).maybeSingle()
     if (error) fail(error, "Load stock take")
     if (!take) throw new UserError("That stock take wasn't found.")
@@ -937,7 +948,7 @@ export async function getStockTake(id: string): Promise<ActionResult<StockTakeDe
 }
 
 export async function startStockTake(name: string, notes?: string): Promise<ActionResult<{ id: string }>> {
-  return run(MANAGE, async ({ supabase, tenantId, userId }) => {
+  return runCatalogue(MANAGE, async ({ supabase, tenantId, userId }) => {
     const n = name.trim()
     if (n.length < 1 || n.length > 80) throw new UserError("Give the stock take a name (up to 80 characters).")
     if ((notes ?? "").length > 500) throw new UserError("Notes can be up to 500 characters.")
@@ -951,7 +962,7 @@ export async function startStockTake(name: string, notes?: string): Promise<Acti
 }
 
 export async function saveStockTakeCounts(id: string, counts: Array<{ productId: string; counted: number | null }>): Promise<ActionResult<{ saved: number }>> {
-  return run(MANAGE, async ({ supabase, tenantId }) => {
+  return runCatalogue(MANAGE, async ({ supabase, tenantId }) => {
     const payload = counts.map((c) => ({ product_id: c.productId, counted: c.counted }))
     const { data, error } = await supabase.rpc("save_stock_take_counts", { p_tenant: tenantId, p_take: id, p_counts: payload })
     if (error) fail(error, "Save counts")
@@ -964,7 +975,7 @@ export async function saveStockTakeCounts(id: string, counts: Array<{ productId:
 }
 
 export async function completeStockTake(id: string): Promise<ActionResult<StockTakeResult>> {
-  return run(MANAGE, async ({ supabase, tenantId, userId }) => {
+  return runCatalogue(MANAGE, async ({ supabase, tenantId, userId }) => {
     const { data, error } = await supabase.rpc("complete_stock_take", { p_tenant: tenantId, p_take: id, p_user: userId })
     if (error) fail(error, "Finish stock take")
     const r = data as { outcome: string; counted: number; adjusted: number; units_added: number; units_removed: number; stock: Record<string, number> }
@@ -975,7 +986,7 @@ export async function completeStockTake(id: string): Promise<ActionResult<StockT
 }
 
 export async function cancelStockTake(id: string): Promise<ActionResult> {
-  return run(MANAGE, async ({ supabase, tenantId }) => {
+  return runCatalogue(MANAGE, async ({ supabase, tenantId }) => {
     const { data, error } = await supabase
       .from("stock_takes")
       .update({ status: "cancelled" })

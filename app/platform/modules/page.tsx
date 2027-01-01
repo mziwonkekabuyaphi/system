@@ -42,7 +42,7 @@ type Spec = {
 
 /** What "no tenant_modules row" means, mirroring lib/services/plans.ts and the modules table:
  *   booking, queue, shisha, orders, shifts, payroll, wallet, events, vvip, custom_domain, and the add-ons
- *   stock_take, barcode_labels, box_office, shisha_monitor, shisha_pos
+ *   stock_take, barcode_labels, box_office, shisha_monitor, shisha_pos, pos
  *                  not plan-gated, default OFF (opt-in)
  *   kiosk          plan must include it, default ON
  *   display        not plan-gated, default ON
@@ -70,6 +70,7 @@ const SPECS: Spec[] = [
   { key: "shisha_monitor", label: "Shisha monitor", icon: "📡", blurb: "Shisha session board for a TV in the lounge", defaultOn: false, planGated: false },
   { key: "web", label: "ZozoWeb website", icon: "🌍", blurb: "Public landing page (Shisha, Events or Booking template) built from live data", defaultOn: false, planGated: false },
   { key: "shisha_pos", label: "Shisha mobile POS", icon: "📱", blurb: "Take shisha orders and payments from a phone", defaultOn: false, planGated: false },
+  { key: "pos", label: "Point of sale", icon: "🧾", blurb: "Retail products and stock for Booking & Queue shops, without the online shop", defaultOn: false, planGated: false },
   // ── standalone ──
   { key: "wallet", label: "Customer Passport", icon: "🪪", blurb: "A balance customers top up and spend (Events needs it)", defaultOn: false, planGated: false },
   { key: "whatsapp", label: "WhatsApp staff notifications", icon: "💬", blurb: "Alerts to staff on WhatsApp", defaultOn: false, planGated: false },
@@ -86,7 +87,7 @@ const FAMILIES: Family[] = [
   { id: "items", title: "Product / Item Management", icon: "📦", blurb: "Products, catalogue and orders", products: ["orders"], addons: ["stock_take", "barcode_labels"], accent: "bg-amber-500", bar: "bg-amber-500" },
   { id: "staff", title: "Staff Management", icon: "👷", blurb: "Team, rosters, pay, clock-in and alerts", products: ["staff"], addons: ["shifts", "payroll", "staff_clock_in", "whatsapp"], accent: "bg-indigo-500", bar: "bg-indigo-500" },
   { id: "events", title: "Event Management", icon: "🎟️", blurb: "Tickets, door sales and tables", products: ["events"], addons: ["box_office", "vvip"], accent: "bg-rose-500", bar: "bg-rose-500" },
-  { id: "bookqueue", title: "Booking & Queue", icon: "📅", blurb: "Appointments, walk-ins, kiosk and TV", products: ["booking", "queue"], addons: ["kiosk", "display"], accent: "bg-sky-500", bar: "bg-sky-500" },
+  { id: "bookqueue", title: "Booking & Queue", icon: "📅", blurb: "Appointments, walk-ins, kiosk and TV", products: ["booking", "queue"], addons: ["pos", "kiosk", "display"], accent: "bg-sky-500", bar: "bg-sky-500" },
   { id: "shisha", title: "Shisha Lounge", icon: "💨", blurb: "Sessions, monitor and POS", products: ["shisha"], addons: ["shisha_monitor", "shisha_pos"], accent: "bg-emerald-500", bar: "bg-emerald-500" },
   { id: "lounge", title: "Lounge", icon: "🛋️", blurb: "Memberships, ID checks and door check-in", products: ["lounge"], addons: [], accent: "bg-fuchsia-500", bar: "bg-fuchsia-500" },
 ]

@@ -26,6 +26,7 @@ const SWITCHABLE_KEYS = [
   "box_office", "vvip", // under events
   "kiosk", "display", // under booking / queue
   "shisha_monitor", "shisha_pos", // under shisha
+  "pos", // under booking / queue
   // standalone extras
   "custom_domain",
   "web", // ZozoWeb: tenant website (standalone; templates read shisha, events or booking data)

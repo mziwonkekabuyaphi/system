@@ -967,7 +967,10 @@ export default async function AdminPage() {
   if (!vvipEnabled) vvipPermissions = NO_VVIP_PERMISSIONS
   // Order management is its own module switch. Off = same fail-closed zeroing, even for an owner.
   const ordersEnabled = mods.on("orders")
-  if (!ordersEnabled) ordersPermissions = NO_ORDERS_PERMISSIONS
+  // POS (Booking / Queue shops) shares the product list and stock take, not the online shop.
+  const posEnabled = mods.on("pos")
+  const catalogueEnabled = ordersEnabled || posEnabled
+  if (!catalogueEnabled) ordersPermissions = NO_ORDERS_PERMISSIONS
   // Lounge is its own product switch (platform admin > Modules). Off = same fail-closed zeroing, even for an owner.
   const loungeEnabled = mods.on("lounge")
   if (!loungeEnabled) loungePermissions = NO_LOUNGE_PERMISSIONS
@@ -975,9 +978,9 @@ export default async function AdminPage() {
   // surfaced in the page (initialOrdersError) instead of silently hiding the whole area.
   let initialOrdersData: OrdersData | null = null
   let initialOrdersError: string | null = null
-  if (ordersEnabled && ordersPermissions.view) {
+  if (catalogueEnabled && ordersPermissions.view) {
     try {
-      initialOrdersData = await loadOrdersData(supabase, tenantId)
+      initialOrdersData = await loadOrdersData(supabase, tenantId, { catalogueOnly: !ordersEnabled })
     } catch (err) {
       console.error("[admin] loadOrdersData failed", err)
       initialOrdersError = err instanceof Error ? err.message : "Couldn't load order management."
@@ -1075,6 +1078,7 @@ export default async function AdminPage() {
       vvipEnabled={vvipEnabled}
       vvipPermissions={vvipPermissions}
       ordersEnabled={ordersEnabled}
+      posEnabled={posEnabled}
       ordersPermissions={ordersPermissions}
       loungeEnabled={loungeEnabled}
       loungePermissions={loungePermissions}

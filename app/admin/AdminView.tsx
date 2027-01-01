@@ -21,6 +21,7 @@ import { EventsManager } from "./events/EventsManager"
 import type { EventsPermissions, EventsSection } from "./events/types"
 import { VvipManager } from "./vvip/VvipManager"
 import { OrdersManager } from "./orders/OrdersManager"
+import { TillPanel } from "./pos/TillPanel"
 import type { AdminOrderSettings, AdminOrderVendor, OrdersData, OrdersPermissions, OrdersSection } from "./orders/types"
 import type { VvipPermissions, VvipSection } from "./vvip/types"
 import { StaffPhones } from "./staff/StaffPhones"
@@ -73,6 +74,7 @@ type Tab =
   | "eventsGate"
   | "vvipTables"
   | "vvipTabs"
+  | "posTill"
   | "ordersBoard"
   | "ordersProducts"
   | "ordersCatalogue"
@@ -455,6 +457,7 @@ const TABS: Array<{ id: Tab; label: string; icon: (props: SVGProps<SVGSVGElement
   { id: "eventsGate", label: "Gate scanner", icon: GateIcon },
   { id: "vvipTables", label: "Tables", icon: VvipTablesIcon },
   { id: "vvipTabs", label: "Table tabs", icon: VvipTabsIcon },
+  { id: "posTill", label: "Till", icon: OrdersBoardIcon },
   { id: "ordersBoard", label: "Orders", icon: OrdersBoardIcon },
   { id: "ordersProducts", label: "Products", icon: OrdersProductsIcon },
   { id: "ordersCatalogue", label: "Categories & vendors", icon: OrdersCatalogueIcon },
@@ -479,7 +482,7 @@ const NAV_GROUPS: Array<{ label: string; ids: Tab[] }> = [
   // The "Passport" wallet. A shop can have the wallet without Events.
   { label: "Customer accounts", ids: ["passportOverview", "passportAccounts", "passportRefunds"] },
   // Shown only while Order management is switched on (and the caller has orders.view).
-  { label: "Order management", ids: ["ordersBoard", "ordersProducts", "ordersCatalogue"] },
+  { label: "Order management", ids: ["posTill", "ordersBoard", "ordersProducts", "ordersCatalogue"] },
   { label: "Analytics", ids: ["analytics"] },
   { label: "System", ids: ["staff", "billing", "settings"] },
 ]
@@ -502,6 +505,7 @@ export function AdminView({
   vvipEnabled,
   vvipPermissions,
   ordersEnabled,
+  posEnabled = false,
   ordersPermissions,
   loungeEnabled,
   loungePermissions,
@@ -554,6 +558,8 @@ export function AdminView({
   vvipPermissions: VvipPermissions
   /** The Orders module is switched on for the shop AND tenant_modules says so (page.tsx zeroes ordersPermissions when off). */
   ordersEnabled: boolean
+  /** POS is on: Products and Stock take open even without Order management. */
+  posEnabled?: boolean
   ordersPermissions: OrdersPermissions
   /** The Lounge module is effectively on for the shop (page.tsx zeroes loungePermissions when off). */
   loungeEnabled: boolean
@@ -600,7 +606,10 @@ export function AdminView({
   // Add-ons that sit under a product (platform admin > Modules). Each is effective only while its product is on too
   // (module_requires), so these are safe to trust. Missing flags = off (fails closed).
   const addonOn = (key: string) => settingsModules?.on[key] === true
-  const stockTakeEnabled = ordersEnabled && addonOn("stock_take")
+  // The product list is shared: Order management sells from it online, POS sells from it at the counter.
+  const catalogueEnabled = ordersEnabled || posEnabled
+  const retailOnly = posEnabled && !ordersEnabled
+  const stockTakeEnabled = catalogueEnabled && addonOn("stock_take")
   const barcodeEnabled = ordersEnabled && addonOn("barcode_labels")
   const boxOfficeEnabled = eventsEnabled && addonOn("box_office")
   const shishaPosEnabled = shishaEnabled && addonOn("shisha_pos")
@@ -656,10 +665,14 @@ export function AdminView({
         return vvipEnabled && vvipPermissions.view && eventsPermissions.eventsView
       // Order management: module on + orders.view. The actions re-check both server-side, and
       // add orders.operate / orders.manage for anything that changes data.
+      // Till: POS on + permission to sell. Its actions re-check both.
+      case "posTill":
+        return posEnabled && (ordersPermissions.operate || ordersPermissions.manage)
       case "ordersBoard":
+        return ordersEnabled && ordersPermissions.view
       case "ordersProducts":
       case "ordersCatalogue":
-        return ordersEnabled && ordersPermissions.view
+        return catalogueEnabled && ordersPermissions.view
       // Passport: module switched on + wallet.view (page.tsx zeroes the permissions when it is off).
       // The actions re-check both server-side.
       case "passportOverview":
@@ -781,7 +794,9 @@ export function AdminView({
   // in page.tsx: initialServices is already [] and the settings fields
   // are already null for such a caller, so this only controls whether
   // the (now-empty/inapplicable) tab is shown at all.
-  const visibleTabs = TABS.filter((t) => isTabVisible(t.id))
+  // A POS-only shop has no vendors or online orders, so the sidebar says what it really has.
+  const tabs = retailOnly ? TABS.map((t) => (t.id === "ordersCatalogue" ? { ...t, label: "Categories" } : t)) : TABS
+  const visibleTabs = tabs.filter((t) => isTabVisible(t.id))
   const shishaSection = SHISHA_TAB_SECTION[tab] ?? null
   const passportSection = PASSPORT_TAB_SECTION[tab] ?? null
   const eventsSection = EVENTS_TAB_SECTION[tab] ?? null
@@ -792,7 +807,9 @@ export function AdminView({
   const [ordersSettings, setOrdersSettings] = useState<AdminOrderSettings | null>(initialOrdersData?.settings ?? null)
   const [ordersVendors, setOrdersVendors] = useState<AdminOrderVendor[]>(initialOrdersData?.vendors ?? [])
   // Control Centre is always first; the other groups follow in NAV_GROUPS order.
-  const navGroups = NAV_GROUPS
+  const navGroups = retailOnly
+    ? NAV_GROUPS.map((g) => (g.label === "Order management" ? { ...g, label: "Retail" } : g))
+    : NAV_GROUPS
 
   // Branding is lifted into state (seeded from the server-fetched
   // initialBranding) so the sidebar badge and header logo update the
@@ -1075,7 +1092,7 @@ export function AdminView({
             ))}
           <div>
             {(() => {
-              const group = NAV_GROUPS.find((g) => g.ids.includes(tab))
+              const group = navGroups.find((g) => g.ids.includes(tab))
               const section = group ? group.label : ""
               const eyebrow = [sidebarOut ? brandName : "", section].filter(Boolean).join(" · ")
               return eyebrow ? (
@@ -1083,7 +1100,7 @@ export function AdminView({
               ) : null
             })()}
             <h1 className="mt-1 font-[family-name:var(--font-admin-serif)] text-2xl tracking-tight text-stone-900">
-              {TABS.find((t) => t.id === tab)?.label ?? brandName}
+              {tabs.find((t) => t.id === tab)?.label ?? brandName}
             </h1>
           </div>
         </header>
@@ -1203,6 +1220,9 @@ export function AdminView({
           )}
           {/* One Order management page for the four sidebar entries, so orders, products and the catalogue
               stay loaded while moving between them (same idea as Shisha/Events above). */}
+          {tab === "posTill" && isTabVisible(tab) && (
+            <TillPanel currency={initialTenantSettings?.currency ?? "ZAR"} timezone={timezone} />
+          )}
           {ordersSection && isTabVisible(tab) && initialOrdersData && ordersSettings && (
             <OrdersManager
               section={ordersSection}
@@ -1215,6 +1235,7 @@ export function AdminView({
               currency={initialTenantSettings?.currency ?? "ZAR"}
               stockTakeEnabled={stockTakeEnabled}
               barcodeEnabled={barcodeEnabled}
+              retailOnly={retailOnly}
             />
           )}
           {ordersSection && isTabVisible(tab) && (!initialOrdersData || !ordersSettings) && (

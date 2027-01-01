@@ -247,7 +247,8 @@ export async function loadOrders(
   return (data ?? []).map((o) => mapOrder(o, byId))
 }
 
-export async function loadOrdersData(supabase: ServerClient, tenantId: string): Promise<OrdersData> {
+/** `catalogueOnly` (POS without Order management): products and categories only, no orders, vendors or drivers. */
+export async function loadOrdersData(supabase: ServerClient, tenantId: string, { catalogueOnly = false } = {}): Promise<OrdersData> {
   const [productsRes, categoriesRes, settingsRes, vendors, deliveryAreas, drivers] = await Promise.all([
     supabase.from("products").select(PRODUCT_SELECT).eq("tenant_id", tenantId).order("name", { ascending: true }),
     supabase
@@ -257,15 +258,15 @@ export async function loadOrdersData(supabase: ServerClient, tenantId: string): 
       .order("sort_order", { ascending: true })
       .order("label", { ascending: true }),
     supabase.from("order_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
-    loadVendors(supabase, tenantId),
-    loadDeliveryAreas(supabase, tenantId),
-    loadDrivers(supabase, tenantId),
+    catalogueOnly ? Promise.resolve([]) : loadVendors(supabase, tenantId),
+    catalogueOnly ? Promise.resolve([]) : loadDeliveryAreas(supabase, tenantId),
+    catalogueOnly ? Promise.resolve([]) : loadDrivers(supabase, tenantId),
   ])
   if (productsRes.error) throw new Error(`Failed to load products: ${productsRes.error.message}`)
   if (categoriesRes.error) throw new Error(`Failed to load categories: ${categoriesRes.error.message}`)
   if (settingsRes.error) throw new Error(`Failed to load order settings: ${settingsRes.error.message}`)
 
-  const orders = await loadOrders(supabase, tenantId, vendors)
+  const orders = catalogueOnly ? [] : await loadOrders(supabase, tenantId, vendors)
 
   return {
     orders,

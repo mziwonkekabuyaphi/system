@@ -21,6 +21,7 @@ export function CatalogueSetup({
   onVendorsChange,
   products,
   canManage,
+  retailOnly = false,
 }: {
   categories: AdminProductCategory[]
   onCategoriesChange: Setter<AdminProductCategory>
@@ -28,12 +29,13 @@ export function CatalogueSetup({
   onVendorsChange: Setter<AdminOrderVendor>
   products: AdminProduct[]
   canManage: boolean
+  retailOnly?: boolean
 }) {
   const { show, node } = useNotice()
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
-      <CategoriesCard categories={categories} onChange={onCategoriesChange} products={products} canManage={canManage} show={show} />
-      <VendorsCard vendors={vendors} onChange={onVendorsChange} products={products} canManage={canManage} show={show} />
+    <div className={retailOnly ? "grid gap-6" : "grid gap-6 xl:grid-cols-2"}>
+      <CategoriesCard categories={categories} onChange={onCategoriesChange} products={products} canManage={canManage} show={show} retailOnly={retailOnly} />
+      {!retailOnly && <VendorsCard vendors={vendors} onChange={onVendorsChange} products={products} canManage={canManage} show={show} />}
       {node}
     </div>
   )
@@ -51,11 +53,13 @@ function CategoriesCard({
   products,
   canManage,
   show,
+  retailOnly,
 }: {
   categories: AdminProductCategory[]
   onChange: Setter<AdminProductCategory>
   products: AdminProduct[]
   canManage: boolean
+  retailOnly: boolean
   show: (t: string, e?: boolean) => void
 }) {
   const [editing, setEditing] = useState<string | "new" | null>(null)
@@ -67,7 +71,7 @@ function CategoriesCard({
       <header className="flex items-center justify-between border-b border-admin-text/10 px-4 py-3">
         <div>
           <h2 className="text-base font-medium text-admin-text">Categories</h2>
-          <p className="text-xs text-admin-text/60">How your menu is grouped in WhatsApp.</p>
+          <p className="text-xs text-admin-text/60">{retailOnly ? "How your products are grouped." : "How your menu is grouped in WhatsApp."}</p>
         </div>
         {canManage && editing !== "new" && (
           <button type="button" className={btn.primary} onClick={() => setEditing("new")}>
@@ -94,7 +98,7 @@ function CategoriesCard({
       )}
 
       {categories.length === 0 && editing !== "new" ? (
-        <EmptyState title="No categories yet">Add a few, like Beers or Spirits, so customers can browse by type.</EmptyState>
+        <EmptyState title="No categories yet">{retailOnly ? "Add a few, like Hair care or Accessories, to keep products tidy." : "Add a few, like Beers or Spirits, so customers can browse by type."}</EmptyState>
       ) : (
         <ul className="divide-y divide-admin-text/10">
           {categories.map((c) => (
