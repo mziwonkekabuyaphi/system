@@ -5,7 +5,7 @@ import hero from "../../liveHero.module.css"
 import own from "../../industries.module.css"
 import { QueueNav } from "../../QueueNav"
 import { QueueFooter } from "../../QueueFooter"
-import { DashboardDemo } from "../../DashboardDemo"
+import { SalonQueueDemo } from "../../SalonQueueDemo"
 
 export const metadata: Metadata = {
   title: "ZozoQueue queue management — one live list for walk-ins and bookings",
@@ -57,7 +57,7 @@ export default function QueueManagementPage() {
           <div className={styles.sectionHead}>
             <h2>Watch the line move.</h2>
           </div>
-          <DashboardDemo initialView="queue" only />
+          <SalonQueueDemo />
         </div>
       </section>
 

@@ -2,16 +2,20 @@
 
 // app/queue/FeatureShowcase.tsx
 //
-// The /queue/features list: one row per feature, with its card next to its own animation.
-// Everything is on the page at once (nothing rotates or needs a click). An animation starts when
-// its row scrolls into view and replays while it stays there; visitors who prefer reduced motion
-// see it finished and still.
+// The "What's included" section's body: a mockup stage with one scene per feature, and the
+// feature cards underneath acting as its controls. Click a card (or its icon) to jump to that
+// scene; otherwise it advances by itself while on screen, pauses on hover / focus, and never
+// auto-plays for visitors who prefer reduced motion.
 //
-// The scenes follow the order of FEATURES in features/page.tsx.
+// The scenes follow the order of FEATURES in page.tsx (seventeen, at the time of writing):
+//   1 WhatsApp AI  2 kiosk  3 bookings that can't clash  4 live queue  5 waitlist
+//   6 branded ticket  7 staff & payroll  8 business hours  9 your brand
+//   10 payments  11 booking rules  12 queue rules  13 own domain  14 own WhatsApp number  15 light/dark dashboard  16 bring your own AI  17 landing page
 // If you add, remove or reorder a feature there, update SCENES below to match.
 //
-// It reuses the building blocks from HowItWorks (smartphone, bubbles, panes, cards, mini
-// dashboard, kiosk); its own styles are in featureShowcase.module.css.
+// It reuses the building blocks and stage styles from HowItWorks (smartphone, bubbles, panes,
+// cards, mini dashboard, kiosk) so both sections look like one family; its own styles are in
+// featureShowcase.module.css. The card grid keeps the page's own `features` / `feature` classes.
 // No <p>/<h*> inside the mockup on purpose: the page has global heading styles.
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
@@ -22,7 +26,7 @@ import { Phone, Bubble, Pane, KioskWithPrinter, delay } from "./HowItWorks"
 
 type Feature = { title: string; text: string; icon: ReactNode; isNew?: boolean }
 
-const REPLAY_MS = 9000
+const STEP_MS = 6500
 const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" } as const
 
 const Li = ({ d, children }: { d: number; children: ReactNode }) => (
@@ -553,55 +557,105 @@ const SCENES = [SceneAI, SceneKiosk, SceneClash, SceneQueue, SceneWaitlist, Scen
 // The section body
 // ---------------------------------------------------------------------------
 
-function FeatureRow({ feature, Scene }: { feature: Feature; Scene: () => ReactNode }) {
+export function FeatureShowcase({ features }: { features: Feature[] }) {
+  const [active, setActive] = useState(0)
+  const [epoch, setEpoch] = useState(0) // bumped to restart the timer and the card's progress bar
   const [onScreen, setOnScreen] = useState(false)
-  const [run, setRun] = useState(0) // bumped to replay the animation
-  const animRef = useRef<HTMLDivElement>(null)
+  const [paused, setPaused] = useState(false)
+  const [reduced, setReduced] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const count = Math.min(features.length, SCENES.length)
 
   useEffect(() => {
-    const el = animRef.current
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
+    setReduced(mq.matches)
+    const onChange = () => setReduced(mq.matches)
+    mq.addEventListener?.("change", onChange)
+    return () => mq.removeEventListener?.("change", onChange)
+  }, [])
+
+  useEffect(() => {
+    const el = rootRef.current
     if (!el || typeof IntersectionObserver === "undefined") {
       setOnScreen(true)
       return
     }
-    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.2 })
+    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.25 })
     io.observe(el)
     return () => io.disconnect()
   }, [])
 
+  const running = onScreen && !paused && !reduced
+
   useEffect(() => {
-    if (!onScreen || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    const t = setInterval(() => setRun((r) => r + 1), REPLAY_MS)
-    return () => clearInterval(t)
-  }, [onScreen])
+    if (running) setEpoch((e) => e + 1)
+  }, [running])
+
+  useEffect(() => {
+    if (!running) return
+    const t = setTimeout(() => setActive((a) => (a + 1) % count), STEP_MS)
+    return () => clearTimeout(t)
+  }, [running, active, epoch, count])
+
+  function go(i: number) {
+    setActive(i)
+    setEpoch((e) => e + 1)
+  }
 
   return (
-    <li className={f.row}>
-      <div className={f.card}>
-        <svg className={f.icon} viewBox="0 0 24 24" {...stroke} aria-hidden="true">
-          {feature.icon}
-        </svg>
-        <h2 className={f.title}>
-          {feature.title}
-          {feature.isNew && <span className={page.badgeNew}>New</span>}
-        </h2>
-        <p className={f.text}>{feature.text}</p>
-      </div>
-      <div ref={animRef} className={`${m.stage} ${f.anim}`} role="group" aria-label={`Illustration: ${feature.title}`}>
-        <div key={run} className={`${m.scene} ${f.scene} ${onScreen ? m.sceneOn : ""}`}>
-          <Scene />
+    <div
+      ref={rootRef}
+      className={running ? f.root : `${f.root} ${f.rootIdle}`}
+      style={{ "--fs-ms": `${STEP_MS}ms` } as CSSProperties}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
+      <div className={`${m.stage} ${f.stage}`} role="group" aria-label="Illustration of the selected feature">
+        <div className={m.stageHead}>
+          <span className={m.stageStep}>Feature {active + 1} of {count}</span>
+          <span className={m.stageTitle}>{features[active].title}</span>
+        </div>
+        <div className={m.scenes}>
+          {SCENES.slice(0, count).map((Scene, i) => (
+            <div key={i} aria-hidden={i !== active} className={i === active ? `${m.scene} ${m.sceneOn}` : m.scene}>
+              <Scene />
+            </div>
+          ))}
         </div>
       </div>
-    </li>
-  )
-}
 
-export function FeatureShowcase({ features }: { features: Feature[] }) {
-  return (
-    <ul className={f.list}>
-      {features.map((ft, i) => (
-        <FeatureRow key={ft.title} feature={ft} Scene={SCENES[i]} />
-      ))}
-    </ul>
+      <div className={`${page.features} ${f.grid}`}>
+        {features.map((ft, i) => (
+          <div
+            key={ft.title}
+            className={`${page.feature} ${f.card} ${i === active ? f.cardOn : ""}`}
+            onClick={() => go(i)}
+          >
+            {i === active && <span key={epoch} className={f.bar} aria-hidden="true" />}
+            <button
+              type="button"
+              className={f.iconBtn}
+              aria-label={`Show ${ft.title}`}
+              aria-current={i === active ? "true" : undefined}
+              onClick={(e) => {
+                e.stopPropagation()
+                go(i)
+              }}
+            >
+              <svg className={page.featureIcon} viewBox="0 0 24 24" {...stroke} aria-hidden="true">
+                {ft.icon}
+              </svg>
+            </button>
+            <h3>
+              {ft.title}
+              {ft.isNew && <span className={page.badgeNew}>New</span>}
+            </h3>
+            <p>{ft.text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
