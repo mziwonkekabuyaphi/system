@@ -17,6 +17,7 @@ import { videoEmbedSrc } from "@/lib/site/video"
 import { announcementState } from "@/lib/site/announcement"
 import type { PublishedSite } from "@/lib/site/load-site"
 import { AnnouncementBar } from "./AnnouncementBar"
+import { HowItWorksArt } from "./HowItWorksArt"
 import { OfferPopup } from "./OfferPopup"
 import { Scheduled } from "./Scheduled"
 import { WHATSAPP_GREEN, WHATSAPP_INK, onColor } from "./parts"
@@ -135,9 +136,9 @@ export function Highlights({ c, p, display, kicker = "Why choose us", heading = 
 export function HowItWorks({ c, p, accent, display, canBook, canQueue, heading = "How it works", wide = false }: Common & { canBook: boolean; canQueue: boolean; heading?: string; wide?: boolean }) {
   if (!c.show.howItWorks || !(canBook || canQueue)) return null
   const steps = [
-    canBook ? { t: "Pick a service", d: "Choose what you need and a time that suits you." } : { t: "Join the queue", d: "Add your name from your phone, no app needed." },
-    canBook ? { t: "Confirm on your phone", d: "You get a confirmation and a reminder." } : { t: "Wait wherever you like", d: "Carry on with your day until it's nearly your turn." },
-    { t: "Walk in and relax", d: canBook ? "Arrive, and we'll take it from there." : "We call you when it's your turn." },
+    canBook ? { art: "pick" as const, t: "Pick a service", d: "Choose what you need and a time that suits you." } : { art: "join" as const, t: "Join the queue", d: "Add your name from your phone, no app needed." },
+    canBook ? { art: "confirm" as const, t: "Confirm on your phone", d: "You get a confirmation and a reminder." } : { art: "wait" as const, t: "Wait wherever you like", d: "Carry on with your day until it's nearly your turn." },
+    { art: canBook ? ("arrive" as const) : ("call" as const), t: "Walk in and relax", d: canBook ? "Arrive, and we'll take it from there." : "We call you when it's your turn." },
   ]
   const on = onColor(accent, "#1A1410")
   return (
@@ -145,7 +146,8 @@ export function HowItWorks({ c, p, accent, display, canBook, canQueue, heading =
       <SectionHeading id="how-h" kicker="Simple" p={p} display={display}>{heading}</SectionHeading>
       <ol className="grid gap-4 sm:grid-cols-3">
         {steps.map((s, i) => (
-          <li key={i} className={`rounded-2xl border p-5 ${wide ? "lg:p-8" : ""}`} style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
+          <li key={i} className={`rounded-2xl border p-5 ${wide ? "lg:p-8" : ""}`} style={{ "--how-accent": accent, "--how-ink": p.ink, "--how-card": p.card, "--how-line": p.line, background: p.card, borderColor: p.line, boxShadow: p.shadow } as CSSProperties}>
+            <HowItWorksArt art={s.art} index={i} />
             <span className="mb-3 grid h-9 w-9 place-items-center rounded-full text-sm font-extrabold" style={{ background: accent, color: on }} aria-hidden>
               {i + 1}
             </span>
