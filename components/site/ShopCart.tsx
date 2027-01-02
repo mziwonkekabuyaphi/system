@@ -174,7 +174,7 @@ export function ShopProvider({
     })
 
   const change = (changes: { id: string; by: number }[]) => {
-    const needsAge = !adult && changes.some((c) => c.by > 0 && items.find((i) => i.id === c.id)?.restricted)
+    const needsAge = !page && !adult && changes.some((c) => c.by > 0 && items.find((i) => i.id === c.id)?.restricted)
     if (needsAge) setPending(changes)
     else apply(changes)
   }
@@ -190,7 +190,9 @@ export function ShopProvider({
   const problem =
     lines.length === 0
       ? "Add at least one item."
-      : options.minOrder && subtotal < options.minOrder
+      : page && !adult && lines.some((l) => l.restricted)
+        ? `Tick the box to confirm you are ${options.minAge} or older.`
+        : options.minOrder && subtotal < options.minOrder
         ? `The minimum order is ${fmt(options.minOrder)}.`
         : options.maxOrder && subtotal > options.maxOrder
           ? `The most you can order at once is ${fmt(options.maxOrder)}.`
@@ -416,6 +418,24 @@ export function ShopProvider({
                     )}
                   </div>
                 </fieldset>
+              )}
+
+              {page && lines.some((l) => l.restricted) && (
+                <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={adult}
+                    className="h-6 w-6 flex-none"
+                    style={{ accentColor: "var(--sh-accent)" }}
+                    onChange={(e) => {
+                      setAdult(e.target.checked)
+                      try {
+                        sessionStorage.setItem(`${key}:adult`, e.target.checked ? "1" : "0")
+                      } catch {}
+                    }}
+                  />
+                  I am {options.minAge} or older
+                </label>
               )}
 
               {page && lines.length > 0 && (
