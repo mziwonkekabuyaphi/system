@@ -101,7 +101,7 @@
 .bar a:focus-visible,
 .bar button:focus-visible { outline: 3px solid #126849; outline-offset: 3px; border-radius: 6px; }
 
-@media (max-width: 1240px) {
+@media (max-width: 1380px) {
   .inner { padding: 0 24px; gap: 20px; }
   .links { gap: 16px; }
 }
