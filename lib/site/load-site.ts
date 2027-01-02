@@ -106,6 +106,8 @@ export interface PublishedSite {
   name: string
   logoUrl: string | null
   accent: string
+  /** tenant_branding.secondary_color, when it is a valid hex. */
+  secondary?: string | null
   currency: string
   timezone: string
   content: SiteContent
@@ -561,13 +563,14 @@ async function loadStats(db: Db, tenantId: string): Promise<{ bookings: number |
 async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawContent: unknown): Promise<PublishedSite> {
   const tenantId = tenant.id
   const [brandingRes, settingsRes, stats] = await Promise.all([
-    db.from("tenant_branding").select("display_name, logo_url, primary_color, remove_powered_by").eq("tenant_id", tenantId).maybeSingle(),
+    db.from("tenant_branding").select("display_name, logo_url, primary_color, secondary_color, remove_powered_by").eq("tenant_id", tenantId).maybeSingle(),
     db.from("tenant_settings").select("currency, timezone, contact_email, contact_phone").eq("tenant_id", tenantId).maybeSingle(),
     template === "booking" ? loadStats(db, tenantId) : Promise.resolve(undefined),
   ])
 
   const name = (brandingRes.data?.display_name as string | null)?.trim() || tenant.name
   const primary = brandingRes.data?.primary_color as string | null
+  const second = brandingRes.data?.secondary_color as string | null
   // Same rule as the kiosk: the switch must be on AND the plan must still include the module (a tenant that
   // downgrades gets the label back). isModuleEnabled fails closed, which here means the label stays.
   const removePoweredBy = brandingRes.data?.remove_powered_by === true && (await isModuleEnabled(tenantId, "remove_powered_by"))
@@ -602,6 +605,7 @@ async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawC
     name,
     logoUrl: (brandingRes.data?.logo_url as string | null) ?? null,
     accent: primary && HEX.test(primary) ? primary : DEFAULT_ACCENT,
+    secondary: second && HEX.test(second) ? second : null,
     currency: (settingsRes.data?.currency as string | null) || "ZAR",
     timezone: safeTimezone(settingsRes.data?.timezone as string | null),
     content: sanitizeContent(rawContent, name, template),

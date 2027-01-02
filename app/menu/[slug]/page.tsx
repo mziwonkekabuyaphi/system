@@ -11,7 +11,7 @@ import { ItemPhoto, MenuSearch } from "@/components/site/MenuExtras"
 import { MenuFilterBar } from "@/components/site/MenuFilterBar"
 import { ItemBadge, ItemMeta } from "@/components/site/orders-extras"
 import { ordersLookFor } from "@/components/site/orders-looks"
-import { money } from "@/components/site/parts"
+import { money, onColor } from "@/components/site/parts"
 import { AddToCart, CartButton, OrderAgain, ShopProvider, type ShopOptions } from "@/components/site/ShopCart"
 import { loadPublishedSite } from "@/lib/site/load-site"
 import { encodeFacts } from "@/lib/site/menu-tags"
@@ -20,14 +20,12 @@ import type { WebOrderMethod } from "@/lib/site/web-order"
 const grotesk = Space_Grotesk({ subsets: ["latin"], display: "swap" })
 const inter = Inter({ subsets: ["latin"], display: "swap" })
 
-// Navy header, light ground, orange actions
+// Neutral ground and text. The header and buttons take each shop's own brand colours.
 const BG = "#F5F6F8"
 const CARD = "#ffffff"
-const INK = "#0B1F3F"
+const INK = "#111827"
 const MUTED = "#55627A"
 const LINE = "#E1E5EC"
-const ACCENT = "#F25C05"
-const ON = "#0B1F3F"
 
 type Props = {
   params: Promise<{ slug: string }>
@@ -72,6 +70,12 @@ export default async function MenuPage({ params, searchParams }: Props) {
     variant: "page",
   }
 
+  // Primary colour for the header, secondary for buttons (primary again when the shop set no secondary).
+  const HEADER = site.accent
+  const ON_HEADER = onColor(HEADER)
+  const ACCENT = site.secondary ?? site.accent
+  const ON = onColor(ACCENT)
+
   const tagFor = new Map(c.menuTags.map((t) => [t.productId, t]))
   const showFilter = c.show.dietFilter && site.catalogue.some((g) => g.items.some((i) => tagFor.has(i.id)))
   const pal = { ...ordersLookFor("midnight", site.accent).pal, bg: BG, card: CARD, ink: INK, muted: MUTED, line: LINE }
@@ -81,8 +85,8 @@ export default async function MenuPage({ params, searchParams }: Props) {
     "--sh-ink": INK,
     "--sh-muted": MUTED,
     "--sh-line": LINE,
-    "--sh-header": INK,
-    "--sh-on-header": CARD,
+    "--sh-header": HEADER,
+    "--sh-on-header": ON_HEADER,
     "--sh-accent": ACCENT,
     "--sh-on-accent": ON,
     "--sh-button": ACCENT,
@@ -97,7 +101,7 @@ export default async function MenuPage({ params, searchParams }: Props) {
     <div className={`${inter.className} min-h-screen scroll-smooth antialiased`} style={vars}>
       <ShopProvider options={shop} initialTable={table}>
         {/* Header */}
-        <header className="px-5 pb-5 pt-7" style={{ background: INK, color: CARD }}>
+        <header className="px-5 pb-5 pt-7" style={{ background: HEADER, color: ON_HEADER }}>
           <div className="mx-auto max-w-2xl space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">

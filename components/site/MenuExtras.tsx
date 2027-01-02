@@ -25,8 +25,8 @@ export function MenuSearch() {
   return (
     <div>
       <input type="search" value={q} onChange={(e) => search(e.target.value)} aria-label="Search the menu" placeholder="Search the menu"
-        className="min-h-12 w-full rounded-2xl bg-white px-4 text-base text-slate-900" />
-      <p role="status" className="text-sm text-white">{none ? <span className="mt-2 block">Nothing matches “{q}”.</span> : ""}</p>
+        className="min-h-12 w-full rounded-2xl border border-black/20 bg-white px-4 text-base text-slate-900" />
+      <p role="status" className="text-sm">{none ? <span className="mt-2 block">Nothing matches “{q}”.</span> : ""}</p>
     </div>
   )
 }
@@ -39,7 +39,7 @@ export function ItemPhoto({ name, src, description, price, children }: { name: s
       // eslint-disable-next-line @next/next/no-img-element
       <img src={src} alt="" loading="lazy" className={`${cls} object-cover`} />
     ) : (
-      <span aria-hidden className={`${cls} flex items-center justify-center text-5xl font-bold`} style={{ background: "#E4E8F0", color: "#0B1F3F" }}>
+      <span aria-hidden className={`${cls} flex items-center justify-center text-5xl font-bold`} style={{ background: "#E4E8F0", color: "#111827" }}>
         {name.charAt(0)}
       </span>
     )
