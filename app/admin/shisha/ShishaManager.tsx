@@ -1938,7 +1938,7 @@ function PanelHeader({
   )
 }
 
-function FlavoursPanel({
+export function FlavoursPanel({
   snap,
   canManage,
   busy,
@@ -2019,7 +2019,7 @@ Delete
   )
 }
 
-function FlavourForm({
+export function FlavourForm({
   initial,
   busy,
   onCancel,
@@ -2101,7 +2101,7 @@ function FlavourForm({
 // Devices
 // ============================================================================
 
-function DevicesPanel({
+export function DevicesPanel({
   snap,
   canManage,
   busy,
@@ -2195,7 +2195,7 @@ Delete
   )
 }
 
-function DeviceForm({
+export function DeviceForm({
   initial,
   stations,
   busy,
@@ -2257,7 +2257,7 @@ function DeviceForm({
 // Stations
 // ============================================================================
 
-function StationsPanel({
+export function StationsPanel({
   snap,
   canManage,
   busy,
@@ -2330,7 +2330,7 @@ Delete
   )
 }
 
-function StationForm({
+export function StationForm({
   initial,
   busy,
   onCancel,
