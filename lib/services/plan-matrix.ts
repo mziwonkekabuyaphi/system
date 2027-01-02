@@ -25,7 +25,7 @@ const GROUPS: { title: string; keys: string[] }[] = [
   { title: "Your team", keys: ["staff_clock_in", "shifts", "payroll"] },
   { title: "Payments and sales", keys: ["extra_payments", "extra_till"] },
   { title: "Your brand", keys: ["branding", "remove_powered_by", "platform_ads_opt_out"] },
-  { title: "Growth and support", keys: ["locations", "extra_ai", "priority_support"] },
+  { title: "Growth and support", keys: ["extra_reports", "locations", "extra_ai", "priority_support"] },
 ]
 
 /** Every feature key in display order. */
@@ -36,7 +36,11 @@ export const FEATURE_ORDER = GROUPS.flatMap((g) => g.keys)
  * plan_modules. If you later add one as a module, delete its line here.
  */
 const PLAN_EXTRAS: Record<string, MatrixFeature[]> = {
+  growth: [
+    { key: "extra_reports", name: "Reports and analytics" },
+  ],
   business: [
+    { key: "extra_reports", name: "Reports and analytics" },
     { key: "extra_email", name: "Email notifications" },
     { key: "extra_sms", name: "SMS notifications (your own SMS account)" },
     { key: "extra_tv_display", name: "TV display for your queue" },
