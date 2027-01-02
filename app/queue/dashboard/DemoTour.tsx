@@ -1,10 +1,42 @@
 "use client"
 
 // Guided tour of the live demo. Each step opens a screen; the visitor can still use it while reading.
+import { useEffect, useState } from "react"
 import { setDemoTheme, useDemoTheme } from "./settings/demoActions"
 import type { DemoTab } from "./DemoSidebar"
 
-export const TOUR_STEPS: Array<{ tab: DemoTab; title: string; text: string; tryThis: string }> = [
+export type TourStep<Tab extends string = string> = { tab: Tab; title: string; text: string; tryThis: string }
+
+/** Open/closed state for a tour. step: null is closed, -1 is the welcome card. */
+export function useDemoTour<Tab extends string>(seenKey: string, steps: TourStep<Tab>[], openScreen: (tab: Tab) => void) {
+  const [step, setStep] = useState<number | null>(null)
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(seenKey) !== "1") setStep(-1)
+    } catch {
+      setStep(-1) // storage blocked: offer the tour each visit
+    }
+  }, [seenKey])
+  function go(next: number) {
+    setStep(next)
+    const screen = steps[next]?.tab
+    if (screen) {
+      openScreen(screen)
+      window.scrollTo({ top: 0 })
+    }
+  }
+  function close() {
+    setStep(null)
+    try {
+      window.localStorage.setItem(seenKey, "1")
+    } catch {
+      // not remembered, still closed for this visit
+    }
+  }
+  return { step, go, close, spotlight: step === null ? undefined : steps[step]?.tab }
+}
+
+export const TOUR_STEPS: TourStep<DemoTab>[] = [
   { tab: "queue", title: "Live Queue", text: "Walk-ins and appointments wait in one line, so your team always knows who is next.", tryThis: "Call the next customer." },
   { tab: "today", title: "Appointments", text: "Every booking with its time, service, staff member and status.", tryThis: "Filter the list by staff or status." },
   { tab: "monitor", title: "Monitor", text: "See what is happening in the shop right now, on one screen.", tryThis: "Check who is in the queue and what is still to come." },
@@ -20,10 +52,10 @@ const primary = "min-h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-o
 const quiet = "min-h-11 rounded-xl px-3 text-sm font-semibold text-ink-muted hover:text-ink"
 
 /** step: -1 is the welcome card, TOUR_STEPS.length is the finish card. */
-export function DemoTour({ step, onStep, onClose }: { step: number; onStep: (next: number) => void; onClose: () => void }) {
+export function DemoTour({ steps, step, onStep, onClose }: { steps: TourStep[]; step: number; onStep: (next: number) => void; onClose: () => void }) {
   const theme = useDemoTheme()
-  const total = TOUR_STEPS.length
-  const current = TOUR_STEPS[step]
+  const total = steps.length
+  const current = steps[step]
   const welcome = step < 0
 
   return (
@@ -33,7 +65,7 @@ export function DemoTour({ step, onStep, onClose }: { step: number; onStep: (nex
     >
       {current && (
         <div className="mb-3 flex gap-1" role="img" aria-label={`Step ${step + 1} of ${total}`}>
-          {TOUR_STEPS.map((s, i) => (
+          {steps.map((s, i) => (
             <span key={s.tab} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-tint-3"}`} />
           ))}
         </div>

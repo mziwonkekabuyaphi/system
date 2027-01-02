@@ -3,10 +3,10 @@
 import { useDemoTheme } from "./settings/demoActions"
 // Everything here lives in the visitor's browser. No server actions, database, messages or payments.
 
-import { useEffect, useMemo, useState, type ComponentProps } from "react"
+import { useMemo, useState, type ComponentProps } from "react"
 import { DemoSidebar, type DemoTab } from "./DemoSidebar"
 import { ThemeToggle } from "./ThemeToggle"
-import { DemoTour, TOUR_STEPS } from "./DemoTour"
+import { DemoTour, TOUR_STEPS, useDemoTour } from "./DemoTour"
 import { TodayBookings } from "./appointments/Appointments"
 import { TZ, resetDemoBookings, useDemoBookings } from "./appointments/demoActions"
 import { ProductsPanel } from "./products/ProductsPanel"
@@ -60,8 +60,6 @@ function DemoSettings() {
   )
 }
 
-const TOUR_SEEN = "zozoq.demo.tourSeen"
-
 export function LiveDemo() {
   const theme = useDemoTheme()
   const [tab, setTab] = useState<DemoTab>("queue")
@@ -74,31 +72,7 @@ export function LiveDemo() {
   const activeShifts = useDemoActiveShifts()
   const queue = useMemo(getDemoQueue, [tab, round])
 
-  // Guided tour: null is closed, -1 is the welcome card.
-  const [tour, setTour] = useState<number | null>(null)
-  useEffect(() => {
-    try {
-      if (window.localStorage.getItem(TOUR_SEEN) !== "1") setTour(-1)
-    } catch {
-      setTour(-1) // storage blocked: offer the tour each visit
-    }
-  }, [])
-  function goToStep(next: number) {
-    setTour(next)
-    const screen = TOUR_STEPS[next]?.tab
-    if (screen) {
-      setTab(screen)
-      window.scrollTo({ top: 0 })
-    }
-  }
-  function closeTour() {
-    setTour(null)
-    try {
-      window.localStorage.setItem(TOUR_SEEN, "1")
-    } catch {
-      // not remembered, still closed for this visit
-    }
-  }
+  const tour = useDemoTour("zozoq.demo.tourSeen", TOUR_STEPS, setTab)
 
   function reset() {
     resetDemoServices()
@@ -116,9 +90,9 @@ export function LiveDemo() {
 
   return (
     <div data-admin-theme={theme} className="flex min-h-screen bg-canvas text-ink">
-      <DemoSidebar active={tab} onSelect={setTab} spotlight={tour === null ? undefined : TOUR_STEPS[tour]?.tab} />
+      <DemoSidebar active={tab} onSelect={setTab} spotlight={tour.spotlight} />
       {/* Inbox is full-screen and has its own header, as in the real dashboard. */}
-      <div className={`min-w-0 flex-1 ${tab === "inbox" ? "" : "space-y-4 px-4 py-6 sm:px-6"} ${tour === null ? "" : "pb-80"}`}>
+      <div className={`min-w-0 flex-1 ${tab === "inbox" ? "" : "space-y-4 px-4 py-6 sm:px-6"} ${tour.step === null ? "" : "pb-80"}`}>
         <div className={tab === "inbox" ? "hidden" : "flex flex-wrap items-center justify-between gap-3"}>
           <a
             href="/queue"
@@ -132,7 +106,7 @@ export function LiveDemo() {
             <div className="text-2xl font-bold">Mzido’s Barbershop</div>
             <div className="text-sm text-ink-muted">Live demo with sample data. Nothing is saved or sent.</div>
           </div>
-          <button type="button" className={ghost} onClick={() => goToStep(0)}>Take the tour</button>
+          <button type="button" className={ghost} onClick={() => tour.go(0)}>Take the tour</button>
           <ThemeToggle />
           <button type="button" className={ghost} onClick={reset}>Reset demo</button>
         </div>
@@ -212,7 +186,7 @@ export function LiveDemo() {
           </div>
         )}
       </div>
-      {tour !== null && <DemoTour step={tour} onStep={goToStep} onClose={closeTour} />}
+      {tour.step !== null && <DemoTour steps={TOUR_STEPS} step={tour.step} onStep={tour.go} onClose={tour.close} />}
     </div>
   )
 }

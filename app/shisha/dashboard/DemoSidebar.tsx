@@ -147,7 +147,7 @@ const SHOP = "Mzido’s Lounge" // sample venue name
 const HIDDEN_KEY = "zozoshisha.demo.sidebarHidden"
 
 // Collapses, opens on hover, pins and hides the same way as the sidebar in AdminView.tsx.
-export function DemoSidebar({ active, onSelect }: { active: DemoTab | null; onSelect: (tab: DemoTab) => void }) {
+export function DemoSidebar({ active, onSelect, spotlight }: { active: DemoTab | null; onSelect: (tab: DemoTab) => void; spotlight?: DemoTab }) {
   const theme = useDemoTheme()
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
@@ -248,7 +248,7 @@ export function DemoSidebar({ active, onSelect }: { active: DemoTab | null; onSe
                       onSelect(id)
                       setPeek(false)
                     }}
-                    className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors ${
+                    className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors ${spotlight === id ? "ring-2 ring-inset ring-admin-accent motion-safe:animate-pulse " : ""}${
                       on
                         ? "border-admin-accent/25 bg-admin-accent/[0.08] font-medium text-admin-nav-active"
                         : open

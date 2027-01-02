@@ -19,6 +19,8 @@ import { ThemeToggle } from "../../queue/dashboard/ThemeToggle"
 import { LoungeSettings } from "./LoungeSettings"
 import { setDemoSettingsShop } from "../../queue/dashboard/settings/demoActions"
 import { SessionsDemo } from "./SessionsDemo"
+import { DemoTour, useDemoTour } from "../../queue/dashboard/DemoTour"
+import { SHISHA_TOUR_STEPS } from "./tourSteps"
 
 // The owner, on a plan without the Payroll add-on.
 const STAFF_PERMISSIONS = { staffView: true, staffManage: true, payrollView: false, payrollManage: false, shiftsView: false } as ComponentProps<typeof StaffManager>["permissions"]
@@ -28,6 +30,7 @@ export function LiveDemo() {
   const theme = useDemoTheme()
   const [tab, setTab] = useState<DemoTab | null>("shishaCounter")
   const demo = useShishaDemo()
+  const tour = useDemoTour("zozoshisha.demo.tourSeen", SHISHA_TOUR_STEPS, setTab)
   const staff = useDemoStaff()
   const activeShifts = useDemoActiveShifts()
   // Today's figures in Analytics come from the Counter.
@@ -49,8 +52,8 @@ export function LiveDemo() {
 
   return (
     <div data-admin-theme={theme} className="flex min-h-screen bg-canvas text-ink">
-      <DemoSidebar active={tab} onSelect={setTab} />
-      <div className={`min-w-0 flex-1 ${full ? "" : "px-4 py-6 sm:px-6"}`}>
+      <DemoSidebar active={tab} onSelect={setTab} spotlight={tour.spotlight} />
+      <div className={`min-w-0 flex-1 ${full ? "" : "px-4 py-6 sm:px-6"} ${tour.step === null ? "" : "pb-80"}`}>
         <div className={full ? "hidden" : "flex flex-wrap items-center gap-3"}>
           <a
             href="/shisha"
@@ -64,7 +67,8 @@ export function LiveDemo() {
             <div className="text-2xl font-bold">Mzido’s Lounge</div>
             <div className="text-sm text-ink-muted">Live demo with sample data. Nothing is saved or sent.</div>
           </div>
-          <div className="ml-auto">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => tour.go(0)} className="min-h-11 rounded-xl border border-line-strong bg-card px-4 text-sm font-semibold">Take the tour</button>
             <ThemeToggle />
           </div>
         </div>
@@ -125,6 +129,7 @@ export function LiveDemo() {
           </div>
         )}
       </div>
+      {tour.step !== null && <DemoTour steps={SHISHA_TOUR_STEPS} step={tour.step} onStep={tour.go} onClose={tour.close} />}
     </div>
   )
 }
