@@ -30,6 +30,7 @@ import { getEffectiveModules } from "@/lib/tenant/effective-modules"
 import { requireTenantPermission } from "@/lib/tenant/require-tenant-permission"
 import { loadDisplayContext } from "../admin-data"
 import { addDaysKey, dateKeyInTz, startOfDayUtc } from "../tz"
+import type { TillReport } from "../pos/types"
 import {
   dayCount,
   previousRange,
@@ -192,13 +193,20 @@ export async function getAnalytics(input: {
       return null
     })
 
-    const [cur, prev, billing, payroll, shisha, shishaPrev] = await Promise.all([
+    const tillFor = (r: Range) =>
+      mods.on("pos")
+        ? supabase.rpc("pos_report", { p_tenant: tenantId, p_start: r.start, p_end: r.end, p_tz: timezone })
+        : Promise.resolve(null)
+
+    const [cur, prev, billing, payroll, shisha, shishaPrev, till, tillPrev] = await Promise.all([
       supabase.rpc("analytics_dashboard", args(range)),
       prevRange ? supabase.rpc("analytics_dashboard", args(prevRange)) : Promise.resolve(null),
       billingCheck.ok ? supabase.rpc("analytics_billing", args(range)) : Promise.resolve(null),
       payrollCheck.ok && products.payroll ? supabase.rpc("analytics_payroll", args(range)) : Promise.resolve(null),
       wantShisha ? shishaFor(range) : Promise.resolve(null),
       wantShisha && prevRange ? shishaFor(prevRange) : Promise.resolve(null),
+      tillFor(range),
+      prevRange ? tillFor(prevRange) : Promise.resolve(null),
     ])
 
     if (cur.error) {
@@ -220,6 +228,10 @@ export async function getAnalytics(input: {
       warnings.push("Payroll data couldn't be loaded.")
     }
     if (wantShisha && !shisha) warnings.push("Shisha data couldn't be loaded.")
+    if (till?.error) {
+      console.error("[analytics] till report failed", { tenantId, error: till.error.message })
+      warnings.push("Till sales couldn't be loaded.")
+    }
 
     return {
       ok: true,
@@ -235,6 +247,8 @@ export async function getAnalytics(input: {
       billing: billing && !billing.error ? (billing.data as Billing) : null,
       payroll: payroll && !payroll.error ? (payroll.data as Payroll) : null,
       warnings,
+      till: till && !till.error ? (till.data as TillReport) : null,
+      tillPrevious: tillPrev && !tillPrev.error ? (tillPrev.data as TillReport) : null,
     }
   } catch (err) {
     console.error("[analytics] getAnalytics failed", { tenantId, err })

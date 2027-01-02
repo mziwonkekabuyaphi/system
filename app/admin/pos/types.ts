@@ -41,3 +41,28 @@ export interface Visit {
   paidOnline: number
   paidSaleNumber: number | null
 }
+
+export interface TillReport {
+  sales: number
+  total: number
+  paid_online: number
+  cash: number
+  card: number
+  eft: number
+  services: number
+  products: number
+  voided_count: number
+  voided_total: number
+  /** Cash taken on sales made in the period, and cash handed back for sales voided in it. */
+  cash_in: number
+  cash_back: number
+  daily: { date: string; total: number }[]
+  top_items: { name: string; kind: ItemKind; quantity: number; total: number }[]
+}
+export interface CashUp {
+  day: string
+  today: string
+  report: TillReport
+  saved: { openingFloat: number; countedCash: number; expectedCash: number; note: string | null; closedAt: string } | null
+  sales: RecentSale[]
+}

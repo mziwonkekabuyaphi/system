@@ -12,11 +12,29 @@ import { getTenantPermissions, type PermissionKey } from "@/lib/tenant/require-t
 import { getEffectiveModules } from "@/lib/tenant/effective-modules"
 
 import { completeBooking, markQueueEntryDone } from "../actions"
-import type { ActionResult, PaymentPart, SaleLineInput, TillData, Visit, VisitRef } from "./types"
+import { loadDisplayContext } from "../admin-data"
+import { addDaysKey, dateKeyInTz, startOfDayUtc } from "../tz"
+import type { ActionResult, CashUp, PaymentPart, SaleLineInput, TillData, TillReport, Visit, VisitRef } from "./types"
 
 const OPERATE = ["orders.operate", "orders.manage"] as PermissionKey[]
 // Voiding hands money back, so it is not for everyone who can sell.
 const VOID = ["orders.manage"] as PermissionKey[]
+
+const SALE_COLUMNS = "id, sale_number, total, paid_online, created_at, voided_at, void_reason, pos_sale_lines(kind, name, quantity), pos_sale_payments(method, amount)"
+
+function toSale(s: any) {
+  return {
+    id: s.id,
+    number: s.sale_number,
+    total: Number(s.total),
+    paidOnline: Number(s.paid_online ?? 0),
+    createdAt: s.created_at,
+    voidReason: s.voided_at ? (s.void_reason ?? "") : null,
+    hasProducts: (s.pos_sale_lines ?? []).some((l: any) => l.kind === "product"),
+    summary: (s.pos_sale_lines ?? []).map((l: any) => `${l.quantity} x ${l.name}`).join(", "),
+    payments: (s.pos_sale_payments ?? []).map((p: any) => ({ method: p.method, amount: Number(p.amount) })),
+  }
+}
 
 async function guard(anyOf = OPERATE) {
   const { tenantId, userId } = await requireTenantMember()
@@ -44,7 +62,7 @@ export async function getTillData(): Promise<ActionResult<TillData>> {
       .order("name"),
     supabase
       .from("pos_sales")
-      .select("id, sale_number, total, paid_online, created_at, voided_at, void_reason, pos_sale_lines(kind, name, quantity), pos_sale_payments(method, amount)")
+      .select(SALE_COLUMNS)
       .eq("tenant_id", tenantId)
       .order("created_at", { ascending: false })
       .limit(10),
@@ -68,17 +86,7 @@ export async function getTillData(): Promise<ActionResult<TillData>> {
           stock: p.track_inventory && p.stock_quantity != null ? Number(p.stock_quantity) : null,
         })),
       ],
-      recent: (sales.data ?? []).map((s: any) => ({
-        id: s.id,
-        number: s.sale_number,
-        total: Number(s.total),
-        paidOnline: Number(s.paid_online ?? 0),
-        createdAt: s.created_at,
-        voidReason: s.voided_at ? (s.void_reason ?? "") : null,
-        hasProducts: (s.pos_sale_lines ?? []).some((l: any) => l.kind === "product"),
-        summary: (s.pos_sale_lines ?? []).map((l: any) => `${l.quantity} x ${l.name}`).join(", "),
-        payments: (s.pos_sale_payments ?? []).map((p: any) => ({ method: p.method, amount: Number(p.amount) })),
-      })),
+      recent: (sales.data ?? []).map(toSale),
     },
   }
 }
@@ -239,4 +247,78 @@ export async function getVisit(ref: VisitRef): Promise<ActionResult<Visit>> {
       paidSaleNumber: sales.data?.[0]?.sale_number ?? null,
     },
   }
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
+
+/** One day's till: figures, the saved count (if any) and every sale, so older ones can be voided. */
+export async function getCashUp(day: string | null): Promise<ActionResult<CashUp>> {
+  const c = await guard()
+  if ("error" in c) return { ok: false, error: c.error! }
+  const { supabase, tenantId } = c
+  const { timezone } = await loadDisplayContext(supabase, tenantId)
+  const today = dateKeyInTz(new Date(), timezone)
+  const date = day && DAY_RE.test(day) && day <= today ? day : today
+
+  const [report, saved, sales] = await Promise.all([
+    supabase.rpc("pos_report", { p_tenant: tenantId, p_start: date, p_end: addDaysKey(date, 1), p_tz: timezone }),
+    supabase.from("pos_cash_ups").select("opening_float, counted_cash, expected_cash, note, closed_at")
+      .eq("tenant_id", tenantId).eq("day", date).maybeSingle(),
+    supabase.from("pos_sales").select(SALE_COLUMNS).eq("tenant_id", tenantId)
+      .gte("created_at", startOfDayUtc(date, timezone).toISOString())
+      .lt("created_at", startOfDayUtc(addDaysKey(date, 1), timezone).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(500),
+  ])
+  if (report.error || saved.error || sales.error) {
+    console.error("[pos] cash-up load failed", report.error ?? saved.error ?? sales.error)
+    return { ok: false, error: "Couldn't load the cash-up. Try again." }
+  }
+
+  const s = saved.data
+  return {
+    ok: true,
+    data: {
+      day: date,
+      today,
+      report: report.data as TillReport,
+      saved: s
+        ? { openingFloat: Number(s.opening_float), countedCash: Number(s.counted_cash), expectedCash: Number(s.expected_cash), note: s.note, closedAt: s.closed_at }
+        : null,
+      sales: (sales.data ?? []).map(toSale),
+    },
+  }
+}
+
+export async function closeDay(input: {
+  day: string
+  openingFloat: number
+  countedCash: number
+  note: string
+  redo: boolean
+}): Promise<ActionResult<null>> {
+  // Counting again over a saved count is for the owner only, like voiding.
+  const c = await guard(input.redo ? VOID : OPERATE)
+  if ("error" in c) return { ok: false, error: c.error! }
+  if (!DAY_RE.test(input.day)) return { ok: false, error: "Choose a day." }
+  const { timezone } = await loadDisplayContext(c.supabase, c.tenantId)
+
+  const { data, error } = await c.supabase.rpc("pos_close_day", {
+    p_tenant: c.tenantId,
+    p_user: c.userId,
+    p_day: input.day,
+    p_tz: timezone,
+    p_float: input.openingFloat,
+    p_counted: input.countedCash,
+    p_note: input.note,
+    p_redo: input.redo,
+  })
+  const outcome = (data as { outcome?: string } | null)?.outcome
+  if (error || !outcome) {
+    console.error("[pos] pos_close_day failed", error)
+    return { ok: false, error: "Couldn't save the cash-up. Try again." }
+  }
+  if (outcome === "ok") return { ok: true, data: null }
+  if (outcome === "already_closed") return { ok: false, error: "This day has already been closed." }
+  return { ok: false, error: "Check the day and the amounts." }
 }

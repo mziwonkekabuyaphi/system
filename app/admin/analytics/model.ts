@@ -10,6 +10,7 @@
 //     so DST days are 23/25 hours long rather than being off by one.
 //   * The comparison range is the immediately preceding range of equal length.
 import { addDaysKey, dateKeyInTz } from "../tz"
+import type { TillReport } from "../pos/types"
 
 export type Preset = "7d" | "30d" | "90d" | "custom"
 export interface Range { start: string; end: string } // YYYY-MM-DD, end EXCLUSIVE
@@ -187,6 +188,9 @@ export interface AnalyticsData {
   /** null = caller lacks payroll.view (or the section failed: see warnings). */
   payroll: Payroll | null
   warnings: string[]
+  /** Till sales. null / absent = the shop has no till (or it failed: see warnings). */
+  till?: TillReport | null
+  tillPrevious?: TillReport | null
 }
 
 export type AnalyticsResult = ({ ok: true } & AnalyticsData) | { ok: false; error: string }

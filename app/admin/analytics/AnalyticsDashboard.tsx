@@ -9,7 +9,7 @@ import {
   type AnalyticsData, type Preset,
 } from "./model"
 
-type TabId = "overview" | "bookings" | "queue" | "shisha" | "customers" | "services" | "staff" | "messaging" | "billing" | "payroll"
+type TabId = "overview" | "bookings" | "queue" | "shisha" | "customers" | "services" | "staff" | "messaging" | "billing" | "payroll" | "till"
 
 const PRESETS: { id: Preset; label: string }[] = [
   { id: "7d", label: "Last 7 days" },
@@ -167,6 +167,7 @@ export function AnalyticsDashboard() {
   const runsBookingQueue = !!pr && (pr.booking || pr.queue)
   const tabs: { id: TabId; label: string }[] = [
     { id: "overview", label: "Overview" },
+    ...(data?.till ? [{ id: "till" as const, label: "Till sales" }] : []),
     ...(pr?.booking ? [{ id: "bookings" as const, label: "Bookings" }] : []),
     ...(pr?.queue ? [{ id: "queue" as const, label: "Queue" }] : []),
     ...(pr?.shisha && data?.shisha ? [{ id: "shisha" as const, label: "Shisha" }] : []),
@@ -286,6 +287,36 @@ function Section({ tab, d, compare }: { tab: TabId; d: AnalyticsData; compare: b
   const KS = (label: string, cur: number | null, prev: number | null | undefined, extra?: { hint?: string; fmt?: string }) => (
     <Kpi label={label} value={extra?.fmt ?? formatNum(cur)} cur={cur} prev={prev} compare={compare && !!shp} hint={extra?.hint} />
   )
+
+  if (tab === "till" && d.till) {
+    const t = d.till, tp = d.tillPrevious
+    const KT = (label: string, cur: number, prev: number | undefined, hint?: string, isMoney = true) => (
+      <Kpi label={label} value={isMoney ? money(cur) : formatNum(cur)} cur={cur} prev={prev} compare={compare && !!tp} hint={hint} />
+    )
+    return (
+      <>
+        <Grid>
+          {KT("Till sales", Number(t.total), tp ? Number(tp.total) : undefined, "Voided sales left out")}
+          {KT("Sales", Number(t.sales), tp ? Number(tp.sales) : undefined, undefined, false)}
+          {KT("Services", Number(t.services), tp ? Number(tp.services) : undefined)}
+          {KT("Products", Number(t.products), tp ? Number(tp.products) : undefined)}
+        </Grid>
+        <Card title="Till sales per day"><LineChart label="Till sales per day" labels={t.daily.map((r) => r.date)} series={[{ name: "Sales", values: t.daily.map((r) => Number(r.total)) }]} /></Card>
+        <Grid cols={2}>
+          <Card title="How customers paid">
+            <Table cols={[{ h: "Method" }, { h: "Amount", align: "right" }]}
+              rows={Number(t.sales) ? ([["Cash", t.cash], ["Card", t.card], ["EFT", t.eft], ["Paid online before the visit", t.paid_online]] as const).map(([n, v]) => [n, money(Number(v))]) : []} />
+          </Card>
+          <Card title="Top items" note="By value">
+            <Table cols={[{ h: "Item" }, { h: "Sold", align: "right" }, { h: "Value", align: "right" }]}
+              rows={t.top_items.map((i) => [i.name, formatNum(Number(i.quantity)), money(Number(i.total))])} />
+          </Card>
+        </Grid>
+        {Number(t.voided_count) > 0 && <Note>{formatNum(Number(t.voided_count))} voided in this period, worth {money(Number(t.voided_total))}.</Note>}
+        <Note>These figures are what went through the till. They are separate from the booking and service figures on the other tabs, so don&rsquo;t add them together.</Note>
+      </>
+    )
+  }
 
   if (tab === "overview") {
     const outstanding = d.billing?.outstanding_all_time ?? []
