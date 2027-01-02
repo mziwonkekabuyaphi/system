@@ -9,6 +9,7 @@ import { useShishaDemo } from "./demoState"
 import { DemoSidebar, type DemoTab } from "./DemoSidebar"
 import { FloorDemo } from "./FloorDemo"
 import { HistoryDemo } from "./HistoryDemo"
+import { SettingsDemo } from "./SettingsDemo"
 import { SessionsDemo } from "./SessionsDemo"
 
 export function LiveDemo() {
@@ -41,7 +42,7 @@ export function LiveDemo() {
 
         {/* Phones have no sidebar, so they get buttons. */}
         <div className="mt-4 flex flex-wrap gap-2 md:hidden">
-          {([["inbox", "Inbox"], ["shishaCounter", "Counter"], ["shishaFloor", "Floor POS"], ["shishaSessions", "Sessions"], ["shishaHistory", "History"]] as const).map(([id, label]) => (
+          {([["inbox", "Inbox"], ["shishaCounter", "Counter"], ["shishaFloor", "Floor POS"], ["shishaSessions", "Sessions"], ["shishaHistory", "History"], ["settings", "Settings"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}
               className={`min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold ${tab === id ? "bg-slate-900 text-white" : "bg-white"}`}>
               {label}
@@ -52,6 +53,11 @@ export function LiveDemo() {
         {tab === "inbox" && (
           <div data-admin-theme="cream" className="text-ink">
             <InboxManager initialConversations={getDemoConversations()} initialStats={getDemoInboxStats()} timezone="Africa/Johannesburg" />
+          </div>
+        )}
+        {tab === "settings" && (
+          <div data-admin-theme="cream" className="mt-4 text-ink">
+            <SettingsDemo demo={demo} />
           </div>
         )}
         {tab === "shishaCounter" && (

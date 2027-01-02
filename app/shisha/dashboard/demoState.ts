@@ -72,6 +72,8 @@ export function useShishaDemo() {
     const station = snap.stations.find((x) => x.id === input.locationId)?.name ?? ""
     const made: ShishaSession = {
       ...session(crypto.randomUUID(), Number(input.deviceId.slice(1)), f.name, station, f.currentPrice, 0),
+      deviceId: input.deviceId,
+      deviceCode: snap.devices.find((x) => x.id === input.deviceId)?.deviceCode ?? "",
       customerPhone: input.customerPhone || null,
       paymentMethod: input.paymentMethod ?? null,
     }
@@ -148,7 +150,7 @@ export function useShishaDemo() {
       const ok = start({
         productId: snap.flavours.find((f) => f.name === req.flavourName)?.id ?? "",
         deviceId: input.deviceId ?? "",
-        locationId: input.locationId || `s${STATIONS.indexOf(req.stationName ?? "") + 1}`,
+        locationId: input.locationId || snap.stations.find((x) => x.name === req.stationName)?.id || "",
         customerPhone: req.customerPhone ?? "",
         paymentMethod: input.paymentMethod ?? req.floorPayment,
       })
@@ -162,7 +164,7 @@ export function useShishaDemo() {
   }
 
   return {
-    closed, snap, occupiedDeviceIds, start, pause, resume, refill, end, accept,
+    closed, snap, setSnap, occupiedDeviceIds, start, pause, resume, refill, end, accept,
     reject: (req: ShishaRequest, reason: string) => answer(req.id, "rejected", reason),
     floorOrder: (i: { productId: string; locationId: string; customerPhone: string; paymentMethod: string }) => {
       const f = snap.flavours.find((x) => x.id === i.productId)
