@@ -1,6 +1,11 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ComponentProps } from "react"
+import { StaffManager } from "../../queue/dashboard/staff/StaffManager"
+import { setDemoStaffTitles, useDemoActiveShifts, useDemoStaff } from "../../queue/dashboard/staff/demoActions"
+import { AnalyticsDashboard } from "./analytics/AnalyticsDashboard"
+import { setTodaysSessions } from "./analytics/demoActions"
+import { BillingPanel } from "./billing/BillingPanel"
 import { InboxManager } from "../../queue/dashboard/inbox/InboxManager"
 import { getDemoConversations, getDemoInboxStats, setDemoInboxSeed } from "../../queue/dashboard/inbox/demoActions"
 import { shishaChats } from "./inboxData"
@@ -12,12 +17,27 @@ import { HistoryDemo } from "./HistoryDemo"
 import { SettingsDemo } from "./SettingsDemo"
 import { SessionsDemo } from "./SessionsDemo"
 
+// The owner, on a plan without the Payroll add-on.
+const STAFF_PERMISSIONS = { staffView: true, staffManage: true, payrollView: false, payrollManage: false, shiftsView: false } as ComponentProps<typeof StaffManager>["permissions"]
+const TITLES = ["Hookah master", "Waiter", "Bartender"]
+
 export function LiveDemo() {
   const [tab, setTab] = useState<DemoTab | null>("shishaCounter")
   const demo = useShishaDemo()
+  const staff = useDemoStaff()
+  const activeShifts = useDemoActiveShifts()
+  // Today's figures in Analytics come from the Counter.
+  setTodaysSessions([
+    ...demo.snap.sessions.map((s) => ({ status: "live", refillCount: s.refillCount })),
+    ...demo.closed,
+  ] as Parameters<typeof setTodaysSessions>[0])
   useEffect(() => {
     setDemoInboxSeed(shishaChats)
-    return () => setDemoInboxSeed()
+    setDemoStaffTitles(TITLES)
+    return () => {
+      setDemoInboxSeed()
+      setDemoStaffTitles()
+    }
   }, [])
   const full = tab === "inbox" // Inbox is full-screen with its own header, as in the real dashboard.
 
@@ -42,7 +62,7 @@ export function LiveDemo() {
 
         {/* Phones have no sidebar, so they get buttons. */}
         <div className="mt-4 flex flex-wrap gap-2 md:hidden">
-          {([["inbox", "Inbox"], ["shishaCounter", "Counter"], ["shishaFloor", "Floor POS"], ["shishaSessions", "Sessions"], ["shishaHistory", "History"], ["settings", "Settings"]] as const).map(([id, label]) => (
+          {([["inbox", "Inbox"], ["shishaCounter", "Counter"], ["shishaFloor", "Floor POS"], ["shishaSessions", "Sessions"], ["shishaHistory", "History"], ["staff", "Workforce"], ["analytics", "Analytics"], ["billing", "Billing & Plans"], ["settings", "Settings"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}
               className={`min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold ${tab === id ? "bg-slate-900 text-white" : "bg-white"}`}>
               {label}
@@ -58,6 +78,21 @@ export function LiveDemo() {
         {tab === "settings" && (
           <div data-admin-theme="cream" className="mt-4 text-ink">
             <SettingsDemo demo={demo} />
+          </div>
+        )}
+        {tab === "staff" && (
+          <div data-admin-theme="cream" className="mt-4 text-ink">
+            <StaffManager initialStaff={staff} initialActiveShifts={activeShifts} permissions={STAFF_PERMISSIONS} tenantSlug="mzidos-lounge" timezone="Africa/Johannesburg" shiftsEnabled={false} whatsappEnabled />
+          </div>
+        )}
+        {tab === "analytics" && (
+          <div data-admin-theme="cream" className="mt-4 text-ink">
+            <AnalyticsDashboard />
+          </div>
+        )}
+        {tab === "billing" && (
+          <div data-admin-theme="cream" className="mt-4 text-ink">
+            <BillingPanel />
           </div>
         )}
         {tab === "shishaCounter" && (

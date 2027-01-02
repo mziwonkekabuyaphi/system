@@ -23,9 +23,16 @@ const bad = (error: string) => ({ ok: false as const, error })
 let nextId = 100
 const newId = (kind: string) => `${kind}-${nextId++}`
 
+// Another demo (the shisha lounge) can give the same people its own job titles.
+let titles: string[] | undefined
+export function setDemoStaffTitles(next?: string[]) {
+  titles = next
+  resetDemoStaff()
+}
+
 function person(n: number, name: string, jobTitle: string, extra: Partial<AdminStaff> = {}): AdminStaff {
   return {
-    id: `staff-${n}`, name, jobTitle, active: true, phone: `+27 00 000 004${n}`, email: null, clockInPin: "set",
+    id: `staff-${n}`, name, jobTitle: titles?.[n] ?? jobTitle, active: true, phone: `+27 00 000 004${n}`, email: null, clockInPin: "set",
     hasLogin: false, whatsappOptIn: false, whatsappVerified: false, whatsappVerificationPending: false,
     employeeNumber: `00${n + 1}`, startDate: "2025-03-01", ...extra,
   } as AdminStaff
