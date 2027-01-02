@@ -62,7 +62,7 @@ export async function getBillingSummary(): Promise<{ ok: true; data: BillingSumm
     ok: true,
     data: {
       products: { booking: true, queue: true, shisha: false, lounge: false, orders: false, events: false, staff: true } as unknown as BillingSummary["products"],
-      staff: null, orders: null, events: null, shisha: null, lounge: null,
+      staff: null, orders: null, events: null, shisha: null, 
       currentPlan: current,
       usage: {
         plan: current, visitsUsed: visits, visitsThisMonth: visits, visitsRemaining: null, atLimit: false,

@@ -40,7 +40,7 @@ export async function getBillingSummary(): Promise<{ ok: true; data: BillingSumm
         sessionFeeCents: FEE, refillFeeCents: FEE, currency: "ZAR", estimate: null, thisMonth: month(0), lastMonth: month(1),
         plan: { key: "payg", name: "Pay as you go", description: "A fee per session and per refill.", isPayAsYouGo: true, baseFeeCents: 0, includedStaff: 1, extraStaffPriceCents: 3000, includedUses: 0, sessionOverageCents: FEE, refillOverageCents: FEE },
       },
-      staff: null, lounge: null, orders: null, events: null,
+      staff: null, orders: null, events: null,
       currentPlan: null, usage: null, visitBreakdown: null, allPlans: [], planModules: {}, pendingRequest: null,
       invoices, billingStatus: "active", outstandingCents: 0,
     } as unknown as BillingSummary,

@@ -1,6 +1,6 @@
 // lib/services/product-billing.ts
 /**
- * Billing plans for Shisha and Lounge: pure maths only, nothing here touches Supabase.
+ * Billing plans for Shisha: pure maths only, nothing here touches Supabase.
  * The monthly invoice job (plans.ts), the tenant Billing panel and the Platform pages all call these, so the
  * invoice and the "what will I pay" preview can never drift apart. Same rules as billing-calculator.ts:
  * ALL MONEY IS INTEGER CENTS.
@@ -15,12 +15,8 @@
  *     change the bill.)
  *     overage      = overage sessions x sessionOverageCents + overage refills x refillOverageCents
  *
- * LOUNGE PLAN (table lounge_billing_plans, shop's choice in tenants.lounge_plan_key)
- *   total = base fee + (active members above includedMembers) x memberOverageCents + extra staff
- *   "Active members" = the count on the last day of the month (lounge_member_snapshots).
- *
- * STAFF (both): staff are billed ONCE per shop, under the first product it runs, in this order:
- *   Booking & Queue -> Lounge -> Shisha (paid plan) -> per head (Staff / Shisha pay-as-you-go / Orders / Events).
+ * STAFF: staff are billed ONCE per shop, under the first product it runs, in this order:
+ *   Booking & Queue -> Shisha (paid plan) -> per head (Staff / Shisha pay-as-you-go / Orders / Events).
  *   Pass staffCount = null to a calculator when staff are billed somewhere else: the staff part is then zero.
  */
 
@@ -48,27 +44,8 @@ export interface ShishaPlan {
   isActive: boolean
 }
 
-export interface LoungePlan {
-  key: string
-  name: string
-  description: string
-  priceCents: number
-  includedStaff: number
-  extraStaffPriceCents: number
-  includedMembers: number
-  memberOverageCents: number
-  /** Add-ons this plan includes at no extra charge, e.g. "lounge_tv_floor" (see lib/services/lounge-tv.ts). */
-  includedAddons: string[]
-  currency: string
-  sortOrder: number
-  isActive: boolean
-}
-
 export const SHISHA_PLAN_COLUMNS =
   "key, name, description, is_pay_as_you_go, billing_period, hookah_limit, unlimited_staff, price_cents, included_staff, extra_staff_price_cents, included_uses, session_overage_cents, refill_overage_cents, currency, sort_order, is_active"
-
-export const LOUNGE_PLAN_COLUMNS =
-  "key, name, description, price_cents, included_staff, extra_staff_price_cents, included_members, member_overage_cents, included_addons, currency, sort_order, is_active"
 
 const int = (v: unknown): number => {
   const n = Math.round(Number(v))
@@ -96,26 +73,9 @@ export function rowToShishaPlan(row: any): ShishaPlan {
   }
 }
 
-export function rowToLoungePlan(row: any): LoungePlan {
-  return {
-    key: String(row.key),
-    name: String(row.name ?? row.key),
-    description: String(row.description ?? ""),
-    priceCents: int(row.price_cents),
-    includedStaff: int(row.included_staff),
-    extraStaffPriceCents: int(row.extra_staff_price_cents),
-    includedMembers: int(row.included_members),
-    memberOverageCents: int(row.member_overage_cents),
-    includedAddons: Array.isArray(row.included_addons) ? row.included_addons.map(String) : [],
-    currency: String(row.currency ?? "ZAR"),
-    sortOrder: int(row.sort_order),
-    isActive: row.is_active !== false,
-  }
-}
-
 // ---- who bills the staff ----------------------------------------------------------------------------
 
-export type StaffOwner = "booking_queue" | "lounge" | "shisha" | "per_head" | "none"
+export type StaffOwner = "booking_queue" | "shisha" | "per_head" | "none"
 
 export interface StaffOwnerInput {
   booking: boolean
@@ -207,39 +167,3 @@ export function calculateShishaPlanBilling(
   }
 }
 
-// ---- Lounge ------------------------------------------------------------------------------------------
-
-export interface LoungeBilling {
-  planKey: string
-  currency: string
-  baseFeeCents: number
-  activeMembers: number
-  includedMembers: number
-  overageMembers: number
-  memberRateCents: number
-  memberChargeCents: number
-  staffCount: number
-  includedStaff: number
-  extraStaff: number
-  extraStaffFeeCents: number
-  totalCents: number
-}
-
-export function calculateLoungeBilling(plan: LoungePlan, activeMembers: number, staffCount: number | null): LoungeBilling {
-  const members = Math.max(int(activeMembers), 0)
-  const overageMembers = Math.max(members - plan.includedMembers, 0)
-  const memberChargeCents = overageMembers * plan.memberOverageCents
-  const staff = staffPart(plan.includedStaff, plan.extraStaffPriceCents, staffCount)
-  return {
-    planKey: plan.key,
-    currency: plan.currency,
-    baseFeeCents: plan.priceCents,
-    activeMembers: members,
-    includedMembers: plan.includedMembers,
-    overageMembers,
-    memberRateCents: plan.memberOverageCents,
-    memberChargeCents,
-    ...staff,
-    totalCents: plan.priceCents + memberChargeCents + staff.extraStaffFeeCents,
-  }
-}

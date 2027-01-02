@@ -45,14 +45,10 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { calculateBilling, type BillingCalculation } from "./billing-calculator"
 import { EVENT_ADDONS, ORDER_ADDONS, type AddonCharge, type AddonSpec } from "./addons"
 import {
-  LOUNGE_PLAN_COLUMNS,
   SHISHA_PLAN_COLUMNS,
-  calculateLoungeBilling,
   calculateShishaPlanBilling,
-  rowToLoungePlan,
   rowToShishaPlan,
   staffOwner,
-  type LoungePlan,
   type ShishaPlan,
 } from "./product-billing"
 import { resolveOrderPlans } from "./order-plans"
@@ -866,7 +862,7 @@ function randsToCents(value: unknown): number {
 /** South Africa has no daylight saving: local midnight is always 22:00 UTC the day before. */
 const SAST_OFFSET_MS = 2 * 60 * 60 * 1000
 
-// ---- Shisha and Lounge plans: loaders -----------------------------------------------------------------
+// ---- Shisha plans: loaders -----------------------------------------------------------------
 
 /** Pay-as-you-go stand-in, used only if a shop points at a plan row that no longer exists. */
 const PAYG_FALLBACK: ShishaPlan = {
@@ -893,14 +889,6 @@ export async function listShishaPlans(supabase: SupabaseClient, opts: { activeOn
   return (data ?? []).map(rowToShishaPlan)
 }
 
-export async function listLoungePlans(supabase: SupabaseClient, opts: { activeOnly?: boolean } = {}): Promise<LoungePlan[]> {
-  let query = supabase.from("lounge_billing_plans").select(LOUNGE_PLAN_COLUMNS).order("sort_order", { ascending: true })
-  if (opts.activeOnly) query = query.eq("is_active", true)
-  const { data, error } = await query
-  if (error) throw new Error(`Failed to load Lounge plans: ${error.message}`)
-  return (data ?? []).map(rowToLoungePlan)
-}
-
 /** The shop's Shisha plan. An unknown key falls back to pay as you go, so a shop is never left without one. */
 export async function getTenantShishaPlan(supabase: SupabaseClient, tenantId: string): Promise<ShishaPlan> {
   const { data, error } = await supabase.from("tenants").select("shisha_plan_key").eq("id", tenantId).maybeSingle()
@@ -909,42 +897,6 @@ export async function getTenantShishaPlan(supabase: SupabaseClient, tenantId: st
   const { data: row, error: planError } = await supabase.from("shisha_plans").select(SHISHA_PLAN_COLUMNS).eq("key", key).maybeSingle()
   if (planError) throw new Error(`Failed to load the Shisha plan: ${planError.message}`)
   return row ? rowToShishaPlan(row) : PAYG_FALLBACK
-}
-
-/** The shop's Lounge plan (a shop with no valid choice is on Starter). */
-export async function getTenantLoungePlan(supabase: SupabaseClient, tenantId: string): Promise<LoungePlan> {
-  const { data, error } = await supabase.from("tenants").select("lounge_plan_key").eq("id", tenantId).maybeSingle()
-  if (error) throw new Error(`Failed to load the Lounge plan: ${error.message}`)
-  const key = ((data as { lounge_plan_key?: string } | null)?.lounge_plan_key ?? "starter") as string
-  const { data: row, error: planError } = await supabase.from("lounge_billing_plans").select(LOUNGE_PLAN_COLUMNS).eq("key", key).maybeSingle()
-  if (planError) throw new Error(`Failed to load the Lounge plan: ${planError.message}`)
-  if (row) return rowToLoungePlan(row)
-  const { data: starter } = await supabase.from("lounge_billing_plans").select(LOUNGE_PLAN_COLUMNS).eq("key", "starter").maybeSingle()
-  if (starter) return rowToLoungePlan(starter)
-  throw new Error("No Lounge plan found (run the lounge_billing_plans migration).")
-}
-
-/** Active lounge members right now: status 'active' and not past the end date. */
-export async function getLoungeActiveMembers(supabase: SupabaseClient, tenantId: string): Promise<number> {
-  const { count, error } = await supabase
-    .from("lounge_members")
-    .select("id", { count: "exact", head: true })
-    .eq("tenant_id", tenantId)
-    .eq("status", "active")
-    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
-  if (error) throw new Error(`Failed to count lounge members: ${error.message}`)
-  return count ?? 0
-}
-
-/** Active members on the last day of the invoiced month (nightly snapshot); today's count if that day has none. */
-async function activeMembersAtPeriodEnd(supabase: SupabaseClient, tenantId: string, periodEnd: string): Promise<number> {
-  const { data: snap } = await supabase
-    .from("lounge_member_snapshots")
-    .select("active_members")
-    .eq("tenant_id", tenantId)
-    .eq("snapshot_date", periodEnd)
-    .maybeSingle()
-  return snap ? Number((snap as any).active_members) : await getLoungeActiveMembers(supabase, tenantId)
 }
 
 /** Active staff on the last day of the invoiced month (nightly snapshot); today's count if that day has none. */
@@ -1181,7 +1133,7 @@ export async function generateShishaInvoices(supabase: SupabaseClient): Promise<
 // STAFF MANAGEMENT invoices: per active staff member (staff_billing_rates)
 // ----------------------------------------------------------------------------
 // Billed per head for any shop that runs Staff, Shisha, Orders or Events and does NOT run Booking, Queue or
-// Lounge, and is not on a paid Shisha plan (those plans already include staff, so staff are never billed
+// and is not on a paid Shisha plan (those plans already include staff, so staff are never billed
 // twice; see staffOwner in product-billing.ts). No staff are "included":
 // every active staff member costs the rate. Counted from the nightly headcount snapshot of the last
 // day of the month. Re-running is safe (unique per period).
@@ -1199,7 +1151,7 @@ async function generateStaffInvoices(supabase: SupabaseClient): Promise<Generate
   if (onError) throw new Error(`Failed to load Staff switches: ${onError.message}`)
 
   const staffProducts = new Set<string>() // runs Staff, Shisha, Orders or Events
-  const bookingQueue = new Set<string>() // staff already inside a plan: Booking, Queue or Lounge
+  const bookingQueue = new Set<string>() // staff already inside a plan: Booking or Queue
   const shishaOn = new Set<string>()
   const ordersOn = new Set<string>()
   const eventsOn = new Set<string>()
@@ -1230,8 +1182,8 @@ async function generateStaffInvoices(supabase: SupabaseClient): Promise<Generate
   const paygStaff = (await listShishaPlans(supabase)).find((x) => x.isPayAsYouGo)?.includedStaff ?? 0
   // Staff covered by the shop's Orders or Events plan (Plus / Pro) are not billed per head; Standard covers none.
   // Plans never stack: staff are billed once per shop, under the first product that carries them (see staffOwner in
-  // product-billing.ts: Booking & Queue, Lounge, paid Shisha, then per head). Within per head, an included-staff
-  // allowance on the Orders plan wins, then Events. Shops on Booking & Queue, Lounge or a paid Shisha plan never get here.
+  // product-billing.ts: Booking & Queue, paid Shisha, then per head). Within per head, an included-staff
+  // allowance on the Orders plan wins, then Events. Shops on Booking & Queue or a paid Shisha plan never get here.
   const orderPlans = await resolveOrderPlans(supabase, standalone.filter((id) => ordersOn.has(id)))
   const eventPlans = await resolveEventPlans(supabase, standalone.filter((id) => eventsOn.has(id)))
 
