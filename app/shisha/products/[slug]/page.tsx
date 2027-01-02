@@ -30,6 +30,11 @@ export default async function ShishaProductPage({ params }: Props) {
             <h2 role="heading" aria-level={1}>{p.headline}</h2>
             <p>{p.lead}</p>
           </div>
+          {p.site && (
+            <div className={styles.btnRow} style={{ justifyContent: "center" }}>
+              <a className={styles.btnPrimary} href={p.site.href}>{p.site.label}</a>
+            </div>
+          )}
           {p.demo === "payment" ? <PaymentDemo /> : p.demo === "analytics" ? <AnalyticsDemo /> : p.demo && <ScreenShowcase key={p.demo} only={p.demo} />}
         </div>
       </section>

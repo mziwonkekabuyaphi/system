@@ -8,6 +8,8 @@ export type ShishaProduct = {
   lead: string
   demo?: "counter" | "floor" | "tv" | "payment" | "analytics"
   points: Array<[title: string, text: string]>
+  /** A fuller site for this product, if it has one. */
+  site?: { href: string; label: string }
 }
 
 export const SHISHA_PRODUCTS: ShishaProduct[] = [
@@ -64,6 +66,19 @@ export const SHISHA_PRODUCTS: ShishaProduct[] = [
       ["Profit per flavour", "Track tobacco in grams and see what each flavour earns after tobacco."],
       ["Coal use", "Daily usage and cost, with a low-stock warning."],
       ["Session history", "Filter by date, flavour, station, payment or customer, and download a CSV."],
+    ],
+  },
+  {
+    slug: "lounge", label: "Lounge", hint: "Premium: door, pods and members",
+    headline: "Run your members’ lounge too.",
+    lead: "ZozoShisha Lounge adds a door check and timed pods to your shisha venue. Included with Shisha Plus and higher.",
+    site: { href: "/lounge", label: "Explore Lounge" },
+    points: [
+      ["Member IDs on WhatsApp", "Members join in chat and get an ID with a QR code. Staff check their real ID in person."],
+      ["A door that checks", "Membership, house rules, ban list and capacity are checked before anyone is let in."],
+      ["Timed pods", "Start, extend and end pod sessions, with a cleaning step before the next guest."],
+      ["Shisha from the pod", "Start a hookah on an occupied pod. It runs and is paid in ZozoShisha."],
+      ["Close the night", "See who is still inside, what is running and what is unpaid."],
     ],
   },
 ]
