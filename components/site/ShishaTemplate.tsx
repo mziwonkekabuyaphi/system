@@ -254,7 +254,7 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     video: (
       <>
-        <VideoSection c={c} p={p} display={display.className} heading={title("video")} wide />
+        <VideoSection accent={accent} c={c} p={p} display={display.className} heading={title("video")} wide />
       </>
     ),
     rate: (

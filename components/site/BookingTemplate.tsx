@@ -223,7 +223,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     ),
     video: (
       <>
-        <VideoSection c={c} p={p} display={display} heading={title("video")} wide />
+        <VideoSection accent={accent} c={c} p={p} display={display} heading={title("video")} wide />
       </>
     ),
     rate: (

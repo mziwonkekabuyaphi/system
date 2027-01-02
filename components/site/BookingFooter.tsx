@@ -125,6 +125,8 @@ export function BookingFooter({ site, p, accent, on, display, heading, bookLabel
       {/* One accent line across the top is the only decoration; the brand colour does the rest. */}
       <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: accent }} aria-hidden />
 
+      <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(60rem 32rem at 85% 0%, color-mix(in srgb, ${accent} 30%, transparent), transparent 70%)` }} aria-hidden />
+
       {/* The one big gesture: the shop's name, huge, as the footer's background. It sits behind everything (z-0), pinned to the
           bottom-left, and runs off the right edge for long names. Low opacity keeps the text on top readable on every theme. */}
       <div

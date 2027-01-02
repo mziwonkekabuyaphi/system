@@ -268,7 +268,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     video: (
       <>
         <Centered max="max-w-5xl">
-        <VideoSection c={c} p={p} display={display.className} heading={title("video")} wide />
+        <VideoSection accent={accent} c={c} p={p} display={display.className} heading={title("video")} wide />
         </Centered>
       </>
     ),

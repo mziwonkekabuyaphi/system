@@ -518,13 +518,15 @@ export function TrustStrip({ c, p }: { c: SiteContent; p: Palette }) {
 }
 
 /** One YouTube or Vimeo video, embedded from its privacy-friendly address only (never a link the owner typed). */
-export function VideoSection({ c, p, display, heading = "See it for yourself", wide = false }: Omit<Common, "accent"> & { heading?: string; wide?: boolean }) {
+export function VideoSection({ c, p, accent, display, heading = "See it for yourself", wide = false }: Common & { heading?: string; wide?: boolean }) {
   const src = c.show.video ? videoEmbedSrc(c.video.url) : null
   if (!src) return null
   return (
     <section className={`${mt(wide)} scroll-mt-6`} id="video" aria-labelledby="video-h">
       <SectionHeading id="video-h" p={p} display={display}>{heading}</SectionHeading>
-      <div className={`aspect-video overflow-hidden rounded-2xl border ${wide ? "max-w-5xl" : ""}`} style={{ borderColor: p.line, background: p.soft }}>
+      {/* A dark, accent-lit surround so the video reads as the centrepiece. */}
+      <div className="rounded-3xl p-2 sm:p-5 lg:p-8" style={{ background: `radial-gradient(circle at 100% 0, color-mix(in srgb, ${accent} 65%, transparent), transparent 60%), color-mix(in srgb, ${accent} 24%, #0e1211)`, boxShadow: p.shadow }}>
+      <div className={`mx-auto aspect-video overflow-hidden rounded-2xl bg-black ${wide ? "max-w-6xl" : ""}`}>
         <iframe
           src={src}
           title={c.video.title || "Video"}
@@ -535,6 +537,7 @@ export function VideoSection({ c, p, display, heading = "See it for yourself", w
           referrerPolicy="strict-origin-when-cross-origin"
           sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
         />
+      </div>
       </div>
     </section>
   )

@@ -312,7 +312,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     video: (
       <>
-        <VideoSection c={c} p={pal} display={displayCls} heading={title("video")} wide />
+        <VideoSection accent={accent} c={c} p={pal} display={displayCls} heading={title("video")} wide />
       </>
     ),
     rate: (
