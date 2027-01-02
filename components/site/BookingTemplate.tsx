@@ -50,30 +50,28 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
   const label = buttonLabels(c.buttons, "booking")
   const primaryLabel = site.canBook ? label.book : label.queue
 
-  // Business contact details captured when the shop was created (lib/site/load-site.ts).
   const bizEmail = site.email?.trim() || ""
   const bizPhone = site.phone?.trim() || ""
 
-  const btn = "inline-block rounded-xl px-6 py-3.5 text-[15px] font-bold"
-  const card = "rounded-2xl border p-6"
+  const btn = "inline-flex items-center justify-center rounded-full px-7 py-3.5 text-[15px] font-semibold tracking-tight transition active:scale-[0.98]"
+  const card = "rounded-2xl border p-6 sm:p-7"
   const cardStyle = { background: p.card, borderColor: p.line, boxShadow: p.shadow }
-  const h2 = `${display} mb-5 text-3xl font-semibold tracking-tight sm:text-4xl`
-  const kicker = "mb-2 text-xs font-semibold uppercase tracking-[0.2em]"
+  const h2 = `${display} mb-2 text-[1.85rem] font-semibold tracking-tight sm:text-4xl`
+  const kicker = "mb-2.5 text-[11px] font-semibold uppercase tracking-[0.18em]"
+  const sectionPad = "mt-16 scroll-mt-24 lg:mt-28"
 
-  // Section order and headings come from the owner's layout (lib/site/layout.ts); a blank layout = the order below.
   const blockOrder = resolveOrder("booking", c.layout.order)
   const navOrder = navOrderOf("booking", c.layout)
   const title = (id: BlockId) => titleOf("booking", c.layout, id)
 
   const navLinks: Partial<Record<BlockId, ReactNode>> = {
-    services: showServices && <a href="#services">Services</a>,
-    team: showTeam && <a href="#team">Team</a>,
-    reviews: showReviews && <a href="#reviews">Reviews</a>,
-    faq: showFaqs && <a href="#faq">FAQ</a>,
-    visit: showVisit && <a href="#visit">Visit</a>,
+    services: showServices && <a href="#services" className="transition hover:opacity-100" style={{ opacity: 0.75 }}>Services</a>,
+    team: showTeam && <a href="#team" className="transition hover:opacity-100" style={{ opacity: 0.75 }}>Team</a>,
+    reviews: showReviews && <a href="#reviews" className="transition hover:opacity-100" style={{ opacity: 0.75 }}>Reviews</a>,
+    faq: showFaqs && <a href="#faq" className="transition hover:opacity-100" style={{ opacity: 0.75 }}>FAQ</a>,
+    visit: showVisit && <a href="#visit" className="transition hover:opacity-100" style={{ opacity: 0.75 }}>Visit</a>,
   }
 
-  // Same sections as the menu bar, in the same order, for the footer's Explore column.
   const footerAnchors: Partial<Record<BlockId, FooterLink | false>> = {
     services: showServices && { href: "#services", label: "Services" },
     team: showTeam && { href: "#team", label: "Team" },
@@ -83,9 +81,6 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
   }
   const footerLinks = navOrder.map((id) => footerAnchors[id]).filter((l): l is FooterLink => Boolean(l))
 
-  // "Book with Thandi": only for team members linked to a real, active staff member, only while the shop lets customers choose
-  // (site.staff is empty otherwise), and only on WhatsApp, where the bot understands the sentence. It uses the staff member's
-  // real name, so the bot always recognises them.
   const staffNames = new Map(site.staff.map((m) => [m.id, m.name]))
   const staffCta =
     c.show.staffPicker && site.canBook && c.whatsappNumber && staffNames.size > 0
@@ -93,7 +88,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
           const real = m.staffId ? staffNames.get(m.staffId) : undefined
           const href = real ? waLink(c.whatsappNumber, `Hi, I'd like to book with ${real}.`) : null
           return href ? (
-            <a href={href} className="mt-3 block rounded-full px-3 py-2 text-sm font-bold" style={{ background: accent, color: on }}>
+            <a href={href} className="mt-3 block rounded-full px-3 py-2 text-sm font-semibold" style={{ background: accent, color: on }}>
               {label.staffBook} {m.name}
             </a>
           ) : null
@@ -115,29 +110,59 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     services: (
       <>
         {showServices && (
-          <section className="mt-14 scroll-mt-6 lg:mt-24" id="services" aria-labelledby="services-h">
-            <h2 id="services-h" className={h2}>{title("services")}</h2>
-            <ul className="grid gap-x-16 border-b lg:grid-cols-2" style={{ borderColor: p.soft }}>
+          <section className={sectionPad} id="services" aria-labelledby="services-h">
+            <p className={kicker} style={{ color: p.kicker }}>
+              Menu
+            </p>
+            <h2 id="services-h" className={h2}>
+              {title("services")}
+            </h2>
+            <p className="mb-8 max-w-xl text-[15px] leading-relaxed" style={{ color: p.muted }}>
+              Pick a service to book a time or join the queue.
+            </p>
+            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {site.services.map((s) => (
-                <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t py-5 text-lg" style={{ borderColor: p.soft }}>
-                  <span className="min-w-0 flex-1">
-                    {s.name}
-                    {s.durationMinutes > 0 && <span className="ml-2 text-sm" style={{ color: p.muted }}>{s.durationMinutes} min</span>}
-                  </span>
-                  <b className="shrink-0">{money(s.price, site.currency)}</b>
+                <li
+                  key={s.id}
+                  className="flex flex-col rounded-2xl border p-5 transition"
+                  style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[1.05rem] font-semibold leading-snug tracking-tight">{s.name}</p>
+                      {s.durationMinutes > 0 && (
+                        <p className="mt-1 text-sm" style={{ color: p.muted }}>
+                          {s.durationMinutes} min
+                        </p>
+                      )}
+                    </div>
+                    <b className="shrink-0 text-[1.05rem] tabular-nums tracking-tight">{money(s.price, site.currency)}</b>
+                  </div>
                   {showServiceButtons && (
-                    <span className="flex w-full gap-2 sm:w-auto">
+                    <div className="mt-4 flex flex-wrap gap-2">
                       {site.canBook && (
-                        <WebLink slug={site.slug} query={`service=${encodeURIComponent(s.id)}&mode=booking`} className="flex-1 rounded-full px-4 py-2 text-center text-sm font-bold sm:flex-none" style={{ background: accent, color: on }}>
-                          {label.serviceBook}<span className="sr-only"> {s.name}</span>
+                        <WebLink
+                          slug={site.slug}
+                          query={`service=${encodeURIComponent(s.id)}&mode=booking`}
+                          className="rounded-full px-4 py-2 text-center text-sm font-semibold"
+                          style={{ background: accent, color: on }}
+                        >
+                          {label.serviceBook}
+                          <span className="sr-only"> {s.name}</span>
                         </WebLink>
                       )}
                       {site.canQueue && (
-                        <WebLink slug={site.slug} query={`service=${encodeURIComponent(s.id)}&mode=queue`} className="flex-1 rounded-full border-2 px-4 py-1.5 text-center text-sm font-bold sm:flex-none" style={{ borderColor: accent, color: p.ink }}>
-                          {label.serviceQueue}<span className="sr-only"> for {s.name}</span>
+                        <WebLink
+                          slug={site.slug}
+                          query={`service=${encodeURIComponent(s.id)}&mode=queue`}
+                          className="rounded-full border px-4 py-2 text-center text-sm font-semibold"
+                          style={{ borderColor: p.line, color: p.ink }}
+                        >
+                          {label.serviceQueue}
+                          <span className="sr-only"> for {s.name}</span>
                         </WebLink>
                       )}
-                    </span>
+                    </div>
                   )}
                   {showEstimates && <ServiceEstimate slug={site.slug} durationMinutes={s.durationMinutes} color={p.muted} />}
                 </li>
@@ -155,12 +180,23 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     gallery: (
       <>
         {showGallery && (
-          <section className="mt-14 lg:mt-24" aria-labelledby="gallery">
-            <h2 id="gallery" className={h2}>{title("gallery")}</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-              {c.gallery.map((u) => (
+          <section className={sectionPad} aria-labelledby="gallery">
+            <p className={kicker} style={{ color: p.kicker }}>
+              Gallery
+            </p>
+            <h2 id="gallery" className={h2}>
+              {title("gallery")}
+            </h2>
+            <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 lg:gap-4">
+              {c.gallery.map((u, i) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={u} src={u} alt="" loading="lazy" className="h-36 w-full rounded-xl object-cover sm:h-44 lg:h-56" />
+                <img
+                  key={u}
+                  src={u}
+                  alt=""
+                  loading="lazy"
+                  className={`w-full rounded-2xl object-cover ${i === 0 ? "col-span-2 row-span-2 h-full min-h-[14rem] sm:min-h-[18rem]" : "h-36 sm:h-44 lg:h-48"}`}
+                />
               ))}
             </div>
           </section>
@@ -240,29 +276,50 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     visit: (
       <>
         {showVisit && (
-          <section className="mt-14 grid scroll-mt-6 gap-5 sm:grid-cols-2 lg:mt-24 lg:grid-cols-3" id="visit" aria-labelledby="visit-h">
-            <h2 id="visit-h" className={`${h2} mb-0 col-span-full`}>{title("visit")}</h2>
+          <section className={`${sectionPad} grid gap-4 sm:grid-cols-2 lg:grid-cols-3`} id="visit" aria-labelledby="visit-h">
+            <div className="col-span-full mb-2">
+              <p className={kicker} style={{ color: p.kicker }}>
+                Find us
+              </p>
+              <h2 id="visit-h" className={h2}>
+                {title("visit")}
+              </h2>
+            </div>
             {showHours && (
               <div className={card} style={cardStyle}>
-                <p className={kicker} style={{ color: p.kicker }}>Opening hours</p>
-                {site.businessHours.map((h, i) => (
-                  <div key={i} className="flex justify-between gap-4 py-2 text-[15px]" style={{ color: p.muted }}>
-                    <span>{h.label}</span>
-                    <b style={{ color: p.ink }}>{h.value}</b>
-                  </div>
-                ))}
+                <p className={kicker} style={{ color: p.kicker }}>
+                  Opening hours
+                </p>
+                <div className="mt-1 space-y-0.5">
+                  {site.businessHours.map((h, i) => (
+                    <div key={i} className="flex justify-between gap-4 py-2 text-[15px]" style={{ color: p.muted, borderTop: i ? `1px solid ${p.soft}` : undefined }}>
+                      <span>{h.label}</span>
+                      <b className="tabular-nums" style={{ color: p.ink }}>
+                        {h.value}
+                      </b>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
             {showContact && (
               <div className={card} style={cardStyle}>
                 {c.address && (
                   <>
-                    <p className={kicker} style={{ color: p.kicker }}>Address</p>
+                    <p className={kicker} style={{ color: p.kicker }}>
+                      Address
+                    </p>
                     <p className="text-[15px] leading-relaxed">{c.address}</p>
-                    <a className="mt-2 inline-block text-sm underline underline-offset-4" href={mapsHref(site.name, c.address)}>Open in Maps</a>
+                    <a className="mt-3 inline-block text-sm font-semibold underline underline-offset-4" href={mapsHref(site.name, c.address)}>
+                      Open in Maps
+                    </a>
                   </>
                 )}
-                {wa && <a href={wa} className={`${btn} mt-5 !block text-center`} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>{label.contact}</a>}
+                {wa && (
+                  <a href={wa} className={`${btn} mt-5 !flex w-full`} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
+                    {label.contact}
+                  </a>
+                )}
               </div>
             )}
             <MapEmbed c={c} name={site.name} p={p} />
@@ -270,24 +327,31 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
         )}
       </>
     ),
-    // The "Ready when you are" call to action now lives inside the full-width footer below.
     cta: <></>,
   }
 
   return (
-    <div id="top" className={`${body.className} relative min-h-screen overflow-x-hidden scroll-smooth`} style={{ background: p.bg, color: p.ink }}>
+    <div id="top" className={`${body.className} relative min-h-screen overflow-x-hidden scroll-smooth antialiased`} style={{ background: p.bg, color: p.ink }}>
       <SiteAnnouncement site={site} preview={preview} />
       <OfferBar c={c} accent={accent} timezone={site.timezone} preview={preview} />
-      {/* Same layout as the Events page: menu bar + full-bleed hero fill one screen. Both run to the screen edges;
-          the sections below now run edge to edge too, with the same side padding. */}
+
       <div className="relative flex min-h-svh flex-col">
-        <nav className="flex w-full items-center justify-between px-6 py-5 sm:px-12 lg:px-20 xl:px-28">
-          <span className={`${display} flex items-center gap-3 text-xl font-semibold`}>
+        {/* Sticky nav */}
+        <nav
+          className="sticky top-0 z-40 flex w-full items-center justify-between gap-4 border-b px-5 py-3.5 backdrop-blur-md sm:px-10 lg:px-16 xl:px-24"
+          style={{
+            background: `color-mix(in srgb, ${p.bg} 88%, transparent)`,
+            borderColor: `color-mix(in srgb, ${p.line} 70%, transparent)`,
+          }}
+        >
+          <span className={`${display} flex min-w-0 items-center gap-2.5 text-lg font-semibold tracking-tight sm:text-xl`}>
             <SiteLogo site={site} />
-            {site.name}
+            <span className="truncate">{site.name}</span>
           </span>
-          <span className="hidden items-center gap-6 text-sm sm:flex" style={{ color: p.muted }}>
-            {navOrder.map((id) => <Fragment key={id}>{navLinks[id]}</Fragment>)}
+          <span className="hidden items-center gap-7 text-sm font-medium sm:flex" style={{ color: p.ink }}>
+            {navOrder.map((id) => (
+              <Fragment key={id}>{navLinks[id]}</Fragment>
+            ))}
             {canAct && (
               <WebLink slug={site.slug} className="rounded-full px-4 py-2 font-semibold" style={{ background: accent, color: on }}>
                 {primaryLabel}
@@ -296,43 +360,76 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
           </span>
         </nav>
 
-        <header className="relative flex flex-1 flex-col justify-center overflow-hidden">
+        {/* Hero */}
+        <header className="relative flex flex-1 flex-col justify-end overflow-hidden sm:justify-center">
           <HeroPhoto url={c.heroImageUrl} alt={site.name} />
           {hasPhoto ? (
-            // Darkens the photo so white text stays readable on any picture.
-            <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,.82), rgba(0,0,0,.6) 55%, rgba(0,0,0,.35))" }} aria-hidden />
+            <div
+              className="absolute inset-0"
+              style={{ background: "linear-gradient(to top, rgba(0,0,0,.88) 0%, rgba(0,0,0,.55) 45%, rgba(0,0,0,.25) 100%)" }}
+              aria-hidden
+            />
           ) : (
             <>
-              <div className="absolute inset-0" style={{ background: accent, opacity: 0.14 }} aria-hidden />
-              <span className={`${display} pointer-events-none absolute right-12 top-1/2 hidden -translate-y-1/2 select-none text-[18rem] font-semibold leading-none sm:block`} style={{ color: accent, opacity: 0.25 }} aria-hidden>
+              <div className="absolute inset-0" style={{ background: accent, opacity: 0.1 }} aria-hidden />
+              <span
+                className={`${display} pointer-events-none absolute -right-4 top-1/2 hidden -translate-y-1/2 select-none text-[16rem] font-semibold leading-none sm:block lg:text-[20rem]`}
+                style={{ color: accent, opacity: 0.12 }}
+                aria-hidden
+              >
                 {site.name.trim().charAt(0).toUpperCase()}
               </span>
             </>
           )}
-          <div className="relative flex w-full flex-col items-start px-6 py-14 text-left sm:px-12 sm:py-24 lg:px-20 xl:px-28" style={hasPhoto ? { color: "#fff" } : undefined}>
-            <div style={{ color: p.ink }}>
+          <div
+            className="relative flex w-full flex-col items-start px-5 pb-14 pt-16 text-left sm:px-10 sm:pb-24 sm:pt-20 lg:px-16 xl:px-24"
+            style={hasPhoto ? { color: "#fff" } : undefined}
+          >
+            <div className="mb-4" style={{ color: hasPhoto ? "#fff" : p.ink }}>
               <LiveStatus slug={site.slug} p={p} showOpen={c.show.openNow && !preview} showQueue={c.show.queueStatus && site.canQueue && !preview} />
             </div>
-            <p className={kicker} style={{ color: hasPhoto ? "#fff" : p.kicker }}>Book · Queue · Walk in</p>
-            <h1 className={`${display} max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl`}>{c.headline}</h1>
-            {c.subheadline && <p className="mt-4 max-w-xl text-lg" style={hasPhoto ? { opacity: 0.9 } : { color: p.muted }}>{c.subheadline}</p>}
-            <div className="mt-7 flex flex-wrap gap-3">
+            <p className={kicker} style={{ color: hasPhoto ? "rgba(255,255,255,.75)" : p.kicker }}>
+              Book · Queue · Walk in
+            </p>
+            <h1 className={`${display} max-w-3xl text-[2.35rem] font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl`}>
+              {c.headline}
+            </h1>
+            {c.subheadline && (
+              <p className="mt-5 max-w-xl text-base leading-relaxed sm:text-lg" style={hasPhoto ? { color: "rgba(255,255,255,.88)" } : { color: p.muted }}>
+                {c.subheadline}
+              </p>
+            )}
+            <div className="mt-8 flex flex-wrap gap-3">
               {site.canBook && (
-                <WebLink slug={site.slug} className={btn} style={{ background: accent, color: on }}>{label.book}</WebLink>
+                <WebLink slug={site.slug} className={btn} style={{ background: accent, color: on }}>
+                  {label.book}
+                </WebLink>
               )}
               {site.canQueue && (
-                <WebLink slug={site.slug} className={`${btn} border-2`} style={{ borderColor: accent, color: hasPhoto ? "#fff" : p.ink }}>{label.queue}</WebLink>
+                <WebLink
+                  slug={site.slug}
+                  className={`${btn} border-2`}
+                  style={{ borderColor: hasPhoto ? "rgba(255,255,255,.55)" : accent, color: hasPhoto ? "#fff" : p.ink, background: hasPhoto ? "rgba(255,255,255,.08)" : "transparent" }}
+                >
+                  {label.queue}
+                </WebLink>
               )}
               {!canAct && wa && (
-                <a href={wa} className={btn} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>{label.contact}</a>
+                <a href={wa} className={btn} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
+                  {label.contact}
+                </a>
               )}
             </div>
           </div>
         </header>
       </div>
 
-      <div className="relative w-full px-6 pb-20 sm:px-12 lg:px-20 xl:px-28 lg:pb-28">
-        {c.about && <p className="mt-10 max-w-2xl text-lg leading-relaxed" style={{ color: p.muted }}>{c.about}</p>}
+      <div className="relative w-full px-5 pb-24 sm:px-10 lg:px-16 lg:pb-32 xl:px-24">
+        {c.about && (
+          <p className="mt-12 max-w-2xl text-lg leading-relaxed sm:mt-16 sm:text-xl" style={{ color: p.muted }}>
+            {c.about}
+          </p>
+        )}
 
         {blockOrder.map((id) => (
           <Fragment key={id}>{blocks[id]}</Fragment>
@@ -362,8 +459,8 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
       {canAct && (
         <WebLink
           slug={site.slug}
-          className="fixed inset-x-5 bottom-5 z-40 mx-auto block max-w-md rounded-2xl py-4 text-center text-base font-extrabold shadow-xl sm:hidden"
-          style={{ background: accent, color: on }}
+          className="fixed inset-x-4 bottom-4 z-40 mx-auto block max-w-md rounded-full py-3.5 text-center text-base font-semibold shadow-xl sm:hidden"
+          style={{ background: accent, color: on, boxShadow: `0 12px 32px -8px color-mix(in srgb, ${accent} 55%, transparent)` }}
         >
           {primaryLabel}
         </WebLink>
@@ -372,7 +469,6 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
       {!preview && showFaqs && (
         <script
           type="application/ld+json"
-          // "<" is escaped so shop text can never close the script tag.
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",

@@ -1,28 +1,28 @@
-# Industry picker for ZozoQueue live demo
+# Booking website visual upgrade
 
-## What this adds
+Only the template files changed. Tenant section toggles, layout order, themes, and booking/queue flows are unchanged.
 
-When someone opens `/queue/dashboard`, they pick an industry (or land with `?industry=barber`). Sample services, shop name, staff titles and settings match that industry.
-
-Supported packs: `barber`, `beauty`, `clinic`, `workshop`, `retail`.
-
-## Files to copy into the repo
+## Files
 
 ```
-app/queue/dashboard/demoIndustries.ts   (new)
-app/queue/dashboard/services.ts
-app/queue/dashboard/LiveDemo.tsx
-app/queue/dashboard/settings/demoActions.ts
-app/queue/IndustryDashboard.tsx
-app/shisha/dashboard/LiveDemo.tsx       (loungeHours flag only)
+components/site/BookingTemplate.tsx
+components/site/shared-sections.tsx
 ```
 
-## Links
+## What improved
 
-- Nav “Live demo” can stay `/queue/dashboard` (picker first).
-- Industry pages: `/queue/dashboard?industry=clinic` (already wired from IndustryDashboard).
-- Unknown industry query → picker.
+- Sticky blurred nav with clearer hierarchy
+- Stronger hero (gradient, type scale, CTA buttons)
+- Services as cards (not a plain list) — book / queue per service
+- Gallery with a featured large tile
+- Visit section spacing and hour dividers
+- Refined theme palettes + softer shadows
+- Section spacing and headings tightened for a more “studio site” feel
+
+## Install
+
+Unzip into the project root so paths land on `components/site/…`.
 
 ## Note
 
-Shisha `setDemoSettingsShop` now needs `loungeHours: true` so evening hours still apply only for the lounge demo.
+Orders / Events / Shisha templates are untouched. Shared section polish (palettes, headings) also benefits any template that imports `shared-sections`.

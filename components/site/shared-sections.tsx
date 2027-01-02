@@ -34,10 +34,10 @@ export interface Palette {
 }
 
 export const PALETTES: Record<SiteTheme, Palette> = {
-  warm: { bg: "#FBF7F2", ink: "#2A1F1A", muted: "#5A4A40", line: "#E8D5C4", card: "#FFFFFF", soft: "#EFE2D5", kicker: "#8A6A55", band: "#2A1F1A", onBand: "#FFFFFF", shadow: "0 1px 2px rgba(42,31,26,.05), 0 8px 24px rgba(42,31,26,.06)" },
-  light: { bg: "#FFFFFF", ink: "#111827", muted: "#4B5563", line: "#E5E7EB", card: "#F9FAFB", soft: "#F3F4F6", kicker: "#6B7280", band: "#111827", onBand: "#FFFFFF", shadow: "0 1px 2px rgba(17,24,39,.05), 0 8px 24px rgba(17,24,39,.07)" },
-  smoke: { bg: "#120F0D", ink: "#F5EDE3", muted: "#CDBFAE", line: "#2F2620", card: "#1A1511", soft: "#241D18", kicker: "#CDBFAE", band: "#1D1713", onBand: "#F5EDE3", shadow: "0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3)" },
-  dark: { bg: "#0E0E11", ink: "#F4F4F5", muted: "#A1A1AA", line: "#2A2A30", card: "#17171B", soft: "#222228", kicker: "#A1A1AA", band: "#1D1D23", onBand: "#FFFFFF", shadow: "0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35)" },
+  warm: { bg: "#F8F3EC", ink: "#1C1410", muted: "#6B5A4E", line: "#E5D6C6", card: "#FFFFFF", soft: "#EFE4D8", kicker: "#9A7B62", band: "#1C1410", onBand: "#FFFFFF", shadow: "0 1px 2px rgba(28,20,16,.04), 0 12px 32px rgba(28,20,16,.06)" },
+  light: { bg: "#FAFAF9", ink: "#0C0A09", muted: "#57534E", line: "#E7E5E4", card: "#FFFFFF", soft: "#F5F5F4", kicker: "#78716C", band: "#0C0A09", onBand: "#FFFFFF", shadow: "0 1px 2px rgba(12,10,9,.04), 0 12px 32px rgba(12,10,9,.06)" },
+  smoke: { bg: "#100E0C", ink: "#F7F1E8", muted: "#C4B5A5", line: "#2A241F", card: "#1A1612", soft: "#221C17", kicker: "#C4B5A5", band: "#1A1612", onBand: "#F7F1E8", shadow: "0 1px 2px rgba(0,0,0,.35), 0 16px 40px rgba(0,0,0,.35)" },
+  dark: { bg: "#0A0A0B", ink: "#FAFAFA", muted: "#A1A1AA", line: "#27272A", card: "#141416", soft: "#1C1C1F", kicker: "#A1A1AA", band: "#141416", onBand: "#FAFAFA", shadow: "0 1px 2px rgba(0,0,0,.35), 0 16px 40px rgba(0,0,0,.4)" },
 }
 
 /**
@@ -51,7 +51,7 @@ type Common = { c: SiteContent; p: Palette; accent: string; display: string }
 
 // `wide` is switched on by templates whose sections run edge to edge (Booking & Queue). Without it nothing changes, so the
 // Events, Orders and Shisha pages (which keep a narrower column) look exactly as before.
-const mt = (wide: boolean) => (wide ? "mt-14 lg:mt-24" : "mt-14")
+const mt = (wide: boolean) => (wide ? "mt-16 lg:mt-28" : "mt-14")
 /** Grid columns for a list of n cards: one stays one; wide pages spread 3 to 4 across on desktop. */
 function cols(n: number, wide: boolean): string {
   if (n <= 1) return ""
@@ -61,9 +61,9 @@ function cols(n: number, wide: boolean): string {
 
 export function SectionHeading({ id, kicker, children, p, display }: { id: string; kicker?: string; children: ReactNode; p: Palette; display: string }) {
   return (
-    <div className="mb-6">
-      {kicker && <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em]" style={{ color: p.kicker }}>{kicker}</p>}
-      <h2 id={id} className={`${display} text-3xl font-semibold tracking-tight sm:text-4xl`}>{children}</h2>
+    <div className="mb-8">
+      {kicker && <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.18em]" style={{ color: p.kicker }}>{kicker}</p>}
+      <h2 id={id} className={`${display} text-[1.85rem] font-semibold tracking-tight sm:text-4xl`}>{children}</h2>
     </div>
   )
 }
@@ -163,7 +163,7 @@ export function Team({ c, p, accent, display, kicker = "The people", heading = "
       <SectionHeading id="team-h" kicker={kicker} p={p} display={display}>{heading}</SectionHeading>
       <ul className={`grid grid-cols-2 gap-4 sm:grid-cols-3 ${wide ? "lg:grid-cols-4 lg:gap-6 xl:grid-cols-5" : ""}`}>
         {c.team.map((m, i) => (
-          <li key={i} className="overflow-hidden rounded-2xl border text-center" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
+          <li key={i} className="overflow-hidden rounded-2xl border text-center transition" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
             <div className="relative aspect-square w-full" style={{ background: `linear-gradient(135deg, ${accent}, ${p.soft})` }}>
               {m.photoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
