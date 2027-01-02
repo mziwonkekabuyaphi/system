@@ -7,7 +7,7 @@
 // A section the owner switched on but left empty simply doesn't render, so the page never shows a hollow box.
 
 import type { CSSProperties, ReactNode } from "react"
-import { ArrowUpRight, BadgeCheck, Plus, Tag } from "lucide-react"
+import { ArrowUpRight, BadgeCheck, Gift, Plus, Tag } from "lucide-react"
 
 import type { SiteContent, SiteTheme, SocialKind } from "@/lib/site/types"
 import type { CustomSlot } from "@/lib/site/layout"
@@ -578,14 +578,19 @@ export function PerkCard({ c, p, accent, display, timezone, preview, wide = fals
   return (
     <Timed schedule={k.schedule} timezone={timezone} preview={preview} what="voucher card">
       <section className={`${mt(wide)} scroll-mt-6`} id="perk" {...(k.title ? { "aria-labelledby": "perk-h" } : {})}>
-        <div className={`rounded-3xl border p-7 sm:p-9 ${wide ? "lg:p-12" : ""}`} style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
-          {k.title && <SectionHeading id="perk-h" p={p} display={display}>{k.title}</SectionHeading>}
-          {k.text && <p className="max-w-2xl whitespace-pre-line text-[17px] leading-relaxed" style={{ color: p.muted }}>{k.text}</p>}
-          {href && (
-            <a href={href} className="mt-5 inline-block rounded-xl px-6 py-3.5 text-[15px] font-bold" style={{ background: accent, color: onColor(accent, "#1A1410") }}>
-              {k.buttonLabel || "Ask on WhatsApp"}
-            </a>
-          )}
+        <div className={`relative grid items-center gap-8 overflow-hidden rounded-3xl p-7 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:p-10 ${wide ? "lg:p-14" : ""}`} style={{ background: `radial-gradient(circle at 100% 0, color-mix(in srgb, ${accent} 70%, transparent), transparent 65%), color-mix(in srgb, ${accent} 26%, #0e1211)`, boxShadow: p.shadow }}>
+          <div className="[overflow-wrap:anywhere]">
+            {k.title && <h2 id="perk-h" className={`${display} text-3xl font-semibold leading-tight tracking-tight sm:text-5xl`}>{k.title}</h2>}
+            {k.text && <p className="mt-4 max-w-2xl whitespace-pre-line text-[17px] leading-relaxed text-white/80">{k.text}</p>}
+            {href && (
+              <a href={href} className="mt-7 inline-block rounded-full bg-white px-7 py-3.5 text-[15px] font-bold text-black">
+                {k.buttonLabel || "Ask on WhatsApp"}
+              </a>
+            )}
+          </div>
+          <span className="hidden h-36 w-36 rotate-6 place-items-center rounded-3xl border-2 border-dashed border-white/40 bg-white/10 sm:grid" aria-hidden>
+            <Gift size={64} strokeWidth={1.5} />
+          </span>
         </div>
       </section>
     </Timed>
