@@ -784,8 +784,9 @@ export function KioskApp({
       "--theme": queueTheme ? branding.secondaryColor : branding.primaryColor,
       "--theme-deep": darkenHex(queueTheme ? branding.secondaryColor : branding.primaryColor, 0.22),
       "--theme-on": queueTheme ? amberTokens.on : accentTokens.on,
-      "--ink": "#171412",
-      "--paper": "#FAF8F5",
+      "--ink": "#1a1614",
+      "--paper": "#f6f3ee",
+      "--surface": "#ffffff",
       "--accent": branding.primaryColor,
       "--accent-deep": darkenHex(branding.primaryColor, 0.22),
       "--accent-on": accentTokens.on,
@@ -796,8 +797,9 @@ export function KioskApp({
       "--amber-on": amberTokens.on,
       "--amber-on-muted": amberTokens.onMuted,
       "--amber-overlay": amberTokens.overlay,
-      "--line": "#E4DED4",
-      "--muted": "#6B655C",
+      "--line": "#e8e2d8",
+      "--muted": "#6f6860",
+      "--shadow": "0 10px 30px -12px rgba(26, 22, 20, 0.14)",
     } as React.CSSProperties
   }, [branding.primaryColor, branding.secondaryColor, path, unit])
 
@@ -916,7 +918,7 @@ export function KioskApp({
           margin: 0;
           padding: 0;
           height: 100%;
-          background: #faf8f5;
+          background: #f6f3ee;
           -webkit-tap-highlight-color: transparent;
           overscroll-behavior: none;
         }
@@ -1098,10 +1100,13 @@ function WelcomeScreen({ branding, tagline, onTap }: { branding: KioskBranding; 
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          background: var(--paper);
+          background:
+            radial-gradient(ellipse 80% 60% at 50% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 55%),
+            var(--paper);
           border: none;
           cursor: pointer;
           text-align: center;
+          padding: calc(var(--u) * 24);
         }
         .logoSlot {
           display: block; /* the ring and its dot sit outside the tile; the margin keeps them clear of the shop name */
@@ -1115,14 +1120,16 @@ function WelcomeScreen({ branding, tagline, onTap }: { branding: KioskBranding; 
           overflow-wrap: break-word;
         }
         h1 {
-          font-weight: 800;
+          font-weight: 750;
           color: var(--ink);
-          line-height: 1.1;
+          line-height: 1.08;
+          letter-spacing: -0.02em;
         }
         .tap {
-          font-weight: 700;
+          font-weight: 650;
           color: var(--accent);
-          line-height: 1.25;
+          line-height: 1.3;
+          letter-spacing: -0.01em;
         }
       `}</style>
     </button>
@@ -1255,9 +1262,10 @@ function Screen({
           justify-content: space-between;
           align-items: center;
           gap: calc(var(--u) * 16);
-          padding: calc(var(--u) * 20) calc(var(--u) * 32);
-          background: var(--theme);
+          padding: calc(var(--u) * 16) calc(var(--u) * 28);
+          background: color-mix(in srgb, var(--theme) 92%, #000);
           color: var(--theme-on);
+          box-shadow: 0 8px 24px -16px color-mix(in srgb, var(--theme) 55%, transparent);
         }
         .brand {
           display: flex;
@@ -1284,10 +1292,10 @@ function Screen({
         }
         .startOver {
           min-height: 44px;
-          padding: 0 calc(var(--u) * 14);
-          border-radius: calc(var(--u) * 10);
-          border: 1px solid color-mix(in srgb, var(--theme-on) 40%, transparent);
-          background: transparent;
+          padding: 0 calc(var(--u) * 16);
+          border-radius: 999px;
+          border: 1px solid color-mix(in srgb, var(--theme-on) 35%, transparent);
+          background: color-mix(in srgb, var(--theme-on) 10%, transparent);
           color: var(--theme-on);
           font-family: inherit;
           font-size: calc(var(--u) * 14);
@@ -1301,7 +1309,7 @@ function Screen({
           flex: 1;
           display: flex;
           gap: calc(var(--u) * 28);
-          padding: calc(var(--u) * 24) calc(var(--u) * 32);
+          padding: calc(var(--u) * 28) calc(var(--u) * 32);
           min-height: 0;
         }
         .body.centered {
@@ -1365,13 +1373,14 @@ function Screen({
           min-width: calc(var(--u) * 300);
           align-self: flex-start;
           box-sizing: border-box;
-          background: #fff;
+          background: var(--surface);
           border: 1px solid var(--line);
-          border-radius: calc(var(--u) * 16);
-          padding: calc(var(--u) * 22);
+          border-radius: calc(var(--u) * 20);
+          padding: calc(var(--u) * 24);
           display: flex;
           flex-direction: column;
           gap: calc(var(--u) * 12);
+          box-shadow: var(--shadow);
         }
         .cardLabel {
           margin: 0;
@@ -1413,16 +1422,19 @@ function Screen({
           min-height: 64px;
           margin-top: calc(var(--u) * 8);
           border: none;
-          border-radius: calc(var(--u) * 12);
+          border-radius: 999px;
           background: var(--theme);
           color: var(--theme-on);
           font-family: inherit;
-          font-size: calc(var(--u) * 19);
+          font-size: calc(var(--u) * 18);
           font-weight: 700;
+          letter-spacing: -0.01em;
           cursor: pointer;
+          box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--theme) 55%, transparent);
         }
         .cta:active:not(:disabled) {
           background: var(--theme-deep);
+          transform: scale(0.99);
         }
         .cta:disabled {
           opacity: 0.4;
@@ -1509,23 +1521,26 @@ function ChoiceScreen({ branding, onChoose }: { branding: KioskBranding; onChoos
           justify-content: flex-end;
           align-items: flex-start;
           gap: calc(var(--u) * 14);
-          padding: calc(var(--u) * 24);
-          border: none;
-          border-radius: calc(var(--u) * 20);
+          padding: calc(var(--u) * 26);
+          border: 1px solid color-mix(in srgb, #fff 16%, transparent);
+          border-radius: calc(var(--u) * 24);
           text-align: left;
           font-family: inherit;
           cursor: pointer;
           position: relative;
+          box-shadow: 0 16px 40px -18px rgba(0, 0, 0, 0.32);
+          transition: transform 0.12s ease, box-shadow 0.12s ease;
         }
         .tile:active {
           transform: scale(0.985);
+          box-shadow: 0 10px 28px -16px rgba(0, 0, 0, 0.28);
         }
         .tileBooking {
-          background: linear-gradient(155deg, var(--accent), var(--accent-deep));
+          background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 92%, #fff), var(--accent-deep));
           color: var(--accent-on);
         }
         .tileQueue {
-          background: linear-gradient(155deg, var(--amber), var(--amber-deep));
+          background: linear-gradient(160deg, color-mix(in srgb, var(--amber) 92%, #fff), var(--amber-deep));
           color: var(--amber-on);
         }
         .tileIcon {
@@ -1534,7 +1549,7 @@ function ChoiceScreen({ branding, onChoose }: { branding: KioskBranding; onChoos
           height: calc(var(--u) * 52);
           align-items: center;
           justify-content: center;
-          border-radius: calc(var(--u) * 14);
+          border-radius: calc(var(--u) * 16);
         }
         .tileBooking .tileIcon {
           background: var(--accent-overlay);
@@ -1550,9 +1565,11 @@ function ChoiceScreen({ branding, onChoose }: { branding: KioskBranding; onChoos
         .tileTitle {
           font-size: calc(var(--u) * 28);
           font-weight: 700;
+          letter-spacing: -0.02em;
         }
         .tileSub {
           font-size: calc(var(--u) * 15);
+          line-height: 1.35;
         }
         .tileBooking .tileSub {
           color: var(--accent-on-muted);
@@ -1861,21 +1878,24 @@ function DateScreen({
         }
         .tile {
           min-height: max(calc(var(--u) * 84), 64px);
-          padding: calc(var(--u) * 8);
-          background: #fff;
-          border: 1px solid #cfc9bc;
-          border-radius: calc(var(--u) * 14);
+          padding: calc(var(--u) * 10) calc(var(--u) * 12);
+          background: var(--surface);
+          border: 1px solid var(--line);
+          border-radius: calc(var(--u) * 16);
           color: var(--ink);
           font-family: inherit;
-          font-size: calc(var(--u) * 17);
-          font-weight: 700;
+          font-size: calc(var(--u) * 16);
+          font-weight: 650;
           line-height: 1.3;
+          letter-spacing: -0.01em;
           cursor: pointer;
+          box-shadow: 0 1px 2px rgba(26, 22, 20, 0.04);
         }
         .tileOn {
           border: 2px solid var(--theme);
-          background: var(--theme);
-          color: var(--theme-on);
+          background: color-mix(in srgb, var(--theme) 14%, var(--surface));
+          color: var(--ink);
+          box-shadow: 0 0 0 1px color-mix(in srgb, var(--theme) 22%, transparent);
         }
         .tile:disabled {
           opacity: 0.5;
@@ -2156,16 +2176,18 @@ function DetailsScreen({
           width: 100%;
           min-height: max(calc(var(--u) * 54), 52px);
           padding: 0 calc(var(--u) * 14);
-          background: #fff;
-          border: 1px solid #cfc9bc;
-          border-radius: calc(var(--u) * 10);
+          background: var(--surface);
+          border: 1px solid var(--line);
+          border-radius: calc(var(--u) * 14);
           color: var(--ink);
           font-family: inherit;
           font-size: max(calc(var(--u) * 18), 16px);
+          box-shadow: 0 1px 2px rgba(26, 22, 20, 0.03);
         }
         input:focus {
           outline: none;
           border-color: var(--theme);
+          box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme) 18%, transparent);
           box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme) 25%, transparent);
         }
         .optin {
@@ -2425,11 +2447,12 @@ function TicketScreen({
         .stub {
           width: calc(var(--u) * 380);
           max-width: 100%;
-          background: #fff;
+          background: var(--surface);
           border: 1px solid var(--line);
-          border-radius: calc(var(--u) * 20);
+          border-radius: calc(var(--u) * 24);
           overflow: hidden;
           text-align: left;
+          box-shadow: var(--shadow);
         }
         .top {
           padding: calc(var(--u) * 22);
@@ -2493,7 +2516,9 @@ function TicketScreen({
         }
         .done {
           min-height: 56px;
-          padding: 0 calc(var(--u) * 56);
+          padding: 0 calc(var(--u) * 48);
+          border-radius: 999px;
+          box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--theme) 50%, transparent);
           background: var(--ink);
           color: var(--paper);
           border: none;
