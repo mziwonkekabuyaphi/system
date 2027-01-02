@@ -71,6 +71,8 @@ export default async function PlatformShisha({ searchParams }: { searchParams: P
   ])
 
   const tenants = (tenantsRes.data ?? []) as Tenant[]
+  const loungeRes = await supabase.from("shisha_plans").select("key").eq("includes_lounge", true)
+  const withLounge = new Set(((loungeRes.data ?? []) as Array<{ key: string }>).map((r) => r.key))
   const enabled = new Map<string, boolean>(((switchesRes.data ?? []) as any[]).map((r) => [r.tenant_id, r.enabled === true]))
   const usage = (usageRes.data ?? []) as Usage[]
   const usageFor = (tenantId: string, month: string) => usage.find((u) => u.tenant_id === tenantId && u.month === month)
@@ -152,7 +154,7 @@ export default async function PlatformShisha({ searchParams }: { searchParams: P
                 <td className="py-2 pr-4">
                   <form action={setShishaPlanAction} className="flex items-center gap-2">
                     <input type="hidden" name="tenantId" value={t.id} />
-                    <select name="planKey" defaultValue={t.shisha_plan_key ?? "payg"} className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-sm text-stone-800">
+                    <select key={t.shisha_plan_key ?? "payg"} name="planKey" defaultValue={t.shisha_plan_key ?? "payg"} className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-sm text-stone-800">
                       {plans
                         .filter((p) => p.isActive || p.key === (t.shisha_plan_key ?? "payg"))
                         .map((p) => (
@@ -187,7 +189,7 @@ export default async function PlatformShisha({ searchParams }: { searchParams: P
           </tbody>
         </table>
         <p className="mt-3 text-xs text-stone-500">
-          Plan previews here don't include staff. A shop on a paid plan that also runs Booking, Queue or Lounge has its staff billed on that product instead.
+          Plan previews here don't include staff. A shop on a paid plan that also runs Booking or Queue has its staff billed on that product instead.
         </p>
       </section>
 
@@ -207,7 +209,13 @@ export default async function PlatformShisha({ searchParams }: { searchParams: P
             <form key={p.key} action={saveShishaPlanAction} className={`${card} space-y-3`}>
               <input type="hidden" name="key" value={p.key} />
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-stone-500">code: {p.key}</p>
+                <p className="text-xs text-stone-500">
+                  code: {p.key} · billed per {p.billingPeriod}
+                  {p.billingPeriod === "year" ? " · unlimited sessions and refills" : ""}
+                  {p.hookahLimit ? ` · up to ${p.hookahLimit} hookahs` : " · unlimited hookahs"}
+                  {p.unlimitedStaff ? " · unlimited staff" : ""}
+                  {withLounge.has(p.key) ? " · includes Lounge" : ""}
+                </p>
                 <label className="flex items-center gap-2 text-sm text-stone-700">
                   <input type="checkbox" name="isActive" defaultChecked={p.isActive} /> Switched on
                 </label>
@@ -217,12 +225,22 @@ export default async function PlatformShisha({ searchParams }: { searchParams: P
                 <div><label className={label}>Description</label><input name="description" defaultValue={p.description} className={input} maxLength={300} /></div>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                <div><label className={label}>Monthly fee (R)</label><input name="price" inputMode="decimal" defaultValue={rands(p.priceCents)} className={input} /></div>
+                <div><label className={label}>{p.billingPeriod === "year" ? "Yearly fee (R)" : "Monthly fee (R)"}</label><input name="price" inputMode="decimal" defaultValue={rands(p.priceCents)} className={input} /></div>
                 <div><label className={label}>Staff included</label><input name="includedStaff" inputMode="numeric" defaultValue={p.includedStaff} className={input} /></div>
                 <div><label className={label}>Extra staff (R each)</label><input name="extraStaffPrice" inputMode="decimal" defaultValue={rands(p.extraStaffPriceCents)} className={input} /></div>
-                <div><label className={label}>Sessions + refills included</label><input name="includedUses" inputMode="numeric" defaultValue={p.includedUses} className={input} /></div>
-                <div><label className={label}>Extra session (R)</label><input name="sessionOverage" inputMode="decimal" defaultValue={rands(p.sessionOverageCents)} className={input} /></div>
-                <div><label className={label}>Extra refill (R)</label><input name="refillOverage" inputMode="decimal" defaultValue={rands(p.refillOverageCents)} className={input} /></div>
+                {p.billingPeriod === "year" ? (
+                  <>
+                    <input type="hidden" name="includedUses" value={p.includedUses} />
+                    <input type="hidden" name="sessionOverage" value={rands(p.sessionOverageCents)} />
+                    <input type="hidden" name="refillOverage" value={rands(p.refillOverageCents)} />
+                  </>
+                ) : (
+                  <>
+                    <div><label className={label}>Sessions + refills included</label><input name="includedUses" inputMode="numeric" defaultValue={p.includedUses} className={input} /></div>
+                    <div><label className={label}>Extra session (R)</label><input name="sessionOverage" inputMode="decimal" defaultValue={rands(p.sessionOverageCents)} className={input} /></div>
+                    <div><label className={label}>Extra refill (R)</label><input name="refillOverage" inputMode="decimal" defaultValue={rands(p.refillOverageCents)} className={input} /></div>
+                  </>
+                )}
               </div>
               <button type="submit" className="rounded-full bg-stone-900 px-4 py-1.5 text-sm text-white hover:bg-stone-700">Save plan</button>
             </form>
