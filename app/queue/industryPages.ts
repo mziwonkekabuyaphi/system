@@ -130,6 +130,30 @@ export const INDUSTRY_PAGES: IndustryPage[] = [
     ],
     sections: ["kiosk", "printer", "display", "whatsapp", "templates", "locations", "dashboard"],
   },
+  {
+    id: "carwash", slug: "car-washes", name: "Car washes",
+    summary: "Booked valets and drive-in washes in one line.",
+    headline: "Keep the bays busy without cars piling up at the gate.",
+    lead: "Drivers book a valet on WhatsApp or join the line when they arrive, and can wait somewhere more comfortable until it’s their turn.",
+    useCases: [
+      ["Weekend rush", "Drive-ins take a ticket and watch their place on the screen."],
+      ["Full valets", "Longer jobs are booked for a set time, with a deposit if you want one."],
+      ["The wash team", "Publish a rota and let staff ask for shift swaps on WhatsApp."],
+    ],
+    sections: ["kiosk", "printer", "display", "whatsapp", "payments", "staff", "dashboard", "setup"],
+  },
+  {
+    id: "repair", slug: "phone-repairs", name: "Phone and device repairs",
+    summary: "Drop-offs, collections and booked repairs in a fair order.",
+    headline: "Clear the crowd at your repair counter.",
+    lead: "Customers book a repair on WhatsApp or take a ticket at the door to drop off or collect, so the technician can keep working.",
+    useCases: [
+      ["Drop-off and collection", "Customers check in and are called in order."],
+      ["Booked repairs", "A set time for screens and batteries, with a deposit to hold it."],
+      ["Price questions", "Your assistant answers prices and opening hours in the chat."],
+    ],
+    sections: ["whatsapp", "payments", "ai", "kiosk", "printer", "display", "dashboard", "setup"],
+  },
 ]
 
 export const industryHref = (slug: string) => `/queue/industries/${slug}`

@@ -1,9 +1,11 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useTransition } from "react"
 import type { ReactNode, SVGProps } from "react"
 
 import { LogoutButton } from "@/components/admin/LogoutButton"
+import { AdminThemeToggle } from "@/components/admin/AdminThemeToggle"
+import { updateAdminTheme } from "./settings-actions"
 import { BillingPanel } from "@/components/admin/BillingPanel"
 import { AnalyticsDashboard } from "./analytics/AnalyticsDashboard"
 import { InboxManager } from "./InboxManager"
@@ -833,6 +835,21 @@ export function AdminView({
     return () => document.body.removeAttribute("data-admin-theme")
   }, [branding.adminTheme])
 
+  const [themeSaving, startThemeSave] = useTransition()
+  const [themeError, setThemeError] = useState<string | null>(null)
+  function changeTheme(next: "cream" | "dark") {
+    const previous = branding.adminTheme
+    setThemeError(null)
+    setBranding((b) => ({ ...b, adminTheme: next })) // switch at once, undo if the save fails
+    startThemeSave(async () => {
+      const result = await updateAdminTheme(next).catch(() => ({ success: false as const, error: "No connection." }))
+      if (!result.success) {
+        setBranding((b) => ({ ...b, adminTheme: previous }))
+        setThemeError(result.error)
+      }
+    })
+  }
+
   function handleBrandingChange(
     patch: Partial<{
       displayName: string | null
@@ -1103,7 +1120,16 @@ export function AdminView({
               {tabs.find((t) => t.id === tab)?.label ?? brandName}
             </h1>
           </div>
+          {staffPermissions.settingsManage && (
+            <AdminThemeToggle theme={branding.adminTheme} disabled={themeSaving} onChange={changeTheme} />
+          )}
         </header>
+
+        {themeError && (
+          <p role="alert" className="px-6 pb-2 text-right text-sm text-danger">
+            Couldn&apos;t save the dashboard colours. {themeError}
+          </p>
+        )}
 
         <main className={tab === "inbox" ? "" : "px-6 pb-24 pt-2"}>
           {tab === "today" && bookingEnabled && staffPermissions.settingsManage && <BookingGettingStarted nav={gettingStartedNav} />}
@@ -1277,7 +1303,7 @@ export function AdminView({
               initialPlan={initialPlan}
               tenantSlug={tenantSlug}
               initialSettings={initialTenantSettings!}
-              initialBranding={initialBranding}
+              initialBranding={{ ...initialBranding, adminTheme: branding.adminTheme }}
               onBrandingChange={handleBrandingChange}
               initialKioskEnabled={initialKioskEnabled}
               initialKioskSettings={initialKioskSettings!}

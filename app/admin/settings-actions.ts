@@ -660,6 +660,23 @@ export async function updateBranding(input: {
   }
 }
 
+/** The header's light / dark switch. Writes only the look, so nothing else in Branding is touched. */
+export async function updateAdminTheme(theme: "cream" | "dark"): Promise<ActionResult> {
+  try {
+    if (theme !== "cream" && theme !== "dark") return { success: false, error: "Unknown dashboard look." }
+    const { supabase, tenantId } = await tenantContext()
+    const { error } = await supabase
+      .from("tenant_branding")
+      .update({ admin_theme: theme, updated_at: new Date().toISOString() })
+      .eq("tenant_id", tenantId)
+    if (error) return { success: false, error: error.message }
+    revalidatePath("/admin")
+    return { success: true }
+  } catch (err) {
+    return { success: false, error: (err as Error).message }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Kiosk behavior settings — tenant_branding
 // ---------------------------------------------------------------------------

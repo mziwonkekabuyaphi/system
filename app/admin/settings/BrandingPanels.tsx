@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState, useTransition } from "react"
+import { useEffect, useRef, useState, useTransition } from "react"
 
 import {
   removeLogo,
@@ -126,6 +126,12 @@ function BrandingFields({
   const [form, setForm] = useState(initialForm)
   // The last saved copy of the form, to know when there are unsaved changes.
   const [saved, setSaved] = useState(initialForm)
+  // The header's light / dark switch changes the same setting, so keep this form in step.
+  const headerTheme = initialForm.adminTheme
+  useEffect(() => {
+    setForm((f) => ({ ...f, adminTheme: headerTheme }))
+    setSaved((f) => ({ ...f, adminTheme: headerTheme }))
+  }, [headerTheme])
   const dirty = JSON.stringify(form) !== JSON.stringify(saved)
   const [isPending, startTransition] = useTransition()
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)

@@ -262,6 +262,8 @@ const TITLES: Record<IndustryId, [string, string, string]> = {
   events: ["Event coordinator", "Registration host", "Floor steward"],
   restaurant: ["Head waiter", "Host", "Kitchen assistant"],
   pharmacy: ["Pharmacist", "Dispensing assistant", "Cashier"],
+  carwash: ["Bay supervisor", "Valet detailer", "Washer"],
+  repair: ["Senior technician", "Technician", "Counter assistant"],
 }
 
 /** Used if an industry is ever added without its own job titles, so the page can't crash. */

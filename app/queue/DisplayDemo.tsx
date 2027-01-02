@@ -100,6 +100,18 @@ const DISPLAY: Record<IndustryId, ShopDisplay> = {
     menu: [["Flu vaccine", 180], ["Health check", 120], ["Pharmacist consult", 150], ["Blood sugar test", 60], ["Blood pressure", 50]],
     bookings: [["10:00", "Fatima S.", "Flu vaccine"], ["10:20", "Mpho T.", "Health check"], ["11:00", "Alan K.", "Pharmacist consult"], ["11:40", "Zodwa N.", "Blood sugar test"]],
   },
+  carwash: {
+    tagline: "Shine while you wait",
+    terms: { menu: "Wash menu", bookings: "Booked today", queue: "In line", serving: "In the bay", waiting: "Next up" },
+    menu: [["Express wash", 80], ["Wash & vacuum", 130], ["Full valet", 650], ["Engine clean", 150], ["Polish", 300]],
+    bookings: [["10:00", "Sbu N.", "Full valet"], ["10:30", "Megan R.", "Wash & vacuum"], ["11:15", "Tshepo M.", "Polish"], ["12:00", "Imran H.", "Engine clean"]],
+  },
+  repair: {
+    tagline: "Fixed while you get on with your day",
+    terms: { menu: "Repair prices", bookings: "Booked repairs", queue: "At the counter", serving: "Now helping", waiting: "Waiting" },
+    menu: [["Screen repair", 900], ["Battery swap", 450], ["Diagnostics", 150], ["Charging port", 380], ["Data transfer", 200]],
+    bookings: [["10:00", "Yusuf A.", "Screen repair"], ["10:30", "Nadia C.", "Battery swap"], ["11:30", "Vusi D.", "Diagnostics"], ["12:15", "Chloe J.", "Data transfer"]],
+  },
 }
 
 /** Phones and emails are always partly hidden on the real TV; the full values never reach it. */
@@ -128,6 +140,8 @@ const CUSTOM: Record<IndustryId, { label: string; answers: [string, string, stri
   events: { label: "Ticket type", answers: ["General", "VIP", "Speaker"] },
   restaurant: { label: "Occasion", answers: ["Birthday", "Anniversary", "Business lunch"] },
   pharmacy: { label: "Collection code", answers: ["C-4821", "C-4833", "C-4850"] },
+  carwash: { label: "Car registration", answers: ["CA 552-810", "CY 14 273", "CF 90 318"] },
+  repair: { label: "Device model", answers: ["iPhone 13", "Galaxy A54", "Redmi Note 12"] },
 }
 const REFS = ["K7Q2XM", "P4N8RC", "T9W3HD", "M2X7BL", "V6J5QE"]
 

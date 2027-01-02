@@ -6,7 +6,7 @@
 // say "Book a time" and a tyre centre doesn't want to say "Join the queue".
 // The default wording matches DEFAULT_* in app/kiosk/[slug]/page.tsx.
 
-export type IndustryId = "barber" | "beauty" | "clinic" | "workshop" | "vet" | "retail" | "events" | "restaurant" | "pharmacy"
+export type IndustryId = "barber" | "beauty" | "clinic" | "workshop" | "vet" | "retail" | "events" | "restaurant" | "pharmacy" | "carwash" | "repair"
 
 /** What the WhatsApp demo says for this kind of shop. Wording itself lives in ChatDemo.tsx. */
 export type ChatData = {
@@ -366,5 +366,75 @@ export const INDUSTRIES: Industry[] = [
       waitMin: 15,
     },
     brand: { main: "#b3261e", mainDeep: "#82190f", accent: "#ffd9d4", accentDeep: "#ffb3a9", onAccent: "#4a0f0a" },
+  },
+  {
+    id: "carwash",
+    label: "Car wash",
+    shop: "Blue Bay Car Wash",
+    initial: "B",
+    choiceTitle: "Booked in or just pulling up?",
+    bookTitle: "Book a wash",
+    bookSub: "Pick a day and time",
+    queueTitle: "Wash my car now",
+    queueSub: "Join the line and we’ll call you",
+    serviceTitle: "Which wash would you like?",
+    services: ["Express wash", "Wash & vacuum", "Full valet", "Engine clean"],
+    picked: "Wash & vacuum",
+    customer: "Sbu N.",
+    phone: "073 555 0152",
+    ticket: "A027",
+    position: 3,
+    waitMin: 20,
+    chat: {
+      emoji: "🚗",
+      name: "Sbu",
+      day: "Saturday",
+      menu: [
+        { name: "Wash & vacuum", price: 130, mins: 30 },
+        { name: "Express wash", price: 80, mins: 15 },
+        { name: "Full valet", price: 650, mins: 150 },
+      ],
+      times: ["08:00", "09:00", "11:30", "14:30"],
+      ref: "C4W9TN",
+      ticket: "A024",
+      ahead: 3,
+      waitMin: 20,
+    },
+    brand: { main: "#0a4fa3", mainDeep: "#073873", accent: "#8fe3f2", accentDeep: "#63cfe3", onAccent: "#052b45" },
+  },
+  {
+    id: "repair",
+    label: "Phone repair",
+    shop: "FixIt Mobile Repairs",
+    initial: "F",
+    choiceTitle: "How can we help with your device?",
+    bookTitle: "Book a repair",
+    bookSub: "Pick a day and drop-off time",
+    queueTitle: "I’m here now",
+    queueSub: "Take a ticket for drop-off or collection",
+    serviceTitle: "What do you need?",
+    services: ["Screen repair", "Battery swap", "Diagnostics", "Collect my device"],
+    picked: "Screen repair",
+    customer: "Yusuf A.",
+    phone: "076 555 0108",
+    ticket: "A035",
+    position: 2,
+    waitMin: 15,
+    chat: {
+      emoji: "📱",
+      name: "Yusuf",
+      day: "Friday",
+      menu: [
+        { name: "Screen repair", price: 900, mins: 60 },
+        { name: "Battery swap", price: 450, mins: 30 },
+        { name: "Diagnostics", price: 150, mins: 20 },
+      ],
+      times: ["09:00", "10:30", "12:00", "15:00"],
+      ref: "F8R3KM",
+      ticket: "A032",
+      ahead: 2,
+      waitMin: 15,
+    },
+    brand: { main: "#4b2e83", mainDeep: "#35205e", accent: "#7ee2a8", accentDeep: "#56c886", onAccent: "#0d3320" },
   },
 ]
