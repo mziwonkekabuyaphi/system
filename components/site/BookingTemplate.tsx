@@ -17,6 +17,7 @@ import type { PublishedSite } from "@/lib/site/load-site"
 import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
 import { CustomSection, Faqs, Highlights, HowItWorks, MapEmbed, OfferBar, SiteAnnouncement, PALETTES, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
+import { GalleryGrid } from "./GalleryGrid"
 import { BeforeAfterSection, BookingPolicySection, BundlesSection } from "./booking-extras"
 import { ServiceEstimate } from "./ServiceEstimate"
 import { HeroPhoto, JsonLd, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
@@ -103,7 +104,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
   const blocks: Partial<Record<BlockId, ReactNode>> = {
     why: (
       <>
-        <Highlights c={c} p={p} display={display} heading={title("why")} wide />
+        <Highlights accent={accent} c={c} p={p} display={display} heading={title("why")} wide />
       </>
     ),
     how: (
@@ -187,18 +188,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
             <h2 id="gallery" className={h2}>
               {title("gallery")}
             </h2>
-            <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 lg:gap-4">
-              {c.gallery.map((u, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={u}
-                  src={u}
-                  alt=""
-                  loading="lazy"
-                  className={`w-full rounded-2xl object-cover ${i === 0 ? "col-span-2 row-span-2 h-full min-h-[14rem] sm:min-h-[18rem]" : "h-36 sm:h-44 lg:h-48"}`}
-                />
-              ))}
-            </div>
+            <GalleryGrid images={c.gallery} name={site.name} />
           </section>
         )}
       </>

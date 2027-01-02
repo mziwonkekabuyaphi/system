@@ -100,7 +100,7 @@ export function ShishaTemplate({ site, preview = false }: { site: PublishedSite;
   const blocks: Partial<Record<BlockId, ReactNode>> = {
     why: (
       <>
-        <Highlights c={c} p={p} display={display.className} kicker="Why people love us" heading={title("why")} wide />
+        <Highlights accent={accent} c={c} p={p} display={display.className} kicker="Why people love us" heading={title("why")} wide />
       </>
     ),
     mixes: (

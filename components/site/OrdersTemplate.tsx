@@ -212,7 +212,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     why: (
       <>
-        <Highlights c={c} p={p} display={display.className} kicker="Why us" heading={title("why")} wide />
+        <Highlights accent={accent} c={c} p={p} display={display.className} kicker="Why us" heading={title("why")} wide />
       </>
     ),
     team: (

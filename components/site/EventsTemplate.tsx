@@ -257,7 +257,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     why: (
       <>
-        <Highlights c={c} p={pal} display={displayCls} kicker="The night" heading={title("why")} wide />
+        <Highlights accent={accent} c={c} p={pal} display={displayCls} kicker="The night" heading={title("why")} wide />
       </>
     ),
     team: (

@@ -7,7 +7,7 @@
 // A section the owner switched on but left empty simply doesn't render, so the page never shows a hollow box.
 
 import type { CSSProperties, ReactNode } from "react"
-import { ArrowUpRight, Plus } from "lucide-react"
+import { ArrowUpRight, BadgeCheck, Plus } from "lucide-react"
 
 import type { SiteContent, SiteTheme, SocialKind } from "@/lib/site/types"
 import type { CustomSlot } from "@/lib/site/layout"
@@ -111,21 +111,20 @@ export function OfferBar({ c, accent, timezone, preview }: { c: SiteContent; acc
   )
 }
 
-export function Highlights({ c, p, display, kicker = "Why choose us", heading = "Done properly, every time", wide = false }: Omit<Common, "accent"> & { kicker?: string; heading?: string; wide?: boolean }) {
+export function Highlights({ c, p, display, kicker = "Why choose us", heading = "Done properly, every time", accent, wide = false }: Common & { kicker?: string; heading?: string; wide?: boolean }) {
   if (!c.show.highlights || c.highlights.length === 0) return null
   return (
     <section className={mt(wide)} aria-labelledby="why-h">
       <SectionHeading id="why-h" kicker={kicker} p={p} display={display}>{heading}</SectionHeading>
       <ul className={`grid gap-4 ${cols(c.highlights.length, wide)}`}>
         {c.highlights.map((h, i) => (
-          <li key={i} className={`flex gap-4 rounded-2xl border p-5 ${wide ? "lg:p-7" : ""}`} style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold" style={{ background: p.soft, color: p.ink }} aria-hidden>
-              {i + 1}
+          // The first reason is the owner's headline one, so it gets the dark, coloured card.
+          <li key={i} className={`flex flex-col rounded-3xl border p-6 ${wide ? "lg:p-8" : ""}`} style={i === 0 ? { background: `radial-gradient(circle at 100% 0, color-mix(in srgb, ${accent} 65%, transparent), transparent 65%), color-mix(in srgb, ${accent} 24%, #0e1211)`, borderColor: "transparent", color: "#fff", boxShadow: p.shadow } : { background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
+            <span className="grid h-12 w-12 place-items-center rounded-2xl" style={{ background: accent, color: onColor(accent, "#2A1F1A") }} aria-hidden>
+              <BadgeCheck size={24} />
             </span>
-            <span>
-              <b className="block text-[17px]">{h.title}</b>
-              {h.text && <span className="mt-1 block text-[15px] leading-relaxed" style={{ color: p.muted }}>{h.text}</span>}
-            </span>
+            <b className={`${display} mt-10 block text-2xl leading-tight [overflow-wrap:anywhere]`}>{h.title}</b>
+            {h.text && <span className="mt-2 block text-[15px] leading-relaxed" style={{ color: i === 0 ? "rgba(255,255,255,.8)" : p.muted }}>{h.text}</span>}
           </li>
         ))}
       </ul>
