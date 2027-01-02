@@ -11,7 +11,7 @@
  * indexes (lounge_sessions_one_active_per_*), so two staff pressing Start at once cannot double-book.
  */
 
-import { PAYMENT_METHODS, SHISHA_LIVE_STATUSES } from "../shisha/shisha-types"
+import { SHISHA_LIVE_STATUSES } from "../shisha/shisha-types"
 import { fail, scopedAccepted, UUID_RE, type LoungeActionResult } from "./lounge-scope"
 import { baseRate, billableMinutes, localClock, peakFactor, rateAt, timeCharge as chargeFor } from "./lounge-billing"
 import {
@@ -374,31 +374,11 @@ export async function removeSessionItem(input: { rowId: string }): Promise<Loung
 }
 
 /** Marks the bill as paid at the counter. (Wallet payment comes later.) */
-export async function settleSession(input: { sessionId: string; paymentMethod?: string | null }): Promise<LoungeActionResult> {
+export async function settleSession(input: { sessionId: string }): Promise<LoungeActionResult> {
   const s = await scopedAccepted("lounge.operate")
   if (!s.ok) return s
   const sess = await activeSession(s, input?.sessionId)
   if (!sess) return fail("That session wasn't found.")
-  if (sess.status === "active") return fail("End the pod session before marking it paid.")
-
-  // One bill: the pod's unpaid hookahs are settled with it. Stop if they can't be read.
-  const { data: hookahData, error: hookahError } = await s.supabase
-    .from("shisha_sessions")
-    .select("id, status, payment_method")
-    .eq("tenant_id", s.tenantId)
-    .eq("lounge_session_id", sess.id)
-  if (hookahError) return fail("Couldn't check the hookahs on this bill. Try again.")
-  const hookahs = (hookahData ?? []) as Array<{ id: string; status: string; payment_method: string | null }>
-  if (hookahs.some((h) => (SHISHA_LIVE_STATUSES as string[]).includes(h.status))) return fail("A hookah on this bill is still running. End it in the Shisha tab first.")
-  const due = hookahs.filter((h) => !h.payment_method).map((h) => h.id)
-  if (due.length > 0) {
-    const method = PAYMENT_METHODS.find((m) => m.value === input.paymentMethod)?.value
-    if (!method) return fail("Pick how the bill was paid.")
-    // Hookahs first: if the next step fails, pressing Mark paid again finishes the job.
-    const { error: payError } = await s.supabase.from("shisha_sessions").update({ payment_method: method }).eq("tenant_id", s.tenantId).in("id", due).is("payment_method", null)
-    if (payError) return fail(payError.message)
-  }
-
   const { data, error } = await s.supabase
     .from("lounge_sessions")
     .update({ settled_at: new Date().toISOString(), settled_method: "counter", settled_by: s.actorId })

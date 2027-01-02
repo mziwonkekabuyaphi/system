@@ -321,7 +321,6 @@ export async function loadShishaSnapshot(
     flavourName: (r.product_id && flavourName.get(r.product_id)) || "No flavour",
     locationId: r.location_id ?? null,
     stationName: podCode.get(r.lounge_session_id) ?? ((r.location_id && stationName.get(r.location_id)) || null),
-    onPodBill: Boolean(r.lounge_session_id),
     startTime: r.start_time,
     lastRefillTime: r.last_refill_time,
     remainingSeconds: r.remaining_time_seconds,
@@ -363,7 +362,6 @@ export async function loadShishaSnapshot(
       sessionLive: live !== null,
       sessionPaused: live?.paused ?? false,
       sessionPaymentMethod: live?.paymentMethod ?? null,
-      sessionOnPodBill: live?.onPodBill ?? false,
       flavourIssue:
         r.request_type !== "order_session"
           ? null

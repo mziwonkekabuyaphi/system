@@ -53,7 +53,7 @@ export function LoungePodShisha({ sessionId, currency, busy, onAdd, onCancel }: 
           </Field>
           <Field label="Payment">
             <select className={FIELD} value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
-              <option value="">On the pod bill</option>
+              <option value="">Pay when the hookah ends</option>
               {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>Paid now: {m.label}</option>)}
             </select>
           </Field>

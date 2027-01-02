@@ -74,6 +74,8 @@ type StartCore =
 async function startSessionCore(
   ctx: Ctx,
   input: StartInput & { customerIdOverride?: string | null },
+  /** Set only by server code that has already checked the pod session belongs to this tenant. */
+  loungeSessionId: string | null = null,
 ): Promise<StartCore> {
   const paymentMethod = PAYMENT_METHODS.find((m) => m.value === input.paymentMethod)?.value ?? null
   if (input.paymentMethod && !paymentMethod) return fail("Pick a valid payment method.")
@@ -135,7 +137,8 @@ async function startSessionCore(
 
   // Required only when the shop can actually offer a station; otherwise
   // nobody could start a session.
-  if (settings.requireStation && activeStations.size > 0 && !locationId) {
+  // A hookah on a lounge pod is found by its pod code, so it needs no station.
+  if (settings.requireStation && activeStations.size > 0 && !locationId && !loungeSessionId) {
     return fail("Pick a station for this session.")
   }
 
@@ -165,6 +168,7 @@ async function startSessionCore(
         device_id: device.id,
         product_id: product.id,
         location_id: locationId,
+        ...(loungeSessionId ? { lounge_session_id: loungeSessionId } : {}),
         remaining_time_seconds: settings.coalDurationMinutes * 60,
         total_amount: quote.price,
         discount_amount: quote.discount,
@@ -193,7 +197,18 @@ async function startSessionCore(
 }
 
 export async function start(ctx: Ctx, input: StartInput): Promise<ShishaActionResult> {
-  const result = await startSessionCore(ctx, input)
+  // customerIdOverride is for server callers only: never take it from the browser.
+  const result = await startSessionCore(ctx, { ...input, customerIdOverride: undefined })
+  return result.ok ? { ok: true } : result
+}
+
+/** A hookah for an occupied lounge pod, linked to that pod session and its member. */
+export async function startForPod(
+  ctx: Ctx,
+  input: StartInput & { customerIdOverride: string | null },
+  loungeSessionId: string,
+): Promise<ShishaActionResult> {
+  const result = await startSessionCore(ctx, input, loungeSessionId)
   return result.ok ? { ok: true } : result
 }
 
