@@ -9,7 +9,7 @@ import styles from "../lounge.module.css"
 
 export const metadata: Metadata = {
   title: "Guide",
-  description: "Set up ZozoLounge step by step: terms, membership plans, house rules, pods, the door, the floor and closing the night.",
+  description: "Set up ZozoShisha Lounge step by step: terms, membership plans, house rules, pods, the door, the floor and closing the night.",
 }
 
 const TOC = [
@@ -29,7 +29,7 @@ export default function LoungeGuide() {
         <div className={styles.wrap}>
           <span className={styles.kicker}>Guide</span>
           <h1>From switched on <em>to first session.</em></h1>
-          <p className={styles.lead}>Everything you need to set up ZozoLounge and run a night with it. The screens are called Door, Floor and Members, and you’ll find them under Lounge in your admin.</p>
+          <p className={styles.lead}>Everything you need to set up ZozoShisha Lounge and run a night with it. The screens are called Door, Floor and Members, and you’ll find them under Lounge in your admin.</p>
         </div>
       </section>
 
@@ -42,7 +42,7 @@ export default function LoungeGuide() {
           <div className={styles.doc}>
             <section id="start">
               <h2>Before you start</h2>
-              <p>Ndithini switches ZozoLounge on for your business. <a href="mailto:hello@ndithini.com?subject=Switch%20on%20ZozoLounge" style={{ color: "var(--accent)", fontWeight: 700 }}>Ask us</a> and we’ll do it. You’ll need a WhatsApp number connected to your account, because members join and get their Member ID there.</p>
+              <p>Ndithini switches ZozoShisha Lounge on for your business. <a href="mailto:hello@ndithini.com?subject=Switch%20on%20ZozoShisha%20Lounge" style={{ color: "var(--accent)", fontWeight: 700 }}>Ask us</a> and we’ll do it. You’ll need a WhatsApp number connected to your account, because members join and get their Member ID there.</p>
               <div className={styles.callout}><Info size={18} /><span>The owner has to accept the Lounge terms before anything else works. You’re confirming that the venue is for adults only, that you’re responsible for how it is run, and that it won’t be used to sell or advertise cannabis or take payments for it.</span></div>
             </section>
 

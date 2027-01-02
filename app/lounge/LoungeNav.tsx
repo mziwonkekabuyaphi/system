@@ -15,9 +15,10 @@ import { ProductSwitcher } from "@/components/marketing/ProductSwitcher"
 import styles from "./lounge.module.css"
 
 export const SIGN_IN_URL = "https://system-eta-azure.vercel.app/login"
-export const GET_LOUNGE_MAILTO = "mailto:hello@ndithini.com?subject=Switch%20on%20ZozoLounge"
+export const GET_LOUNGE_MAILTO = "mailto:hello@ndithini.com?subject=Switch%20on%20ZozoShisha%20Lounge"
 
 const LINKS = [
+  { label: "← ZozoShisha", href: "/shisha" },
   { label: "Overview", href: "/lounge" },
   { label: "How it works", href: "/lounge/how-it-works" },
   { label: "Guide", href: "/lounge/guide" },
@@ -59,9 +60,10 @@ export function LoungeNav() {
   return (
     <header ref={barRef} className={styles.bar}>
       <div className={styles.barInner}>
-        <Link className={styles.brand} href="/lounge" aria-label="ZozoLounge home">
+        <Link className={styles.brand} href="/lounge" aria-label="ZozoShisha Lounge home">
           <span className={styles.mark} aria-hidden="true"><i /><i /><i /></span>
-          <span>zozo<span className={styles.brandLight}>lounge</span></span>
+          <span>zozo<span className={styles.brandLight}>shisha</span> lounge</span>
+          <span className={styles.addOn}>Premium add-on</span>
         </Link>
 
         <nav
@@ -76,13 +78,13 @@ export function LoungeNav() {
             </Link>
           ))}
           <a className={`${styles.link} ${styles.menuOnly}`} href={SIGN_IN_URL}>Sign in</a>
-          <ProductSwitcher current="lounge" />
+          <ProductSwitcher current="shisha" />
         </nav>
 
         <div className={styles.actions}>
           <a className={styles.signIn} href={SIGN_IN_URL}>Sign in</a>
           <a className={styles.cta} href={GET_LOUNGE_MAILTO}>
-            Get ZozoLounge <ArrowUpRight size={15} />
+            Get Lounge <ArrowUpRight size={15} />
           </a>
           <button
             ref={burgerRef}

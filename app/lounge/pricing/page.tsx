@@ -1,4 +1,4 @@
-// app/lounge/pricing/page.tsx: ZozoLounge plans, with a bill estimator.
+// app/lounge/pricing/page.tsx: ZozoShisha Lounge plans, with a bill estimator.
 // Plans are read from lounge_billing_plans (lib/services/lounge-pricing.ts), the same table the invoices use, and refreshed hourly.
 
 import Link from "next/link"
@@ -16,7 +16,7 @@ export const revalidate = 3600
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "ZozoLounge plans start at R0 a month. A flat monthly fee with staff and active members included, billed in rands.",
+  description: "ZozoShisha Lounge plans start at R0 a month. A flat monthly fee with staff and active members included, billed in rands.",
 }
 
 export default async function LoungePricing() {
@@ -77,7 +77,7 @@ export default async function LoungePricing() {
       <section className={styles.ctaBand}>
         <span className={styles.kicker}>Start small</span>
         <h2>Open your first <em>pod tonight.</em></h2>
-        <p>Ask us to switch ZozoLounge on and set up your first plan, pod and house rules today.</p>
+        <p>Ask us to switch ZozoShisha Lounge on and set up your first plan, pod and house rules today.</p>
         <div className={styles.btnRow}>
           <a className={styles.btnPrimary} href={GET_LOUNGE_MAILTO}>Ask us to switch it on <ArrowUpRight size={17} /></a>
           <Link className={styles.btnGhost} href="/lounge/guide">Read the guide</Link>

@@ -10,7 +10,7 @@ import styles from "../lounge.module.css"
 
 export const metadata: Metadata = {
   title: "How it works",
-  description: "How ZozoLounge runs a members’ venue: joining on WhatsApp, the door check, timed pod sessions, the cleaning gate and closing the night.",
+  description: "How ZozoShisha Lounge runs a members’ venue: joining on WhatsApp, the door check, timed pod sessions, the cleaning gate and closing the night.",
 }
 
 const DOOR_CHECKS = [

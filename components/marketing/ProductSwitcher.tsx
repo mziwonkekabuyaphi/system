@@ -12,7 +12,7 @@ import styles from "./ProductSwitcher.module.css"
 export type MarketingProduct = "shisha" | "lounge" | "events" | "store" | "queue" | "staff" | "app"
 
 const PRODUCTS: ReadonlyArray<{ key: MarketingProduct; label: string; hint: string; href: string }> = [
-  { key: "shisha", label: "ZozoShisha", hint: "Shisha sessions and refills", href: "/shisha" },
+  { key: "shisha", label: "ZozoShisha", hint: "Sessions, refills and Lounge add-on", href: "/shisha" },
   { key: "events", label: "ZozoEvents", hint: "Tickets, box office and gate", href: "/events" },
   { key: "store", label: "WhatsApp Online Store", hint: "Orders, delivery and stock", href: "/store" },
   { key: "queue", label: "ZozoQueue", hint: "Bookings and queues", href: "/queue" },

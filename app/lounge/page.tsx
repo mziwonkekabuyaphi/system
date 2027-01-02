@@ -1,4 +1,4 @@
-// app/lounge/page.tsx: ZozoLounge overview (the front page of the Lounge site).
+// app/lounge/page.tsx: ZozoShisha Lounge overview (the front page of the Lounge site).
 // A server component. The prices come from the same table the invoices use (lib/services/lounge-pricing.ts), so
 // they can't drift from what is billed. Every feature below was checked against app/admin/lounge and LOUNGE-README.md.
 // Not live yet and therefore not claimed as live: wallet payment, guest passes, WhatsApp "time nearly up" reminders.
@@ -48,10 +48,10 @@ const FEATURES: ReadonlyArray<readonly [React.ComponentType<{ size?: number }>, 
 
 const FAQS: readonly FaqItem[] = [
   ["Do my members need an app?", "No. Members join, get their Member ID, renew and leave in WhatsApp. Staff scan the QR on the ID at the door, or look the person up by phone number, member number or name."],
-  ["Do I need ZozoShisha to use ZozoLounge?", "No. ZozoLounge is its own product and works on its own. If you also serve shisha, ZozoShisha plugs into the same account, but neither needs the other."],
+  ["Do I need ZozoShisha to use Lounge?", "Yes. Lounge is the premium add-on to ZozoShisha, so you switch it on alongside your Shisha account."],
   ["Who checks IDs, and what do you keep?", "Your staff look at the ID in person and press Verify. We keep the result only: who checked, when, and what kind of ID. No photo and no ID number is stored."],
   ["What does it cost?", "There are three plans, starting at R0 a month. Each includes a number of staff and active members, and extra ones are billed at a small rate. The prices on this page are read from our billing tables, so they are always current."],
-  ["Is there anything I can’t use it for?", "ZozoLounge is for adults-only venues. You agree that you run the venue lawfully and that you are responsible for who may enter. You can’t use it to sell or advertise cannabis, or to take payments for it."],
+  ["Is there anything I can’t use it for?", "ZozoShisha Lounge is for adults-only venues. You agree that you run the venue lawfully and that you are responsible for who may enter. You can’t use it to sell or advertise cannabis, or to take payments for it."],
   ["Can I rename things to suit my venue?", "Yes. Member, Members, Pod and Zone are all renameable, and so are the wording on the check-in button, your refusal reasons and the messages members get on WhatsApp."],
   ["What do I need at the venue?", "A PC or tablet at the door and one for the floor. The door screen can use a camera to scan Member IDs. Members need only WhatsApp."],
   ["Who can see what?", "Every staff member gets one of three access levels: view the floor, run the door and floor, or manage plans, pods and settings."],
@@ -67,14 +67,14 @@ export default async function LoungeOverview() {
         <div className={styles.wrap}>
           <div className={styles.heroGrid}>
             <div>
-              <div className={styles.eyebrow}><span className={styles.dot} /> MEMBERS’ VENUE MANAGEMENT</div>
+              <div className={styles.eyebrow}><span className={styles.dot} /> ZOZOSHISHA PREMIUM ADD-ON</div>
               <h1>Know who’s inside. <em>Know how long they’ve been.</em></h1>
               <p className={styles.lead}>
-                ZozoLounge runs the door and the floor for adults-only members’ venues. Members hold a Member ID on WhatsApp,
+                ZozoShisha Lounge runs the door and the floor for adults-only members’ venues. Members hold a Member ID on WhatsApp,
                 your team checks them in, and every pod session is timed, cleaned and closed out properly.
               </p>
               <div className={styles.btnRow}>
-                <a className={styles.btnPrimary} href={GET_LOUNGE_MAILTO}>Get ZozoLounge for your venue <ArrowUpRight size={17} /></a>
+                <a className={styles.btnPrimary} href={GET_LOUNGE_MAILTO}>Get ZozoShisha Lounge for your venue <ArrowUpRight size={17} /></a>
                 <Link className={styles.btnGhost} href="/lounge/how-it-works">See how it works <ArrowRight size={16} /></Link>
               </div>
               <div className={styles.proof}>
@@ -104,7 +104,7 @@ export default async function LoungeOverview() {
           <div className={styles.center}>
             <span className={styles.kicker}>Who it’s for</span>
             <h2>Built for venues that <em>let people in by name.</em></h2>
-            <p>If you check who walks in and you time how long they stay, ZozoLounge is for you.</p>
+            <p>If you check who walks in and you time how long they stay, ZozoShisha Lounge is for you.</p>
           </div>
           <div className={styles.who}>
             {WHO.map(([Icon, title, body]) => (
@@ -232,7 +232,7 @@ export default async function LoungeOverview() {
       <section className={styles.ctaBand}>
         <span className={styles.kicker}>Ready when you are</span>
         <h2>Open the door to a <em>calmer night.</em></h2>
-        <p>Tell us about your venue and we’ll switch ZozoLounge on for your business and help you set up your first plan, pods and house rules.</p>
+        <p>Tell us about your venue and we’ll switch ZozoShisha Lounge on for your business and help you set up your first plan, pods and house rules.</p>
         <div className={styles.btnRow}>
           <a className={styles.btnPrimary} href={GET_LOUNGE_MAILTO}>Ask us to switch it on <ArrowUpRight size={17} /></a>
           <a className={styles.btnGhost} href={SIGN_IN_URL}>Already a customer? Sign in <ArrowRight size={16} /></a>

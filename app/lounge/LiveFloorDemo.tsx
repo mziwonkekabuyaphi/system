@@ -66,7 +66,7 @@ export function LiveFloorDemo() {
   }
 
   return (
-    <div className={styles.board} role="group" aria-label="Interactive demo of the ZozoLounge floor">
+    <div className={styles.board} role="group" aria-label="Interactive demo of the ZozoShisha Lounge floor">
       <div className={styles.boardTop}>
         <div className={styles.boardTitle}>Tonight on the floor <small>· 4 pods</small></div>
         <span className={styles.live}><i /> LIVE</span>

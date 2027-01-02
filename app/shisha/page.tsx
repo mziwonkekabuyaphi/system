@@ -257,6 +257,15 @@ export default async function ShishaOverview() {
       </section>
 
       <section className={styles.ctaBand}>
+        <span className={styles.kicker}>Premium add-on</span>
+        <h2>ZozoShisha <em>Lounge.</em></h2>
+        <p>Running a members’ venue? Add Member IDs on WhatsApp, a door check, timed pod sessions and a closing checklist to your ZozoShisha.</p>
+        <div className={styles.btnRow}>
+          <Link className={styles.btnPrimary} href="/lounge">Explore Lounge <ArrowRight size={16} /></Link>
+        </div>
+      </section>
+
+      <section className={styles.ctaBand}>
         <span className={styles.kicker}>Ready when you are</span>
         <h2>Light up a calmer <em>shift.</em></h2>
         <p>Tell us about your venue and we’ll switch Shisha on for your business and help you get your first hookahs on the board.</p>
