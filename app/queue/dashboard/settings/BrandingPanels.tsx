@@ -2,7 +2,8 @@
 
 // COPY of app/admin/settings/BrandingPanels.tsx for the public demo: same screen, stand-in actions.
 
-import { useRef, useState, useTransition } from "react"
+import { useEffect, useRef, useState, useTransition } from "react"
+import { useDemoTheme } from "./demoActions"
 
 import { removeLogo, updateBranding, uploadLogo } from "./demoActions"
 import { readableTextOn, sidebarStyleVars } from "@/app/admin/sidebar-theme"
@@ -124,6 +125,12 @@ function BrandingFields({
   const [form, setForm] = useState(initialForm)
   // The last saved copy of the form, to know when there are unsaved changes.
   const [saved, setSaved] = useState(initialForm)
+  // The demo's header toggle changes the same setting.
+  const theme = useDemoTheme()
+  useEffect(() => {
+    setForm((f) => ({ ...f, adminTheme: theme }))
+    setSaved((f) => ({ ...f, adminTheme: theme }))
+  }, [theme])
   const dirty = JSON.stringify(form) !== JSON.stringify(saved)
   const [isPending, startTransition] = useTransition()
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)

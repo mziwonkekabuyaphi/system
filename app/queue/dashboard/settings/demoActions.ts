@@ -96,6 +96,10 @@ const onTheme = (l: () => void) => {
   return () => void themeListeners.delete(l)
 }
 const theme = (): "cream" | "dark" => (db.branding.adminTheme === "dark" ? "dark" : "cream")
+export function setDemoTheme(next: "cream" | "dark") {
+  db.branding = { ...db.branding, adminTheme: next }
+  themeChanged()
+}
 export function useDemoTheme() {
   const now = useSyncExternalStore(onTheme, theme, () => "cream" as const)
   // Pop-ups live outside the page, so <body> carries the theme too, as in the real admin.
@@ -106,7 +110,9 @@ export function useDemoTheme() {
   return now
 }
 export const resetDemoSettings = () => {
+  const chosen = db.branding.adminTheme // Reset keeps the visitor's light or dark choice
   db = fresh()
+  db.branding.adminTheme = chosen
   themeChanged()
 }
 export function setDemoSettingsShop(next?: { name: string; email: string }) {

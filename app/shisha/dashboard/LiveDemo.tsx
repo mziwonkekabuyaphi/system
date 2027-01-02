@@ -15,6 +15,7 @@ import { useShishaDemo } from "./demoState"
 import { DemoSidebar, type DemoTab } from "./DemoSidebar"
 import { FloorDemo } from "./FloorDemo"
 import { HistoryDemo } from "./HistoryDemo"
+import { ThemeToggle } from "../../queue/dashboard/ThemeToggle"
 import { LoungeSettings } from "./LoungeSettings"
 import { setDemoSettingsShop } from "../../queue/dashboard/settings/demoActions"
 import { SessionsDemo } from "./SessionsDemo"
@@ -50,7 +51,7 @@ export function LiveDemo() {
     <div data-admin-theme={theme} className="flex min-h-screen bg-canvas text-ink">
       <DemoSidebar active={tab} onSelect={setTab} />
       <div className={`min-w-0 flex-1 ${full ? "" : "px-4 py-6 sm:px-6"}`}>
-        <div className={full ? "hidden" : "flex items-center gap-3"}>
+        <div className={full ? "hidden" : "flex flex-wrap items-center gap-3"}>
           <a
             href="/shisha"
             aria-label="Back to ZozoShisha"
@@ -62,6 +63,9 @@ export function LiveDemo() {
           <div>
             <div className="text-2xl font-bold">Mzido’s Lounge</div>
             <div className="text-sm text-ink-muted">Live demo with sample data. Nothing is saved or sent.</div>
+          </div>
+          <div className="ml-auto">
+            <ThemeToggle />
           </div>
         </div>
 

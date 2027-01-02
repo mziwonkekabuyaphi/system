@@ -5,6 +5,7 @@ import { useDemoTheme } from "./settings/demoActions"
 
 import { useMemo, useState, type ComponentProps } from "react"
 import { DemoSidebar, type DemoTab } from "./DemoSidebar"
+import { ThemeToggle } from "./ThemeToggle"
 import { TodayBookings } from "./appointments/Appointments"
 import { TZ, resetDemoBookings, useDemoBookings } from "./appointments/demoActions"
 import { ProductsPanel } from "./products/ProductsPanel"
@@ -29,7 +30,7 @@ import { QueueManager } from "./queue/QueueManager"
 import { DEMO_QUEUE_SETTINGS, getDemoQueue, resetDemoQueue } from "./queue/demoActions"
 
 const ghost = "min-h-11 rounded-xl border border-line-strong bg-card px-4 text-sm font-semibold disabled:opacity-40"
-const solid = "min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-40"
+const solid = "min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-canvas disabled:opacity-40"
 
 // The owner, on a plan without the Shifts and Payroll add-ons. Workforce only reads these.
 const STAFF_PERMISSIONS = { staffView: true, staffManage: true, payrollView: false, payrollManage: false, shiftsView: false } as ComponentProps<typeof StaffManager>["permissions"]
@@ -102,6 +103,7 @@ export function LiveDemo() {
             <div className="text-2xl font-bold">Mzido’s Barbershop</div>
             <div className="text-sm text-ink-muted">Live demo with sample data. Nothing is saved or sent.</div>
           </div>
+          <ThemeToggle />
           <button type="button" className={ghost} onClick={reset}>Reset demo</button>
         </div>
 
