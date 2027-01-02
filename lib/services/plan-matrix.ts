@@ -20,7 +20,7 @@ export interface FeatureRow extends MatrixFeature {
  * A feature that isn't listed here shows under "More features", so a new module is never lost.
  */
 const GROUPS: { title: string; keys: string[] }[] = [
-  { title: "Booking and queue", keys: ["booking", "queue", "business_hours", "live_dashboard", "whatsapp", "extra_wa_notifications", "extra_sms", "extra_email", "booking_ticket"] },
+  { title: "Booking and queue", keys: ["booking", "queue", "business_hours", "live_dashboard", "whatsapp", "extra_wa_notifications", "extra_sms", "extra_email", "booking_ticket", "extra_scanner"] },
   { title: "Screens and online", keys: ["kiosk", "kiosk_ads", "extra_tv_display", "web", "extra_domain"] },
   { title: "Your team", keys: ["staff_clock_in", "shifts", "payroll"] },
   { title: "Payments and sales", keys: ["extra_payments", "extra_till"] },
@@ -46,6 +46,7 @@ const PLAN_EXTRAS: Record<string, MatrixFeature[]> = {
   ],
   business: [
     { key: "extra_reports", name: "Reports and analytics" },
+    { key: "extra_scanner", name: "Booking scanner app (QR check-in)" },
     { key: "extra_email", name: "Email notifications" },
     { key: "extra_wa_notifications", name: "WhatsApp notifications" },
     { key: "extra_sms", name: "SMS notifications (your own SMS account)" },
