@@ -8,15 +8,15 @@ import { DeviceForm, DevicesPanel, FlavourForm, FlavoursPanel, StationForm, Stat
 import type { ShishaDevice, ShishaFlavour, ShishaSnapshot, ShishaStation } from "../../admin/shisha/shisha-types"
 import type { ShishaDemo } from "./demoState"
 
-const TABS = ["Flavours", "Hookahs", "Stations"] as const
+const KIND = { flavours: "Flavours", devices: "Hookahs", stations: "Stations" } as const
 type Editing =
   | { kind: "Flavours"; item: ShishaFlavour | null }
   | { kind: "Hookahs"; item: ShishaDevice | null }
   | { kind: "Stations"; item: ShishaStation | null }
 type Key = "flavours" | "devices" | "stations"
 
-export function SettingsDemo({ demo }: { demo: ShishaDemo }) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Flavours")
+export function SettingsDemo({ demo, section }: { demo: ShishaDemo; section: keyof typeof KIND }) {
+  const tab = KIND[section]
   const [editing, setEditing] = useState<Editing | null>(null)
   const { snap, setSnap, occupiedDeviceIds } = demo
 
@@ -37,15 +37,6 @@ export function SettingsDemo({ demo }: { demo: ShishaDemo }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Shisha settings">
-        {TABS.map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-            className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${tab === t ? "border-ink bg-ink text-canvas" : "border-line-strong bg-card text-ink"}`}>
-            {t}
-          </button>
-        ))}
-      </div>
-
       {tab === "Flavours" && (
         <FlavoursPanel snap={snap} canManage busy={false}
           onAdd={() => setEditing({ kind: "Flavours", item: null })}

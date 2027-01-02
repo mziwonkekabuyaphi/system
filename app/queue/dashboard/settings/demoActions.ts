@@ -70,8 +70,27 @@ function seed() {
     next: 2,
   }
 }
-let db = seed()
-export const resetDemoSettings = () => void (db = seed())
+// Another demo (the shisha lounge) can use the same pages under its own shop name.
+let shop: { name: string; email: string } | undefined
+function fresh() {
+  const next = seed()
+  if (shop) {
+    next.info.contactEmail = shop.email
+    next.employer = { ...next.employer, legalName: `${shop.name} (sample)`, tradingName: shop.name }
+    next.branding.displayName = shop.name
+    next.email.contactEmail = shop.email
+    next.sms.shopName = shop.name
+    next.locations[0].name = shop.name
+    next.hours = next.hours.map((d) => ({ ...d, isClosed: false, openTime: "12:00", closeTime: "23:00" })) // lounge hours
+  }
+  return next
+}
+let db = fresh()
+export const resetDemoSettings = () => void (db = fresh())
+export function setDemoSettingsShop(next?: { name: string; email: string }) {
+  shop = next
+  resetDemoSettings()
+}
 export const getDemoSettings = () => db
 
 // Same result shapes as the real actions.

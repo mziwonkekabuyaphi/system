@@ -334,7 +334,7 @@ const SETTINGS_NAV: Array<{
   },
 ]
 
-const READY = new Set(["general", "locations", "private-label", "staff", "payments", "services", "kiosk", "display", "whatsapp", "sms", "email", "widget"])
+const READY = new Set(["general", "locations", "private-label", "staff", "payments", "services", "kiosk", "display", "whatsapp", "sms", "email", "widget", "shisha"])
 
 /** Four quick facts at the top of Shop details. */
 function ShopSummaryTiles({ info, hours }: { info: AdminTenantSettings; hours: AdminBusinessHours }) {
@@ -386,6 +386,7 @@ export function SettingsManager({
   eventsManage = true,
   initialSubTab,
   voiceNotesSlot,
+  shishaSlot,
 }: {
   initialPlan: AdminPlan
   tenantSlug: string
@@ -454,6 +455,8 @@ export function SettingsManager({
   initialSubTab?: SubTab
   /** Server-rendered <VoiceNotesSetting />, passed down from page.tsx (it loads its own data, so it cannot be imported here). Shown under the AI tab of WhatsApp Settings. */
   voiceNotesSlot?: ReactNode
+  /** The shisha lounge demo passes its Shisha settings page here. */
+  shishaSlot?: ReactNode
 }) {
   // "ai" used to be its own settings page; it is now the AI tab of WhatsApp Settings. Old links that still
   // ask for it land on that tab.
@@ -646,6 +649,7 @@ export function SettingsManager({
       {activePage.id === "sms" && <SmsSettingsPanel />}
       {activePage.id === "email" && <EmailSettingsPanel />}
       {activePage.id === "widget" && <WidgetPanel />}
+      {activePage.id === "shisha" && shishaSlot}
       {activePage.id === "private-label" && (
         <PrivateLabelPanel
           plan={initialPlan}

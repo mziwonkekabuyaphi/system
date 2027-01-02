@@ -14,7 +14,8 @@ import { useShishaDemo } from "./demoState"
 import { DemoSidebar, type DemoTab } from "./DemoSidebar"
 import { FloorDemo } from "./FloorDemo"
 import { HistoryDemo } from "./HistoryDemo"
-import { SettingsDemo } from "./SettingsDemo"
+import { LoungeSettings } from "./LoungeSettings"
+import { setDemoSettingsShop } from "../../queue/dashboard/settings/demoActions"
 import { SessionsDemo } from "./SessionsDemo"
 
 // The owner, on a plan without the Payroll add-on.
@@ -34,9 +35,11 @@ export function LiveDemo() {
   useEffect(() => {
     setDemoInboxSeed(shishaChats)
     setDemoStaffTitles(TITLES)
+    setDemoSettingsShop({ name: "Mzido’s Lounge", email: "hello@mzido-lounge.example" })
     return () => {
       setDemoInboxSeed()
       setDemoStaffTitles()
+      setDemoSettingsShop()
     }
   }, [])
   const full = tab === "inbox" // Inbox is full-screen with its own header, as in the real dashboard.
@@ -77,7 +80,7 @@ export function LiveDemo() {
         )}
         {tab === "settings" && (
           <div data-admin-theme="cream" className="mt-4 text-ink">
-            <SettingsDemo demo={demo} />
+            <LoungeSettings demo={demo} />
           </div>
         )}
         {tab === "staff" && (
