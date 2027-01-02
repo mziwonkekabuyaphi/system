@@ -116,6 +116,7 @@ const VISIT = [
 
 /** Which pieces to switch on for which goal. */
 const NEEDS = [
+  ["Sell services and products at the counter", "Till (add-on, ask us to switch it on)"],
   ["Take appointments and answer customers on WhatsApp", "WhatsApp assistant and the dashboard"],
   ["Let walk-ins check themselves in", "Kiosk and the dashboard"],
   ["Show the queue in the waiting area", "Waiting-area screen"],

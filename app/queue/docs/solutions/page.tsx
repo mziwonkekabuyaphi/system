@@ -19,6 +19,7 @@ const SOLVES = [
   ["A full day means a lost customer.", "The customer joins a waitlist. When someone cancels, the waitlist is messaged in the order they joined."],
   ["“Is it my turn yet?” at the counter.", "Customers get a WhatsApp message when they are nearly up and when they are called."],
   ["Hours worked and pay worked out by hand.", "Staff clock in on a PIN pad; payroll is calculated from real hours with a PAYE and UIF estimate."],
+  ["Retail sales kept apart from bookings, and stock counted by guesswork.", "The Till add-on sells services and products in the same system, and tracked stock counts down."],
 ];
 
 /** One section per problem. `setup` lists the docs pages that cover switching it on. */

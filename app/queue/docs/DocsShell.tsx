@@ -30,6 +30,7 @@ export const TOC = [
   { id: "domain", label: "Your own domain", href: `${DOCS_HOME}/domain`, blurb: "Show your booking page on your own web address." },
   { id: "staff", label: "Staff, shifts & staff bot", href: `${DOCS_HOME}/staff`, blurb: "PIN-pad clock-in, rotas and swaps, and the WhatsApp bot for your staff." },
   { id: "team", label: "Roles & access", href: `${DOCS_HOME}/team`, blurb: "Who can do what: Owner/Admin and Staff." },
+  { id: "till", label: "Till & retail", href: `${DOCS_HOME}/till`, blurb: "Sell services and products at the counter, and keep stock right (add-on)." },
   { id: "billing", label: "Visits & billing", href: `${DOCS_HOME}/billing`, blurb: "How a visit is counted and how to change plan." },
   { id: "troubleshooting", label: "Troubleshooting", href: `${DOCS_HOME}/troubleshooting`, blurb: "Fixes for the questions we hear most." },
 ];

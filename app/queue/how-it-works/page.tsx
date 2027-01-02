@@ -45,6 +45,11 @@ const DAY: Array<{ time: string; title: string; text: string }> = [
     text: "Booked customers are pulled into the live queue shortly before their time, so your staff call names from one board.",
   },
   {
+    time: "12:05",
+    title: "A haircut and a beard oil go on one sale",
+    text: "With the Till add-on, staff ring up both at the counter, take cash, card or EFT, and the stock of beard oil drops by one.",
+  },
+  {
     time: "16:12",
     title: "A cancellation fills itself",
     text: "A customer cancels on WhatsApp. Whoever is on the waitlist for that day is messaged and can take the slot in a few taps.",
@@ -88,7 +93,7 @@ export default function HowItWorksPage() {
         <div className={styles.wrapWide}>
           <p className={styles.sectionLabel}>How it works</p>
           <div className={styles.sectionHead}>
-            <h1>From a WhatsApp message to a confirmed spot, with nobody at the till.</h1>
+            <h1>From a WhatsApp message to a confirmed spot, with nobody answering the phone.</h1>
           </div>
           <HowItWorks steps={STEPS} />
         </div>

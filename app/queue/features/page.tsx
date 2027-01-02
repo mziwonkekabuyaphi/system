@@ -32,6 +32,19 @@ export default function FeaturesPage() {
         </div>
       </section>
 
+      <section id="retail">
+        <div className={styles.wrapWide} style={{ maxWidth: 1160 }}>
+          <div className={styles.sectionHead}>
+            <h2>Sell at the counter with Till.</h2>
+          </div>
+          <p className={styles.sectionIntro}>
+            An add-on for booking and queue businesses. Sell services and products on one sale, split it across cash,
+            card and EFT, and let tracked stock count itself down. <a href="/queue/products/till">Try the Till</a> or{" "}
+            <a href="/queue/docs/till">read how it works</a>.
+          </p>
+        </div>
+      </section>
+
       <section className={styles.closing}>
         <div className={styles.wrap} style={{ textAlign: "center" }}>
           <h2 style={{ margin: "0 auto" }}>Want to see it on your own shop?</h2>
