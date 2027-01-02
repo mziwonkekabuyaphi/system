@@ -10,7 +10,7 @@ import styles from "../lounge.module.css"
 
 export const metadata: Metadata = {
   title: "How it works",
-  description: "How ZozoShisha Lounge runs a members’ venue: joining on WhatsApp, the door check, timed pod sessions, the cleaning gate and closing the night.",
+  description: "How ZozoShisha Lounge runs a members’ venue: joining on WhatsApp, the door check, timed pod and shisha sessions, the cleaning gate and closing the night.",
 }
 
 const DOOR_CHECKS = [
@@ -59,7 +59,7 @@ export default function HowItWorks() {
               <span className={styles.kicker}>Step 3</span>
               <h3 style={{ marginTop: 8 }}>They take a pod</h3>
               <p>Staff start a timed session in a free, clean pod. Pods sit in zones you set up, and a zone can limit how many sessions run at once.</p>
-              <ul><li>Only people who are inside can be seated</li><li>Add hire items and extras to the bill</li><li>Mark it paid at the counter</li></ul>
+              <ul><li>Only people who are inside can be seated</li><li>Start a shisha session from the pod</li><li>Add hire items and extras to the bill</li><li>Mark it paid at the counter</li></ul>
             </article>
           </div>
         </div>
@@ -100,6 +100,30 @@ export default function HowItWorks() {
             </table>
           </div>
           <p className={styles.fine}>A session can’t start for someone who isn’t checked in, in a pod that is busy or dirty, or beyond the sessions allowed per visit. Each of these is refused, not just warned about.</p>
+        </div>
+      </section>
+
+      <section className={styles.section}>
+        <div className={styles.wrap}>
+          <div className={styles.center}>
+            <span className={styles.kicker}>Shisha sessions</span>
+            <h2>Light one up <em>from the pod.</em></h2>
+            <p>Your guests’ pod and their hookah stay linked, so staff see both on the floor screen.</p>
+          </div>
+          <div className={styles.cols3}>
+            <article className={styles.chan}>
+              <h3>Add shisha</h3>
+              <p>On an occupied pod, staff pick a free hookah and a flavour, then start it.</p>
+            </article>
+            <article className={styles.chan}>
+              <h3>Timed in ZozoShisha</h3>
+              <p>The hookah is a normal Shisha session with its own timer, and the pod shows which hookahs belong to it.</p>
+            </article>
+            <article className={styles.chan}>
+              <h3>Paid your way</h3>
+              <p>Take payment upfront or when the hookah ends. It’s charged in Shisha, separately from the pod bill.</p>
+            </article>
+          </div>
         </div>
       </section>
 
