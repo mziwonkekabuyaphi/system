@@ -41,11 +41,12 @@ export default async function PlatformLayout({ children }: { children: ReactNode
           <button
             type="submit"
             aria-label="Log out"
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-stone-400 transition-colors hover:bg-stone-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-admin-on-sidebar/60 transition-colors hover:bg-admin-on-sidebar/[0.07] hover:text-admin-on-sidebar"
           >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" />
             </svg>
+            <span className="whitespace-nowrap opacity-0 transition-opacity duration-150 group-data-[expanded=true]/rail:opacity-100">Log out</span>
           </button>
         </form>
       }
