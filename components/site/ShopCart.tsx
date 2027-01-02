@@ -11,8 +11,19 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { deliveryQuote } from "@/lib/site/delivery"
 import { WEB_ORDER_MAX_LINES, webOrderLink, type WebOrderMethod, type WebOrderPay } from "@/lib/site/web-order"
 
-export interface ShopItem { id: string; name: string; price: number; max: number; restricted: boolean }
-export interface ShopArea { id: string; name: string; fee: number; freeOver: number | null }
+export interface ShopItem {
+  id: string
+  name: string
+  price: number
+  max: number
+  restricted: boolean
+}
+export interface ShopArea {
+  id: string
+  name: string
+  fee: number
+  freeOver: number | null
+}
 export interface ShopOptions {
   slug: string
   waNumber: string
@@ -31,7 +42,11 @@ export interface ShopOptions {
 
 function money(amount: number, currency: string): string {
   try {
-    return new Intl.NumberFormat("en-ZA", { style: "currency", currency, maximumFractionDigits: amount % 1 === 0 ? 0 : 2 }).format(amount)
+    return new Intl.NumberFormat("en-ZA", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
+    }).format(amount)
   } catch {
     return `${amount}`
   }
@@ -52,19 +67,48 @@ const useShop = () => {
   return s
 }
 
-const btn = "inline-flex min-h-11 items-center justify-center font-bold"
-const solid = { background: "var(--sh-button)", color: "var(--sh-on-button)", borderRadius: "var(--sh-pill)" } as const
-const outline = { border: "2px solid var(--sh-button)", color: "var(--sh-ink)", borderRadius: "var(--sh-pill)" } as const
-const field = "min-h-11 w-full border px-3 text-base"
-const fieldStyle = { borderColor: "var(--sh-line)", background: "var(--sh-bg)", color: "var(--sh-ink)", borderRadius: "calc(var(--sh-radius) / 2)" } as const
+const btn = "inline-flex min-h-11 items-center justify-center font-semibold transition active:scale-[0.98]"
+const solid = {
+  background: "var(--sh-button)",
+  color: "var(--sh-on-button)",
+  borderRadius: "var(--sh-pill)",
+} as const
+const outline = {
+  border: "1.5px solid var(--sh-line)",
+  color: "var(--sh-ink)",
+  borderRadius: "var(--sh-pill)",
+  background: "transparent",
+} as const
+const field = "min-h-11 w-full border px-3.5 text-base"
+const fieldStyle = {
+  borderColor: "var(--sh-line)",
+  background: "var(--sh-bg)",
+  color: "var(--sh-ink)",
+  borderRadius: "12px",
+} as const
 
-const METHOD_LABEL: Record<WebOrderMethod, string> = { collection: "Collect", delivery: "Delivery", dine_in: "Eat in" }
+const METHOD_LABEL: Record<WebOrderMethod, string> = {
+  collection: "Collect",
+  delivery: "Delivery",
+  dine_in: "Eat in",
+}
 
-export function ShopProvider({ options, children, initialTable = "" }: { options: ShopOptions; children: ReactNode; /** From a table QR code: starts the cart on dine-in at this table. */ initialTable?: string }) {
+export function ShopProvider({
+  options,
+  children,
+  initialTable = "",
+}: {
+  options: ShopOptions
+  children: ReactNode
+  /** From a table QR code: starts the cart on dine-in at this table. */
+  initialTable?: string
+}) {
   const { items, areas, methods, payMethods, currency } = options
   const [cart, setCart] = useState<Record<string, number>>({})
   const [isOpen, setOpen] = useState(false)
-  const [method, setMethod] = useState<WebOrderMethod | null>(initialTable && methods.includes("dine_in") ? "dine_in" : (methods[0] ?? null))
+  const [method, setMethod] = useState<WebOrderMethod | null>(
+    initialTable && methods.includes("dine_in") ? "dine_in" : (methods[0] ?? null),
+  )
   const [areaId, setAreaId] = useState(areas[0]?.id ?? "")
   const [address, setAddress] = useState("")
   const [table, setTable] = useState(initialTable)
@@ -90,12 +134,19 @@ export function ShopProvider({ options, children, initialTable = "" }: { options
   }, [key, items])
   useEffect(() => {
     if (!loaded) return
-    try { localStorage.setItem(key, JSON.stringify(cart)) } catch {}
+    try {
+      localStorage.setItem(key, JSON.stringify(cart))
+    } catch {}
   }, [cart, key, loaded])
 
   useEffect(() => {
     if (!isOpen && !pending) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); setPending(null) } }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false)
+        setPending(null)
+      }
+    }
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
   }, [isOpen, pending])
@@ -129,19 +180,39 @@ export function ShopProvider({ options, children, initialTable = "" }: { options
   const fmt = (n: number) => money(n, currency)
 
   const problem =
-    lines.length === 0 ? "Add at least one item."
-    : options.minOrder && subtotal < options.minOrder ? `The minimum order is ${fmt(options.minOrder)}.`
-    : options.maxOrder && subtotal > options.maxOrder ? `The most you can order at once is ${fmt(options.maxOrder)}.`
-    : method === "delivery" && address.trim().length < 5 ? "Type your street address."
-    : method === "dine_in" && !table.trim() ? "Type your table number."
-    : !options.waNumber ? "This shop hasn’t added its WhatsApp number yet."
-    : ""
-  const href = problem ? null : webOrderLink(options.waNumber, {
-    lines: lines.map((l) => ({ name: l.name, qty: l.qty })), method, area: area?.name ?? "", address, table, pay,
-  })
+    lines.length === 0
+      ? "Add at least one item."
+      : options.minOrder && subtotal < options.minOrder
+        ? `The minimum order is ${fmt(options.minOrder)}.`
+        : options.maxOrder && subtotal > options.maxOrder
+          ? `The most you can order at once is ${fmt(options.maxOrder)}.`
+          : method === "delivery" && address.trim().length < 5
+            ? "Type your street address."
+            : method === "dine_in" && !table.trim()
+              ? "Type your table number."
+              : !options.waNumber
+                ? "This shop hasn’t added its WhatsApp number yet."
+                : ""
+  const href = problem
+    ? null
+    : webOrderLink(options.waNumber, {
+        lines: lines.map((l) => ({ name: l.name, qty: l.qty })),
+        method,
+        area: area?.name ?? "",
+        address,
+        table,
+        pay,
+      })
 
   const choice = <T extends string>(value: T, current: T | null, set: (v: T) => void, label: string) => (
-    <button key={value} type="button" aria-pressed={current === value} onClick={() => set(value)} className={`${btn} flex-1 px-3 text-sm`} style={current === value ? solid : outline}>
+    <button
+      key={value}
+      type="button"
+      aria-pressed={current === value}
+      onClick={() => set(value)}
+      className={`${btn} flex-1 px-3 text-sm`}
+      style={current === value ? solid : { ...outline, background: "var(--sh-bg)" }}
+    >
       {label}
     </button>
   )
@@ -150,29 +221,81 @@ export function ShopProvider({ options, children, initialTable = "" }: { options
     <ShopContext.Provider value={{ qty: (id) => cart[id] ?? 0, change, count, total: subtotal, open: () => setOpen(true), fmt }}>
       {children}
 
+      {/* Floating cart bar */}
       {count > 0 && !isOpen && (
-        <div className="pointer-events-none fixed inset-x-4 bottom-4 z-40 flex justify-center">
-          <button type="button" onClick={() => setOpen(true)} className={`${btn} pointer-events-auto min-h-14 w-full max-w-md px-6 text-base shadow-xl`} style={{ background: "var(--sh-accent)", color: "var(--sh-on-accent)", borderRadius: "var(--sh-pill)", border: "2px solid var(--sh-button)" }}>
-            View cart · {count} · {fmt(subtotal)}
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-5 pt-8">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className={`${btn} pointer-events-auto min-h-[3.4rem] w-full max-w-md gap-3 px-6 text-base shadow-2xl`}
+            style={{
+              background: "var(--sh-accent)",
+              color: "var(--sh-on-accent)",
+              borderRadius: "var(--sh-pill)",
+              boxShadow: "0 12px 40px -8px color-mix(in srgb, var(--sh-accent) 55%, transparent)",
+            }}
+          >
+            <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-black/15 px-2 text-sm font-bold">
+              {count}
+            </span>
+            <span className="flex-1 text-left font-semibold">View cart</span>
+            <span className="font-bold tabular-nums">{fmt(subtotal)}</span>
           </button>
         </div>
       )}
 
+      {/* Cart drawer */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/55" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false) }}>
-          <div role="dialog" aria-modal="true" aria-label="Your order" className="flex h-full w-full max-w-md flex-col" style={{ background: "var(--sh-card)", color: "var(--sh-ink)" }}>
-            <div className="flex items-center justify-between px-5 py-4" style={{ background: "var(--sh-header)", color: "var(--sh-on-header)" }}>
-              <p className={`${options.displayClass} text-xl font-bold`}>Your order</p>
-              <button type="button" onClick={() => setOpen(false)} className={`${btn} border px-4 text-sm`} style={{ borderColor: "var(--sh-on-header)", borderRadius: "var(--sh-pill)" }}>Close</button>
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpen(false)
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Your order"
+            className="flex h-full w-full max-w-md flex-col shadow-2xl"
+            style={{ background: "var(--sh-card)", color: "var(--sh-ink)" }}
+          >
+            <div
+              className="flex items-center justify-between gap-3 px-5 py-4"
+              style={{ borderBottom: "1px solid var(--sh-line)" }}
+            >
+              <div>
+                <p className={`${options.displayClass} text-xl font-bold tracking-tight`}>Your order</p>
+                {count > 0 && (
+                  <p className="text-xs" style={{ color: "var(--sh-muted)" }}>
+                    {count} item{count === 1 ? "" : "s"}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className={`${btn} h-10 w-10 rounded-full border text-lg`}
+                style={{ borderColor: "var(--sh-line)", color: "var(--sh-ink)" }}
+                aria-label="Close cart"
+              >
+                ×
+              </button>
             </div>
 
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
-              {lines.length === 0 && <p style={{ color: "var(--sh-muted)" }}>Your cart is empty. Add something tasty.</p>}
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+              {lines.length === 0 && (
+                <p className="py-10 text-center text-sm" style={{ color: "var(--sh-muted)" }}>
+                  Your cart is empty. Add something tasty.
+                </p>
+              )}
+
               {lines.map((l) => (
-                <div key={l.id} className="flex items-center gap-3 border-b pb-3" style={{ borderColor: "var(--sh-line)" }}>
+                <div key={l.id} className="flex items-center gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="font-bold">{l.name}</p>
-                    <p className="text-sm" style={{ color: "var(--sh-muted)" }}>{fmt(l.qty * l.price)}</p>
+                    <p className="font-semibold leading-snug">{l.name}</p>
+                    <p className="mt-0.5 text-sm tabular-nums" style={{ color: "var(--sh-muted)" }}>
+                      {fmt(l.qty * l.price)}
+                    </p>
                   </div>
                   <Stepper name={l.name} qty={l.qty} max={l.max} onChange={(by) => change([{ id: l.id, by }])} />
                 </div>
@@ -180,63 +303,157 @@ export function ShopProvider({ options, children, initialTable = "" }: { options
 
               {methods.length > 0 && (
                 <fieldset>
-                  <legend className="mb-2 font-bold">How do you want it?</legend>
+                  <legend className="mb-2.5 text-sm font-semibold" style={{ color: "var(--sh-muted)" }}>
+                    How do you want it?
+                  </legend>
                   <div className="flex gap-2">{methods.map((m) => choice(m, method, setMethod, METHOD_LABEL[m]))}</div>
                 </fieldset>
               )}
+
               {method === "delivery" && (
-                <>
-                  <label className="block text-sm font-bold">
+                <div className="space-y-3">
+                  <label className="block text-sm font-semibold">
                     Delivery area
-                    <select value={areaId} onChange={(e) => setAreaId(e.target.value)} className={`${field} mt-1 font-normal`} style={fieldStyle}>
-                      {areas.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.fee ? fmt(a.fee) : "Free"}</option>)}
+                    <select
+                      value={areaId}
+                      onChange={(e) => setAreaId(e.target.value)}
+                      className={`${field} mt-1.5 font-normal`}
+                      style={fieldStyle}
+                    >
+                      {areas.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name} · {a.fee ? fmt(a.fee) : "Free"}
+                        </option>
+                      ))}
                     </select>
                   </label>
-                  <label className="block text-sm font-bold">
+                  <label className="block text-sm font-semibold">
                     Street address
-                    <input value={address} maxLength={200} autoComplete="street-address" onChange={(e) => setAddress(e.target.value)} placeholder="House number and street" className={`${field} mt-1 font-normal`} style={fieldStyle} />
+                    <input
+                      value={address}
+                      maxLength={200}
+                      autoComplete="street-address"
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="House number and street"
+                      className={`${field} mt-1.5 font-normal`}
+                      style={fieldStyle}
+                    />
                   </label>
-                </>
+                </div>
               )}
+
               {method === "dine_in" && (
-                <label className="block text-sm font-bold">
+                <label className="block text-sm font-semibold">
                   Table number
-                  <input value={table} maxLength={20} onChange={(e) => setTable(e.target.value)} placeholder="e.g. 7" className={`${field} mt-1 font-normal`} style={fieldStyle} />
+                  <input
+                    value={table}
+                    maxLength={20}
+                    onChange={(e) => setTable(e.target.value)}
+                    placeholder="e.g. 7"
+                    className={`${field} mt-1.5 font-normal`}
+                    style={fieldStyle}
+                  />
                 </label>
               )}
+
               {payMethods.length > 1 && (
                 <fieldset>
-                  <legend className="mb-2 font-bold">Pay with</legend>
-                  <div className="flex gap-2">{payMethods.map((m) => choice(m, pay, setPay, m === "card" ? "Card link" : m === "cash" ? "Cash" : options.walletLabel))}</div>
+                  <legend className="mb-2.5 text-sm font-semibold" style={{ color: "var(--sh-muted)" }}>
+                    Pay with
+                  </legend>
+                  <div className="flex gap-2">
+                    {payMethods.map((m) =>
+                      choice(m, pay, setPay, m === "card" ? "Card link" : m === "cash" ? "Cash" : options.walletLabel),
+                    )}
+                  </div>
                 </fieldset>
               )}
             </div>
 
-            <div className="space-y-1 border-t p-5" style={{ borderColor: "var(--sh-line)" }}>
-              <p className="flex justify-between text-sm"><span>Items</span><span>{fmt(subtotal)}</span></p>
-              {method === "delivery" && <p className="flex justify-between text-sm"><span>Delivery</span><span>{fee ? fmt(fee) : "Free"}</span></p>}
-              <p className={`${options.displayClass} flex justify-between text-2xl font-bold`}><span>Total</span><span>{fmt(total)}</span></p>
+            <div className="space-y-2 border-t p-5" style={{ borderColor: "var(--sh-line)" }}>
+              <div className="space-y-1 text-sm">
+                <p className="flex justify-between" style={{ color: "var(--sh-muted)" }}>
+                  <span>Items</span>
+                  <span className="tabular-nums">{fmt(subtotal)}</span>
+                </p>
+                {method === "delivery" && (
+                  <p className="flex justify-between" style={{ color: "var(--sh-muted)" }}>
+                    <span>Delivery</span>
+                    <span className="tabular-nums">{fee ? fmt(fee) : "Free"}</span>
+                  </p>
+                )}
+              </div>
+              <p className={`${options.displayClass} flex justify-between text-2xl font-bold tracking-tight`}>
+                <span>Total</span>
+                <span className="tabular-nums">{fmt(total)}</span>
+              </p>
               <p role="status" className="min-h-5 text-sm" style={{ color: "var(--sh-muted)" }}>
-                {problem || (pay === "card" ? "We’ll reply on WhatsApp with your secure payment link." : "We’ll reply on WhatsApp to confirm your order.")}
+                {problem ||
+                  (pay === "card"
+                    ? "We’ll reply on WhatsApp with your secure payment link."
+                    : "We’ll reply on WhatsApp to confirm your order.")}
               </p>
               {href ? (
-                <a href={href} target="_blank" rel="noopener noreferrer" className={`${btn} min-h-14 w-full text-base`} style={solid}>Send order on WhatsApp</a>
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`${btn} min-h-14 w-full text-base`}
+                  style={solid}
+                >
+                  Send order on WhatsApp
+                </a>
               ) : (
-                <button type="button" disabled className={`${btn} min-h-14 w-full text-base opacity-50`} style={solid}>Send order on WhatsApp</button>
+                <button type="button" disabled className={`${btn} min-h-14 w-full text-base opacity-45`} style={solid}>
+                  Send order on WhatsApp
+                </button>
               )}
-              {lines.length > 0 && <button type="button" onClick={() => setCart({})} className="min-h-11 w-full text-sm underline underline-offset-4">Empty cart</button>}
+              {lines.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCart({})}
+                  className="min-h-10 w-full text-sm underline underline-offset-4 opacity-70 transition hover:opacity-100"
+                >
+                  Empty cart
+                </button>
+              )}
             </div>
           </div>
         </div>
       )}
 
       {pending && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4">
-          <div role="alertdialog" aria-modal="true" aria-label="Age check" className="w-full max-w-sm space-y-3 p-6" style={{ background: "var(--sh-card)", color: "var(--sh-ink)", borderRadius: "var(--sh-radius)" }}>
-            <p className={`${options.displayClass} text-2xl font-bold`}>Are you {options.minAge} or older?</p>
-            <p style={{ color: "var(--sh-muted)" }}>We need to check before adding age-restricted items.</p>
-            <button type="button" autoFocus className={`${btn} w-full`} style={solid} onClick={() => { setAdult(true); try { sessionStorage.setItem(`${key}:adult`, "1") } catch {} apply(pending); setPending(null) }}>Yes, I am</button>
-            <button type="button" className={`${btn} w-full`} style={outline} onClick={() => setPending(null)}>No</button>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-5 backdrop-blur-[2px]">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Age check"
+            className="w-full max-w-sm space-y-4 p-6 shadow-2xl"
+            style={{ background: "var(--sh-card)", color: "var(--sh-ink)", borderRadius: "var(--sh-radius)" }}
+          >
+            <p className={`${options.displayClass} text-2xl font-bold tracking-tight`}>Are you {options.minAge} or older?</p>
+            <p className="text-sm leading-relaxed" style={{ color: "var(--sh-muted)" }}>
+              We need to check before adding age-restricted items.
+            </p>
+            <button
+              type="button"
+              autoFocus
+              className={`${btn} w-full`}
+              style={solid}
+              onClick={() => {
+                setAdult(true)
+                try {
+                  sessionStorage.setItem(`${key}:adult`, "1")
+                } catch {}
+                apply(pending)
+                setPending(null)
+              }}
+            >
+              Yes, I am
+            </button>
+            <button type="button" className={`${btn} w-full`} style={outline} onClick={() => setPending(null)}>
+              No
+            </button>
           </div>
         </div>
       )}
@@ -246,10 +463,20 @@ export function ShopProvider({ options, children, initialTable = "" }: { options
 
 function Stepper({ name, qty, max, onChange }: { name: string; qty: number; max: number; onChange: (by: number) => void }) {
   return (
-    <div className="flex items-center" style={solid}>
-      <button type="button" aria-label={`Remove one ${name}`} onClick={() => onChange(-1)} className="h-11 w-9 text-xl">−</button>
-      <span className="min-w-5 text-center font-bold">{qty}</span>
-      <button type="button" aria-label={`Add one ${name}`} disabled={qty >= max} onClick={() => onChange(1)} className="h-11 w-9 text-xl disabled:opacity-40">+</button>
+    <div className="flex items-center overflow-hidden rounded-full" style={solid}>
+      <button type="button" aria-label={`Remove one ${name}`} onClick={() => onChange(-1)} className="flex h-10 w-9 items-center justify-center text-lg">
+        −
+      </button>
+      <span className="min-w-6 text-center text-sm font-bold tabular-nums">{qty}</span>
+      <button
+        type="button"
+        aria-label={`Add one ${name}`}
+        disabled={qty >= max}
+        onClick={() => onChange(1)}
+        className="flex h-10 w-9 items-center justify-center text-lg disabled:opacity-40"
+      >
+        +
+      </button>
     </div>
   )
 }
@@ -260,7 +487,13 @@ export function AddToCart({ id, name, max, label }: { id: string; name: string; 
   const qty = shop.qty(id)
   if (qty > 0) return <Stepper name={name} qty={qty} max={max} onChange={(by) => shop.change([{ id, by }])} />
   return (
-    <button type="button" aria-label={`${label} ${name}`} onClick={() => shop.change([{ id, by: 1 }])} className={`${btn} min-w-16 px-4 text-sm`} style={solid}>
+    <button
+      type="button"
+      aria-label={`${label} ${name}`}
+      onClick={() => shop.change([{ id, by: 1 }])}
+      className={`${btn} min-w-[4.25rem] px-4 text-sm`}
+      style={solid}
+    >
       {label}
     </button>
   )
@@ -270,17 +503,37 @@ export function AddToCart({ id, name, max, label }: { id: string; name: string; 
 export function AddManyToCart({ lines, label, name }: { lines: { id: string; qty: number }[]; label: string; name: string }) {
   const shop = useShop()
   return (
-    <button type="button" onClick={() => { shop.change(lines.map((l) => ({ id: l.id, by: l.qty }))) }} className={`${btn} px-5 text-[15px]`} style={solid}>
-      {label}<span className="sr-only"> {name}</span>
+    <button
+      type="button"
+      onClick={() => {
+        shop.change(lines.map((l) => ({ id: l.id, by: l.qty })))
+      }}
+      className={`${btn} px-5 text-[15px]`}
+      style={solid}
+    >
+      {label}
     </button>
   )
 }
 
 export function CartButton() {
   const shop = useShop()
+  if (shop.count === 0) return null
   return (
-    <button type="button" onClick={shop.open} className={`${btn} px-5 text-sm`} style={{ background: "var(--sh-on-header)", color: "var(--sh-header)", borderRadius: "var(--sh-pill)" }}>
-      Cart · {shop.count} · {shop.fmt(shop.total)}
+    <button
+      type="button"
+      onClick={shop.open}
+      className={`${btn} relative h-11 min-w-11 rounded-full border px-3.5 text-sm`}
+      style={{ borderColor: "var(--sh-line)", color: "var(--sh-ink)", background: "var(--sh-card)" }}
+      aria-label={`Open cart, ${shop.count} items`}
+    >
+      Cart
+      <span
+        className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold"
+        style={{ background: "var(--sh-accent)", color: "var(--sh-on-accent)" }}
+      >
+        {shop.count}
+      </span>
     </button>
   )
 }
