@@ -19,13 +19,14 @@ import type { WebOrderMethod } from "@/lib/site/web-order"
 const grotesk = Space_Grotesk({ subsets: ["latin"], display: "swap" })
 const inter = Inter({ subsets: ["latin"], display: "swap" })
 
-const BG = "#12100e"
-const CARD = "#1e1b18"
-const INK = "#f7f2eb"
-const MUTED = "#a89f93"
-const LINE = "#3d3732"
-const ACCENT = "#ffb347"
-const ON = "#1b1205"
+// Warm light palette — cream, soft paper, charcoal text, amber accent
+const BG = "#f7f3ec"
+const CARD = "#ffffff"
+const INK = "#1c1917"
+const MUTED = "#78716c"
+const LINE = "#e7e0d6"
+const ACCENT = "#e07a2f"
+const ON = "#ffffff"
 
 type Props = {
   params: Promise<{ slug: string }>
@@ -78,7 +79,7 @@ export default async function MenuPage({ params, searchParams }: Props) {
     "--sh-ink": INK,
     "--sh-muted": MUTED,
     "--sh-line": LINE,
-    "--sh-header": BG,
+    "--sh-header": CARD,
     "--sh-on-header": INK,
     "--sh-accent": ACCENT,
     "--sh-on-accent": ON,
@@ -108,7 +109,7 @@ export default async function MenuPage({ params, searchParams }: Props) {
               {table && (
                 <span
                   className="rounded-full border px-3.5 py-1.5 text-sm font-semibold"
-                  style={{ borderColor: `${ACCENT}55`, color: ACCENT, background: `${ACCENT}12` }}
+                  style={{ borderColor: `${ACCENT}44`, color: ACCENT, background: `${ACCENT}12` }}
                 >
                   Table {table}
                 </span>
@@ -119,13 +120,13 @@ export default async function MenuPage({ params, searchParams }: Props) {
         </header>
 
         {/* Category nav */}
-        <nav aria-label="Categories" className="sticky top-0 z-30 backdrop-blur-md" style={{ background: `${BG}ee` }}>
+        <nav aria-label="Categories" className="sticky top-0 z-30 backdrop-blur-md" style={{ background: `${BG}f2` }}>
           <div className="mx-auto flex max-w-2xl gap-2 overflow-x-auto px-5 py-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {site.catalogue.map((g) => (
               <a
                 key={g.key}
                 href={`#cat-${g.key}`}
-                className="inline-flex min-h-10 flex-none items-center rounded-full border px-4 text-sm font-semibold transition active:scale-[0.98]"
+                className="inline-flex min-h-10 flex-none items-center rounded-full border px-4 text-sm font-semibold shadow-sm transition active:scale-[0.98]"
                 style={{ borderColor: LINE, color: INK, background: CARD }}
               >
                 {g.label}
@@ -150,7 +151,10 @@ export default async function MenuPage({ params, searchParams }: Props) {
                   <div className="mb-4 flex items-baseline gap-2">
                     <h2 className={`${grotesk.className} text-xl font-bold tracking-tight`}>{g.label}</h2>
                     {g.ageRestricted && (
-                      <span className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold" style={{ background: `${ACCENT}18`, color: ACCENT }}>
+                      <span
+                        className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold"
+                        style={{ background: `${ACCENT}18`, color: ACCENT }}
+                      >
                         {minAge}+
                       </span>
                     )}
@@ -159,15 +163,17 @@ export default async function MenuPage({ params, searchParams }: Props) {
                   <ul className="grid gap-3.5">
                     {g.items.map((it) => {
                       const tag = tagFor.get(it.id)
-                      const facts = showFilter ? encodeFacts({ diet: tag?.diet ?? [], allergens: tag ? tag.allergens : null }) : null
+                      const facts = showFilter
+                        ? encodeFacts({ diet: tag?.diet ?? [], allergens: tag ? tag.allergens : null })
+                        : null
                       const big = it.id === hero
                       return (
                         <li
                           key={it.id}
                           data-diet={facts?.diet}
                           data-allergens={facts?.allergens}
-                          className="overflow-hidden rounded-2xl border"
-                          style={{ background: CARD, borderColor: `${LINE}88` }}
+                          className="overflow-hidden rounded-2xl border shadow-sm"
+                          style={{ background: CARD, borderColor: LINE }}
                         >
                           {big && it.imageUrl ? (
                             <div>
@@ -176,7 +182,9 @@ export default async function MenuPage({ params, searchParams }: Props) {
                               <div className="flex flex-col gap-2 p-4">
                                 <h3 className={`${grotesk.className} text-lg font-bold leading-snug`}>
                                   {it.name}
-                                  {c.show.menuBadges && tag?.badge ? <ItemBadge id={tag.badge} accent={ACCENT} on={ON} /> : null}
+                                  {c.show.menuBadges && tag?.badge ? (
+                                    <ItemBadge id={tag.badge} accent={ACCENT} on={ON} />
+                                  ) : null}
                                 </h3>
                                 {it.description && (
                                   <p className="text-sm leading-relaxed" style={{ color: MUTED }}>
@@ -206,7 +214,9 @@ export default async function MenuPage({ params, searchParams }: Props) {
                               <div className="flex min-w-0 flex-1 flex-col gap-1">
                                 <h3 className={`${grotesk.className} text-[0.95rem] font-bold leading-snug`}>
                                   {it.name}
-                                  {c.show.menuBadges && tag?.badge ? <ItemBadge id={tag.badge} accent={ACCENT} on={ON} /> : null}
+                                  {c.show.menuBadges && tag?.badge ? (
+                                    <ItemBadge id={tag.badge} accent={ACCENT} on={ON} />
+                                  ) : null}
                                 </h3>
                                 {it.description && (
                                   <p className="line-clamp-2 text-sm leading-relaxed" style={{ color: MUTED }}>
