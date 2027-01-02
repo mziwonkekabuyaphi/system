@@ -19,7 +19,7 @@ export const GET_LOUNGE_MAILTO = "mailto:hello@ndithini.com?subject=Switch%20on%
 
 const LINKS = [
   { label: "← ZozoShisha", href: "/shisha" },
-  { label: "Overview", href: "/lounge" },
+  { label: "Lounge home", href: "/lounge" },
   { label: "How it works", href: "/lounge/how-it-works" },
   { label: "Guide", href: "/lounge/guide" },
   { label: "Pricing", href: "/shisha/pricing" },

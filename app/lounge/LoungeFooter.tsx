@@ -18,7 +18,7 @@ export function LoungeFooter() {
           <nav className={styles.footLinks} aria-label="Explore ZozoShisha Lounge">
             <div>
               <h2>Explore</h2>
-              <Link href="/lounge">Overview</Link>
+              <Link href="/lounge">Lounge home</Link>
               <Link href="/lounge/how-it-works">How it works</Link>
               <Link href="/lounge/guide">Guide</Link>
               <Link href="/shisha/pricing">Pricing</Link>
