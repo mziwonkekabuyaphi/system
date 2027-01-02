@@ -330,11 +330,32 @@ export function TrustStrip({ c, p }: { c: SiteContent; p: Palette }) {
     ...c.trustCustom.map((b, i) => ({ key: `c-${i}`, label: b.label, icon: b.icon as string })),
   ]
   if (!c.show.trust || items.length === 0) return null
+
+  // Duplicate the row so the CSS marquee can loop seamlessly. Speed scales with how many badges there are.
+  const loop = [...items, ...items]
+  const seconds = Math.max(18, items.length * 4)
+
   return (
-    <section className="mt-10" aria-label="Good to know">
-      <ul className="flex flex-wrap gap-2">
-        {items.map((b) => (
-          <li key={b.key} className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium" style={{ background: p.card, borderColor: p.line, color: p.ink }}>
+    <section className="trust-marquee mt-10" aria-label="Good to know">
+      <style>{`
+        .trust-marquee { overflow: hidden; mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
+        .trust-marquee__track { display: flex; width: max-content; gap: 0.5rem; animation: trust-marquee-scroll ${seconds}s linear infinite; }
+        .trust-marquee:hover .trust-marquee__track { animation-play-state: paused; }
+        @keyframes trust-marquee-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+        @media (prefers-reduced-motion: reduce) {
+          .trust-marquee { mask-image: none; -webkit-mask-image: none; overflow: visible; }
+          .trust-marquee__track { animation: none; flex-wrap: wrap; width: auto; }
+          .trust-marquee__track [data-dup="1"] { display: none; }
+        }
+      `}</style>
+      <ul className="trust-marquee__track" style={{ gap: "0.5rem" }}>
+        {loop.map((b, i) => (
+          <li
+            key={`${b.key}-${i}`}
+            data-dup={i >= items.length ? "1" : "0"}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium"
+            style={{ background: p.card, borderColor: p.line, color: p.ink }}
+          >
             <span aria-hidden style={{ color: p.kicker }}>{b.icon}</span>
             {b.label}
           </li>
