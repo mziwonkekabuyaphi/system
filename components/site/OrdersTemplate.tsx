@@ -149,21 +149,21 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     menu: (
       <>
         {showMenu && (
-          <section className="mt-12 scroll-mt-20" id="menu" aria-labelledby="menu-h">
-            <h2 id="menu-h" className={h2}>{title("menu")}</h2>
+          <section className="mx-auto mt-12 w-full max-w-5xl scroll-mt-20" id="menu" aria-labelledby="menu-h">
+            <h2 id="menu-h" className={`${h2} text-center`}>{title("menu")}</h2>
             {showFilter && <MenuFilterBar p={p} accent={accent} on={on} />}
             {site.catalogue.map((g, gi) => (
               <div key={g.key} id={`cat-${g.key}`} data-cat={showFilter ? "" : undefined} className="mb-10 scroll-mt-20">
-                <h3 className={`${display.className} mb-3 flex items-center gap-2 text-2xl font-bold`}>
+                <h3 className={`${display.className} mb-3 flex items-center justify-center gap-2 text-2xl font-bold`}>
                   {g.label}
                   {g.ageRestricted && <span className="px-2 py-0.5 text-xs font-semibold" style={{ background: p.ink, color: p.bg, borderRadius: look.pill }}>{minAge}+</span>}
                 </h3>
-                <ul className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr))" }}>
+                <ul className="flex flex-wrap justify-center gap-3">
                   {g.items.map((it) => {
                     const tag = tagFor.get(it.id)
                     const facts = showFilter ? encodeFacts({ diet: tag?.diet ?? [], allergens: tag ? tag.allergens : null }) : null
                     return (
-                      <li key={it.id} data-diet={facts?.diet} data-allergens={facts?.allergens} className="flex flex-col gap-2 border p-2.5" style={cardStyle}>
+                      <li key={it.id} data-diet={facts?.diet} data-allergens={facts?.allergens} className="flex w-[calc(50%-0.375rem)] flex-col gap-2 border p-2.5 sm:w-48" style={cardStyle}>
                         <div className="flex h-36 items-center justify-center overflow-hidden" style={{ background: look.tints[gi % look.tints.length], borderRadius: look.radius * 0.7 }}>
                           {it.imageUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
@@ -175,7 +175,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
                         <p className="font-bold leading-snug">{it.name}{showBadges && tag?.badge ? <ItemBadge id={tag.badge} accent={accent} on={on} /> : null}</p>
                         {it.description && <p className="text-[13px] leading-snug" style={{ color: p.muted }}>{it.description}</p>}
                         {showFilter && tag ? <ItemMeta tag={tag} /> : null}
-                        <div className="mt-auto flex items-center justify-between gap-1.5">
+                        <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5">
                           <b className={`${display.className} text-lg`}>{m(it.price)}</b>
                           <AddToCart id={it.id} name={it.name} max={it.max ?? 50} label={addLabel} />
                         </div>
@@ -185,7 +185,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
                 </ul>
               </div>
             ))}
-            {info?.minOrder ? <p className="text-sm" style={{ color: p.muted }}>Minimum order {m(info.minOrder)}.</p> : null}
+            {info?.minOrder ? <p className="text-center text-sm" style={{ color: p.muted }}>Minimum order {m(info.minOrder)}.</p> : null}
           </section>
         )}
       </>
@@ -444,7 +444,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
 
       {showMenu && site.catalogue.length > 1 && (
         <nav aria-label="Categories" className="sticky top-0 z-30 border-b" style={{ background: p.bg, borderColor: p.line }}>
-          <div className={`flex ${COLUMN} gap-2 overflow-x-auto px-5 py-2.5 sm:px-8 lg:px-12`}>
+          <div className={`flex justify-center-safe ${COLUMN} gap-2 overflow-x-auto px-5 py-2.5 sm:px-8 lg:px-12`}>
             {site.catalogue.map((g) => (
               <a key={g.key} href={`#cat-${g.key}`} className="inline-flex min-h-11 flex-none items-center border px-4 font-bold" style={{ ...pill, background: p.card, borderColor: p.line }}>
                 {g.label}
