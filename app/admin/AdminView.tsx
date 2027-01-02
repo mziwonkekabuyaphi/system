@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { AdminThemeToggle, useAdminTheme } from "./ThemeShell"
 import type { ReactNode, SVGProps } from "react"
 
 import { LogoutButton } from "@/components/admin/LogoutButton"
@@ -699,9 +700,6 @@ export function AdminView({
   // Land on the first MODULE page the shop actually has (Appointments, Queue, Shisha Counter, Lounge, Events, Orders ...),
   // in sidebar order. Monitor and Inbox are cross-module tools, not modules, so they are only a fallback. Analytics and
   // System come last of all.
-  // "Take payment" on a booking or queue ticket: remember which visit, then open the till.
-  const [payVisit, setPayVisit] = useState<{ kind: "booking" | "queue"; id: string } | null>(null)
-
   const [tab, setTab] = useState<Tab>(() => {
     const NOT_LANDING: Tab[] = ["monitor", "inbox"]
     const moduleIds = NAV_GROUPS.filter((g) => g.label !== "Control Centre" && g.label !== "Analytics" && g.label !== "System").flatMap((g) => g.ids)
@@ -799,10 +797,6 @@ export function AdminView({
   // the (now-empty/inapplicable) tab is shown at all.
   // A POS-only shop has no vendors or online orders, so the sidebar says what it really has.
   const tabs = retailOnly ? TABS.map((t) => (t.id === "ordersCatalogue" ? { ...t, label: "Categories" } : t)) : TABS
-  const takePayment = (visit: { kind: "booking" | "queue"; id: string }) => {
-    setPayVisit(visit)
-    setTab("posTill")
-  }
   const visibleTabs = tabs.filter((t) => isTabVisible(t.id))
   const shishaSection = SHISHA_TAB_SECTION[tab] ?? null
   const passportSection = PASSPORT_TAB_SECTION[tab] ?? null
@@ -834,11 +828,13 @@ export function AdminView({
 
   // Pop-ups (drawers, dialogs) can render outside this component's tree, so the dark look is also
   // flagged on <body>. The server layout sets it on first paint; this keeps it in step after a Save.
+  // What this person sees: their own toggle choice if they made one, otherwise the shop's look.
+  const { theme, shopSaved } = useAdminTheme()
   useEffect(() => {
-    if (branding.adminTheme === "dark") document.body.setAttribute("data-admin-theme", "dark")
+    if (theme === "dark") document.body.setAttribute("data-admin-theme", "dark")
     else document.body.removeAttribute("data-admin-theme")
     return () => document.body.removeAttribute("data-admin-theme")
-  }, [branding.adminTheme])
+  }, [theme])
 
   function handleBrandingChange(
     patch: Partial<{
@@ -851,6 +847,7 @@ export function AdminView({
     }>,
   ) {
     setBranding((prev) => ({ ...prev, ...patch }))
+    if (patch.adminTheme) shopSaved(patch.adminTheme)
   }
 
   // Tenant's own sidebar colours, or null for the built-in look. When null every
@@ -896,7 +893,7 @@ export function AdminView({
       style={{ ...(sidebarVars ?? {}) }}
       // Lets components/admin/brand.ts switch to the tenant's own colours.
       data-brand={custom ? "custom" : "default"}
-      data-admin-theme={branding.adminTheme === "dark" ? "dark" : "cream"}
+      data-admin-theme={theme}
       className="group/admin min-h-screen bg-admin-body text-admin-text"
     >
       {/* ================= SIDEBAR ================= */}
@@ -924,7 +921,7 @@ export function AdminView({
       >
         {/* Dark theme only: the thin glowing line down the sidebar's left edge (as in Rands).
             Fades in while the sidebar is open, in the shop's accent colour when one is set. */}
-        {branding.adminTheme === "dark" && (
+        {theme === "dark" && (
           <span
             aria-hidden="true"
             className={`pointer-events-none absolute bottom-[20%] left-0 top-[20%] w-0.5 bg-[linear-gradient(180deg,transparent,var(--sb-accent,var(--color-admin-accent))_50%,transparent)] transition-opacity duration-200 ease-out ${
@@ -1110,6 +1107,9 @@ export function AdminView({
               {tabs.find((t) => t.id === tab)?.label ?? brandName}
             </h1>
           </div>
+          <div className="ml-auto">
+            <AdminThemeToggle />
+          </div>
         </header>
 
         <main className={tab === "inbox" ? "" : "px-6 pb-24 pt-2"}>
@@ -1121,7 +1121,6 @@ export function AdminView({
               bookingSettings={staffPermissions.settingsManage ? bookingSettings : null}
               onBookingSettingsSaved={setBookingSettings}
               queueEnabled={queueEnabled}
-              onTakePayment={isTabVisible("posTill") ? (id) => takePayment({ kind: "booking", id }) : undefined}
             />
           )}
           {tab === "monitor" && isTabVisible("monitor") && <MonitorView />}
@@ -1132,7 +1131,6 @@ export function AdminView({
               timezone={timezone}
               queueSettings={staffPermissions.settingsManage ? queueSettings : null}
               onQueueSettingsSaved={setQueueSettings}
-              onTakePayment={isTabVisible("posTill") ? (id) => takePayment({ kind: "queue", id }) : undefined}
             />
           )}
           {/* One Shisha page for all five sidebar entries, so moving between them keeps the live data
@@ -1230,7 +1228,7 @@ export function AdminView({
           {/* One Order management page for the four sidebar entries, so orders, products and the catalogue
               stay loaded while moving between them (same idea as Shisha/Events above). */}
           {tab === "posTill" && isTabVisible(tab) && (
-            <TillPanel visitRef={payVisit} onVisitTaken={() => setPayVisit(null)} shopName={brandName} currency={initialTenantSettings?.currency ?? "ZAR"} timezone={timezone} canVoid={ordersPermissions.manage} />
+            <TillPanel shopName={brandName} currency={initialTenantSettings?.currency ?? "ZAR"} timezone={timezone} canVoid={ordersPermissions.manage} />
           )}
           {ordersSection && isTabVisible(tab) && initialOrdersData && ordersSettings && (
             <OrdersManager

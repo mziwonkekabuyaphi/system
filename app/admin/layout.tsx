@@ -1,3 +1,6 @@
+import { cookies } from "next/headers"
+import { AdminThemeShell } from "./ThemeShell"
+import { THEME_COOKIE } from "./theme-cookie"
 // app/admin/layout.tsx
 import type { ReactNode } from "react"
 import { Inter, Space_Grotesk } from "next/font/google"
@@ -48,9 +51,12 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     dark = look?.admin_theme === "dark"
   }
 
+  const choice = (await cookies()).get(THEME_COOKIE)?.value
+
   return (
-    <div
-      data-admin-theme={dark ? "dark" : "cream"}
+    <AdminThemeShell
+      shopTheme={dark ? "dark" : "cream"}
+      personal={choice === "dark" || choice === "cream" ? choice : null}
       className={`${inter.variable} ${spaceGrotesk.variable} min-h-screen bg-admin-body [font-family:var(--font-inter)] antialiased`}
     >
       {/* Font Awesome, for the WhatsApp icon on the Inbox tab (same CDN + version the Rands dashboard uses). */}
@@ -60,6 +66,6 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         precedence="default"
       />
       {children}
-    </div>
+    </AdminThemeShell>
   )
 }
