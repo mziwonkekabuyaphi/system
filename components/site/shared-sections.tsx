@@ -408,7 +408,7 @@ const TRUST_ICON_BY_ID: Record<string, string> = {
   sports: "📺",
 }
 
-export function TrustStrip({ c, p }: { c: SiteContent; p: Palette }) {
+export function TrustStrip({ c, p, accent }: { c: SiteContent; p: Palette; accent: string }) {
   const items = [
     ...TRUST_BADGES.filter((b) => c.trust.includes(b.id)).map((b) => ({
       key: `p-${b.id}`,
@@ -423,93 +423,33 @@ export function TrustStrip({ c, p }: { c: SiteContent; p: Palette }) {
   ]
   if (!c.show.trust || items.length === 0) return null
 
-  const loop = [...items, ...items]
-  const seconds = Math.max(22, items.length * 5)
+  // A few badges sit still; only a long list scrolls, so two or three are never repeated across the screen.
+  const scrolls = items.length > 5
+  const shown = scrolls ? [...items, ...items] : items
 
   return (
-    <section className="trust-marquee mt-12" aria-label="Good to know">
-      <style>{`
-        .trust-marquee {
-          overflow: hidden;
-          mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
-          -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
-        }
-        .trust-marquee__track {
-          display: flex;
-          width: max-content;
-          gap: 0.75rem;
-          animation: trust-marquee-scroll ${seconds}s linear infinite;
-        }
-        .trust-marquee:hover .trust-marquee__track { animation-play-state: paused; }
-        @keyframes trust-marquee-scroll {
-          from { transform: translateX(0); }
-          to { transform: translateX(-50%); }
-        }
-        .trust-badge {
-          position: relative;
-          display: inline-flex;
-          align-items: center;
-          gap: 0.7rem;
-          flex-shrink: 0;
-          padding: 0.55rem 1.1rem 0.55rem 0.55rem;
-          border-radius: 999px;
-          border: 1px solid color-mix(in srgb, var(--tb-line) 85%, transparent);
-          background:
-            linear-gradient(135deg,
-              color-mix(in srgb, var(--tb-card) 92%, var(--tb-accent) 8%),
-              var(--tb-card) 55%,
-              color-mix(in srgb, var(--tb-card) 88%, var(--tb-ink) 6%));
-          box-shadow:
-            0 1px 0 color-mix(in srgb, #fff 35%, transparent) inset,
-            0 8px 24px -10px color-mix(in srgb, var(--tb-ink) 18%, transparent),
-            0 0 0 1px color-mix(in srgb, var(--tb-accent) 12%, transparent);
-          color: var(--tb-ink);
-          font-size: 0.875rem;
-          font-weight: 600;
-          letter-spacing: -0.01em;
-          white-space: nowrap;
-        }
-        .trust-badge__icon {
-          display: grid;
-          place-items: center;
-          width: 2.15rem;
-          height: 2.15rem;
-          border-radius: 999px;
-          font-size: 1.05rem;
-          line-height: 1;
-          background:
-            radial-gradient(circle at 30% 25%, color-mix(in srgb, #fff 55%, transparent), transparent 55%),
-            linear-gradient(145deg, color-mix(in srgb, var(--tb-accent) 35%, var(--tb-card)), color-mix(in srgb, var(--tb-accent) 12%, var(--tb-soft)));
-          box-shadow:
-            0 0 0 1px color-mix(in srgb, var(--tb-accent) 28%, transparent),
-            0 4px 12px -4px color-mix(in srgb, var(--tb-accent) 40%, transparent);
-        }
-        .trust-badge__label {
-          padding-right: 0.35rem;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .trust-marquee { mask-image: none; -webkit-mask-image: none; overflow: visible; }
-          .trust-marquee__track { animation: none; flex-wrap: wrap; width: auto; }
-          .trust-marquee__track [data-dup="1"] { display: none; }
-        }
-      `}</style>
-      <ul
-        className="trust-marquee__track"
-        style={{
-          // CSS variables so badges pick up the active theme colours
-          ["--tb-card" as string]: p.card,
-          ["--tb-ink" as string]: p.ink,
-          ["--tb-line" as string]: p.line,
-          ["--tb-soft" as string]: p.soft,
-          ["--tb-accent" as string]: p.kicker,
-        }}
-      >
-        {loop.map((b, i) => (
-          <li key={`${b.key}-${i}`} data-dup={i >= items.length ? "1" : "0"} className="trust-badge">
-            <span className="trust-badge__icon" aria-hidden>
+    <section className={scrolls ? "trust-strip mt-12" : "mt-12"} aria-label="Good to know">
+      {scrolls && (
+        <style>{`
+          .trust-strip { overflow: hidden; mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent); }
+          .trust-strip ul { width: max-content; flex-wrap: nowrap; animation: trust-scroll ${items.length * 5}s linear infinite; }
+          .trust-strip:hover ul { animation-play-state: paused; }
+          @keyframes trust-scroll { to { transform: translateX(-50%); } }
+          @media (prefers-reduced-motion: reduce) {
+            .trust-strip { mask-image: none; }
+            .trust-strip ul { width: auto; flex-wrap: wrap; animation: none; }
+            .trust-strip [data-dup="1"] { display: none; }
+          }
+        `}</style>
+      )}
+      {/* Spacing is a right margin, not a gap, so the two copies are exactly half each and the loop has no jump. */}
+      <ul className="-mr-3 flex flex-wrap py-2">
+        {shown.map((b, i) => (
+          <li key={`${b.key}-${i}`} data-dup={i >= items.length ? "1" : "0"} aria-hidden={i >= items.length || undefined} className="mb-3 mr-3 flex shrink-0 items-center gap-3 rounded-2xl border py-3 pl-3 pr-5" style={{ background: `color-mix(in srgb, ${accent} 8%, ${p.card})`, borderColor: `color-mix(in srgb, ${accent} 28%, ${p.line})` }}>
+            <span className="grid h-11 w-11 place-items-center rounded-xl text-xl leading-none" style={{ background: accent, color: onColor(accent, "#2A1F1A") }} aria-hidden>
               {b.icon}
             </span>
-            <span className="trust-badge__label">{b.label}</span>
+            <span className="text-[15px] font-semibold">{b.label}</span>
           </li>
         ))}
       </ul>

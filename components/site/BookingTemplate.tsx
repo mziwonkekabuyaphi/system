@@ -218,7 +218,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     ),
     trust: (
       <>
-        <TrustStrip c={c} p={p} />
+        <TrustStrip c={c} p={p} accent={accent} />
       </>
     ),
     video: (

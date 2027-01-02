@@ -307,7 +307,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     trust: (
       <>
-        <TrustStrip c={c} p={pal} />
+        <TrustStrip c={c} p={pal} accent={accent} />
       </>
     ),
     video: (
