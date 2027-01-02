@@ -187,7 +187,7 @@ export async function loadShishaSnapshot(
     supabase
       .from("shisha_sessions")
       .select(
-        "id, customer_id, customer_phone, device_id, product_id, location_id, start_time, last_refill_time, remaining_time_seconds, total_amount, refill_total, refill_count, paused, payment_method",
+        "id, customer_id, customer_phone, device_id, product_id, location_id, start_time, last_refill_time, remaining_time_seconds, total_amount, refill_total, refill_count, paused, payment_method, lounge_session_id",
       )
       .eq("tenant_id", tenantId)
       .in("status", SHISHA_LIVE_STATUSES)
@@ -303,6 +303,13 @@ export async function loadShishaSnapshot(
       status: r.status as ShishaDeviceStatus,
     }))
 
+  const podSessionIds = liveRows.map((r) => r.lounge_session_id).filter(Boolean) as string[]
+  const podCode = new Map<string, string>()
+  if (podSessionIds.length > 0) {
+    const { data } = await supabase.from("lounge_sessions").select("id, lounge_pods(code)").eq("tenant_id", tenantId).in("id", podSessionIds)
+    for (const r of (data ?? []) as any[]) if (r.lounge_pods?.code) podCode.set(r.id, `Pod ${r.lounge_pods.code}`)
+  }
+
   const sessions: ShishaSession[] = liveRows.map((r) => ({
     id: r.id,
     customerId: r.customer_id ?? null,
@@ -313,7 +320,8 @@ export async function loadShishaSnapshot(
     productId: r.product_id ?? null,
     flavourName: (r.product_id && flavourName.get(r.product_id)) || "No flavour",
     locationId: r.location_id ?? null,
-    stationName: (r.location_id && stationName.get(r.location_id)) || null,
+    stationName: podCode.get(r.lounge_session_id) ?? ((r.location_id && stationName.get(r.location_id)) || null),
+    onPodBill: Boolean(r.lounge_session_id),
     startTime: r.start_time,
     lastRefillTime: r.last_refill_time,
     remainingSeconds: r.remaining_time_seconds,
@@ -355,6 +363,7 @@ export async function loadShishaSnapshot(
       sessionLive: live !== null,
       sessionPaused: live?.paused ?? false,
       sessionPaymentMethod: live?.paymentMethod ?? null,
+      sessionOnPodBill: live?.onPodBill ?? false,
       flavourIssue:
         r.request_type !== "order_session"
           ? null

@@ -11,6 +11,7 @@
  * indexes (lounge_sessions_one_active_per_*), so two staff pressing Start at once cannot double-book.
  */
 
+import { PAYMENT_METHODS, SHISHA_LIVE_STATUSES } from "../shisha/shisha-types"
 import { fail, scopedAccepted, UUID_RE, type LoungeActionResult } from "./lounge-scope"
 import { baseRate, billableMinutes, localClock, peakFactor, rateAt, timeCharge as chargeFor } from "./lounge-billing"
 import {
@@ -84,6 +85,13 @@ export async function loadFloor(): Promise<{ ok: true; state: FloorState } | { o
       ? (((await s.supabase.from("lounge_session_items").select("id, session_id, name, unit_price, qty").eq("tenant_id", s.tenantId).in("session_id", sessionIds)).data ?? []) as Array<{ id: string; session_id: string; name: string; unit_price: number | string; qty: number }>)
       : []
 
+    // Never blocks the floor: if this read fails the pods still show, without their hookahs.
+    const hookahRes = sessionIds.length
+      ? await s.supabase.from("shisha_sessions").select("id, lounge_session_id, status, total_amount, payment_method, shisha_devices(device_code)").eq("tenant_id", s.tenantId).in("lounge_session_id", sessionIds)
+      : null
+    if (hookahRes?.error) console.error("[lounge] hookahs read failed", { tenantId: s.tenantId, error: hookahRes.error.message })
+    const hookahRows = (hookahRes?.data ?? []) as unknown as Array<{ id: string; lounge_session_id: string; status: string; total_amount: number | string; payment_method: string | null; shisha_devices: { device_code: string } | null }>
+
     const toSession = (r: SessionRow): FloorSession => {
       const m = one(r.lounge_members)
       const items = itemRows.filter((i) => i.session_id === r.id).map((i) => ({ id: i.id, name: i.name, unitPrice: Number(i.unit_price), qty: i.qty }))
@@ -96,7 +104,8 @@ export async function loadFloor(): Promise<{ ok: true; state: FloorState } | { o
       return {
         id: r.id, memberId: r.member_id, memberName: one(m?.tenant_customers ?? null)?.full_name?.trim() || "Guest", memberNo: m?.member_no ?? null,
         partySize: r.party_size, startedAt: r.started_at, endsAt: r.ends_at, plannedMinutes: r.planned_minutes, extendedMinutes: r.extended_minutes, extensions: r.extensions,
-        lastTimeCheckAt: r.last_time_check_at, settledAt: r.settled_at, items, ratePerHour, timeCharge, itemsTotal, total: Math.round((itemsTotal + timeCharge) * 100) / 100,
+        lastTimeCheckAt: r.last_time_check_at, settledAt: r.settled_at, items,
+        hookahs: hookahRows.filter((h) => h.lounge_session_id === r.id).map((h) => ({ id: h.id, code: h.shisha_devices?.device_code ?? "Hookah", amount: Number(h.total_amount), live: (SHISHA_LIVE_STATUSES as string[]).includes(h.status), paid: Boolean(h.payment_method) })), ratePerHour, timeCharge, itemsTotal, total: Math.round((itemsTotal + timeCharge) * 100) / 100,
       }
     }
     const activeByPod = new Map(active.map((r) => [r.pod_id, toSession(r)]))
@@ -365,11 +374,31 @@ export async function removeSessionItem(input: { rowId: string }): Promise<Loung
 }
 
 /** Marks the bill as paid at the counter. (Wallet payment comes later.) */
-export async function settleSession(input: { sessionId: string }): Promise<LoungeActionResult> {
+export async function settleSession(input: { sessionId: string; paymentMethod?: string | null }): Promise<LoungeActionResult> {
   const s = await scopedAccepted("lounge.operate")
   if (!s.ok) return s
   const sess = await activeSession(s, input?.sessionId)
   if (!sess) return fail("That session wasn't found.")
+  if (sess.status === "active") return fail("End the pod session before marking it paid.")
+
+  // One bill: the pod's unpaid hookahs are settled with it. Stop if they can't be read.
+  const { data: hookahData, error: hookahError } = await s.supabase
+    .from("shisha_sessions")
+    .select("id, status, payment_method")
+    .eq("tenant_id", s.tenantId)
+    .eq("lounge_session_id", sess.id)
+  if (hookahError) return fail("Couldn't check the hookahs on this bill. Try again.")
+  const hookahs = (hookahData ?? []) as Array<{ id: string; status: string; payment_method: string | null }>
+  if (hookahs.some((h) => (SHISHA_LIVE_STATUSES as string[]).includes(h.status))) return fail("A hookah on this bill is still running. End it in the Shisha tab first.")
+  const due = hookahs.filter((h) => !h.payment_method).map((h) => h.id)
+  if (due.length > 0) {
+    const method = PAYMENT_METHODS.find((m) => m.value === input.paymentMethod)?.value
+    if (!method) return fail("Pick how the bill was paid.")
+    // Hookahs first: if the next step fails, pressing Mark paid again finishes the job.
+    const { error: payError } = await s.supabase.from("shisha_sessions").update({ payment_method: method }).eq("tenant_id", s.tenantId).in("id", due).is("payment_method", null)
+    if (payError) return fail(payError.message)
+  }
+
   const { data, error } = await s.supabase
     .from("lounge_sessions")
     .update({ settled_at: new Date().toISOString(), settled_method: "counter", settled_by: s.actorId })

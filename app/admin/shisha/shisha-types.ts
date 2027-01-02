@@ -151,6 +151,8 @@ export interface ShishaSession {
   flavourName: string
   locationId: string | null
   stationName: string | null
+  /** Started from a lounge pod: payment can be left for the pod bill. */
+  onPodBill: boolean
   /** ISO timestamp */
   startTime: string
   /** ISO timestamp. Timer anchor: set on start, refill and resume. */
@@ -200,6 +202,7 @@ export interface ShishaRequest {
   sessionPaused: boolean
   /** Payment already recorded on the target session (so End doesn't ask again). */
   sessionPaymentMethod: string | null
+  sessionOnPodBill?: boolean
   /** order_session only: the flavour can't be served as requested. */
   flavourIssue: "out_of_stock" | "missing" | null
   /** issue_report: the label the customer picked / typed. */

@@ -769,6 +769,8 @@ export interface FloorSession {
   lastTimeCheckAt: string | null
   settledAt: string | null
   items: FloorSessionItem[]
+  /** Hookahs started from this pod. Not part of `total`; unpaid ones are added to the bill on screen and settled by Mark paid. */
+  hookahs: Array<{ id: string; code: string; amount: number; live: boolean; paid: boolean }>
   /** Hourly rate fixed when the session started (null = pod time not charged). */
   ratePerHour: number | null
   /** Pod time: an estimate for the booked time while running, final once ended. */

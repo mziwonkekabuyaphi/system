@@ -1383,12 +1383,15 @@ function AcceptEndForm({
   const [method, setMethod] = useState<string>(req.floorPayment ?? DEFAULT_PAYMENT_METHOD)
   const [tipState, setTipState] = useState<TipState>(NO_TIP)
   const alreadyPaid = paymentMethodLabel(req.sessionPaymentMethod)
+  const podBill = Boolean(req.sessionOnPodBill && !req.sessionPaymentMethod)
   return (
     <div className="space-y-4">
       <RequestSummary req={req} currency={currency} />
       <p className="text-sm text-ink">The session ends and the hookah becomes available again.</p>
       {alreadyPaid ? (
         <p className="text-sm text-ink-soft">Payment on file: {alreadyPaid}. Collect any refills added since.</p>
+      ) : podBill ? (
+        <p className="text-sm text-ink">This goes on the lounge pod bill. Take payment there with Mark paid.</p>
       ) : (
         <label className="block space-y-1 text-sm">
           <span className="text-ink-muted">Paid by</span>
@@ -1401,7 +1404,7 @@ function AcceptEndForm({
           </select>
         </label>
       )}
-      {tipsEnabled && (
+      {tipsEnabled && !podBill && (
         <TipPicker
           base={req.currentAmount ?? req.quotedAmount ?? 0}
           currency={currency}
@@ -1418,7 +1421,7 @@ function AcceptEndForm({
           type="button"
           disabled={busy || (tipsEnabled && !tipState.valid)}
           onClick={() =>
-            void onSubmit({ paymentMethod: alreadyPaid ? null : method, ...(tipsEnabled && tipState.tip ? { tip: tipState.tip } : {}) })
+            void onSubmit({ paymentMethod: alreadyPaid || podBill ? null : method, ...(tipsEnabled && tipState.tip ? { tip: tipState.tip } : {}) })
           }
           className={BTN_DANGER}
         >
@@ -1856,6 +1859,7 @@ function EndSessionForm({
   const [tipState, setTipState] = useState<TipState>(NO_TIP)
   // A payment already taken (e.g. up front at the counter) must never be overwritten.
   const alreadyPaid = paymentMethodLabel(session.paymentMethod)
+  const podBill = Boolean(session.onPodBill && !session.paymentMethod)
   return (
     <div className="space-y-4">
       <p className="text-sm text-ink">
@@ -1866,6 +1870,8 @@ function EndSessionForm({
           Already paid by {alreadyPaid}.
           {session.refillTotal > 0 ? " Collect any refills added since." : ""}
         </p>
+      ) : podBill ? (
+        <p className="text-sm text-ink">This goes on the lounge pod bill. Take payment there with Mark paid.</p>
       ) : (
         <label className="block space-y-1 text-sm">
           <span className="text-ink-muted">Paid by</span>
@@ -1878,7 +1884,7 @@ function EndSessionForm({
           </select>
         </label>
       )}
-      {tipsEnabled && (
+      {tipsEnabled && !podBill && (
         <TipPicker
           base={session.totalAmount}
           currency={currency}
@@ -1894,7 +1900,7 @@ function EndSessionForm({
         <button
           type="button"
           disabled={busy || (tipsEnabled && !tipState.valid)}
-          onClick={() => void onSubmit(alreadyPaid ? null : method, tipsEnabled ? tipState.tip : null)}
+          onClick={() => void onSubmit(alreadyPaid || podBill ? null : method, tipsEnabled ? tipState.tip : null)}
           className={BTN_DANGER}
         >
           {busy ? "Ending…" : "End session"}

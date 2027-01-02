@@ -13,16 +13,18 @@ import {
   addSessionItem, endSession, extendSession, loadFloor, logTimeCheck, markPodSanitised, removeSessionItem, setPodService, settleSession, startSession,
 } from "./lounge-floor-actions"
 import { billableMinutes, round2, timeCharge as chargeFor } from "./lounge-billing"
+import { DEFAULT_PAYMENT_METHOD, PAYMENT_METHODS } from "../shisha/shisha-types"
 import { LoungeClosePanel } from "./LoungeClosePanel"
 import { LoungeDisplayDrawer } from "./LoungeDisplayDrawer"
 import { LoungeFloorSetup } from "./LoungeFloorSetup"
+import { LoungePodShisha } from "./LoungePodShisha"
 import {
   DEFAULT_LOUNGE_SETTINGS, SEAT_HANDOFF_KEY, formatMemberNo, minutesText, type FloorPod, type FloorState, type LoungePermissions, type LoungeSettings,
 } from "./lounge-types"
 import { BTN, BTN_PRIMARY, BTN_SMALL, FIELD, Field, money } from "./lounge-ui"
 
 type Result = { ok: true } | { ok: false; error: string }
-type Mode = "start" | "items" | "clean" | "service"
+type Mode = "start" | "items" | "shisha" | "clean" | "service"
 
 const initials = (name: string): string => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => `${p[0].toUpperCase()}.`).join("")
 
@@ -61,6 +63,7 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
   const [guests, setGuests] = useState("0")
   const [ticked, setTicked] = useState<string[]>([])
   const [note, setNote] = useState("")
+  const [payWith, setPayWith] = useState<Record<string, string>>({})
 
   const refresh = useCallback(async () => {
     try {
@@ -213,15 +216,36 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
                       {(s.items.length > 0 || s.timeCharge > 0) && (
                         <p className="text-xs text-ink-muted">{[s.timeCharge > 0 ? `Pod time ${money(s.timeCharge, currency)}` : null, ...s.items.map((i) => `${i.name}${i.qty > 1 ? ` ×${i.qty}` : ""}`)].filter(Boolean).join(", ")} · {money(s.total, currency)}</p>
                       )}
+                      {s.hookahs.map((h) => (
+                        <p key={h.id} className="text-xs text-ink-muted">{h.code} {h.live ? "running" : "ended"} · {money(h.amount, currency)} {h.paid ? "paid" : "on this bill"}</p>
+                      ))}
                     </div>
                   )}
                   {!s && p.status === "out_of_service" && p.statusNote && <p className="text-xs text-ink-muted">{p.statusNote}</p>}
-                  {p.unsettled && (
-                    <div className="flex items-center justify-between gap-2 rounded-md bg-tint px-3 py-2 text-xs text-ink">
-                      <span>{nameOf(p.unsettled.memberName)}: {money(p.unsettled.total, currency)} unpaid</span>
-                      <button type="button" className={BTN_SMALL} disabled={busy} onClick={() => void run(() => settleSession({ sessionId: p.unsettled!.id }), "Marked paid.", false)}>Mark paid</button>
-                    </div>
-                  )}
+                  {p.unsettled && (() => {
+                    const bill = p.unsettled
+                    const dueHookahs = bill.hookahs.filter((h) => !h.paid)
+                    const due = round2(bill.total + dueHookahs.reduce((n, h) => n + h.amount, 0))
+                    const running = dueHookahs.filter((h) => h.live)
+                    const method = payWith[bill.id] ?? DEFAULT_PAYMENT_METHOD
+                    return (
+                      <div className="space-y-2 rounded-md bg-tint px-3 py-2 text-xs text-ink">
+                        <p className="font-medium">{nameOf(bill.memberName)}: {money(due, currency)} unpaid</p>
+                        {dueHookahs.length > 0 && (
+                          <p className="text-ink-muted">{[`Pod and items ${money(bill.total, currency)}`, ...dueHookahs.map((h) => `${h.code} ${money(h.amount, currency)}`)].join(", ")}</p>
+                        )}
+                        {running.length > 0 && <p className="text-accent">End {running.map((h) => h.code).join(", ")} in the Shisha tab first.</p>}
+                        <div className="flex items-center justify-end gap-2">
+                          {dueHookahs.length > 0 && (
+                            <select className={`${FIELD} !w-28`} aria-label="Paid by" value={method} onChange={(e) => setPayWith({ ...payWith, [bill.id]: e.target.value })}>
+                              {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+                            </select>
+                          )}
+                          <button type="button" className={BTN_SMALL} disabled={busy || running.length > 0} onClick={() => void run(() => settleSession({ sessionId: bill.id, paymentMethod: method }), "Marked paid.", false)}>Mark paid</button>
+                        </div>
+                      </div>
+                    )
+                  })()}
 
                   {/* actions */}
                   <div className="flex flex-wrap gap-2">
@@ -229,8 +253,9 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
                       <>
                         <button type="button" className={BTN_SMALL} disabled={busy} onClick={() => void run(() => extendSession({ sessionId: s.id }), `Added ${floor.extendStepMinutes} minutes.`, false)}>+{floor.extendStepMinutes} min</button>
                         <button type="button" className={BTN_SMALL} disabled={busy} onClick={() => open(p, "items")}>Items</button>
+                        <button type="button" className={BTN_SMALL} disabled={busy} onClick={() => open(p, "shisha")}>Add shisha</button>
                         {checkDue && <button type="button" className={BTN_SMALL} disabled={busy} onClick={() => void run(() => logTimeCheck({ sessionId: s.id }), "Check logged.", false)}>Checked</button>}
-                        <button type="button" className={BTN_SMALL} disabled={busy} onClick={() => window.confirm(`End the session in ${p.code}?`) && void run(() => endSession({ sessionId: s.id }), "Session ended.", false)}>End</button>
+                        <button type="button" className={BTN_SMALL} disabled={busy} onClick={() => window.confirm(s.hookahs.some((h) => h.live) ? `A hookah is still running in ${p.code}. Ending the pod session does not end it. End anyway?` : `End the session in ${p.code}?`) && void run(() => endSession({ sessionId: s.id }), "Session ended.", false)}>End</button>
                       </>
                     )}
                     {!s && p.isActive && p.status === "free" && <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => open(p, "start")}>Start session</button>}
@@ -304,10 +329,14 @@ export function LoungeFloor({ permissions, currency }: { permissions: LoungePerm
                         </div>
                       )}
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-sm text-ink">Total {money(s.total, currency)}</span>
+                        <span className="text-sm text-ink">Total {money(s.total + s.hookahs.filter((h) => !h.paid).reduce((n, h) => n + h.amount, 0), currency)}</span>
                         <button type="button" className={BTN_SMALL} onClick={() => setOpenPod(null)}>Done</button>
                       </div>
                     </div>
+                  )}
+
+                  {isOpen && openPod?.mode === "shisha" && s && (
+                    <LoungePodShisha sessionId={s.id} currency={currency} busy={busy} onCancel={() => setOpenPod(null)} onAdd={(fn) => void run(fn, `Hookah started in ${p.code}.`)} />
                   )}
 
                   {isOpen && openPod?.mode === "clean" && (

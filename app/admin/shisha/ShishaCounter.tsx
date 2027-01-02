@@ -906,7 +906,7 @@ export function ShishaCounter({
 
   async function confirmEnd(s: ShishaSession) {
     // If the customer already paid at the counter, ending must not ask again.
-    const ok = await onEnd(s, s.paymentMethod ? null : endMethod, snap.settings.tipsEnabled ? tipState.tip : null)
+    const ok = await onEnd(s, s.paymentMethod || s.onPodBill ? null : endMethod, snap.settings.tipsEnabled && !(s.onPodBill && !s.paymentMethod) ? tipState.tip : null)
     if (ok) {
       setSelectedId(null)
       setEndingId(null)
@@ -1370,6 +1370,8 @@ export function ShishaCounter({
                         {s.refillTotal > 0 ? ` Refills added since (${formatMoney(s.refillTotal, snap.currency)}): make sure that was collected.` : ""}{" "}
                         The device becomes available again.
                       </p>
+                    ) : s.onPodBill ? (
+                      <p className="text-sm text-ink">This goes on the bill for {s.stationName ?? "the pod"}. Take payment there with Mark paid.</p>
                     ) : (
                       <div className="space-y-2">
                         <p className={LABEL}>Paid by</p>
@@ -1388,7 +1390,7 @@ export function ShishaCounter({
                         </div>
                       </div>
                     )}
-                    {snap.settings.tipsEnabled && (
+                    {snap.settings.tipsEnabled && !(s.onPodBill && !s.paymentMethod) && (
                       <TipPicker
                         key={s.id}
                         base={s.totalAmount}

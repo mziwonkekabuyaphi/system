@@ -24,7 +24,7 @@ function session(id: string, device: number, flavourName: string, station: strin
   const at = new Date(Date.now() - minutesAgo * 60_000).toISOString()
   return {
     id, customerId: null, customerName: null, customerPhone: null, deviceId: `d${device}`, deviceCode: `H${device}`,
-    productId: null, flavourName, locationId: station ? `s${STATIONS.indexOf(station) + 1}` : null, stationName: station || null, startTime: at, lastRefillTime: at,
+    productId: null, flavourName, locationId: station ? `s${STATIONS.indexOf(station) + 1}` : null, stationName: station || null, onPodBill: false, startTime: at, lastRefillTime: at,
     remainingSeconds: HOUR, totalAmount: total, refillTotal: 0, refillPrice: 40, refillCount: 0, paused: false,
     paymentMethod: "card",
   }
@@ -75,8 +75,8 @@ export function useShishaDemo() {
       deviceId: input.deviceId,
       deviceCode: snap.devices.find((x) => x.id === input.deviceId)?.deviceCode ?? "",
       customerPhone: input.customerPhone || null,
+      onPodBill: false,
       paymentMethod: input.paymentMethod ?? null,
-      remainingSeconds: snap.settings.coalDurationMinutes * 60,
     }
     setSnap((p) => ({
       ...p,
@@ -90,7 +90,7 @@ export function useShishaDemo() {
   const resume = (s: ShishaSession) => change(s.id, () => ({ paused: false, lastRefillTime: now() }))
   function refill(s: ShishaSession) {
     change(s.id, (c) => ({
-      paused: false, lastRefillTime: now(), remainingSeconds: snap.settings.coalDurationMinutes * 60, refillCount: c.refillCount + 1,
+      paused: false, lastRefillTime: now(), remainingSeconds: HOUR, refillCount: c.refillCount + 1,
       refillTotal: c.refillTotal + c.refillPrice, totalAmount: c.totalAmount + c.refillPrice,
     }))
     setSnap((p) => ({ ...p, today: { ...p.today, revenue: p.today.revenue + s.refillPrice } }))
