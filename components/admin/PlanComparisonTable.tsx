@@ -5,7 +5,7 @@
 import { Check, Minus } from "lucide-react"
 import { formatCents, formatCentsCompact } from "@/lib/services/billing-calculator"
 import type { Plan } from "@/lib/services/plans"
-import { buildFeatureRows, type MatrixFeature } from "@/lib/services/plan-matrix"
+import { buildFeatureGroups, type MatrixFeature } from "@/lib/services/plan-matrix"
 
 function visitsText(plan: Plan): string {
   if (plan.visitsPerStaff !== null) return `${plan.visitsPerStaff.toLocaleString("en-ZA")} per staff`
@@ -39,7 +39,7 @@ export function PlanComparisonTable({
   onSelectUpgrade: (plan: Plan) => void
   buttonClassName: string
 }) {
-  const rows = buildFeatureRows(plans.map((p) => ({ key: p.key, features: planModules[p.key] ?? [] })))
+  const groups = buildFeatureGroups(plans.map((p) => ({ key: p.key, features: planModules[p.key] ?? [] })))
   const hasVisitRate = plans.some((p) => p.pricePerVisitCents !== null)
   const limits: [string, (p: Plan) => string][] = [
     ["Visits a month", visitsText],
@@ -88,24 +88,33 @@ export function PlanComparisonTable({
             ))}
           </tr>
         ))}
-        {rows.map((row) => (
-          <tr key={row.key} className="border-t border-line">
-            <th scope="row" className={`${feature} break-words`}>
-              {row.name}
-            </th>
-            {plans.map((plan, i) => (
-              <td key={plan.key} className={col(plan.key)}>
-                {row.included[i] ? (
-                  <Check size={16} strokeWidth={3} className="mx-auto text-accent" aria-hidden="true" />
-                ) : (
-                  <Minus size={14} className="mx-auto text-ink-muted opacity-50" aria-hidden="true" />
-                )}
-                <span className="sr-only">{row.included[i] ? "Included" : "Not included"}</span>
-              </td>
-            ))}
-          </tr>
-        ))}
       </tbody>
+      {groups.map((group) => (
+        <tbody key={group.title}>
+          <tr className="border-t border-line">
+            <th scope="colgroup" colSpan={plans.length + 1} className="bg-canvas px-2 pb-1.5 pt-4 text-left text-xs font-semibold uppercase tracking-wide text-ink-muted sm:px-4">
+              {group.title}
+            </th>
+          </tr>
+          {group.rows.map((row) => (
+            <tr key={row.key} className="border-t border-line">
+              <th scope="row" className={`${feature} break-words`}>
+                {row.name}
+              </th>
+              {plans.map((plan, i) => (
+                <td key={plan.key} className={col(plan.key)}>
+                  {row.included[i] ? (
+                    <Check size={16} strokeWidth={3} className="mx-auto text-accent" aria-hidden="true" />
+                  ) : (
+                    <Minus size={14} className="mx-auto text-ink-muted opacity-50" aria-hidden="true" />
+                  )}
+                  <span className="sr-only">{row.included[i] ? "Included" : "Not included"}</span>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      ))}
       <tfoot>
         <tr className="border-t border-line">
           <td />

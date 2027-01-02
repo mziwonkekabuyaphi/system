@@ -10,7 +10,7 @@
 import { Check, Minus, ArrowUpRight } from "lucide-react"
 import styles from "./planTable.module.css"
 import { money, type PublicPlan } from "@/lib/services/pricing"
-import { buildFeatureRows } from "@/lib/services/plan-matrix"
+import { buildFeatureGroups } from "@/lib/services/plan-matrix"
 
 const SIGN_UP_URL = "https://system-eta-azure.vercel.app/signup"
 
@@ -29,7 +29,7 @@ function staffText(plan: PublicPlan): string {
 }
 
 export function PlanTable({ plans, showCtas = false }: { plans: PublicPlan[]; showCtas?: boolean }) {
-  const rows = buildFeatureRows(plans)
+  const groups = buildFeatureGroups(plans)
   const limits: [string, (p: PublicPlan) => string][] = [
     ["Visits a month", visitsText],
     ["Staff", staffText],
@@ -67,26 +67,35 @@ export function PlanTable({ plans, showCtas = false }: { plans: PublicPlan[]; sh
               ))}
             </tr>
           ))}
-          {rows.map((row) => (
-            <tr key={row.key} role="row">
-              <th scope="row" role="rowheader">
-                {row.name}
-              </th>
-              {plans.map((plan, i) => (
-                <td key={plan.key} role="cell" className={col(plan.key)}>
-                  {row.included[i] ? (
-                    <span className={styles.tick}>
-                      <Check size={13} strokeWidth={3} aria-hidden="true" />
-                    </span>
-                  ) : (
-                    <Minus size={14} className={styles.none} aria-hidden="true" />
-                  )}
-                  <span className={styles.srOnly}>{row.included[i] ? "Included" : "Not included"}</span>
-                </td>
-              ))}
-            </tr>
-          ))}
         </tbody>
+        {groups.map((group) => (
+          <tbody key={group.title} role="rowgroup">
+            <tr role="row">
+              <th scope="colgroup" role="columnheader" colSpan={plans.length + 1} className={styles.group}>
+                {group.title}
+              </th>
+            </tr>
+            {group.rows.map((row) => (
+              <tr key={row.key} role="row">
+                <th scope="row" role="rowheader">
+                  {row.name}
+                </th>
+                {plans.map((plan, i) => (
+                  <td key={plan.key} role="cell" className={col(plan.key)}>
+                    {row.included[i] ? (
+                      <span className={styles.tick}>
+                        <Check size={13} strokeWidth={3} aria-hidden="true" />
+                      </span>
+                    ) : (
+                      <Minus size={14} className={styles.none} aria-hidden="true" />
+                    )}
+                    <span className={styles.srOnly}>{row.included[i] ? "Included" : "Not included"}</span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        ))}
         {showCtas && (
           <tfoot role="rowgroup">
             <tr role="row">

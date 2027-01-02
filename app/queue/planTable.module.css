@@ -51,6 +51,17 @@
 .price { display: block; font-size: clamp(1.5rem, 2.8vw, 2.3rem); font-weight: 700; letter-spacing: -1.5px; line-height: 1; }
 .unit { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; color: #68736d; }
 
+/* group headings */
+.table tbody .group {
+  padding-block: 18px 8px;
+  background: #f5f7f3;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #126849;
+}
+
 /* the highlighted plan's column */
 .table .featured { background: #12392f; color: #fff; border-top-color: #2b5046; }
 .featured .name { color: #c8f36a; }
@@ -112,6 +123,7 @@
   .table td { padding: 8px 3px; }
   .table tbody th { grid-column: 1 / -1; padding: 12px 12px 4px; text-align: center; font-size: 13px; }
   .table tbody td { border-top: 0; }
+  .table tbody .group { padding-block: 14px 8px; }
   .table thead th:first-child { width: auto; }
   .table .corner { display: none; }
   .table tfoot td { padding-block: 12px; }
