@@ -543,7 +543,30 @@ function SceneStaffChat() {
   )
 }
 
+function SceneVoice() {
+  return (
+    <>
+      <Pane cap="Say it instead of typing it.">
+        <Phone>
+          <Bubble me d={0.2}>🎙️ Voice note · 0:07</Bubble>
+          <Bubble d={1}>{"🎙️ I heard: “Can I get a haircut tomorrow at ten?”"}</Bubble>
+          <Bubble d={1.8}>{"10:00 is open. Shall I book it?"}</Bubble>
+        </Phone>
+      </Pane>
+      <Pane cap="You stay in control.">
+        <div className={m.card}>
+          <span className={m.cardTitle}>Built-in safety</span>
+          <Li d={0.3}>Shows what it heard</Li>
+          <Li d={0.7}>A spoken “yes” never confirms or cancels</Li>
+          <Li d={1.1}>Recordings kept only if you choose</Li>
+        </div>
+      </Pane>
+    </>
+  )
+}
+
 const SCENES: Record<SceneKey, () => ReactNode> = {
+  voice: SceneVoice,
   ai: SceneAI,
   kiosk: SceneKiosk,
   clash: SceneClash,

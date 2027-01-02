@@ -16,7 +16,7 @@ import { Fragment, type ReactNode } from "react"
 import type { PublishedSite } from "@/lib/site/load-site"
 import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
-import { CustomSection, Faqs, Highlights, HowItWorks, OfferBar, SiteAnnouncement, PALETTES, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
+import { CustomSection, Faqs, Highlights, HowItWorks, OfferBar, SiteAnnouncement, PALETTES, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble, VoiceNoteCallout } from "./shared-sections"
 import { GalleryGrid } from "./GalleryGrid"
 import { BeforeAfterSection, BookingPolicySection, BundlesSection } from "./booking-extras"
 import { ServiceEstimate } from "./ServiceEstimate"
@@ -411,6 +411,8 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
             {c.about}
           </p>
         )}
+
+        {site.voiceNotes && <VoiceNoteCallout c={c} p={p} accent={accent} display={display} canBook={site.canBook} canQueue={site.canQueue} wide />}
 
         {blockOrder.map((id) => (
           <Fragment key={id}>{blocks[id]}</Fragment>

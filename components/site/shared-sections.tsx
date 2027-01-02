@@ -157,6 +157,26 @@ export function HowItWorks({ c, p, accent, display, canBook, canQueue, heading =
   )
 }
 
+/** Tells visitors they can talk instead of type. Draws nothing without a WhatsApp number. */
+export function VoiceNoteCallout({ c, p, accent, display, canBook, canQueue, wide = false }: Common & { canBook: boolean; canQueue: boolean; wide?: boolean }) {
+  const href = waLink(c.whatsappNumber, "Hi!")
+  if (!href) return null
+  const what = canBook && canQueue ? "book a time or join the queue" : canBook ? "book a time" : "join the queue"
+  return (
+    <section className={`${mt(wide)} flex flex-col gap-4 rounded-3xl border p-6 sm:flex-row sm:items-center sm:justify-between lg:p-8`} style={{ background: p.card, borderColor: accent, boxShadow: p.shadow }} aria-labelledby="voice-h">
+      <div>
+        <h2 id="voice-h" className={`${display} text-2xl font-semibold sm:text-3xl`}>🎙️ Don’t feel like typing?</h2>
+        <p className="mt-2 max-w-xl text-[15px] leading-relaxed" style={{ color: p.muted }}>
+          Send us a WhatsApp voice note to {what}. Just say what you need and when.
+        </p>
+      </div>
+      <a href={href} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-full px-6 py-3 text-center text-sm font-bold" style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
+        Open WhatsApp
+      </a>
+    </section>
+  )
+}
+
 export function Team({ c, p, accent, display, kicker = "The people", heading = "Meet the team", cta, wide = false }: Common & { kicker?: string; heading?: string; wide?: boolean; /** An optional button under a person ("Book with Thandi"). Return null for people who have none. */ cta?: (member: SiteContent["team"][number]) => ReactNode }) {
   if (!c.show.team || c.team.length === 0) return null
   return (

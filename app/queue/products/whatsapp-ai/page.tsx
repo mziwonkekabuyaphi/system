@@ -39,6 +39,17 @@ export default function WhatsAppAiPage() {
         </div>
       </section>
 
+      <section>
+        <div className={styles.wrapWide}>
+          <div className={styles.sectionHead}>
+            <h2>Or just say it. 🎙️</h2>
+          </div>
+          <p className={styles.sectionIntro}>
+            Customers can send a voice note of up to 90 seconds to book or join the queue. The assistant replies with what it heard, and a spoken “yes” never confirms a payment or cancellation. Switch it on in WhatsApp settings, on the AI tab. With your own AI key, voice notes need OpenAI.
+          </p>
+        </div>
+      </section>
+
       <section className={styles.flow}>
         <div className={styles.wrapWide}>
           <p className={styles.sectionLabel}>Business plan</p>

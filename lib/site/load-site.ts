@@ -18,6 +18,7 @@ import type { HourRow } from "./open-now"
 import { freeSiteHost } from "@/lib/domains/sites-domain"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { isModuleEnabled } from "@/lib/tenant/modules"
+import { resolveVoiceAccess } from "@/lib/ai/voice-transcription"
 import { DEFAULT_ACCENT, TEMPLATES, isTemplate, sanitizeContent, type SiteContent, type SiteTemplate } from "./types"
 
 export interface SiteTicketType {
@@ -106,8 +107,6 @@ export interface PublishedSite {
   name: string
   logoUrl: string | null
   accent: string
-  /** tenant_branding.secondary_color, when it is a valid hex. */
-  secondary?: string | null
   currency: string
   timezone: string
   content: SiteContent
@@ -137,6 +136,8 @@ export interface PublishedSite {
   /** booking: which buttons to show (a product must be on for its button). */
   canBook: boolean
   canQueue: boolean
+  /** True only when a voice note would really be understood (switched on, AI working, budget left). */
+  voiceNotes: boolean
   /** The one address search engines should index: the shop's own domain if it has one, else its free address. */
   canonicalHost: string | null
   /** The shop's business email and phone (tenant_settings.contact_email / contact_phone). Null when not set. */
@@ -563,14 +564,13 @@ async function loadStats(db: Db, tenantId: string): Promise<{ bookings: number |
 async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawContent: unknown): Promise<PublishedSite> {
   const tenantId = tenant.id
   const [brandingRes, settingsRes, stats] = await Promise.all([
-    db.from("tenant_branding").select("display_name, logo_url, primary_color, secondary_color, remove_powered_by").eq("tenant_id", tenantId).maybeSingle(),
+    db.from("tenant_branding").select("display_name, logo_url, primary_color, remove_powered_by").eq("tenant_id", tenantId).maybeSingle(),
     db.from("tenant_settings").select("currency, timezone, contact_email, contact_phone").eq("tenant_id", tenantId).maybeSingle(),
     template === "booking" ? loadStats(db, tenantId) : Promise.resolve(undefined),
   ])
 
   const name = (brandingRes.data?.display_name as string | null)?.trim() || tenant.name
   const primary = brandingRes.data?.primary_color as string | null
-  const second = brandingRes.data?.secondary_color as string | null
   // Same rule as the kiosk: the switch must be on AND the plan must still include the module (a tenant that
   // downgrades gets the label back). isModuleEnabled fails closed, which here means the label stays.
   const removePoweredBy = brandingRes.data?.remove_powered_by === true && (await isModuleEnabled(tenantId, "remove_powered_by"))
@@ -598,14 +598,16 @@ async function buildSite(db: Db, tenant: TenantRef, template: SiteTemplate, rawC
       ? await loadOrders(db, tenantId)
       : { catalogue: [] as SiteCatalogueGroup[], deliveryAreas: [] as SiteDeliveryArea[], orderInfo: null as SiteOrderInfo | null, scheduling: { allow: false, leadMinutes: 30 }, hourRows: [] as HourRow[] }
 
+  const voiceNotes = (booking.canBook || booking.canQueue) && (await resolveVoiceAccess(db, tenantId)).ok
+
   return {
+    voiceNotes,
     template,
     tenantId,
     slug: tenant.slug,
     name,
     logoUrl: (brandingRes.data?.logo_url as string | null) ?? null,
     accent: primary && HEX.test(primary) ? primary : DEFAULT_ACCENT,
-    secondary: second && HEX.test(second) ? second : null,
     currency: (settingsRes.data?.currency as string | null) || "ZAR",
     timezone: safeTimezone(settingsRes.data?.timezone as string | null),
     content: sanitizeContent(rawContent, name, template),

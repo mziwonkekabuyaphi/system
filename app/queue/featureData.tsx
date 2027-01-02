@@ -26,10 +26,23 @@ export type SceneKey =
   | "website"
   | "locations"
   | "staffChat"
+  | "voice"
 
 export type Feature = { scene: SceneKey; title: string; text: string; icon: ReactNode; isNew?: boolean }
 
 const FEATURES: Feature[] = [
+  {
+    scene: "voice",
+    title: "Book by WhatsApp voice note",
+    text: "Customers just say what they want. The assistant writes it down, shows them what it heard, then books or queues them like a typed message. It’s an AI feature you switch on; with your own AI key, it needs to be OpenAI.",
+    isNew: true,
+    icon: (
+      <>
+        <rect x="9" y="3" width="6" height="11" rx="3" />
+        <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+      </>
+    ),
+  },
   {
     scene: "ai",
     title: "WhatsApp AI receptionist",
@@ -241,7 +254,7 @@ const FEATURES: Feature[] = [
   },
 ];
 
-const OVERVIEW_SCENES: SceneKey[] = ["clash", "queue", "bookingRules", "queueRules", "brand"]
+const OVERVIEW_SCENES: SceneKey[] = ["voice", "clash", "queue", "bookingRules", "queueRules", "brand"]
 
 export const OVERVIEW_FEATURES = OVERVIEW_SCENES.map((key) => FEATURES.find((ft) => ft.scene === key)!)
 export const OTHER_FEATURES = FEATURES.filter((ft) => !OVERVIEW_SCENES.includes(ft.scene))

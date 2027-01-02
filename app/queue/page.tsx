@@ -24,6 +24,7 @@ import { OVERVIEW_FEATURES } from "./featureData"
 import showcase from "./featureShowcase.module.css"
 
 const faqs = [
+  ["Can customers send voice notes?", "Yes, when voice notes are switched on for your shop. The assistant shows what it heard, and anything that confirms, pays or cancels still needs a tap or a typed answer. It uses AI and counts towards your monthly AI budget."],
   ["How do booked customers check in?", "Staff can scan the QR code on their booking ticket with a phone. Branded QR tickets are part of the Business plan."],
   ["Do you send appointment reminders?", "Yes, on WhatsApp. You switch reminders on and choose how long before the appointment they go out."],
   ["Do I need a new WhatsApp number?", "You connect a WhatsApp number that belongs to your business through Meta’s official Cloud API. A number currently used in the regular WhatsApp app may need to be migrated, so talk to us before making changes."],
