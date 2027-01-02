@@ -324,40 +324,159 @@ export function SocialLinks({ c, p, style }: { c: SiteContent; p: Palette; style
  * text cleaned on save, and both are drawn through React (escaped), so every page reads alike and nothing can be injected.
  * Ready-made badges come first, in catalogue order, then the owner's own in the order they typed them.
  */
+/** Per-badge icons for ready-made trust ids (presentation only — ids stay in lib/site/types). */
+const TRUST_ICON_BY_ID: Record<string, string> = {
+  halaal: "🕌",
+  wheelchair: "♿",
+  wifi: "📶",
+  card: "💳",
+  loadshedding: "🔋",
+  parking: "🅿️",
+  outdoor: "🌳",
+  kids: "👶",
+  pets: "🐾",
+  vegan: "🌱",
+  vegetarian: "🥗",
+  glutenfree: "🌾",
+  alcoholfree: "🚫",
+  licensed: "🍸",
+  freshdaily: "✨",
+  aircon: "❄️",
+  securepark: "🔒",
+  evcharging: "🔌",
+  prayer: "🕌",
+  nosmoking: "🚭",
+  contactless: "📱",
+  eft: "🏦",
+  mobilepay: "📲",
+  onlinepay: "🔐",
+  vouchers: "🎁",
+  loyalty: "⭐",
+  security: "🛡️",
+  cctv: "📹",
+  hygiene: "🧼",
+  agecheck: "🪪",
+  walkins: "🚶",
+  onlinebooking: "📅",
+  delivery: "🛵",
+  collection: "🛍️",
+  opendaily: "🗓️",
+  openlate: "🌙",
+  groups: "👥",
+  private: "🚪",
+  qualified: "🎓",
+  guarantee: "🏆",
+  familyowned: "👨‍👩‍👧‍👦",
+  localowned: "🇿🇦",
+  womenowned: "💜",
+  blackowned: "🖤",
+  livemusic: "🎵",
+  djs: "🎧",
+  sports: "📺",
+}
+
 export function TrustStrip({ c, p }: { c: SiteContent; p: Palette }) {
   const items = [
-    ...TRUST_BADGES.filter((b) => c.trust.includes(b.id)).map((b) => ({ key: `p-${b.id}`, label: b.label, icon: DEFAULT_TRUST_ICON as string })),
-    ...c.trustCustom.map((b, i) => ({ key: `c-${i}`, label: b.label, icon: b.icon as string })),
+    ...TRUST_BADGES.filter((b) => c.trust.includes(b.id)).map((b) => ({
+      key: `p-${b.id}`,
+      label: b.label,
+      icon: TRUST_ICON_BY_ID[b.id] ?? "✦",
+    })),
+    ...c.trustCustom.map((b, i) => ({
+      key: `c-${i}`,
+      label: b.label,
+      icon: (b.icon && b.icon !== "✓" ? b.icon : "✦") as string,
+    })),
   ]
   if (!c.show.trust || items.length === 0) return null
 
-  // Duplicate the row so the CSS marquee can loop seamlessly. Speed scales with how many badges there are.
   const loop = [...items, ...items]
-  const seconds = Math.max(18, items.length * 4)
+  const seconds = Math.max(22, items.length * 5)
 
   return (
-    <section className="trust-marquee mt-10" aria-label="Good to know">
+    <section className="trust-marquee mt-12" aria-label="Good to know">
       <style>{`
-        .trust-marquee { overflow: hidden; mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
-        .trust-marquee__track { display: flex; width: max-content; gap: 0.5rem; animation: trust-marquee-scroll ${seconds}s linear infinite; }
+        .trust-marquee {
+          overflow: hidden;
+          mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+          -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+        }
+        .trust-marquee__track {
+          display: flex;
+          width: max-content;
+          gap: 0.75rem;
+          animation: trust-marquee-scroll ${seconds}s linear infinite;
+        }
         .trust-marquee:hover .trust-marquee__track { animation-play-state: paused; }
-        @keyframes trust-marquee-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+        @keyframes trust-marquee-scroll {
+          from { transform: translateX(0); }
+          to { transform: translateX(-50%); }
+        }
+        .trust-badge {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          gap: 0.7rem;
+          flex-shrink: 0;
+          padding: 0.55rem 1.1rem 0.55rem 0.55rem;
+          border-radius: 999px;
+          border: 1px solid color-mix(in srgb, var(--tb-line) 85%, transparent);
+          background:
+            linear-gradient(135deg,
+              color-mix(in srgb, var(--tb-card) 92%, var(--tb-accent) 8%),
+              var(--tb-card) 55%,
+              color-mix(in srgb, var(--tb-card) 88%, var(--tb-ink) 6%));
+          box-shadow:
+            0 1px 0 color-mix(in srgb, #fff 35%, transparent) inset,
+            0 8px 24px -10px color-mix(in srgb, var(--tb-ink) 18%, transparent),
+            0 0 0 1px color-mix(in srgb, var(--tb-accent) 12%, transparent);
+          color: var(--tb-ink);
+          font-size: 0.875rem;
+          font-weight: 600;
+          letter-spacing: -0.01em;
+          white-space: nowrap;
+        }
+        .trust-badge__icon {
+          display: grid;
+          place-items: center;
+          width: 2.15rem;
+          height: 2.15rem;
+          border-radius: 999px;
+          font-size: 1.05rem;
+          line-height: 1;
+          background:
+            radial-gradient(circle at 30% 25%, color-mix(in srgb, #fff 55%, transparent), transparent 55%),
+            linear-gradient(145deg, color-mix(in srgb, var(--tb-accent) 35%, var(--tb-card)), color-mix(in srgb, var(--tb-accent) 12%, var(--tb-soft)));
+          box-shadow:
+            0 0 0 1px color-mix(in srgb, var(--tb-accent) 28%, transparent),
+            0 4px 12px -4px color-mix(in srgb, var(--tb-accent) 40%, transparent);
+        }
+        .trust-badge__label {
+          padding-right: 0.35rem;
+        }
         @media (prefers-reduced-motion: reduce) {
           .trust-marquee { mask-image: none; -webkit-mask-image: none; overflow: visible; }
           .trust-marquee__track { animation: none; flex-wrap: wrap; width: auto; }
           .trust-marquee__track [data-dup="1"] { display: none; }
         }
       `}</style>
-      <ul className="trust-marquee__track" style={{ gap: "0.5rem" }}>
+      <ul
+        className="trust-marquee__track"
+        style={{
+          // CSS variables so badges pick up the active theme colours
+          ["--tb-card" as string]: p.card,
+          ["--tb-ink" as string]: p.ink,
+          ["--tb-line" as string]: p.line,
+          ["--tb-soft" as string]: p.soft,
+          ["--tb-accent" as string]: p.kicker,
+        }}
+      >
         {loop.map((b, i) => (
-          <li
-            key={`${b.key}-${i}`}
-            data-dup={i >= items.length ? "1" : "0"}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium"
-            style={{ background: p.card, borderColor: p.line, color: p.ink }}
-          >
-            <span aria-hidden style={{ color: p.kicker }}>{b.icon}</span>
-            {b.label}
+          <li key={`${b.key}-${i}`} data-dup={i >= items.length ? "1" : "0"} className="trust-badge">
+            <span className="trust-badge__icon" aria-hidden>
+              {b.icon}
+            </span>
+            <span className="trust-badge__label">{b.label}</span>
           </li>
         ))}
       </ul>
