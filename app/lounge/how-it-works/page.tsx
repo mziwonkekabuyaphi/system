@@ -131,7 +131,7 @@ export default function HowItWorks() {
           </div>
           <div className={styles.btnRow} style={{ justifyContent: "center", marginTop: 36 }}>
             <Link className={styles.btnPrimary} href="/lounge/guide">Read the set-up guide <ArrowRight size={16} /></Link>
-            <Link className={styles.btnGhost} href="/lounge/pricing">See pricing <ArrowRight size={16} /></Link>
+            <Link className={styles.btnGhost} href="/shisha/pricing">See pricing <ArrowRight size={16} /></Link>
           </div>
         </div>
       </section>

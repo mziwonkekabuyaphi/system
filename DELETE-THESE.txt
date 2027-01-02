@@ -1,0 +1,5 @@
+Delete these from your project:
+app/platform/lounge/
+app/lounge/PlanCards.tsx
+app/lounge/pricing/PriceCalculator.tsx
+lib/services/lounge-pricing.ts

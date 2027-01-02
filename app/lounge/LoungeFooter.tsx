@@ -21,7 +21,7 @@ export function LoungeFooter() {
               <Link href="/lounge">Overview</Link>
               <Link href="/lounge/how-it-works">How it works</Link>
               <Link href="/lounge/guide">Guide</Link>
-              <Link href="/lounge/pricing">Pricing</Link>
+              <Link href="/shisha/pricing">Pricing</Link>
             </div>
             <div>
               <h2>Get started</h2>

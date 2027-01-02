@@ -22,7 +22,7 @@ const LINKS = [
   { label: "Overview", href: "/lounge" },
   { label: "How it works", href: "/lounge/how-it-works" },
   { label: "Guide", href: "/lounge/guide" },
-  { label: "Pricing", href: "/lounge/pricing" },
+  { label: "Pricing", href: "/shisha/pricing" },
 ] as const
 
 export function LoungeNav() {

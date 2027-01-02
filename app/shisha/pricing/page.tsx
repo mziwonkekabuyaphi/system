@@ -41,6 +41,7 @@ export default async function ShishaPricing() {
         ? `On a plan, a number of staff are included and each extra active staff member costs a small monthly fee. On pay as you go, a venue that only runs Shisha pays ${f(rates.staffFee)} per active staff member each month. If you also run ZozoQueue Booking or Queue, staff are already included there and aren’t billed a second time. Staff you switch off aren’t counted.`
         : `A venue that only runs Shisha pays ${f(rates.staffFee)} per active staff member each month. If you also run ZozoQueue Booking or Queue, staff are already included in that plan and aren’t billed a second time. Staff you switch off aren’t counted.`,
     ],
+    ["Is Lounge billed separately?", "No. ZozoShisha Lounge is included with the Plus plan and higher. Pay as you go does not include it."],
     ...(hasPlans
       ? ([
           ["Which should I pick?", "Use the estimator below. It works out your bill on every plan from your own numbers and shows the cheapest. As a rule, pay as you go suits a new or quiet venue, and a plan suits a venue with steady volume and a few staff."],

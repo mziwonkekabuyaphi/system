@@ -1,6 +1,5 @@
 // app/lounge/page.tsx: ZozoShisha Lounge overview (the front page of the Lounge site).
-// A server component. The prices come from the same table the invoices use (lib/services/lounge-pricing.ts), so
-// they can't drift from what is billed. Every feature below was checked against app/admin/lounge and LOUNGE-README.md.
+// A server component. Lounge has no price of its own: it comes with Shisha Plus and higher. Every feature below was checked against app/admin/lounge and LOUNGE-README.md.
 // Not live yet and therefore not claimed as live: wallet payment, guest passes, WhatsApp "time nearly up" reminders.
 
 import Link from "next/link"
@@ -10,11 +9,9 @@ import {
 } from "lucide-react"
 
 import { BetterTogether } from "@/components/marketing/BetterTogether"
-import { getLoungePublicPlans, randsFromCents } from "@/lib/services/lounge-pricing"
 import { Faq, type FaqItem } from "./Faq"
 import { LiveFloorDemo } from "./LiveFloorDemo"
 import { GET_LOUNGE_MAILTO, SIGN_IN_URL } from "./LoungeNav"
-import { PlanCards } from "./PlanCards"
 import { Soon } from "./Soon"
 import styles from "./lounge.module.css"
 
@@ -48,9 +45,9 @@ const FEATURES: ReadonlyArray<readonly [React.ComponentType<{ size?: number }>, 
 
 const FAQS: readonly FaqItem[] = [
   ["Do my members need an app?", "No. Members join, get their Member ID, renew and leave in WhatsApp. Staff scan the QR on the ID at the door, or look the person up by phone number, member number or name."],
-  ["Do I need ZozoShisha to use Lounge?", "Yes. Lounge is the premium add-on to ZozoShisha, so you switch it on alongside your Shisha account."],
+  ["Do I need ZozoShisha to use Lounge?", "Yes. You need a Shisha Plus plan or higher. Pay as you go does not include Lounge."],
   ["Who checks IDs, and what do you keep?", "Your staff look at the ID in person and press Verify. We keep the result only: who checked, when, and what kind of ID. No photo and no ID number is stored."],
-  ["What does it cost?", "There are three plans, starting at R0 a month. Each includes a number of staff and active members, and extra ones are billed at a small rate. The prices on this page are read from our billing tables, so they are always current."],
+  ["What does it cost?", "Nothing on its own. Lounge is included with ZozoShisha Plus and the higher Shisha plans, and billed as part of that plan."],
   ["Is there anything I can’t use it for?", "ZozoShisha Lounge is for adults-only venues. You agree that you run the venue lawfully and that you are responsible for who may enter. You can’t use it to sell or advertise cannabis, or to take payments for it."],
   ["Can I rename things to suit my venue?", "Yes. Member, Members, Pod and Zone are all renameable, and so are the wording on the check-in button, your refusal reasons and the messages members get on WhatsApp."],
   ["What do I need at the venue?", "A PC or tablet at the door and one for the floor. The door screen can use a camera to scan Member IDs. Members need only WhatsApp."],
@@ -58,8 +55,6 @@ const FAQS: readonly FaqItem[] = [
 ]
 
 export default async function LoungeOverview() {
-  const plans = await getLoungePublicPlans()
-  const from = plans[0] ? randsFromCents(plans[0].priceCents, plans[0].currency) : "R0"
 
   return (
     <>
@@ -78,7 +73,7 @@ export default async function LoungeOverview() {
                 <Link className={styles.btnGhost} href="/lounge/how-it-works">See how it works <ArrowRight size={16} /></Link>
               </div>
               <div className={styles.proof}>
-                <div><b>From {from} a month</b>Free to start</div>
+                <div><b>Included with Shisha</b>Plus plan and higher</div>
                 <div><b>Member ID on WhatsApp</b>No app for members</div>
                 <div><b>Door, floor &amp; closing</b>One screen for staff</div>
               </div>
@@ -205,13 +200,12 @@ export default async function LoungeOverview() {
       <section className={styles.section}>
         <div className={styles.wrap}>
           <div className={styles.center}>
-            <span className={styles.kicker}>Simple pricing</span>
-            <h2>Start free. <em>Grow into a plan.</em></h2>
-            <p>A flat monthly fee with staff and active members included, billed in rands. Active members are counted on the last day of the month.</p>
+            <span className={styles.kicker}>One bill</span>
+            <h2>Part of your <em>Shisha plan.</em></h2>
+            <p>Lounge is included with ZozoShisha Plus and the higher plans. There is no separate Lounge bill.</p>
           </div>
-          <PlanCards plans={plans} />
           <div className={styles.btnRow} style={{ justifyContent: "center" }}>
-            <Link className={styles.btnPrimary} href="/lounge/pricing">Estimate your monthly bill <ArrowRight size={16} /></Link>
+            <Link className={styles.btnPrimary} href="/shisha/pricing">See Shisha plans <ArrowRight size={16} /></Link>
           </div>
         </div>
       </section>
