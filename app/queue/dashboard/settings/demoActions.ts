@@ -1,3 +1,4 @@
+import { useEffect, useSyncExternalStore } from "react"
 // Stand-ins for every server action the demo's Settings pages call. Nothing leaves the browser tab:
 // no database, uploads or payment provider, and typed-in payment keys are thrown away.
 import type { AdminDisplaySettings, AdminKioskSettings, AdminBranding, AdminBusinessHours, AdminClockSettings, AdminLocation, AdminLocationStaff, AdminTenantSettings } from "../../../admin/types"
@@ -86,7 +87,28 @@ function fresh() {
   return next
 }
 let db = fresh()
-export const resetDemoSettings = () => void (db = fresh())
+
+// Settings > Branding > Dark dashboard. The whole demo listens and repaints when it is saved or reset.
+const themeListeners = new Set<() => void>()
+const themeChanged = () => themeListeners.forEach((l) => l())
+const onTheme = (l: () => void) => {
+  themeListeners.add(l)
+  return () => void themeListeners.delete(l)
+}
+const theme = (): "cream" | "dark" => (db.branding.adminTheme === "dark" ? "dark" : "cream")
+export function useDemoTheme() {
+  const now = useSyncExternalStore(onTheme, theme, () => "cream" as const)
+  // Pop-ups live outside the page, so <body> carries the theme too, as in the real admin.
+  useEffect(() => {
+    document.body.dataset.adminTheme = now
+    return () => void delete document.body.dataset.adminTheme
+  }, [now])
+  return now
+}
+export const resetDemoSettings = () => {
+  db = fresh()
+  themeChanged()
+}
 export function setDemoSettingsShop(next?: { name: string; email: string }) {
   shop = next
   resetDemoSettings()
@@ -107,7 +129,7 @@ export async function getEmployerDetails(): Promise<{ success: true; details: Ad
 export async function updateEmployerDetails(input: AdminEmployerDetails): Promise<Saved> { db.employer = { ...input }; return ok }
 
 // Branding
-export async function updateBranding(input: Partial<AdminBranding>): Promise<Saved> { db.branding = { ...db.branding, ...input }; return ok }
+export async function updateBranding(input: Partial<AdminBranding>): Promise<Saved> { db.branding = { ...db.branding, ...input }; themeChanged(); return ok }
 export async function uploadLogo(_form: FormData): Promise<{ success: true; logoUrl: string } | Fail> { return fail("Logo uploads are switched off in the demo.") }
 export async function removeLogo(): Promise<Saved> { db.branding.logoUrl = null; return ok }
 

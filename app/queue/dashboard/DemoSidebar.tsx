@@ -1,5 +1,6 @@
 "use client"
 
+import { useDemoTheme } from "./settings/demoActions"
 // A copy of the admin sidebar (labels, order and icons from app/admin/AdminView.tsx) for the public demo.
 // Only the tabs in OPEN can be clicked. Copied, so update this when the real sidebar changes.
 
@@ -168,6 +169,7 @@ const HIDDEN_KEY = "zozoq.demo.sidebarHidden"
 
 // Collapses, opens on hover, pins and hides the same way as the sidebar in AdminView.tsx.
 export function DemoSidebar({ active, onSelect }: { active: DemoTab; onSelect: (tab: DemoTab) => void }) {
+  const theme = useDemoTheme()
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
   const [hidden, setHiddenState] = useState(false)
@@ -210,7 +212,7 @@ export function DemoSidebar({ active, onSelect }: { active: DemoTab; onSelect: (
   const live = `${foot} text-admin-on-sidebar/60 hover:bg-admin-on-sidebar/[0.07] hover:text-admin-on-sidebar`
 
   return (
-    <div data-admin-theme="cream" className="hidden md:block">
+    <div data-admin-theme={theme} className="hidden md:block">
       {/* Keeps room for the collapsed rail; the open sidebar floats over the page. */}
       <div className="transition-[width] duration-200" style={{ width: hidden ? 0 : 65 }} />
 

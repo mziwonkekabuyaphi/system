@@ -1,5 +1,6 @@
 "use client"
 
+import { useDemoTheme } from "../../queue/dashboard/settings/demoActions"
 // The Shisha demo's copy of the admin sidebar (app/admin/AdminView.tsx). Same collapse, hover, pin and hide
 // behaviour as app/queue/dashboard/DemoSidebar.tsx. Add a tab id to OPEN when its screen is built.
 
@@ -147,6 +148,7 @@ const HIDDEN_KEY = "zozoshisha.demo.sidebarHidden"
 
 // Collapses, opens on hover, pins and hides the same way as the sidebar in AdminView.tsx.
 export function DemoSidebar({ active, onSelect }: { active: DemoTab | null; onSelect: (tab: DemoTab) => void }) {
+  const theme = useDemoTheme()
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
   const [hidden, setHiddenState] = useState(false)
@@ -189,7 +191,7 @@ export function DemoSidebar({ active, onSelect }: { active: DemoTab | null; onSe
   const live = `${foot} text-admin-on-sidebar/60 hover:bg-admin-on-sidebar/[0.07] hover:text-admin-on-sidebar`
 
   return (
-    <div data-admin-theme="cream" className="hidden md:block">
+    <div data-admin-theme={theme} className="hidden md:block">
       {/* Keeps room for the collapsed rail; the open sidebar floats over the page. */}
       <div className="transition-[width] duration-200" style={{ width: hidden ? 0 : 65 }} />
 
