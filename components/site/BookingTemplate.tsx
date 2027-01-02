@@ -210,7 +210,7 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     ),
     faq: (
       <>
-        <Faqs c={c} p={p} display={display} heading={title("faq")} wide />
+        <Faqs c={c} p={p} accent={accent} display={display} heading={title("faq")} wide email={site.email} phone={site.phone} />
       </>
     ),
     custom1: (

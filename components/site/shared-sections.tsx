@@ -7,6 +7,7 @@
 // A section the owner switched on but left empty simply doesn't render, so the page never shows a hollow box.
 
 import type { CSSProperties, ReactNode } from "react"
+import { ArrowUpRight, Plus } from "lucide-react"
 
 import type { SiteContent, SiteTheme, SocialKind } from "@/lib/site/types"
 import type { CustomSlot } from "@/lib/site/layout"
@@ -19,6 +20,7 @@ import { AnnouncementBar } from "./AnnouncementBar"
 import { OfferPopup } from "./OfferPopup"
 import { Scheduled } from "./Scheduled"
 import { WHATSAPP_GREEN, WHATSAPP_INK, onColor } from "./parts"
+import faqStyles from "./site-faq.module.css"
 
 export interface Palette {
   bg: string
@@ -207,22 +209,46 @@ export function Testimonials({ c, p, accent, display, kicker = "Kind words", hea
   )
 }
 
-export function Faqs({ c, p, display, heading = "Questions, answered", wide = false }: Omit<Common, "accent"> & { heading?: string; wide?: boolean }) {
+/**
+ * The FAQ, in the same design as "Pricing questions" on /queue/pricing, coloured with the shop's own theme and accent.
+ * Plain <details>, so it works without JavaScript; the shared name keeps one answer open at a time.
+ * The contact button is WhatsApp, else email, else phone; with none of them the help block is left out.
+ */
+export function Faqs({ c, p, accent, display, heading = "Questions, answered", wide = false, email, phone }: Common & { heading?: string; wide?: boolean; email?: string | null; phone?: string | null }) {
   const answered = c.faqs.filter((f) => f.q && f.a)
   if (!c.show.faqs || answered.length === 0) return null
+  const wa = waLink(c.whatsappNumber, "Hi, I have a question.")
+  const contact = wa
+    ? { href: wa, label: "Ask us on WhatsApp" }
+    : email?.trim()
+      ? { href: `mailto:${email.trim()}`, label: "Email us" }
+      : phone?.trim()
+        ? { href: `tel:${phone.replace(/[^+\d]/g, "")}`, label: "Call us" }
+        : null
+  const colours = { "--faq-accent": accent, "--faq-ink": p.ink, "--faq-muted": p.muted, "--faq-line": p.line, "--faq-card": p.card, "--faq-soft": p.soft } as CSSProperties
   return (
-    <section className={`${mt(wide)} scroll-mt-6 ${wide ? "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16" : ""}`} id="faq" aria-labelledby="faq-h">
-      <div className={wide ? "lg:sticky lg:top-8 lg:self-start" : ""}>
-        <SectionHeading id="faq-h" kicker="Good to know" p={p} display={display}>{heading}</SectionHeading>
+    <section className={`${mt(wide)} scroll-mt-24 ${faqStyles.layout}`} style={colours} id="faq" aria-labelledby="faq-h">
+      <div className={faqStyles.intro}>
+        <h2 id="faq-h" className={`${display} ${faqStyles.title}`}>{heading}</h2>
+        <p>Quick answers to what people ask us most.</p>
+        {contact && (
+          <div className={faqStyles.help}>
+            <p>Still have a question?</p>
+            <a className={faqStyles.contact} href={contact.href} {...(wa ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+              {contact.label} <ArrowUpRight size={15} aria-hidden="true" />
+            </a>
+          </div>
+        )}
       </div>
-      <div className="overflow-hidden rounded-2xl border" style={{ background: p.card, borderColor: p.line }}>
+      <div className={faqStyles.list}>
         {answered.map((f, i) => (
-          <details key={i} className="group border-t px-6 py-4 first:border-0" style={{ borderColor: p.line }}>
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[16px] font-semibold [&::-webkit-details-marker]:hidden">
-              {f.q}
-              <span className="text-xl transition-transform group-open:rotate-45" style={{ color: p.muted }} aria-hidden>+</span>
+          <details key={i} className={faqStyles.item} name="site-faq" open={i === 0}>
+            <summary>
+              <span className={faqStyles.number} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+              <span className={faqStyles.question}>{f.q}</span>
+              <span className={faqStyles.toggle} aria-hidden="true"><Plus size={18} strokeWidth={2.5} /></span>
             </summary>
-            <p className="mt-3 text-[15px] leading-relaxed" style={{ color: p.muted }}>{f.a}</p>
+            <p className={faqStyles.answer}>{f.a}</p>
           </details>
         ))}
       </div>

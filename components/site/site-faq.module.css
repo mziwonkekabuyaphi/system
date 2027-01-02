@@ -1,0 +1,102 @@
+/* Tenant FAQ. Same design as app/queue/pricing/pricingFaq.module.css; colours come from the shop's theme and accent. */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 24px;
+  align-items: start;
+  text-align: left;
+  /* The shop's accent, pulled towards the text colour so it stays readable on light and dark themes. */
+  --faq-strong: color-mix(in srgb, var(--faq-accent) 60%, var(--faq-ink));
+}
+
+.intro {
+  position: sticky;
+  top: 96px;
+  overflow: hidden;
+  padding: 36px 32px;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--faq-accent) 55%, transparent), transparent 60%),
+    color-mix(in srgb, var(--faq-accent) 24%, #0e1211);
+  color: rgba(255, 255, 255, 0.76);
+  line-height: 1.65;
+}
+.intro p { margin: 0; }
+.intro .title {
+  margin: 0 0 14px;
+  color: #fff;
+  font-size: clamp(2rem, 4vw, 2.9rem);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.05em;
+  line-height: 1.02;
+}
+.help { margin-top: 40px; padding-top: 22px; border-top: 1px solid rgba(255, 255, 255, 0.16); }
+.help p { margin-bottom: 14px; color: #fff; font-weight: 600; }
+.intro .contact {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--faq-accent) 30%, #fff);
+  color: #111614;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.intro .contact:hover { background: color-mix(in srgb, var(--faq-accent) 18%, #fff); }
+.contact:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+.list { display: grid; gap: 12px; }
+
+.item {
+  border: 1px solid var(--faq-line);
+  border-radius: 16px;
+  background: var(--faq-card);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.item:hover { border-color: color-mix(in srgb, var(--faq-accent) 40%, var(--faq-line)); }
+.item[open] { border-color: var(--faq-strong); box-shadow: 0 18px 38px -28px color-mix(in srgb, var(--faq-accent) 70%, transparent); }
+
+.item summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: 16px;
+  list-style: none;
+  cursor: pointer;
+}
+.item summary::-webkit-details-marker { display: none; }
+.item summary:focus-visible { outline: 3px solid var(--faq-strong); outline-offset: 2px; }
+
+.number { flex: none; width: 26px; font-size: 13px; font-weight: 700; color: var(--faq-strong); }
+.question { flex: 1; font-size: 16px; font-weight: 650; line-height: 1.4; color: var(--faq-ink); overflow-wrap: anywhere; }
+.toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--faq-soft);
+  color: var(--faq-strong);
+  transition: transform 0.25s ease, background 0.25s ease;
+}
+.item[open] .toggle { transform: rotate(45deg); background: color-mix(in srgb, var(--faq-accent) 30%, #fff); color: #111614; }
+
+.item .answer { margin: 0; padding: 0 72px 22px 64px; color: var(--faq-muted); font-size: 15px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
+
+@media (max-width: 820px) {
+  .layout { grid-template-columns: 1fr; }
+  .intro { position: static; padding: 28px 24px; }
+  .help { margin-top: 24px; }
+  .item summary { gap: 12px; padding: 16px; }
+  .item .answer { padding: 0 20px 18px 54px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item, .toggle { transition: none; }
+}

@@ -242,7 +242,7 @@ export function OrdersTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     faq: (
       <>
-        <Faqs c={c} p={p} display={display.className} heading={title("faq")} wide />
+        <Faqs c={c} p={p} accent={accent} display={display.className} heading={title("faq")} wide email={site.email} phone={site.phone} />
       </>
     ),
     custom1: (

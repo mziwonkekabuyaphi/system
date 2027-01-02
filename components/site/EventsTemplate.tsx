@@ -287,7 +287,7 @@ export function EventsTemplate({ site, preview = false }: { site: PublishedSite;
     ),
     faq: (
       <>
-        <Faqs c={c} p={pal} display={displayCls} heading={title("faq")} wide />
+        <Faqs c={c} p={pal} accent={accent} display={displayCls} heading={title("faq")} wide email={site.email} phone={site.phone} />
       </>
     ),
     custom1: (
