@@ -27,6 +27,7 @@
  * for them, so the router's own global reset runs.
  */
 
+import { isLoungeEnabled } from "@/lib/services/plans"
 import { randomUUID } from "crypto"
 
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
@@ -357,6 +358,8 @@ async function route(tenantId: string, state: ConversationState | null, message:
   const isRenewTap = text === "renew" && Boolean(message.interactiveId)
   // Cheap exit for every non-lounge message: no database work unless one of these is true or the shop might be lounge-only.
   if (!(await isModuleEnabled(tenantId, "lounge"))) return null
+  const db = getSupabaseServerClient()
+  if (!db || !(await isLoungeEnabled(db, tenantId))) return null
 
   const bareJoin = !message.interactiveId && text === "join"
   if (!inLounge && !typedTrigger && !isRenewTap && !bareJoin) {

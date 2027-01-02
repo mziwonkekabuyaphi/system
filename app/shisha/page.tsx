@@ -7,7 +7,6 @@ import {
   ArrowRight, ArrowUpRight, Bell, Check, ClipboardCheck, Clock3, Coins, CreditCard, Flame, History, Package, Percent, MessageCircle, Printer, ShieldCheck, Smartphone, Store, Tv, Wallet, Zap,
 } from "lucide-react"
 
-import { BetterTogether } from "@/components/marketing/BetterTogether"
 import { formatRate, getShishaPublicPlans, getShishaPublicRates } from "@/lib/services/shisha-pricing"
 import { Faq, type FaqItem } from "./Faq"
 import { LiveBoardDemo } from "./LiveBoardDemo"
@@ -225,7 +224,6 @@ export default async function ShishaOverview() {
         </div>
       </section>
 
-      <BetterTogether from="shisha" />
 
       <section className={styles.section}>
         <div className={styles.wrap}>

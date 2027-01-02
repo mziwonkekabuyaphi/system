@@ -30,7 +30,6 @@ export function ShishaFooter() {
             <div>
               <h2>More from Zozo</h2>
               <Link href="/queue">ZozoQueue: bookings &amp; queues</Link>
-              <Link href="/lounge">Members’ lounges</Link>
               <Link href="/events">Events &amp; ticketing</Link>
               <Link href="/store">WhatsApp Online Store</Link>
               <Link href="/">All products: ZozoApp</Link>

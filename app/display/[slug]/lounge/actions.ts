@@ -22,7 +22,7 @@
  */
 
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
-import { MODULE_KEYS, isTenantModuleEnabled, tenantHasModule } from "@/lib/services/plans"
+import { MODULE_KEYS, isTenantModuleEnabled, tenantHasModule, isLoungeEnabled } from "@/lib/services/plans"
 import { getLoungeTvAccess } from "@/lib/services/lounge-tv"
 import {
   displayName,
@@ -123,7 +123,7 @@ export async function fetchLoungeDisplayData(slug: string): Promise<LoungeDispla
     const tenantId = tenant.id as string
 
     // Lounge is opt-in and not plan-gated as a module: no tenant_modules row = off.
-    if (!(await isTenantModuleEnabled(supabase, tenantId, MODULE_KEYS.lounge, { defaultOn: false, requirePlan: false }))) {
+    if (!(await isLoungeEnabled(supabase, tenantId))) {
       return { ok: false, reason: "lounge_off" }
     }
 

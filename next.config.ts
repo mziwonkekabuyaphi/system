@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
       { source: "/queue/live", destination: "/queue/industries", permanent: true },
       { source: "/demo", destination: "/queue", permanent: true },
       { source: "/demo/:path*", destination: "/queue/:path*", permanent: true },
+      // Lounge is now part of Shisha.
+      { source: "/lounge", destination: "/shisha/pricing", permanent: false },
+      { source: "/lounge/:path(pricing|guide|how-it-works)", destination: "/shisha/pricing", permanent: false },
+      { source: "/platform/lounge", destination: "/platform/shisha", permanent: false },
     ]
   },
 

@@ -5,7 +5,7 @@
 // module must be on; and (for anything that changes data) the owner must have accepted the terms.
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { requireTenantPermission, type PermissionKey } from "@/lib/tenant/require-tenant-permission"
-import { MODULE_KEYS, isTenantModuleEnabled } from "@/lib/services/plans"
+import { isLoungeEnabled } from "@/lib/services/plans"
 
 export type ServerClient = NonNullable<ReturnType<typeof getSupabaseServerClient>>
 export type Scoped =
@@ -32,8 +32,8 @@ export async function scoped(permission: PermissionKey): Promise<Scoped> {
   const supabase = getSupabaseServerClient()
   if (!supabase) return { ok: false, error: "Supabase isn't configured." }
   const tenantId = check.member.tenantId
-  if (!(await isTenantModuleEnabled(supabase, tenantId, MODULE_KEYS.lounge, { defaultOn: false, requirePlan: false }))) {
-    return { ok: false, error: "Lounge isn't switched on for your business." }
+  if (!(await isLoungeEnabled(supabase, tenantId))) {
+    return { ok: false, error: "Lounge isn't on for your business. It comes with Shisha Plus and higher." }
   }
   return { ok: true, supabase, tenantId, actorId: memberUserId(check.member) }
 }

@@ -130,7 +130,6 @@ export interface StaffOwnerInput {
 /** Which product's invoice carries a shop's staff. One answer per shop, so staff are never billed twice. */
 export function staffOwner(m: StaffOwnerInput, shishaOnPaidPlan: boolean): StaffOwner {
   if (m.booking || m.queue) return "booking_queue"
-  if (m.lounge) return "lounge"
   if (m.shisha && shishaOnPaidPlan) return "shisha"
   if (m.staff || m.shisha || m.orders || m.events) return "per_head"
   return "none"

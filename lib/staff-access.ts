@@ -1,6 +1,6 @@
 // Server-only: what the person holding a paired staff phone may open right now.
 // Asked again on every request, so unticking, unpairing or switching a module off is immediate.
-import { isProductEnabled, isTenantModuleEnabled, MODULE_KEYS } from "@/lib/services/plans"
+import { isProductEnabled, isTenantModuleEnabled, MODULE_KEYS, isLoungeEnabled } from "@/lib/services/plans"
 import { findStaffDevice } from "@/lib/staff-devices"
 import { STAFF_SCREENS, type StaffScreen } from "@/lib/staff-screen-list"
 import type { getSupabaseServerClient } from "@/lib/supabase/admin"
@@ -21,7 +21,7 @@ export async function shopScreens(db: ServerClient, tenantId: string): Promise<S
   const shisha = await isTenantModuleEnabled(db, tenantId, MODULE_KEYS.shisha, { defaultOn: false, requirePlan: false })
   const on: Record<StaffScreen, boolean> = {
     appointments: await isProductEnabled(db, tenantId, "booking"),
-    door: await isTenantModuleEnabled(db, tenantId, MODULE_KEYS.lounge, { defaultOn: false, requirePlan: false }),
+    door: await isLoungeEnabled(db, tenantId),
     queue: await isProductEnabled(db, tenantId, "queue"),
     floor: shisha && (await isModuleEnabled(tenantId, "shisha_pos")),
     counter: shisha,

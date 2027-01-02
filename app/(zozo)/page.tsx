@@ -27,14 +27,14 @@ const TOGETHER = [
 
 const COMBOS: ReadonlyArray<readonly [string, string, readonly string[]]> = [
   ["Salons, barbershops and clinics", "Take bookings on WhatsApp, run the walk-in queue, and roster the team.", ["queue", "staff", "web"]],
-  ["Shisha and members’ lounges", "Time every hookah, check members in at the door and run the floor.", ["shisha", "lounge", "tables"]],
+  ["Shisha lounges", "Time every hookah, check members in at the door and run the floor.", ["shisha", "tables"]],
   ["Clubs, venues and events", "Sell tickets, scan them at the gate, take table bookings and keep a customer wallet.", ["events", "tables", "passport"]],
 ]
 
 const FAQS: ReadonlyArray<readonly [string, string]> = [
   ["Do I have to buy every module?", "No. Each module stands on its own and is billed on its own terms. You only switch on what your business uses."],
   ["How do I get a module switched on?", "Create an account and tell us what you need. We approve the account and switch on the modules you asked for. To add one later, just ask us."],
-  ["Do the modules work together?", "Yes. They share one sign-in, one staff list and one customer record. They also work alone: for example, ZozoShisha and ZozoLounge each run fine without the other."],
+  ["Do the modules work together?", "Yes. They share one sign-in, one staff list and one customer record. They also work alone: for example, ZozoShisha runs fine without ZozoQueue. The Members’ Lounge add-on is the exception: it comes with Shisha Plus and higher."],
   ["Why do some modules say “site coming soon”?", "The module itself is part of the platform. Its own website, with the full tour and pricing, is still being built. Ask us and we’ll tell you where it stands for your business."],
   ["Do my customers need to install an app?", "No. Customers use WhatsApp, a kiosk, a counter or a link. Nothing to install and no account to create."],
   ["Can I get my own website?", "Yes. ZozoWeb builds a branded page from your live menu, prices and hours, published on a free address or your own domain."],
@@ -77,7 +77,6 @@ export default function ZozoHome() {
   const sample = [
     ["queue", "Bookings and queue", "Live", true],
     ["shisha", "Shisha sessions", "Live", true],
-    ["lounge", "Members’ lounge", "Off", false],
     ["staff", "Staff and payroll", "Live", true],
     ["events", "Events and tickets", "Off", false],
   ] as const
@@ -91,7 +90,7 @@ export default function ZozoHome() {
               <div className={styles.eyebrow}><span className={styles.dot} /> ZOZOAPP BY NDITHINI</div>
               <h1>One platform. <em>Every module</em> your business runs on.</h1>
               <p className={styles.lead}>
-                Bookings and queues, shisha lounges, members’ venues, events, ordering, tables, staff and payroll. Pick the modules you need, switch them on, and run them all from one admin.
+                Bookings and queues, shisha lounges, events, ordering, tables, staff and payroll. Pick the modules you need, switch them on, and run them all from one admin.
               </p>
               <div className={styles.btnRow}>
                 <a className={styles.btnPrimary} href={SIGN_UP_URL}>Get started <ArrowUpRight size={17} /></a>

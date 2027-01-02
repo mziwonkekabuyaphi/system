@@ -57,7 +57,7 @@ const SPECS: Spec[] = [
   { key: "booking", label: "Booking", icon: "📅", blurb: "Customers book appointments by WhatsApp or online", defaultOn: false, planGated: false },
   { key: "queue", label: "Queue", icon: "🚶", blurb: "Walk-in tickets and a live queue", defaultOn: false, planGated: false },
   { key: "shisha", label: "Shisha Lounge", icon: "💨", blurb: "Sessions, coal refills and tracking", defaultOn: false, planGated: false },
-  { key: "lounge", label: "Lounge", icon: "🛋️", blurb: "Memberships, ID checks and door check-in for a members' lounge", defaultOn: false, planGated: false },
+  { key: "lounge", label: "Lounge", icon: "🛋️", blurb: "Needs Shisha on Plus or higher. Memberships, door check-in and pods", defaultOn: false, planGated: false },
   // ── add-ons ──
   { key: "stock_take", label: "Stock take", icon: "📋", blurb: "Count stock by hand and apply the differences", defaultOn: false, planGated: false },
   { key: "barcode_labels", label: "Barcode / label printing", icon: "🏷️", blurb: "Print barcodes and shelf labels for products", defaultOn: false, planGated: false, soon: true },

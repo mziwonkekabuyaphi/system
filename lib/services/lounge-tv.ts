@@ -1,8 +1,7 @@
 // lib/services/lounge-tv.ts
 //
 // Which Lounge TV screens a shop's plan includes. The TV is part of the plan, not a separately priced
-// add-on, so there is no rate in lib/services/addons.ts and no invoice line: the plan row
-// (lounge_billing_plans.included_addons, set at Platform > Lounge) is the only switch.
+// add-on: a shop with Lounge (see isLoungeEnabled) gets both screens.
 //
 //   lounge_tv_floor  the Floor board: every pod with a countdown ring, by zone
 //   lounge_tv_door   the Door welcome screen: capacity, hours, house rules
@@ -12,7 +11,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js"
 
-import { getTenantLoungePlan } from "./plans"
+import { isLoungeEnabled } from "./plans"
 
 export type LoungeTvScreen = "floor" | "door"
 
@@ -40,8 +39,8 @@ export interface LoungeTvAccess {
   screens: LoungeTvScreen[]
 }
 
-/** What the shop's Lounge plan lets its TV show. Throws like getTenantLoungePlan if the plan can't be read. */
+/** Every shop with Lounge gets both TV screens. */
 export async function getLoungeTvAccess(supabase: SupabaseClient, tenantId: string): Promise<LoungeTvAccess> {
-  const plan = await getTenantLoungePlan(supabase, tenantId)
-  return { planKey: plan.key, planName: plan.name, screens: loungeTvScreens(plan.includedAddons) }
+  const on = await isLoungeEnabled(supabase, tenantId)
+  return { planKey: "shisha", planName: "Shisha", screens: on ? loungeTvScreens(LOUNGE_TV_ADDON_KEYS) : [] }
 }

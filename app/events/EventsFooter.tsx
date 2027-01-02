@@ -27,7 +27,6 @@ export function EventsFooter() {
               <a href="https://system-eta-azure.vercel.app/login">Sign in</a>
               <a href="mailto:hello@ndithini.com?subject=ZozoEvents%20licence">Request a licence</a>
               <a href="mailto:hello@ndithini.com">hello@ndithini.com</a>
-              <Link href="/lounge">Also: ZozoLounge for members’ venues</Link>
               <Link href="/shisha">Also: ZozoShisha for shisha sessions</Link>
               <Link href="/queue">Also: ZozoQueue for bookings &amp; queues</Link>
               <Link href="/">All products: ZozoApp</Link>

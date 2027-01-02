@@ -225,7 +225,7 @@ export const MODULE_KEYS = {
   removePoweredBy: "remove_powered_by",
   bookingTicket: "booking_ticket",
   shisha: "shisha",
-  /** Lounge: membership lounge (the big sister of Shisha). Its own product switch, no plan gate. */
+  /** Lounge: membership lounge. A Shisha add-on: check it with isLoungeEnabled(), never the switch alone. */
   lounge: "lounge",
   shifts: "shifts",
   wallet: "wallet",
@@ -312,6 +312,25 @@ export async function getEnabledProducts(
   return result
 }
 
+/** Lounge is on only when its switch is on, Shisha is on, the shop is active, and the shop's Shisha plan
+ *  includes it (shisha_plans.includes_lounge). The ONE check to use for Lounge. Fails closed. */
+export async function isLoungeEnabled(supabase: SupabaseClient, tenantId: string): Promise<boolean> {
+  try {
+    const m = await getBillableModules(supabase, tenantId)
+    if (!m.lounge || !m.shisha) return false
+    const { data: tenant, error } = await supabase.from("tenants").select("shisha_plan_key").eq("id", tenantId).maybeSingle()
+    if (error) throw new Error(error.message)
+    const key = (tenant as { shisha_plan_key?: string | null } | null)?.shisha_plan_key
+    if (!key) return false
+    const { data: plan, error: planError } = await supabase.from("shisha_plans").select("includes_lounge").eq("key", key).maybeSingle()
+    if (planError) throw new Error(planError.message)
+    return (plan as { includes_lounge?: boolean } | null)?.includes_lounge === true
+  } catch (err) {
+    console.error("[plans] isLoungeEnabled failed, treating as off", { tenantId, error: err })
+    return false
+  }
+}
+
 /** Every module that is billed, switched on or off for a shop (one query). Same rules as getEnabledProducts
  *  (no row = off, suspended shop = off, fails closed), but covers Orders and Events too. Kept separate from
  *  PRODUCT_KEYS on purpose: those drive what a shop can *run*, this drives what a shop is *billed for*. */
@@ -337,7 +356,7 @@ export async function getBillableModules(supabase: SupabaseClient, tenantId: str
 }
 
 /** Staff are billed per head (staff_billing_rates) for a shop that runs Staff, Shisha, Orders or Events and
- *  does NOT run Booking, Queue or Lounge. Those three already include staff in their plan (included + extra
+ *  does NOT run Booking or Queue. Those three already include staff in their plan (included + extra
  *  staff), and so does a paid Shisha plan, so such a shop is never charged the per-head rate on top: staff are
  *  billed once (see staffOwner in product-billing.ts for the order).
  *  `shishaOnPaidPlan` = the shop has Shisha switched on AND is on a paid (not pay-as-you-go) Shisha plan. */
@@ -1159,90 +1178,6 @@ export async function generateShishaInvoices(supabase: SupabaseClient): Promise<
 }
 
 // ============================================================================
-// LOUNGE invoices: base fee + active members above the plan + extra staff
-// ----------------------------------------------------------------------------
-// Billed for every active shop with the Lounge module switched on, on its Lounge plan
-// (tenants.lounge_plan_key -> lounge_billing_plans). Members = active members on the last day of the month
-// (lounge_member_snapshots). Staff are billed here unless the shop also runs Booking or Queue (their plan
-// already carries the staff). A shop whose total is zero (Starter, inside its allowance) gets no invoice.
-// Re-running is safe (unique per period).
-// ============================================================================
-
-async function generateLoungeInvoices(supabase: SupabaseClient): Promise<GeneratedInvoice[]> {
-  const { periodStart, periodEnd } = previousMonthRangeUtc()
-  const tenantIds = await modulesOnFor(supabase, "lounge")
-  if (tenantIds.length === 0) return []
-
-  const plans = new Map((await listLoungePlans(supabase)).map((p) => [p.key, p]))
-  const { data: choiceRows, error: choiceError } = await supabase.from("tenants").select("id, lounge_plan_key").in("id", tenantIds)
-  if (choiceError) throw new Error(`Failed to load Lounge plan choices: ${choiceError.message}`)
-  const planKeyByTenant = new Map(((choiceRows ?? []) as Array<{ id: string; lounge_plan_key: string | null }>).map((r) => [r.id, r.lounge_plan_key ?? "starter"]))
-
-  const generated: GeneratedInvoice[] = []
-  for (const tenantId of tenantIds) {
-    if (await invoiceExists(supabase, tenantId, "lounge", periodStart, periodEnd)) continue
-
-    const plan = plans.get(planKeyByTenant.get(tenantId) ?? "starter") ?? plans.get("starter")
-    if (!plan) {
-      console.error("[plans] No Lounge plan to bill with", { tenantId })
-      continue
-    }
-
-    const modules = await getBillableModules(supabase, tenantId)
-    const countStaffHere = staffOwner(modules, false) === "lounge"
-    const staffCount = countStaffHere ? await staffCountAtPeriodEnd(supabase, tenantId, periodEnd) : null
-    const members = await activeMembersAtPeriodEnd(supabase, tenantId, periodEnd)
-    const calc = calculateLoungeBilling(plan, members, staffCount)
-    if (calc.totalCents <= 0) continue
-
-    const { error: insertError } = await supabase.from("tenant_invoices").insert([
-      {
-        tenant_id: tenantId,
-        product: "lounge",
-        plan_key: "lounge", // inactive placeholder plan row; the shop's real Lounge plan is in detail.plan_key
-        period_start: periodStart,
-        period_end: periodEnd,
-        visit_count: calc.activeMembers,
-        rate_cents: calc.memberRateCents,
-        amount_cents: calc.totalCents,
-        currency: calc.currency,
-        base_fee_cents: calc.baseFeeCents,
-        included_visits: calc.includedMembers,
-        overage_visits: calc.overageMembers,
-        staff_count: calc.staffCount,
-        included_staff: calc.includedStaff,
-        extra_staff: calc.extraStaff,
-        extra_staff_fee_cents: calc.extraStaffFeeCents,
-        detail: {
-          plan_key: plan.key,
-          plan_name: plan.name,
-          active_members: calc.activeMembers,
-          included_members: calc.includedMembers,
-          overage_members: calc.overageMembers,
-          member_rate_cents: calc.memberRateCents,
-          member_fee_cents: calc.memberChargeCents,
-          staff_billed_here: countStaffHere,
-        },
-      },
-    ])
-    if (insertError) {
-      console.error("[plans] Failed to create lounge invoice", { tenantId, periodStart, error: insertError })
-      continue
-    }
-    generated.push({
-      tenantId,
-      product: "lounge",
-      visitCount: calc.activeMembers,
-      amountCents: calc.totalCents,
-      baseFeeCents: calc.baseFeeCents,
-      extraStaffFeeCents: calc.extraStaffFeeCents,
-      overageVisits: calc.overageMembers,
-    })
-  }
-  return generated
-}
-
-// ============================================================================
 // STAFF MANAGEMENT invoices: per active staff member (staff_billing_rates)
 // ----------------------------------------------------------------------------
 // Billed per head for any shop that runs Staff, Shisha, Orders or Events and does NOT run Booking, Queue or
@@ -1259,7 +1194,7 @@ async function generateStaffInvoices(supabase: SupabaseClient): Promise<Generate
     .from("tenant_modules")
     .select("tenant_id, modules!inner(key), tenants!inner(status)")
     .eq("enabled", true)
-    .in("modules.key", ["staff", "booking", "queue", "lounge", "shisha", "orders", "events"])
+    .in("modules.key", ["staff", "booking", "queue", "shisha", "orders", "events"])
     .eq("tenants.status", "active")
   if (onError) throw new Error(`Failed to load Staff switches: ${onError.message}`)
 
@@ -1270,7 +1205,7 @@ async function generateStaffInvoices(supabase: SupabaseClient): Promise<Generate
   const eventsOn = new Set<string>()
   for (const row of (onRows ?? []) as any[]) {
     const key = row.modules?.key
-    if (key === "booking" || key === "queue" || key === "lounge") bookingQueue.add(row.tenant_id)
+    if (key === "booking" || key === "queue") bookingQueue.add(row.tenant_id)
     else staffProducts.add(row.tenant_id)
     if (key === "shisha") shishaOn.add(row.tenant_id)
     if (key === "orders") ordersOn.add(row.tenant_id)
@@ -1799,7 +1734,7 @@ async function generateAiInvoices(supabase: SupabaseClient): Promise<GeneratedIn
 export async function generateMonthlyInvoices(supabase: SupabaseClient): Promise<GeneratedInvoice[]> {
   const all: GeneratedInvoice[] = []
   const failures: unknown[] = []
-  for (const run of [generateBookingQueueInvoices, generateLoungeInvoices, generateShishaInvoices, generateOrderInvoices, generateEventInvoices, generateStaffInvoices, generateAiInvoices]) {
+  for (const run of [generateBookingQueueInvoices, generateShishaInvoices, generateOrderInvoices, generateEventInvoices, generateStaffInvoices, generateAiInvoices]) {
     try {
       all.push(...(await run(supabase)))
     } catch (error) {

@@ -18,10 +18,10 @@ const bricolage = Bricolage_Grotesque({ subsets: ["latin"], display: "swap", var
 export const metadata: Metadata = {
   title: { default: "ZozoApp: one platform for bookings, queues, lounges, events and more", template: "%s · ZozoApp" },
   description:
-    "ZozoApp is a platform of modules for service and hospitality businesses: bookings and queues, shisha lounges, members’ lounges, events, ordering, tables, a customer wallet, staff and payroll. Switch on only what you need.",
+    "ZozoApp is a platform of modules for service and hospitality businesses: bookings and queues, shisha lounges, events, ordering, tables, a customer wallet, staff and payroll. Switch on only what you need.",
   openGraph: {
     title: "ZozoApp by Ndithini",
-    description: "One platform, many modules: bookings and queues, shisha, lounges, events and more.",
+    description: "One platform, many modules: bookings and queues, shisha, events and more.",
     type: "website",
   },
 }

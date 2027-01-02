@@ -38,7 +38,7 @@ export default async function ShishaPricing() {
     [
       "What about staff?",
       hasPlans
-        ? `On a plan, a number of staff are included and each extra active staff member costs a small monthly fee. On pay as you go, a venue that only runs Shisha pays ${f(rates.staffFee)} per active staff member each month. If you also run ZozoQueue Booking or Queue, or Lounge, staff are already included there and aren’t billed a second time. Staff you switch off aren’t counted.`
+        ? `On a plan, a number of staff are included and each extra active staff member costs a small monthly fee. On pay as you go, a venue that only runs Shisha pays ${f(rates.staffFee)} per active staff member each month. If you also run ZozoQueue Booking or Queue, staff are already included there and aren’t billed a second time. Staff you switch off aren’t counted.`
         : `A venue that only runs Shisha pays ${f(rates.staffFee)} per active staff member each month. If you also run ZozoQueue Booking or Queue, staff are already included in that plan and aren’t billed a second time. Staff you switch off aren’t counted.`,
     ],
     ...(hasPlans
@@ -85,6 +85,7 @@ export default async function ShishaPricing() {
                 {p.billingPeriod === "month" && p.description && <p>{p.description}</p>}
                 <ul className={styles.planList}>
                   {p.billingPeriod === "year" && <li>{p.hookahLimit ? `Up to ${p.hookahLimit} hookahs` : "Unlimited hookahs"}</li>}
+                  {["plus", "venue", "unlimited"].includes(p.key) && <li>Members’ Lounge included: door check-in, pods and TV screens</li>}
                   <li>{p.unlimitedStaff ? "Unlimited staff" : `${p.includedStaff} staff included, then ${cents(p.extraStaffPriceCents, p.currency)} each per month`}</li>
                   <li>{p.billingPeriod === "year" ? "Unlimited" : p.includedUses.toLocaleString("en-ZA")} sessions and refills{p.billingPeriod === "year" ? "" : " included"}</li>
                   {p.billingPeriod === "month" && <li>Then {cents(p.sessionOverageCents, p.currency)} per session and {cents(p.refillOverageCents, p.currency)} per refill</li>}
@@ -94,7 +95,7 @@ export default async function ShishaPricing() {
           </div>
           <p className={styles.fine} style={{ textAlign: "center" }}>
             {hasPlans
-              ? "On pay as you go, staff are billed per head only if you don’t also run Booking, Queue or Lounge. On a plan, staff are included up to the number shown."
+              ? "On pay as you go, staff are billed per head only if you don’t also run Booking or Queue. On a plan, staff are included up to the number shown."
               : `Shisha-only venues also pay ${f(rates.staffFee)} per active staff member each month. Included in your plan if you also run Booking or Queue.`}
           </p>
         </div>

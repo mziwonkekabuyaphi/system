@@ -24,7 +24,7 @@
 import { NextResponse } from "next/server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
-import { isModuleEnabled } from "@/lib/tenant/modules"
+import { isLoungeEnabled } from "@/lib/services/plans"
 import { LOUNGE_TEMPLATES } from "@/lib/whatsapp/lounge-templates"
 import { businessName, sendLoungeNotice } from "@/lib/whatsapp/lounge-notify"
 import { rowToLoungeSettings } from "@/app/admin/lounge/lounge-types"
@@ -86,7 +86,7 @@ async function handle(request: Request) {
     if (!settings || !settings.termsAcceptedAt || !settings.floor.reminderEnabled || settings.floor.warnMinutes <= 0) { summary.skipped++; continue }
     const msLeft = new Date(r.ends_at).getTime() - now
     if (msLeft > settings.floor.warnMinutes * 60_000) { summary.skipped++; continue }
-    if (!moduleOn.has(r.tenant_id)) moduleOn.set(r.tenant_id, await isModuleEnabled(r.tenant_id, "lounge"))
+    if (!moduleOn.has(r.tenant_id)) moduleOn.set(r.tenant_id, await isLoungeEnabled(supabase, r.tenant_id))
     if (!moduleOn.get(r.tenant_id)) { summary.skipped++; continue }
 
     // Claim first: only the run that flips reminder_sent_at from null sends.

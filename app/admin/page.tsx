@@ -46,6 +46,7 @@
 // Settings > Kiosk tab can render the public Kiosk URL and its QR code —
 // it's the exact same slug app/kiosk/[slug]/page.tsx resolves tenants by.
 
+import { isLoungeEnabled } from "@/lib/services/plans"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { VoiceNotesSetting } from "./voice-notes/VoiceNotesSetting"
 import { requireTenantMember } from "@/lib/tenant/current-tenant-member"
@@ -971,8 +972,8 @@ export default async function AdminPage() {
   const posEnabled = mods.on("pos")
   const catalogueEnabled = ordersEnabled || posEnabled
   if (!catalogueEnabled) ordersPermissions = NO_ORDERS_PERMISSIONS
-  // Lounge is its own product switch (platform admin > Modules). Off = same fail-closed zeroing, even for an owner.
-  const loungeEnabled = mods.on("lounge")
+  // Lounge needs its switch AND a Shisha plan that includes it. Off = same fail-closed zeroing, even for an owner.
+  const loungeEnabled = mods.on("lounge") && (await isLoungeEnabled(supabase, tenantId))
   if (!loungeEnabled) loungePermissions = NO_LOUNGE_PERMISSIONS
   // Fetched only when the module is on AND the caller can see it. A failed load is logged and
   // surfaced in the page (initialOrdersError) instead of silently hiding the whole area.

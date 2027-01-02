@@ -48,8 +48,6 @@ import {
   addonChargesFor,
   staffBilledPerHead,
   getTenantShishaPlan,
-  getTenantLoungePlan,
-  getLoungeActiveMembers,
   applyIncludedAddons,
   countOrdersInRange,
   countTicketsInRange,
@@ -59,7 +57,7 @@ import {
   type PlanUsage,
   type VisitBreakdown,
 } from "@/lib/services/plans"
-import { calculateLoungeBilling, calculateShishaPlanBilling, staffOwner, type ShishaPlanBilling } from "@/lib/services/product-billing"
+import { calculateShishaPlanBilling, staffOwner, type ShishaPlanBilling } from "@/lib/services/product-billing"
 
 type ActionResult = { ok: true } | { ok: false; error: string }
 
@@ -530,47 +528,6 @@ async function loadShishaBilling(
   }
 }
 
-async function loadLoungeBilling(
-  supabase: NonNullable<ReturnType<typeof getSupabaseServerClient>>,
-  tenantId: string,
-  switchedOn: boolean,
-  products: BillableModules,
-): Promise<LoungeBillingInfo | null> {
-  if (!switchedOn) return null
-  const plan = await getTenantLoungePlan(supabase, tenantId)
-  const activeMembers = await getLoungeActiveMembers(supabase, tenantId)
-
-  // Staff are billed here unless the shop also runs Booking or Queue (their plan carries the staff).
-  const staffBilledHere = staffOwner(products, false) === "lounge"
-  let staffNow: number | null = null
-  if (staffBilledHere) {
-    const { count } = await supabase.from("staff").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("active", true)
-    staffNow = count ?? 0
-  }
-  const calc = calculateLoungeBilling(plan, activeMembers, staffNow)
-  return {
-    plan: {
-      key: plan.key,
-      name: plan.name,
-      description: plan.description,
-      baseFeeCents: plan.priceCents,
-      includedStaff: plan.includedStaff,
-      extraStaffPriceCents: plan.extraStaffPriceCents,
-      includedMembers: plan.includedMembers,
-      memberOverageCents: plan.memberOverageCents,
-    },
-    currency: plan.currency,
-    activeMembers,
-    overageMembers: calc.overageMembers,
-    memberChargeCents: calc.memberChargeCents,
-    staffBilledHere,
-    staffCount: calc.staffCount,
-    extraStaff: calc.extraStaff,
-    extraStaffFeeCents: calc.extraStaffFeeCents,
-    estimatedCents: calc.totalCents,
-  }
-}
-
 export async function getBillingSummary(): Promise<{ ok: true; data: BillingSummary } | { ok: false; error: string }> {
   const { supabase, tenantId, error } = await getTenantScopedClient()
   if (!supabase) return { ok: false, error: error! }
@@ -649,7 +606,7 @@ export async function getBillingSummary(): Promise<{ ok: true; data: BillingSumm
     const runsBookingQueue = products.booking || products.queue
     const billingStatus = deriveBillingStatus(tenantRow.data?.status ?? "active", currentPlan.key, invoices, runsBookingQueue)
     const shisha = await loadShishaBilling(supabase, tenantId!, products.shisha, products)
-    const lounge = await loadLoungeBilling(supabase, tenantId!, products.lounge, products)
+    const lounge = null // Lounge comes with the Shisha plan, so it has no charge of its own
     const staff = await loadStaffBilling(supabase, tenantId!, products, shisha ? !shisha.plan.isPayAsYouGo : false)
     const [orders, events] = await Promise.all([
       loadOrderBilling(supabase, tenantId!, products.orders),

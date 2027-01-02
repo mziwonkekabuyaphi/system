@@ -28,7 +28,6 @@ export function StoreFooter() {
               <a href="mailto:hello@ndithini.com?subject=Switch%20on%20WhatsApp%20Online%20Store">Ask us to switch on the Online Store</a>
               <a href="mailto:hello@ndithini.com">hello@ndithini.com</a>
               <Link href="/events">Also: ZozoEvents for tickets and gates</Link>
-              <Link href="/lounge">Also: ZozoLounge for members’ venues</Link>
               <Link href="/shisha">Also: ZozoShisha for shisha sessions</Link>
               <Link href="/queue">Also: ZozoQueue for bookings &amp; queues</Link>
               <Link href="/">All products: ZozoApp</Link>
