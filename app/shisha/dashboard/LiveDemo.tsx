@@ -1,6 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { InboxManager } from "../../queue/dashboard/inbox/InboxManager"
+import { getDemoConversations, getDemoInboxStats, setDemoInboxSeed } from "../../queue/dashboard/inbox/demoActions"
+import { shishaChats } from "./inboxData"
 import { CounterDemo } from "./CounterDemo"
 import { useShishaDemo } from "./demoState"
 import { DemoSidebar, type DemoTab } from "./DemoSidebar"
@@ -11,12 +14,17 @@ import { SessionsDemo } from "./SessionsDemo"
 export function LiveDemo() {
   const [tab, setTab] = useState<DemoTab | null>("shishaCounter")
   const demo = useShishaDemo()
+  useEffect(() => {
+    setDemoInboxSeed(shishaChats)
+    return () => setDemoInboxSeed()
+  }, [])
+  const full = tab === "inbox" // Inbox is full-screen with its own header, as in the real dashboard.
 
   return (
     <div className="flex min-h-screen bg-slate-100 text-slate-900">
       <DemoSidebar active={tab} onSelect={setTab} />
-      <div className="min-w-0 flex-1 px-4 py-6 sm:px-6">
-        <div className="flex items-center gap-3">
+      <div className={`min-w-0 flex-1 ${full ? "" : "px-4 py-6 sm:px-6"}`}>
+        <div className={full ? "hidden" : "flex items-center gap-3"}>
           <a
             href="/shisha"
             aria-label="Back to ZozoShisha"
@@ -33,7 +41,7 @@ export function LiveDemo() {
 
         {/* Phones have no sidebar, so they get buttons. */}
         <div className="mt-4 flex flex-wrap gap-2 md:hidden">
-          {([["shishaCounter", "Counter"], ["shishaFloor", "Floor POS"], ["shishaSessions", "Sessions"], ["shishaHistory", "History"]] as const).map(([id, label]) => (
+          {([["inbox", "Inbox"], ["shishaCounter", "Counter"], ["shishaFloor", "Floor POS"], ["shishaSessions", "Sessions"], ["shishaHistory", "History"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}
               className={`min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold ${tab === id ? "bg-slate-900 text-white" : "bg-white"}`}>
               {label}
@@ -41,6 +49,11 @@ export function LiveDemo() {
           ))}
         </div>
 
+        {tab === "inbox" && (
+          <div data-admin-theme="cream" className="text-ink">
+            <InboxManager initialConversations={getDemoConversations()} initialStats={getDemoInboxStats()} timezone="Africa/Johannesburg" />
+          </div>
+        )}
         {tab === "shishaCounter" && (
           <div data-admin-theme="cream" className="mt-4 text-ink">
             <CounterDemo demo={demo} />

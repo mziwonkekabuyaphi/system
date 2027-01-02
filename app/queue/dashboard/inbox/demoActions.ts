@@ -6,7 +6,7 @@ export type { AdminCustomer }
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
 type Chat = { id: string; phone: string; name: string; aiState: AdminConversationSummary["aiState"]; messages: AdminMessage[] }
 
-function chat(n: number, name: string, aiState: Chat["aiState"], lines: [AdminMessage["direction"], string, number][]): Chat {
+export function chat(n: number, name: string, aiState: Chat["aiState"], lines: [AdminMessage["direction"], string, number][]): Chat {
   return {
     id: `c-${n}`,
     phone: `+27 00 000 00${20 + n}`,
@@ -37,16 +37,22 @@ const seedChats = () => [
   ]),
 ]
 const seedCustomers = (): AdminCustomer[] =>
-  seedChats().map((c, i) => ({
+  seed().map((c, i) => ({
     id: c.id, name: c.name, phone: c.phone, email: i === 1 ? "mzonke@example.com" : null,
     bookingCount: 4 - i, queueCount: i, latestBookingAt: ago((i + 1) * 1440),
   }))
 
-let chats = seedChats()
+let seed = seedChats
+let chats = seed()
 let customers = seedCustomers()
 export const resetDemoInbox = () => {
-  chats = seedChats()
+  chats = seed()
   customers = seedCustomers()
+}
+/** Lets another demo (Shisha) bring its own conversations. Call with nothing to restore these. */
+export const setDemoInboxSeed = (next: () => Chat[] = seedChats) => {
+  seed = next
+  resetDemoInbox()
 }
 
 export const getDemoConversations = (): AdminConversationSummary[] =>
