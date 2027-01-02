@@ -28,6 +28,11 @@ const GROUPS: { title: string; keys: string[] }[] = [
   { title: "Growth and support", keys: ["extra_reports", "locations", "extra_ai", "priority_support"] },
 ]
 
+/** Wording used in the table where the module's own name doesn't say enough. */
+const TABLE_NAMES: Record<string, string> = {
+  web: "Your own website",
+}
+
 /** Every feature key in display order. */
 export const FEATURE_ORDER = GROUPS.flatMap((g) => g.keys)
 
@@ -64,7 +69,7 @@ export function buildFeatureGroups(plans: { key: string; features: MatrixFeature
   for (const features of perPlan) for (const f of features) names.set(f.key, f.name)
 
   const sets = perPlan.map((features) => new Set(features.map((f) => f.key)))
-  const row = (key: string): FeatureRow => ({ key, name: names.get(key)!, included: sets.map((s) => s.has(key)) })
+  const row = (key: string): FeatureRow => ({ key, name: TABLE_NAMES[key] ?? names.get(key)!, included: sets.map((s) => s.has(key)) })
 
   const other = [...names.keys()]
     .filter((key) => !FEATURE_ORDER.includes(key))
