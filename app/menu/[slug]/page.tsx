@@ -11,7 +11,7 @@ import { ItemPhoto, MenuSearch } from "@/components/site/MenuExtras"
 import { MenuFilterBar } from "@/components/site/MenuFilterBar"
 import { ItemBadge, ItemMeta } from "@/components/site/orders-extras"
 import { ordersLookFor } from "@/components/site/orders-looks"
-import { money, onColor } from "@/components/site/parts"
+import { money, onColor, SiteLogo } from "@/components/site/parts"
 import { AddToCart, CartButton, OrderAgain, ShopProvider, type ShopOptions } from "@/components/site/ShopCart"
 import { loadPublishedSite } from "@/lib/site/load-site"
 import { encodeFacts } from "@/lib/site/menu-tags"
@@ -104,7 +104,8 @@ export default async function MenuPage({ params, searchParams }: Props) {
         <header className="px-5 pb-5 pt-7" style={{ background: HEADER, color: ON_HEADER }}>
           <div className="mx-auto max-w-2xl space-y-4">
             <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
+              <SiteLogo site={site} />
+              <div className="min-w-0 flex-1">
                 <h1 className={`${grotesk.className} text-3xl font-bold leading-tight [overflow-wrap:anywhere]`}>{site.name}</h1>
                 <p className="mt-1 text-sm opacity-80">{table ? `Dine in, table ${table}` : "Tap a photo for a closer look"}</p>
               </div>
