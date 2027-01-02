@@ -16,11 +16,11 @@ import { Fragment, type ReactNode } from "react"
 import type { PublishedSite } from "@/lib/site/load-site"
 import { buttonLabels } from "@/lib/site/buttons"
 import { waLink } from "@/lib/site/types"
-import { CustomSection, Faqs, Highlights, HowItWorks, MapEmbed, OfferBar, SiteAnnouncement, PALETTES, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
+import { CustomSection, Faqs, Highlights, HowItWorks, OfferBar, SiteAnnouncement, PALETTES, SocialLinks, Team, Testimonials, DownloadCard, GoogleReviews, PerkCard, SiteOfferPopup, TrustStrip, VideoSection, WhatsAppBubble } from "./shared-sections"
 import { GalleryGrid } from "./GalleryGrid"
 import { BeforeAfterSection, BookingPolicySection, BundlesSection } from "./booking-extras"
 import { ServiceEstimate } from "./ServiceEstimate"
-import { HeroPhoto, JsonLd, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, mapsHref, money, onColor } from "./parts"
+import { HeroPhoto, JsonLd, SiteLogo, WHATSAPP_GREEN, WHATSAPP_INK, money, onColor } from "./parts"
 import { navOrderOf, resolveOrder, titleOf, type BlockId } from "@/lib/site/layout"
 import { LiveStatus } from "./LiveStatus"
 import { SignupSection } from "./signup-section"
@@ -59,8 +59,6 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
   const quickPicks = showServices && showServiceButtons ? site.services.slice(0, 3) : []
 
   const btn = "inline-flex items-center justify-center rounded-full px-7 py-3.5 text-[15px] font-semibold tracking-tight transition active:scale-[0.98]"
-  const card = "rounded-2xl border p-6 sm:p-7"
-  const cardStyle = { background: p.card, borderColor: p.line, boxShadow: p.shadow }
   const h2 = `${display} mb-2 text-[1.85rem] font-semibold tracking-tight sm:text-4xl`
   const kicker = "mb-2.5 text-[11px] font-semibold uppercase tracking-[0.18em]"
   const sectionPad = "mt-16 scroll-mt-24 lg:mt-28"
@@ -266,53 +264,51 @@ export function BookingTemplate({ site, preview = false }: { site: PublishedSite
     visit: (
       <>
         {showVisit && (
-          <section className={`${sectionPad} grid gap-4 sm:grid-cols-2 lg:grid-cols-3`} id="visit" aria-labelledby="visit-h">
-            <div className="col-span-full mb-2">
-              <p className={kicker} style={{ color: p.kicker }}>
-                Find us
-              </p>
-              <h2 id="visit-h" className={h2}>
-                {title("visit")}
-              </h2>
-            </div>
-            {showHours && (
-              <div className={card} style={cardStyle}>
-                <p className={kicker} style={{ color: p.kicker }}>
-                  Opening hours
-                </p>
-                <div className="mt-1 space-y-0.5">
-                  {site.businessHours.map((h, i) => (
-                    <div key={i} className="flex justify-between gap-4 py-2 text-[15px]" style={{ color: p.muted, borderTop: i ? `1px solid ${p.soft}` : undefined }}>
-                      <span>{h.label}</span>
-                      <b className="tabular-nums" style={{ color: p.ink }}>
-                        {h.value}
-                      </b>
+          <section className={sectionPad} id="visit" aria-labelledby="visit-h">
+            <p className={kicker} style={{ color: p.kicker }}>
+              Find us
+            </p>
+            <h2 id="visit-h" className={h2}>
+              {title("visit")}
+            </h2>
+            <div className={`mt-8 grid overflow-hidden rounded-3xl border ${showMap && (showHours || showContact) ? "lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" : ""}`} style={{ borderColor: p.line, boxShadow: p.shadow }}>
+              {(showHours || showContact) && (
+                <div className="p-6 text-white sm:p-9" style={{ background: `radial-gradient(circle at 100% 0, color-mix(in srgb, ${accent} 60%, transparent), transparent 60%), color-mix(in srgb, ${accent} 24%, #0e1211)` }}>
+                  <LiveStatus slug={site.slug} p={p} showOpen={c.show.openNow && !preview} showQueue={c.show.queueStatus && site.canQueue && !preview} />
+                  {showContact && c.address && <p className={`${display} text-2xl font-semibold leading-snug [overflow-wrap:anywhere]`}>{c.address}</p>}
+                  {showHours && (
+                    <div className="mt-6">
+                      <p className="mb-1 text-sm font-semibold text-white/70">Opening hours</p>
+                      {site.businessHours.map((h, i) => (
+                        <div key={i} className="flex justify-between gap-4 border-t border-white/15 py-3 text-[15px]">
+                          <span className="text-white/75">{h.label}</span>
+                          <b className="text-right tabular-nums">{h.value}</b>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
+                  {showContact && (
+                    <div className="mt-7 flex flex-wrap gap-3">
+                      {c.address && (
+                        <a className={`${btn} flex-1 whitespace-nowrap bg-white text-black`} href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${site.name} ${c.address}`)}`} target="_blank" rel="noopener noreferrer">
+                          Get directions
+                        </a>
+                      )}
+                      {wa && (
+                        <a href={wa} className={`${btn} flex-1 whitespace-nowrap`} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
+                          {label.contact}
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
-            {showContact && (
-              <div className={card} style={cardStyle}>
-                {c.address && (
-                  <>
-                    <p className={kicker} style={{ color: p.kicker }}>
-                      Address
-                    </p>
-                    <p className="text-[15px] leading-relaxed">{c.address}</p>
-                    <a className="mt-3 inline-block text-sm font-semibold underline underline-offset-4" href={mapsHref(site.name, c.address)}>
-                      Open in Maps
-                    </a>
-                  </>
-                )}
-                {wa && (
-                  <a href={wa} className={`${btn} mt-5 !flex w-full`} style={{ background: WHATSAPP_GREEN, color: WHATSAPP_INK }}>
-                    {label.contact}
-                  </a>
-                )}
-              </div>
-            )}
-            <MapEmbed c={c} name={site.name} p={p} />
+              )}
+              {showMap && (
+                <div className="relative min-h-[18rem] lg:min-h-[28rem]">
+                  <iframe title={`Map: ${site.name}`} src={`https://www.google.com/maps?q=${encodeURIComponent(`${site.name} ${c.address}`)}&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="absolute inset-0 h-full w-full border-0" />
+                </div>
+              )}
+            </div>
           </section>
         )}
       </>
