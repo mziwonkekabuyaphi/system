@@ -167,22 +167,22 @@ export function Team({ c, p, accent, display, kicker = "The people", heading = "
       <SectionHeading id="team-h" kicker={kicker} p={p} display={display}>{heading}</SectionHeading>
       <ul className={`grid grid-cols-2 gap-4 sm:grid-cols-3 ${wide ? "lg:grid-cols-4 lg:gap-6 xl:grid-cols-5" : ""}`}>
         {c.team.map((m, i) => (
-          <li key={i} className="overflow-hidden rounded-2xl border text-center transition" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
-            <div className="relative aspect-square w-full" style={{ background: `linear-gradient(135deg, ${accent}, ${p.soft})` }}>
+          <li key={i} className="group flex flex-col overflow-hidden rounded-3xl border transition hover:-translate-y-1 motion-reduce:transform-none" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
+            <div className="relative aspect-[3/4] w-full overflow-hidden" style={{ background: `linear-gradient(160deg, ${accent}, color-mix(in srgb, ${accent} 30%, #0e1211))` }}>
               {m.photoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={m.photoUrl} alt={m.name} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                <img src={m.photoUrl} alt={m.name} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105 motion-reduce:transform-none" />
               ) : (
-                <span className={`${display} absolute inset-0 grid place-items-center text-6xl font-semibold`} style={{ color: onColor(accent, "#2A1F1A"), opacity: 0.85 }} aria-hidden>
+                <span className={`${display} absolute inset-0 grid place-items-center text-7xl font-semibold text-white/85`} aria-hidden>
                   {m.name.charAt(0).toUpperCase()}
                 </span>
               )}
+              <div className="absolute inset-x-0 bottom-0 px-4 pb-4 pt-14 text-left text-white [overflow-wrap:anywhere]" style={{ background: "linear-gradient(to top, rgba(0,0,0,.85), transparent)" }}>
+                <b className={`${display} block text-xl leading-tight`}>{m.name}</b>
+                {m.role && <span className="mt-0.5 block text-sm text-white/80">{m.role}</span>}
+              </div>
             </div>
-            <div className="px-3 py-4">
-              <b className="block text-[16px]">{m.name}</b>
-              {m.role && <span className="text-sm" style={{ color: p.muted }}>{m.role}</span>}
-              {cta?.(m)}
-            </div>
+            {cta && <div className="px-3 pb-3 text-center empty:hidden">{cta(m)}</div>}
           </li>
         ))}
       </ul>
@@ -195,15 +195,23 @@ export function Testimonials({ c, p, accent, display, kicker = "Kind words", hea
   return (
     <section className={`${mt(wide)} scroll-mt-6`} id="reviews" aria-labelledby="reviews-h">
       <SectionHeading id="reviews-h" kicker={kicker} p={p} display={display}>{heading}</SectionHeading>
-      <ul className={`grid gap-4 ${cols(c.testimonials.length, wide)}`}>
+      {/* Phones swipe through the reviews; wider screens lay them out side by side. */}
+      <ul className={`flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 sm:grid sm:overflow-visible sm:pb-0 ${cols(c.testimonials.length, wide)}`} tabIndex={0} aria-labelledby="reviews-h">
         {c.testimonials.map((t, i) => (
-          <li key={i} className={`rounded-2xl border p-6 ${wide ? "lg:p-8" : ""}`} style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
-            <p className="text-lg tracking-widest" style={{ color: accent }} role="img" aria-label={`${t.rating} out of 5 stars`}>
+          <li key={i} className={`flex shrink-0 snap-start flex-col rounded-3xl border p-6 sm:w-auto ${c.testimonials.length > 1 ? "w-[85%]" : "w-full"} ${wide ? "lg:p-8" : ""}`} style={{ background: `radial-gradient(circle at 100% 0, color-mix(in srgb, ${accent} 16%, transparent), transparent 55%), ${p.card}`, borderColor: p.line, boxShadow: p.shadow }}>
+            <p className="text-xl tracking-widest" style={{ color: accent }} role="img" aria-label={`${t.rating} out of 5 stars`}>
               {"★".repeat(t.rating)}
               <span style={{ color: p.line }}>{"★".repeat(5 - t.rating)}</span>
             </p>
-            <blockquote className="mt-3 text-[16px] leading-relaxed">“{t.quote}”</blockquote>
-            {t.name && <p className="mt-4 text-sm font-semibold" style={{ color: p.muted }}>{t.name}</p>}
+            <blockquote className={`${display} mt-4 text-xl leading-snug [overflow-wrap:anywhere]`}>“{t.quote}”</blockquote>
+            {t.name && (
+              <p className="mt-auto flex items-center gap-3 pt-6 text-sm font-semibold">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-base" style={{ background: accent, color: onColor(accent, "#2A1F1A") }} aria-hidden>
+                  {t.name.charAt(0).toUpperCase()}
+                </span>
+                {t.name}
+              </p>
+            )}
           </li>
         ))}
       </ul>
