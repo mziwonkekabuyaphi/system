@@ -71,8 +71,8 @@ function seed() {
     next: 2,
   }
 }
-// Another demo (the shisha lounge) can use the same pages under its own shop name.
-let shop: { name: string; email: string } | undefined
+// Another demo (shisha lounge, or an industry pack) can use the same pages under its own shop name.
+let shop: { name: string; email: string; loungeHours?: boolean } | undefined
 function fresh() {
   const next = seed()
   if (shop) {
@@ -82,7 +82,9 @@ function fresh() {
     next.email.contactEmail = shop.email
     next.sms.shopName = shop.name
     next.locations[0].name = shop.name
-    next.hours = next.hours.map((d) => ({ ...d, isClosed: false, openTime: "12:00", closeTime: "23:00" })) // lounge hours
+    if (shop.loungeHours) {
+      next.hours = next.hours.map((d) => ({ ...d, isClosed: false, openTime: "12:00", closeTime: "23:00" }))
+    }
   }
   return next
 }
@@ -115,7 +117,7 @@ export const resetDemoSettings = () => {
   db.branding.adminTheme = chosen
   themeChanged()
 }
-export function setDemoSettingsShop(next?: { name: string; email: string }) {
+export function setDemoSettingsShop(next?: { name: string; email: string; loungeHours?: boolean }) {
   shop = next
   resetDemoSettings()
 }

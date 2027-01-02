@@ -2,23 +2,34 @@ import { useSyncExternalStore } from "react"
 
 // One service list for the whole demo. Settings > Services edits it; Appointments, Live Queue and Till read it.
 export type DemoService = { id: string; name: string; price: number; durationMinutes: number; active: boolean }
+export type DemoServiceSeed = readonly [id: string, name: string, price: number, durationMinutes: number]
 
-const seed = (): DemoService[] =>
-  (
-    [
-      ["cut", "Haircut", 120, 30],
-      ["beard", "Beard trim", 70, 15],
-      ["braids", "Braids", 350, 120],
-      ["gel", "Gel set", 220, 60],
-      ["combo", "Haircut + beard", 180, 45],
-      ["kids", "Kids cut", 90, 25],
-    ] as const
-  ).map(([id, name, price, durationMinutes]) => ({ id, name, price, durationMinutes, active: true }))
+const DEFAULT_SEED: DemoServiceSeed[] = [
+  ["cut", "Haircut", 120, 30],
+  ["beard", "Beard trim", 70, 15],
+  ["braids", "Braids", 350, 120],
+  ["gel", "Gel set", 220, 60],
+  ["combo", "Haircut + beard", 180, 45],
+  ["kids", "Kids cut", 90, 25],
+]
+
+let seedRows: DemoServiceSeed[] = DEFAULT_SEED
+
+const fromSeed = (rows: DemoServiceSeed[]): DemoService[] =>
+  rows.map(([id, name, price, durationMinutes]) => ({ id, name, price, durationMinutes, active: true }))
 
 /** Changed in place, so every screen sees the same list. */
-export const demoServices = seed()
+export const demoServices = fromSeed(seedRows)
 export const activeServices = () => demoServices.filter((s) => s.active)
-export const resetDemoServices = () => void demoServices.splice(0, demoServices.length, ...seed())
+
+export const resetDemoServices = () => void demoServices.splice(0, demoServices.length, ...fromSeed(seedRows))
+
+/** Replace the service catalogue (e.g. when the visitor picks an industry). */
+export function setDemoServices(rows: DemoServiceSeed[]) {
+  seedRows = rows.length ? rows : DEFAULT_SEED
+  resetDemoServices()
+  servicesChanged()
+}
 
 // The real app reloads the list after a save; here the screen listens for changes instead.
 let version = 0

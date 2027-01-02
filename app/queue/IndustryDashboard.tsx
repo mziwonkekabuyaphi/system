@@ -29,7 +29,7 @@ export function IndustryDashboard() {
       </div>
       {tab === "queue" ? <SalonQueueDemo shop={{ name: industry.shop, initial: industry.initial, services: industry.services }} /> : <SalonDiaryDemo shop={{ name: industry.shop, initial: industry.initial, services: industry.services }} />}
       <div className={styles.dashFine} style={{ marginTop: 12 }}>
-        An example dashboard. Names, numbers and times are made up. <a href="/queue/dashboard">Try the full dashboard</a>.
+        An example dashboard. Names, numbers and times are made up. <a href={`/queue/dashboard?industry=${industry.id}`}>Try the full dashboard</a>.
       </div>
     </div>
   )

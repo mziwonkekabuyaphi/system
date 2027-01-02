@@ -41,7 +41,7 @@ export function LiveDemo() {
   useEffect(() => {
     setDemoInboxSeed(shishaChats)
     setDemoStaffTitles(TITLES)
-    setDemoSettingsShop({ name: "Mzido’s Lounge", email: "hello@mzido-lounge.example" })
+    setDemoSettingsShop({ name: "Mzido’s Lounge", email: "hello@mzido-lounge.example", loungeHours: true })
     return () => {
       setDemoInboxSeed()
       setDemoStaffTitles()
