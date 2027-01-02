@@ -7,7 +7,7 @@
 // A section the owner switched on but left empty simply doesn't render, so the page never shows a hollow box.
 
 import type { CSSProperties, ReactNode } from "react"
-import { ArrowUpRight, BadgeCheck, Plus } from "lucide-react"
+import { ArrowUpRight, BadgeCheck, Plus, Tag } from "lucide-react"
 
 import type { SiteContent, SiteTheme, SocialKind } from "@/lib/site/types"
 import type { CustomSlot } from "@/lib/site/layout"
@@ -17,6 +17,7 @@ import { videoEmbedSrc } from "@/lib/site/video"
 import { announcementState } from "@/lib/site/announcement"
 import type { PublishedSite } from "@/lib/site/load-site"
 import { AnnouncementBar } from "./AnnouncementBar"
+import { CopyCode } from "./CopyCode"
 import { HowItWorksArt } from "./HowItWorksArt"
 import { OfferPopup } from "./OfferPopup"
 import { Scheduled } from "./Scheduled"
@@ -98,14 +99,11 @@ export function OfferBar({ c, accent, timezone, preview }: { c: SiteContent; acc
   const on = onColor(accent, "#1A1410")
   return (
     <Timed schedule={o.schedule} timezone={timezone} preview={preview} what="offer banner">
-      <div className="px-4 py-2.5 text-center text-sm font-medium" style={{ background: accent, color: on }} role="note">
-        {o.title && <b className="mr-2">{o.title}</b>}
-        {o.text}
-        {o.code && (
-          <span className="ml-2 inline-block rounded-md border border-current px-2 py-0.5 font-mono text-xs font-bold tracking-wider">
-            Use code {o.code}
-          </span>
-        )}
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-4 py-3 text-center text-[15px] font-medium" style={{ background: `linear-gradient(90deg, ${accent}, color-mix(in srgb, ${accent} 80%, ${on === "#FFFFFF" ? "#000" : "#fff"}), ${accent})`, color: on }} role="note">
+        <Tag size={18} className="shrink-0" aria-hidden="true" />
+        {o.title && <b className="text-base">{o.title}</b>}
+        {o.text && <span>{o.text}</span>}
+        {o.code && <CopyCode code={o.code} />}
       </div>
     </Timed>
   )

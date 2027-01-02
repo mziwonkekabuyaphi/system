@@ -4,6 +4,7 @@
 // combos. Same rules as shared-sections.tsx: only already-sanitised content in, text rendered through React (escaped), https
 // pictures only, and a section the owner switched on but left empty draws nothing.
 
+import { Check } from "lucide-react"
 import { resolveBundle, bundleQuery } from "@/lib/site/bundles"
 import { policyLines } from "@/lib/site/policy"
 import type { PublishedSite } from "@/lib/site/load-site"
@@ -100,25 +101,32 @@ export function BundlesSection({ site, p, accent, display, heading = "Combos & p
           const canBook = site.canBook && ids.length <= site.maxServices.booking
           const canQueue = site.canQueue && ids.length <= site.maxServices.queue
           return (
-            <li key={r.bundle.slot} className="flex flex-col rounded-2xl border p-6" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
-              <h3 className={`${display} text-2xl font-semibold`}>{r.bundle.name}</h3>
-              {r.bundle.description && <p className="mt-1 text-[15px]" style={{ color: p.muted }}>{r.bundle.description}</p>}
-              <ul className="mt-3 grid gap-1 text-[15px]">
-                {r.services.map((s) => <li key={s.id}>{s.name}</li>)}
+            <li key={r.bundle.slot} className="flex flex-col overflow-hidden rounded-3xl border p-6" style={{ background: p.card, borderColor: p.line, boxShadow: p.shadow }}>
+              <div className="-mx-6 -mt-6 mb-5 px-6 py-6 text-white [overflow-wrap:anywhere]" style={{ background: `radial-gradient(circle at 100% 0, color-mix(in srgb, ${accent} 65%, transparent), transparent 65%), color-mix(in srgb, ${accent} 24%, #0e1211)` }}>
+                <h3 className={`${display} text-2xl font-semibold leading-tight`}>{r.bundle.name}</h3>
+                {r.bundle.description && <p className="mt-2 text-[15px] text-white/80">{r.bundle.description}</p>}
+              </div>
+              <ul className="mb-4 grid gap-2 text-[15px]">
+                {r.services.map((s) => (
+                  <li key={s.id} className="flex items-start gap-2.5">
+                    <Check size={18} className="mt-0.5 shrink-0" style={{ color: `color-mix(in srgb, ${accent} 65%, ${p.ink})` }} aria-hidden="true" />
+                    {s.name}
+                  </li>
+                ))}
               </ul>
-              <p className="mt-4 text-lg">
-                <b>{money(r.totalPrice, site.currency)}</b>
-                {r.totalMinutes > 0 && <span className="ml-2 text-sm" style={{ color: p.muted }}>about {r.totalMinutes} min</span>}
+              <p className="mt-auto flex items-baseline justify-between gap-3 border-t-2 border-dashed pt-4" style={{ borderColor: p.line, marginTop: "auto" }}>
+                <b className="text-3xl tabular-nums tracking-tight">{money(r.totalPrice, site.currency)}</b>
+                {r.totalMinutes > 0 && <span className="text-sm" style={{ color: p.muted }}>about {r.totalMinutes} min</span>}
               </p>
               {(canBook || canQueue) && (
                 <span className="mt-4 flex w-full gap-2">
                   {canBook && (
-                    <WebLink slug={site.slug} query={bundleQuery(ids, "booking")} className="flex-1 rounded-full px-4 py-2 text-center text-sm font-bold" style={{ background: accent, color: on }}>
+                    <WebLink slug={site.slug} query={bundleQuery(ids, "booking")} className="flex-1 rounded-full px-4 py-3 text-center text-sm font-bold" style={{ background: accent, color: on }}>
                       {bookLabel}<span className="sr-only"> {r.bundle.name}</span>
                     </WebLink>
                   )}
                   {canQueue && (
-                    <WebLink slug={site.slug} query={bundleQuery(ids, "queue")} className="flex-1 rounded-full border-2 px-4 py-1.5 text-center text-sm font-bold" style={{ borderColor: accent, color: p.ink }}>
+                    <WebLink slug={site.slug} query={bundleQuery(ids, "queue")} className="flex-1 rounded-full border-2 px-4 py-2.5 text-center text-sm font-bold" style={{ borderColor: accent, color: p.ink }}>
                       {queueLabel}<span className="sr-only"> for {r.bundle.name}</span>
                     </WebLink>
                   )}
