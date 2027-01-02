@@ -95,7 +95,7 @@ const FEATURES: Feature[] = [
   {
     scene: "payroll",
     title: "Staff, shifts and payroll",
-    text: "Every plan includes staff and a PIN-pad clock-in tablet. On Growth and Business, add rotas, shift swaps and payroll: clocked hours turn into gross pay, with PAYE and UIF estimated for you. No spreadsheet.",
+    text: "Every plan includes staff. On Growth and Business, add a PIN-pad clock-in tablet, rotas, shift swaps and payroll: clocked hours turn into gross pay, with PAYE and UIF estimated for you. No spreadsheet.",
     icon: (
       <>
         <circle cx="9" cy="8.2" r="3.1" />

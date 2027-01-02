@@ -44,6 +44,7 @@ import {
   normalizePairingCode,
 } from "@/lib/clock/device"
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
+import { getEffectiveModules } from "@/lib/tenant/effective-modules"
 
 export type ClockAction = "in" | "out"
 
@@ -72,6 +73,9 @@ export async function submitClockPin(slug: string, pin: string): Promise<ClockRe
       .maybeSingle()
     if (tenantError) throw new Error(tenantError.message)
     if (!tenant) return { ok: false, error: "This clock-in page isn't available." }
+    if (!(await getEffectiveModules(tenant.id)).on("staff_clock_in")) {
+      return { ok: false, error: "Clock-in isn't part of this shop's plan. Please ask a manager." }
+    }
 
     const failKey = `clockfail:${tenant.id}`
 
@@ -245,6 +249,9 @@ export async function pairClockDevice(slug: string, rawCode: string): Promise<Pa
       .maybeSingle()
     if (tenantError) throw new Error(tenantError.message)
     if (!tenant) return { ok: false, error: "This clock-in page isn't available." }
+    if (!(await getEffectiveModules(tenant.id)).on("staff_clock_in")) {
+      return { ok: false, error: "Clock-in isn't part of this shop's plan. Please ask a manager." }
+    }
 
     const failKey = `clockpair:${tenant.id}`
     const { data: limited, error: limitError } = await supabase.rpc("is_rate_limited", {

@@ -6,14 +6,14 @@ import { DocsShell } from "../DocsShell";
 export const metadata = {
   title: "Staff, shifts & the staff WhatsApp bot — ZozoQueue docs",
   description:
-    "Staff on every plan, the PIN-pad clock-in tablet, rotas and shift swaps, and the WhatsApp staff bot that shows staff their shifts and sends shift and pay alerts.",
+    "Staff on every plan, and from Growth the PIN-pad clock-in tablet, rotas and shift swaps, and the WhatsApp staff bot that shows staff their shifts and sends shift and pay alerts.",
 };
 
 // Checked against the staff, Shifts and Payroll screens, the staff WhatsApp bot and the staff WhatsApp messages
 // in the product. Plan limits come from the plans table: check the pricing page for the current numbers.
 
 const PLANS = [
-  ["Mahala (free)", "1 staff member and the PIN-pad clock-in tablet.", "No rota, payroll or WhatsApp."],
+  ["Mahala (free)", "1 staff member for your bookings and queue.", "No clock-in, rota, payroll or WhatsApp."],
   ["Growth", "Up to 5 staff for one monthly price.", "Clock-in, rota and shift swaps, payroll and payslips, and WhatsApp for staff."],
   ["Business", "No staff limit for one monthly price.", "Everything in Growth."],
 ];
@@ -72,7 +72,7 @@ const NOTES = [
 ];
 
 const QA = [
-  ["Does every plan include staff?", "Yes, every plan lets you add staff and use the PIN-pad clock-in. Mahala is limited to one person. Rotas, swaps, payroll and the staff WhatsApp bot come with Growth and Business."],
+  ["Does every plan include staff?", "Yes, every plan lets you add staff. Mahala is limited to one person. PIN-pad clock-in, rotas, swaps, payroll and the staff WhatsApp bot come with Growth and Business."],
   ["Do staff need a login?", "No. Staff who only clock in and use WhatsApp don’t need a dashboard login."],
   ["Can staff get their payslip on WhatsApp?", "They get a WhatsApp when their pay is processed, but the payslip PDF itself isn’t sent. Owner / Admin download it from payroll."],
   ["What if I don’t use WhatsApp at all?", "Everything except the staff WhatsApp bot and alerts still works: clock-in, the rota in the dashboard, attendance and payroll."],
@@ -98,7 +98,7 @@ export default function StaffPage() {
       <div className={styles.block}>
         <h1>Staff, shifts &amp; the staff WhatsApp bot</h1>
         <p>
-          Every plan includes staff and a PIN-pad clock-in tablet. On Growth and Business you also get rotas, shift
+          Every plan includes staff. On Growth and Business you also get a PIN-pad clock-in tablet, rotas, shift
           swaps, payroll and payslips, and when your shop is connected to WhatsApp, your staff get a bot of their own:
           they can check their shifts, swap with a colleague and get shift and pay alerts on their phone.
         </p>

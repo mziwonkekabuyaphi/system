@@ -20,6 +20,7 @@ import { notFound } from "next/navigation"
 
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { tenantHasModule, MODULE_KEYS } from "@/lib/services/plans"
+import { getEffectiveModules } from "@/lib/tenant/effective-modules"
 import { ClockApp } from "@/components/clock/ClockApp"
 import { parseClockSettings, resolveClockLook } from "./clockSettings"
 
@@ -46,6 +47,8 @@ async function loadClockTenant(slug: string) {
 
   if (tenantError) throw new Error(`Failed to resolve tenant for slug "${slug}": ${tenantError.message}`)
   if (!tenant) return null
+  // Clock-in starts at the Growth plan, and can be switched off per shop: no pad without it.
+  if (!(await getEffectiveModules(tenant.id)).on("staff_clock_in")) return null
 
   const [{ data: branding }, brandingEntitled] = await Promise.all([
     supabase
