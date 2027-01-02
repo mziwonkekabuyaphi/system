@@ -11,7 +11,8 @@ import { requireTenantMember } from "@/lib/tenant/current-tenant-member"
 import { getTenantPermissions, type PermissionKey } from "@/lib/tenant/require-tenant-permission"
 import { getEffectiveModules } from "@/lib/tenant/effective-modules"
 
-import type { ActionResult, PaymentPart, SaleLineInput, TillData } from "./types"
+import { completeBooking, markQueueEntryDone } from "../actions"
+import type { ActionResult, PaymentPart, SaleLineInput, TillData, Visit, VisitRef } from "./types"
 
 const OPERATE = ["orders.operate", "orders.manage"] as PermissionKey[]
 // Voiding hands money back, so it is not for everyone who can sell.
@@ -43,7 +44,7 @@ export async function getTillData(): Promise<ActionResult<TillData>> {
       .order("name"),
     supabase
       .from("pos_sales")
-      .select("id, sale_number, total, created_at, voided_at, void_reason, pos_sale_lines(kind, name, quantity), pos_sale_payments(method, amount)")
+      .select("id, sale_number, total, paid_online, created_at, voided_at, void_reason, pos_sale_lines(kind, name, quantity), pos_sale_payments(method, amount)")
       .eq("tenant_id", tenantId)
       .order("created_at", { ascending: false })
       .limit(10),
@@ -71,6 +72,7 @@ export async function getTillData(): Promise<ActionResult<TillData>> {
         id: s.id,
         number: s.sale_number,
         total: Number(s.total),
+        paidOnline: Number(s.paid_online ?? 0),
         createdAt: s.created_at,
         voidReason: s.voided_at ? (s.void_reason ?? "") : null,
         hasProducts: (s.pos_sale_lines ?? []).some((l: any) => l.kind === "product"),
@@ -86,7 +88,10 @@ export async function createSale(input: {
   lines: SaleLineInput[]
   payments: PaymentPart[]
   expectedTotal: number
-}): Promise<ActionResult<{ saleNumber: number; repeat: boolean }>> {
+  visit?: VisitRef | null
+  /** Also mark the booking / queue ticket as done. */
+  finishVisit?: boolean
+}): Promise<ActionResult<{ saleNumber: number; repeat: boolean; visitLeftOpen: boolean }>> {
   const c = await guard()
   if ("error" in c) return { ok: false, error: c.error! }
 
@@ -97,16 +102,40 @@ export async function createSale(input: {
     p_lines: input.lines.map(({ kind, id, quantity }) => ({ kind, id, quantity })),
     p_payments: input.payments.map(({ method, amount }) => ({ method, amount })),
     p_expected_total: input.expectedTotal,
+    p_booking: input.visit?.kind === "booking" ? input.visit.id : null,
+    p_queue_entry: input.visit?.kind === "queue" ? input.visit.id : null,
   })
   if (error || !data) {
     console.error("[pos] create_pos_sale failed", error)
     return { ok: false, error: "The sale wasn't confirmed. Press Complete sale again: it won't be recorded twice." }
   }
 
-  const r = data as { outcome: string; sale_number?: number; repeat?: boolean; name?: string; stock?: number }
+  const r = data as {
+    outcome: string; sale_number?: number; repeat?: boolean; name?: string; stock?: number
+    booking_id?: string | null; queue_entry_id?: string | null
+  }
   switch (r.outcome) {
-    case "ok":
-      return { ok: true, data: { saleNumber: Number(r.sale_number), repeat: !!r.repeat } }
+    case "ok": {
+      // The money is recorded. Finishing the visit goes through the same actions as the Done and
+      // Complete buttons (activity log, auto call next); if one fails, the sale still stands.
+      let visitLeftOpen = false
+      if (input.visit && input.finishVisit) {
+        const { supabase, tenantId } = c
+        if (r.queue_entry_id) {
+          const { data: e } = await supabase.from("queue_entries").select("status").eq("tenant_id", tenantId).eq("id", r.queue_entry_id).maybeSingle()
+          if (e?.status === "called" && !(await markQueueEntryDone(r.queue_entry_id)).ok) visitLeftOpen = true
+        }
+        if (r.booking_id) {
+          const { data: b } = await supabase.from("bookings").select("status").eq("tenant_id", tenantId).eq("id", r.booking_id).maybeSingle()
+          if (b?.status === "confirmed" && !(await completeBooking(r.booking_id)).ok) visitLeftOpen = true
+        }
+      }
+      return { ok: true, data: { saleNumber: Number(r.sale_number), repeat: !!r.repeat, visitLeftOpen } }
+    }
+    case "already_paid":
+      return { ok: false, error: `This visit is already paid (sale #${r.sale_number}).` }
+    case "visit_not_payable":
+      return { ok: false, error: "This visit can't be paid any more. It may have been cancelled or removed." }
     case "low_stock":
       return { ok: false, error: `Only ${r.stock} of ${r.name} left. Lower the quantity, or count it under Stock take.` }
     case "item_unavailable":
@@ -149,5 +178,65 @@ export async function voidSale(input: { saleId: string; reason: string; restock:
       return { ok: false, error: "That sale wasn't found." }
     default:
       return { ok: false, error: "Point of sale isn't switched on for this shop." }
+  }
+}
+
+/** What the till needs to take payment for one booking or queue ticket. */
+export async function getVisit(ref: VisitRef): Promise<ActionResult<Visit>> {
+  const c = await guard()
+  if ("error" in c) return { ok: false, error: c.error! }
+  const { supabase, tenantId } = c
+  const fail = { ok: false as const, error: "Couldn't load that visit. Try again." }
+
+  let bookingId: string | null = ref.kind === "booking" ? ref.id : null
+  let entry: any = null
+  if (ref.kind === "queue") {
+    const res = await supabase
+      .from("queue_entries")
+      .select("booking_id, service_id, tenant_customers(full_name, phone), queue_entry_services(service_id, position)")
+      .eq("tenant_id", tenantId).eq("id", ref.id).maybeSingle()
+    if (res.error || !res.data) return fail
+    entry = res.data
+    bookingId = entry.booking_id
+  }
+
+  let booking: any = null
+  if (bookingId) {
+    const res = await supabase
+      .from("bookings")
+      .select("service_id, tenant_customers(full_name, phone), booking_services(service_id, position)")
+      .eq("tenant_id", tenantId).eq("id", bookingId).maybeSingle()
+    if (res.error || !res.data) return fail
+    booking = res.data
+  }
+
+  const source = booking ?? entry
+  const linked: { service_id: string; position: number }[] = source.booking_services ?? source.queue_entry_services ?? []
+  const serviceIds = linked.length
+    ? [...linked].sort((a, b) => a.position - b.position).map((l) => l.service_id)
+    : source.service_id ? [source.service_id] : []
+
+  const [names, online, sales] = await Promise.all([
+    supabase.from("services").select("id, name, active").eq("tenant_id", tenantId).in("id", serviceIds),
+    bookingId
+      ? supabase.from("tenant_payments").select("amount").eq("tenant_id", tenantId)
+          .eq("purpose", "booking_payment").eq("purpose_id", bookingId).eq("status", "succeeded")
+      : Promise.resolve({ data: [] as { amount: number }[], error: null }),
+    supabase.from("pos_sales").select("sale_number").eq("tenant_id", tenantId).is("voided_at", null)
+      .eq(bookingId ? "booking_id" : "queue_entry_id", bookingId ?? ref.id).limit(1),
+  ])
+  if (names.error || online.error || sales.error) return fail
+
+  const customer = source.tenant_customers
+  return {
+    ok: true,
+    data: {
+      ref,
+      customer: customer?.full_name || customer?.phone || "Walk-in",
+      serviceIds,
+      unavailable: (names.data ?? []).filter((s: any) => !s.active).map((s: any) => s.name as string),
+      paidOnline: (online.data ?? []).reduce((sum, p: any) => sum + Number(p.amount), 0),
+      paidSaleNumber: sales.data?.[0]?.sale_number ?? null,
+    },
   }
 }

@@ -9,10 +9,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { EmptyState, btn, cardCls, cx, inputCls, money, useNotice } from "../orders/ui"
-import { createSale, getTillData, voidSale } from "./actions"
+import { createSale, getTillData, getVisit, voidSale } from "./actions"
 import { printSaleReceipt, type SaleReceipt } from "./print"
 import { splitPayment, toCents } from "./split"
-import type { ItemKind, PayMethod, RecentSale, TillData, TillItem } from "./types"
+import type { ItemKind, PayMethod, RecentSale, TillData, TillItem, Visit, VisitRef } from "./types"
 
 const METHODS: { id: PayMethod; label: string }[] = [
   { id: "cash", label: "Cash" },
@@ -27,7 +27,12 @@ export function TillPanel({
   currency,
   timezone,
   canVoid,
+  visitRef = null,
+  onVisitTaken,
 }: {
+  /** Set when "Take payment" was pressed on a booking or queue ticket. */
+  visitRef?: VisitRef | null
+  onVisitTaken?: () => void
   shopName: string
   currency: string
   timezone: string
@@ -54,6 +59,8 @@ export function TillPanel({
   const [printing, setPrinting] = useState(false)
   // One id per checkout: pressing Complete again after a dropped connection can't sell twice.
   const clientRef = useRef<string | null>(null)
+  const [visit, setVisit] = useState<Visit | null>(null)
+  const [finishVisit, setFinishVisit] = useState(true)
 
   const load = useCallback(async () => {
     const res = await getTillData().catch(() => ({ ok: false as const, error: "Couldn't reach the server." }))
@@ -66,21 +73,45 @@ export function TillPanel({
     void load()
   }, [load])
 
+  // Start the sale with the visit's services. The request is handed over once, so coming back to
+  // the till later starts empty.
+  useEffect(() => {
+    if (!visitRef) return
+    const ref = visitRef
+    onVisitTaken?.()
+    void getVisit(ref)
+      .then((res) => {
+        if (!res.ok) return show(res.error, true)
+        clientRef.current = null
+        setVisit(res.data)
+        setCart(
+          res.data.paidSaleNumber != null
+            ? {}
+            : res.data.serviceIds.reduce<Record<string, number>>((c, id) => ({ ...c, [`service:${id}`]: 1 }), {}),
+        )
+      })
+      .catch(() => show("Couldn't load that visit. Try again.", true))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visitRef])
+
   const byKey = useMemo(() => new Map((data?.items ?? []).map((i) => [keyOf(i), i])), [data])
   const lines = Object.entries(cart).flatMap(([k, quantity]) => {
     const item = byKey.get(k)
     return item ? [{ item, quantity }] : []
   })
   const totalCents = lines.reduce((sum, l) => sum + toCents(l.item.price) * l.quantity, 0)
-  const exact = (totalCents / 100).toFixed(2)
+  const payingVisit = visit && visit.paidSaleNumber == null ? visit : null
+  const onlineCents = payingVisit ? Math.min(toCents(payingVisit.paidOnline), totalCents) : 0
+  const dueCents = totalCents - onlineCents
+  const exact = (dueCents / 100).toFixed(2)
   const entered = splitting
     ? amounts
     : method === null
       ? NO_AMOUNTS
       : { ...NO_AMOUNTS, [method]: method === "cash" ? (tender ?? exact) : exact }
-  const split = splitPayment(totalCents, entered)
+  const split = splitPayment(dueCents, entered)
   // The next round amounts above the total, e.g. 350 and 400 for a total of 300.
-  const notes = [...new Set([50, 100, 200].map((n) => (Math.floor(totalCents / (n * 100)) + 1) * n))].slice(0, 2)
+  const notes = [...new Set([50, 100, 200].map((n) => (Math.floor(dueCents / (n * 100)) + 1) * n))].slice(0, 2)
   const fmt = (cents: number) => money(cents / 100, currency)
 
   function setQty(item: TillItem, quantity: number) {
@@ -97,7 +128,7 @@ export function TillPanel({
 
   /** "Rest": put whatever is still owed on this method. */
   function fillRest(method: PayMethod) {
-    const others = splitPayment(totalCents, { ...amounts, [method]: "" })
+    const others = splitPayment(dueCents, { ...amounts, [method]: "" })
     setAmounts((a) => ({ ...a, [method]: others.remaining ? (others.remaining / 100).toFixed(2) : "" }))
   }
 
@@ -126,6 +157,8 @@ export function TillPanel({
         lines: lines.map((l) => ({ kind: l.item.kind, id: l.item.id, quantity: l.quantity })),
         payments: split.payments,
         expectedTotal: totalCents / 100,
+        visit: payingVisit?.ref ?? null,
+        finishVisit,
       })
       if (!res.ok) {
         show(res.error, true)
@@ -147,10 +180,13 @@ export function TillPanel({
         })),
         totalText: fmt(totalCents),
         // Cash shows what the customer handed over, so it adds up with the change.
-        payments: split.payments.map((p) => ({
-          label: METHODS.find((m) => m.id === p.method)?.label ?? p.method,
-          amountText: fmt(toCents(p.amount) + (p.method === "cash" ? split.change : 0)),
-        })),
+        payments: [
+          ...(onlineCents ? [{ label: "Paid online", amountText: fmt(onlineCents) }] : []),
+          ...split.payments.map((p) => ({
+            label: METHODS.find((m) => m.id === p.method)?.label ?? p.method,
+            amountText: fmt(toCents(p.amount) + (p.method === "cash" ? split.change : 0)),
+          })),
+        ],
         changeText: split.change ? fmt(split.change) : undefined,
         dateText: new Intl.DateTimeFormat("en-ZA", { timeZone: timezone, dateStyle: "medium", timeStyle: "short" }).format(new Date()),
       }
@@ -158,6 +194,8 @@ export function TillPanel({
       void print(saved) // not awaited: a slow printer must not hold up the till
       clientRef.current = null
       setCart({})
+      setVisit(null)
+      if (res.data.visitLeftOpen) show("Paid, but the visit wasn't marked done. Do that on its own screen.", true)
       resetPayment()
       await load()
       router.refresh() // so Products and Stock take show the new counts
@@ -254,9 +292,10 @@ export function TillPanel({
                       timeStyle: "short",
                     }).format(new Date(s.createdAt))}
                     {" · "}
-                    {s.payments
-                      .map((p) => `${METHODS.find((m) => m.id === p.method)?.label ?? p.method} ${money(p.amount, currency)}`)
-                      .join(" + ")}
+                    {[
+                      ...(s.paidOnline ? [`Paid online ${money(s.paidOnline, currency)}`] : []),
+                      ...s.payments.map((p) => `${METHODS.find((m) => m.id === p.method)?.label ?? p.method} ${money(p.amount, currency)}`),
+                    ].join(" + ")}
                   </p>
                 </div>
 
@@ -335,6 +374,35 @@ export function TillPanel({
         <section className={cx(cardCls, "flex flex-col gap-4 self-start p-5")} aria-label="Current sale">
           <h2 className="text-xl font-bold text-admin-text">Current sale</h2>
 
+          {visit && (
+            <div className="space-y-2 rounded-xl border border-admin-text/15 px-4 py-3 text-sm text-admin-text">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold">{visit.customer}</span>
+                <button
+                  type="button"
+                  className={btn.ghost}
+                  disabled={busy}
+                  onClick={() => { setVisit(null); setCart({}); clientRef.current = null; resetPayment() }}
+                >
+                  {visit.paidSaleNumber == null ? "Cancel visit payment" : "Close"}
+                </button>
+              </div>
+              {visit.paidSaleNumber != null ? (
+                <p>Already paid (sale #{visit.paidSaleNumber}).</p>
+              ) : (
+                <>
+                  {visit.unavailable.length > 0 && (
+                    <p className="text-amber-700 dark:text-amber-400">No longer offered, so not added: {visit.unavailable.join(", ")}.</p>
+                  )}
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={finishVisit} onChange={(e) => setFinishVisit(e.target.checked)} />
+                    Mark the visit as done
+                  </label>
+                </>
+              )}
+            </div>
+          )}
+
           {done && (
             <p role="status" className="rounded-xl bg-emerald-500/15 px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-200">
               {done}
@@ -373,6 +441,13 @@ export function TillPanel({
                 <span className="text-lg font-semibold text-admin-text">Total</span>
                 <span className="text-5xl font-extrabold tabular-nums tracking-tight text-admin-text">{fmt(totalCents)}</span>
               </div>
+
+              {onlineCents > 0 && (
+                <div className="space-y-1 text-sm text-admin-text">
+                  <p className="flex justify-between"><span>Paid online</span><span className="tabular-nums">−{fmt(onlineCents)}</span></p>
+                  <p className="flex justify-between text-lg font-bold"><span>Due now</span><span className="tabular-nums">{fmt(dueCents)}</span></p>
+                </div>
+              )}
 
               {!splitting ? (
                 <>

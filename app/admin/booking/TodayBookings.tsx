@@ -84,7 +84,10 @@ export function TodayBookings({
   bookingSettings,
   onBookingSettingsSaved,
   queueEnabled = true,
+  onTakePayment,
 }: {
+  /** Set when the shop has the till and this person may sell. */
+  onTakePayment?: (bookingId: string) => void
   initialBookings: AdminBooking[]
   timezone: string
   /** null unless the caller has settings.manage (same invariant as page.tsx), which hides the Booking rules button. */
@@ -508,6 +511,11 @@ export function TodayBookings({
 
                       <div className="flex shrink-0 items-center gap-3 sm:justify-end">
                         <StatusBadge status={b.status} />
+                        {onTakePayment && (b.status === "confirmed" || b.status === "completed") && (
+                          <button type="button" onClick={() => onTakePayment(b.id)} disabled={anyBusy} className={BTN_PRIMARY}>
+                            Take payment
+                          </button>
+                        )}
                         {b.status === "pending_approval" && (
                           <>
                             <button type="button" onClick={() => run("approve", b.id)} disabled={anyBusy} className={BTN_PRIMARY}>

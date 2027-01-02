@@ -51,6 +51,7 @@ export async function createSale(input: {
       clientRef: input.clientRef,
       lines,
       total: input.expectedTotal,
+      paidOnline: 0,
       createdAt: new Date().toISOString(),
       voidReason: null,
       hasProducts: lines.some((l) => l.kind === "product"),

@@ -68,7 +68,10 @@ export function QueueManager({
   timezone,
   queueSettings,
   onQueueSettingsSaved,
+  onTakePayment,
 }: {
+  /** Set when the shop has the till and this person may sell. */
+  onTakePayment?: (queueEntryId: string) => void
   initialQueue: AdminQueueEntry[]
   timezone: string
   /** null unless the caller has settings.manage (same invariant as page.tsx), which hides the Queue rules button. */
@@ -388,6 +391,11 @@ export function QueueManager({
                   <button type="button" onClick={() => void handleDone(q)} disabled={anyBusy} className={BTN_DONE}>
                     {busy?.id === q.id && busy.action === "done" ? "Saving…" : "Done"}
                   </button>
+                  {onTakePayment && (
+                    <button type="button" onClick={() => onTakePayment(q.id)} disabled={anyBusy} className={BTN_GHOST}>
+                      Take payment
+                    </button>
+                  )}
                   <button type="button" onClick={() => setRemoveTarget(q)} disabled={anyBusy} className={BTN_GHOST}>
                     Remove
                   </button>
@@ -533,9 +541,16 @@ export function QueueManager({
         title="Queue entry"
         onClose={() => setDetailsId(null)}
         footer={
-          <button type="button" onClick={() => setDetailsId(null)} className={BTN}>
-            Close
-          </button>
+          <>
+            <button type="button" onClick={() => setDetailsId(null)} className={BTN}>
+              Close
+            </button>
+            {onTakePayment && (detailsEntry?.status === "called" || detailsEntry?.status === "done") && (
+              <button type="button" onClick={() => onTakePayment(detailsEntry.id)} className={BTN_DONE}>
+                Take payment
+              </button>
+            )}
+          </>
         }
       >
         {detailsEntry && (

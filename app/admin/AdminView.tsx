@@ -1,11 +1,9 @@
 "use client"
 
-import { useEffect, useState, useTransition } from "react"
+import { useEffect, useState } from "react"
 import type { ReactNode, SVGProps } from "react"
 
 import { LogoutButton } from "@/components/admin/LogoutButton"
-import { AdminThemeToggle } from "@/components/admin/AdminThemeToggle"
-import { updateAdminTheme } from "./settings-actions"
 import { BillingPanel } from "@/components/admin/BillingPanel"
 import { AnalyticsDashboard } from "./analytics/AnalyticsDashboard"
 import { InboxManager } from "./InboxManager"
@@ -701,6 +699,9 @@ export function AdminView({
   // Land on the first MODULE page the shop actually has (Appointments, Queue, Shisha Counter, Lounge, Events, Orders ...),
   // in sidebar order. Monitor and Inbox are cross-module tools, not modules, so they are only a fallback. Analytics and
   // System come last of all.
+  // "Take payment" on a booking or queue ticket: remember which visit, then open the till.
+  const [payVisit, setPayVisit] = useState<{ kind: "booking" | "queue"; id: string } | null>(null)
+
   const [tab, setTab] = useState<Tab>(() => {
     const NOT_LANDING: Tab[] = ["monitor", "inbox"]
     const moduleIds = NAV_GROUPS.filter((g) => g.label !== "Control Centre" && g.label !== "Analytics" && g.label !== "System").flatMap((g) => g.ids)
@@ -798,6 +799,10 @@ export function AdminView({
   // the (now-empty/inapplicable) tab is shown at all.
   // A POS-only shop has no vendors or online orders, so the sidebar says what it really has.
   const tabs = retailOnly ? TABS.map((t) => (t.id === "ordersCatalogue" ? { ...t, label: "Categories" } : t)) : TABS
+  const takePayment = (visit: { kind: "booking" | "queue"; id: string }) => {
+    setPayVisit(visit)
+    setTab("posTill")
+  }
   const visibleTabs = tabs.filter((t) => isTabVisible(t.id))
   const shishaSection = SHISHA_TAB_SECTION[tab] ?? null
   const passportSection = PASSPORT_TAB_SECTION[tab] ?? null
@@ -834,21 +839,6 @@ export function AdminView({
     else document.body.removeAttribute("data-admin-theme")
     return () => document.body.removeAttribute("data-admin-theme")
   }, [branding.adminTheme])
-
-  const [themeSaving, startThemeSave] = useTransition()
-  const [themeError, setThemeError] = useState<string | null>(null)
-  function changeTheme(next: "cream" | "dark") {
-    const previous = branding.adminTheme
-    setThemeError(null)
-    setBranding((b) => ({ ...b, adminTheme: next })) // switch at once, undo if the save fails
-    startThemeSave(async () => {
-      const result = await updateAdminTheme(next).catch(() => ({ success: false as const, error: "No connection." }))
-      if (!result.success) {
-        setBranding((b) => ({ ...b, adminTheme: previous }))
-        setThemeError(result.error)
-      }
-    })
-  }
 
   function handleBrandingChange(
     patch: Partial<{
@@ -1120,16 +1110,7 @@ export function AdminView({
               {tabs.find((t) => t.id === tab)?.label ?? brandName}
             </h1>
           </div>
-          {staffPermissions.settingsManage && (
-            <AdminThemeToggle theme={branding.adminTheme} disabled={themeSaving} onChange={changeTheme} />
-          )}
         </header>
-
-        {themeError && (
-          <p role="alert" className="px-6 pb-2 text-right text-sm text-danger">
-            Couldn&apos;t save the dashboard colours. {themeError}
-          </p>
-        )}
 
         <main className={tab === "inbox" ? "" : "px-6 pb-24 pt-2"}>
           {tab === "today" && bookingEnabled && staffPermissions.settingsManage && <BookingGettingStarted nav={gettingStartedNav} />}
@@ -1140,6 +1121,7 @@ export function AdminView({
               bookingSettings={staffPermissions.settingsManage ? bookingSettings : null}
               onBookingSettingsSaved={setBookingSettings}
               queueEnabled={queueEnabled}
+              onTakePayment={isTabVisible("posTill") ? (id) => takePayment({ kind: "booking", id }) : undefined}
             />
           )}
           {tab === "monitor" && isTabVisible("monitor") && <MonitorView />}
@@ -1150,6 +1132,7 @@ export function AdminView({
               timezone={timezone}
               queueSettings={staffPermissions.settingsManage ? queueSettings : null}
               onQueueSettingsSaved={setQueueSettings}
+              onTakePayment={isTabVisible("posTill") ? (id) => takePayment({ kind: "queue", id }) : undefined}
             />
           )}
           {/* One Shisha page for all five sidebar entries, so moving between them keeps the live data
@@ -1247,7 +1230,7 @@ export function AdminView({
           {/* One Order management page for the four sidebar entries, so orders, products and the catalogue
               stay loaded while moving between them (same idea as Shisha/Events above). */}
           {tab === "posTill" && isTabVisible(tab) && (
-            <TillPanel shopName={brandName} currency={initialTenantSettings?.currency ?? "ZAR"} timezone={timezone} canVoid={ordersPermissions.manage} />
+            <TillPanel visitRef={payVisit} onVisitTaken={() => setPayVisit(null)} shopName={brandName} currency={initialTenantSettings?.currency ?? "ZAR"} timezone={timezone} canVoid={ordersPermissions.manage} />
           )}
           {ordersSection && isTabVisible(tab) && initialOrdersData && ordersSettings && (
             <OrdersManager
@@ -1303,7 +1286,7 @@ export function AdminView({
               initialPlan={initialPlan}
               tenantSlug={tenantSlug}
               initialSettings={initialTenantSettings!}
-              initialBranding={{ ...initialBranding, adminTheme: branding.adminTheme }}
+              initialBranding={initialBranding}
               onBrandingChange={handleBrandingChange}
               initialKioskEnabled={initialKioskEnabled}
               initialKioskSettings={initialKioskSettings!}
