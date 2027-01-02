@@ -87,7 +87,7 @@ export function PlanTable({ plans, showCtas = false }: { plans: PublicPlan[]; sh
                         <Check size={13} strokeWidth={3} aria-hidden="true" />
                       </span>
                     ) : (
-                      <Minus size={14} className={styles.none} aria-hidden="true" />
+                      <Minus size={16} strokeWidth={3} className={styles.none} aria-hidden="true" />
                     )}
                     <span className={styles.srOnly}>{row.included[i] ? "Included" : "Not included"}</span>
                   </td>

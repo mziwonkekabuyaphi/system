@@ -106,7 +106,7 @@ export function PlanComparisonTable({
                   {row.included[i] ? (
                     <Check size={16} strokeWidth={3} className="mx-auto text-accent" aria-hidden="true" />
                   ) : (
-                    <Minus size={14} className="mx-auto text-ink-muted opacity-50" aria-hidden="true" />
+                    <Minus size={16} strokeWidth={3} className="mx-auto text-ink-muted" aria-hidden="true" />
                   )}
                   <span className="sr-only">{row.included[i] ? "Included" : "Not included"}</span>
                 </td>

@@ -80,8 +80,8 @@
   vertical-align: middle;
 }
 .featured .tick { background: #c8f36a; color: #183a2d; }
-.none { display: inline-block; color: #b7c0ba; vertical-align: middle; }
-.featured .none { color: #6f8a80; }
+.none { display: inline-block; color: #7c8a83; vertical-align: middle; }
+.featured .none { color: #a9beb4; }
 
 .srOnly {
   position: absolute;
