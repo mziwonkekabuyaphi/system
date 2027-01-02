@@ -8,7 +8,7 @@
 //   <PlansSection plans={pricing?.plans} />
 
 import styles from "./demo.module.css"
-import { PlanCards } from "./PlanCards"
+import { PlanTable } from "./PlanTable"
 import type { PublicPlan } from "@/lib/services/pricing"
 
 export function PlansSection({ plans, pricingUrl = "/queue/pricing" }: { plans?: PublicPlan[]; pricingUrl?: string }) {
@@ -20,7 +20,7 @@ export function PlansSection({ plans, pricingUrl = "/queue/pricing" }: { plans?:
           <h2>Start simple. Go private-label when you&rsquo;re ready.</h2>
         </div>
         {plans ? (
-          <PlanCards plans={plans} />
+          <PlanTable plans={plans} />
         ) : (
           <p>
             Our pricing is being updated. <a href="mailto:hello@ndithini.com">Get in touch</a> and we&rsquo;ll send it to

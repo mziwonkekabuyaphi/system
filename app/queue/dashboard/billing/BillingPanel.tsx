@@ -40,6 +40,7 @@ import type {
 import { calculateBilling, formatCents, formatCentsCompact, type BillingCalculation } from "@/lib/services/billing-calculator"
 import type { Plan, PlanUsage } from "@/lib/services/plans"
 import { ADDON_UNIT_NOUN, type AddonCharge } from "@/lib/services/addons"
+import { PlanComparisonTable } from "@/components/admin/PlanComparisonTable"
 
 const INK = "var(--color-ink)"
 const MUTED = "var(--color-ink-muted)"
@@ -884,31 +885,8 @@ function VisitBreakdownSection({ breakdown }: { breakdown: { queueVisits: number
 
 // ============================================================================
 // Plan comparison — real modules only, from plan_modules/modules
+// (plus the few extras in lib/services/plan-matrix.ts)
 // ============================================================================
-
-function planVisitLine(plan: Plan): string {
-  if (plan.visitLimitPeriod === "lifetime") return `${plan.visitLimit} visits, once off`
-  if (plan.visitsPerStaff !== null) return `${plan.visitsPerStaff.toLocaleString("en-ZA")} visits per staff/month included`
-  if (plan.visitLimit === null) return "No visit limit"
-  return `${plan.visitLimit.toLocaleString("en-ZA")} visits/month included`
-}
-
-function planStaffLines(plan: Plan): string[] {
-  if (plan.extraStaffPriceCents === null) {
-    return [`${plan.includedStaff} staff member${plan.includedStaff === 1 ? "" : "s"}`]
-  }
-  const limit = plan.staffLimit === null ? "no limit" : `up to ${plan.staffLimit}`
-  return [
-    `${plan.includedStaff} staff included`,
-    `${formatCents(plan.extraStaffPriceCents, plan.currency)} per extra staff (${limit})`,
-  ]
-}
-
-function planRateLine(plan: Plan): string | null {
-  if (plan.pricePerVisitCents === null) return null
-  const label = plan.visitLimit === null ? "per visit" : "per additional visit"
-  return `${formatCents(plan.pricePerVisitCents, plan.currency)} ${label}`
-}
 
 function PlanComparisonSection({
   allPlans,
@@ -926,57 +904,16 @@ function PlanComparisonSection({
   return (
     <section>
       <SectionTitle>Plans</SectionTitle>
-      <div className="mt-3 grid gap-4 sm:grid-cols-3">
-        {allPlans.map((plan) => {
-          const isCurrent = plan.key === currentPlan.key
-          const isUpgrade = plan.priceCents > currentPlan.priceCents
-          const modules = planModules[plan.key] ?? []
-
-          return (
-            <div
-              key={plan.key}
-              className={`${CARD} flex flex-col p-4 transition-shadow ${
-                isCurrent
-                  ? "border-accent border-l-[3px] [[data-admin-theme=dark]_&]:shadow-[0_0_24px_rgba(227,6,19,0.18)]"
-                  : "[[data-admin-theme=dark]_&]:hover:border-accent/40 [[data-admin-theme=dark]_&]:hover:shadow-[0_4px_18px_rgba(227,6,19,0.12)]"
-              }`}
-            >
-              <p className="font-[family-name:var(--font-admin-serif)] text-lg text-ink">{plan.name}</p>
-              <p className="mt-1 font-[family-name:var(--font-admin-serif)] text-2xl tabular-nums text-ink">
-                {plan.priceCents === 0 ? "Free" : `${formatCentsCompact(plan.priceCents, plan.currency)}/month`}
-              </p>
-
-              <ul className="mt-3 space-y-1 text-sm text-ink">
-                {planStaffLines(plan).map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-                <li>{planVisitLine(plan)}</li>
-                {planRateLine(plan) && <li>{planRateLine(plan)}</li>}
-              </ul>
-
-              {modules.length > 0 && (
-                <ul className="mt-4 flex-1 space-y-1.5 border-t border-line pt-3 text-sm text-ink-muted">
-                  {modules.map((m) => (
-                    <li key={m.key}>{m.name}</li>
-                  ))}
-                </ul>
-              )}
-
-              {isCurrent ? (
-                <p className="mt-4 w-fit rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent">Current plan</p>
-              ) : isUpgrade ? (
-                <button
-                  onClick={() => onSelectUpgrade(plan)}
-                  disabled={Boolean(pendingRequest)}
-                  className={`mt-4 w-full py-2 ${BTN_PRIMARY}`}
-                  type="button"
-                >
-                  Upgrade to {plan.name}
-                </button>
-              ) : null}
-            </div>
-          )
-        })}
+      <div className={`mt-3 overflow-hidden ${CARD}`}>
+        <PlanComparisonTable
+          plans={allPlans}
+          planModules={planModules}
+          currentPlanKey={currentPlan.key}
+          currentPriceCents={currentPlan.priceCents}
+          upgradeDisabled={Boolean(pendingRequest)}
+          onSelectUpgrade={onSelectUpgrade}
+          buttonClassName={BTN_PRIMARY}
+        />
       </div>
       <div className={`mt-4 ${NOTICE} text-ink`}>
         <p className="font-semibold">Using your own WhatsApp number?</p>

@@ -19,6 +19,7 @@
 
 import { getSupabaseServerClient } from "@/lib/supabase/admin"
 import { listPlans, type Plan } from "@/lib/services/plans"
+import { FEATURE_ORDER } from "@/lib/services/plan-matrix"
 
 export interface PlanFeature {
   key: string
@@ -31,21 +32,6 @@ export interface PublicPlan extends Plan {
   /** Modules this plan adds on top of the previous (cheaper) plan. */
   newFeatures: PlanFeature[]
 }
-
-/** Display order for features. Unknown keys sort after these, alphabetically. */
-const FEATURE_ORDER = [
-  "booking",
-  "queue",
-  "live_dashboard",
-  "kiosk",
-  "staff_clock_in",
-  "business_hours",
-  "whatsapp",
-  "payroll",
-  "priority_support",
-  "branding",
-  "remove_powered_by",
-]
 
 export async function getPublicPricing(): Promise<{ plans: PublicPlan[] } | null> {
   const supabase = getSupabaseServerClient()

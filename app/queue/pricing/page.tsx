@@ -3,7 +3,7 @@ import "../../auth/theme.css"
 import styles from "../demo.module.css"
 import { QueueNav } from "../QueueNav"
 import { QueueFooter } from "../QueueFooter"
-import { PlanCards } from "../PlanCards"
+import { PlanTable } from "../PlanTable"
 import pricingStyles from "./pricing.module.css"
 import { getPublicPricing, freePlanFaq } from "@/lib/services/pricing"
 
@@ -35,7 +35,7 @@ export default async function PricingPage() {
           </div>
           {pricing ? (
             <div className={pricingStyles.pricingPlans}>
-              <PlanCards plans={plans} showCtas />
+              <PlanTable plans={plans} showCtas />
             </div>
           ) : (
             <p>

@@ -1,0 +1,125 @@
+/* Plan comparison table (/queue/pricing). Website look: white card, 12px corners, DM Sans, green.
+   Palette: ink #14221d, muted #68736d, line #e3e8e1, green #126849, dark #12392f, lime #c8f36a. */
+
+.card {
+  margin-top: 48px;
+  overflow: hidden;
+  border: 1px solid #e3e9e1;
+  border-radius: 12px;
+  background: #fff;
+  color: #14221d;
+  box-shadow: 0 18px 38px -30px rgba(21, 61, 41, 0.35);
+  font-family: "DM Sans", -apple-system, "Segoe UI", sans-serif;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: center;
+}
+
+.table th,
+.table td {
+  padding: 12px 10px;
+  border-top: 1px solid #e3e8e1;
+  vertical-align: middle;
+}
+.table thead th { border-top: 0; padding-block: 22px 18px; vertical-align: bottom; }
+
+.table thead th:first-child { width: 36%; }
+.table tbody th,
+.table .corner {
+  padding-left: 24px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #3b4d43;
+}
+.table thead .corner { font-size: 16px; font-weight: 700; color: #14221d; }
+
+.name {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: #126849;
+}
+.price { display: block; font-size: clamp(1.5rem, 2.8vw, 2.3rem); font-weight: 700; letter-spacing: -1.5px; line-height: 1; }
+.unit { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; color: #68736d; }
+
+/* the highlighted plan's column */
+.table .featured { background: #12392f; color: #fff; border-top-color: #2b5046; }
+.featured .name { color: #c8f36a; }
+.featured .unit { color: #aec0b4; }
+
+.limit { font-size: 13px; font-weight: 700; line-height: 1.35; }
+
+.tick {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e9f3e5;
+  color: #126849;
+  vertical-align: middle;
+}
+.featured .tick { background: #c8f36a; color: #183a2d; }
+.none { display: inline-block; color: #b7c0ba; vertical-align: middle; }
+.featured .none { color: #6f8a80; }
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.table .cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  padding: 12px 6px;
+  border-radius: 8px;
+  background: #126849;
+  color: #fff !important;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.table .cta:hover { background: #0d573f; }
+.table .featured .cta { background: #c8f36a; color: #183a2d !important; }
+.table .featured .cta:hover { background: #d6f78a; }
+.table .cta:focus-visible { outline: 3px solid #126849; outline-offset: 3px; }
+.table .featured .cta:focus-visible { outline-color: #c8f36a; }
+
+/* phones: feature name on its own line, one tick per plan underneath, in header order */
+@media (max-width: 640px) {
+  .table,
+  .table thead,
+  .table tbody,
+  .table tfoot { display: block; }
+  .table tr { display: grid; grid-template-columns: repeat(var(--plan-count), minmax(0, 1fr)); }
+  .table th,
+  .table td { padding: 8px 3px; }
+  .table tbody th { grid-column: 1 / -1; padding: 12px 12px 4px; text-align: center; font-size: 13px; }
+  .table tbody td { border-top: 0; }
+  .table thead th:first-child { width: auto; }
+  .table .corner { display: none; }
+  .table tfoot td { padding-block: 12px; }
+  .table thead th { padding-block: 16px 12px; }
+  .name { font-size: 10px; letter-spacing: 0.8px; }
+  .price { font-size: 1.25rem; letter-spacing: -0.8px; }
+  .unit { font-size: 10px; }
+  .limit { font-size: 11px; }
+  .table .cta { font-size: 11px; padding: 10px 2px; }
+  .table .cta svg { display: none; }
+}
