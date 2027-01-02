@@ -33,7 +33,7 @@ export default function TillPage() {
         <div className={hero.inner}>
           <h1 className={hero.title}>Ring it up where you queue them up.</h1>
           <p className={hero.lead}>Sell services and products at your counter, in the same system as your bookings and queue.</p>
-          <p className={hero.lead}>An add-on for booking and queue businesses. Ask us to switch it on.</p>
+          <p className={hero.lead}>Included in the Business plan. Ask us to switch it on.</p>
         </div>
       </section>
 
