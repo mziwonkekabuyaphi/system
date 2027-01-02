@@ -4,6 +4,7 @@ import styles from "../demo.module.css"
 import { QueueNav } from "../QueueNav"
 import { QueueFooter } from "../QueueFooter"
 import { PlanTable } from "../PlanTable"
+import { PricingFaq } from "./PricingFaq"
 import pricingStyles from "./pricing.module.css"
 import { getPublicPricing, freePlanFaq } from "@/lib/services/pricing"
 
@@ -45,18 +46,8 @@ export default async function PricingPage() {
         </div>
       </section>
       <section id="pricing-faq">
-        <div className={styles.wrap}>
-          <div className={styles.sectionHead}>
-            <h2>Pricing questions.</h2>
-          </div>
-          <div className={styles.faqList}>
-            {faqs.map(([q, a]) => (
-              <details key={q}>
-                <summary>{q}</summary>
-                <p>{a}</p>
-              </details>
-            ))}
-          </div>
+        <div className={styles.wrapWide}>
+          <PricingFaq faqs={faqs} />
         </div>
       </section>
       <QueueFooter />
