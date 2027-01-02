@@ -7,11 +7,12 @@ import { Inter, Space_Grotesk } from "next/font/google"
 import { notFound } from "next/navigation"
 import type { CSSProperties } from "react"
 
+import { ItemPhoto, MenuSearch } from "@/components/site/MenuExtras"
 import { MenuFilterBar } from "@/components/site/MenuFilterBar"
 import { ItemBadge, ItemMeta } from "@/components/site/orders-extras"
 import { ordersLookFor } from "@/components/site/orders-looks"
 import { money } from "@/components/site/parts"
-import { AddToCart, CartButton, ShopProvider, type ShopOptions } from "@/components/site/ShopCart"
+import { AddToCart, CartButton, OrderAgain, ShopProvider, type ShopOptions } from "@/components/site/ShopCart"
 import { loadPublishedSite } from "@/lib/site/load-site"
 import { encodeFacts } from "@/lib/site/menu-tags"
 import type { WebOrderMethod } from "@/lib/site/web-order"
@@ -19,14 +20,14 @@ import type { WebOrderMethod } from "@/lib/site/web-order"
 const grotesk = Space_Grotesk({ subsets: ["latin"], display: "swap" })
 const inter = Inter({ subsets: ["latin"], display: "swap" })
 
-// Warm light palette — cream, soft paper, charcoal text, amber accent
-const BG = "#f7f3ec"
+// Navy header, light ground, orange actions
+const BG = "#F5F6F8"
 const CARD = "#ffffff"
-const INK = "#1c1917"
-const MUTED = "#78716c"
-const LINE = "#e7e0d6"
-const ACCENT = "#e07a2f"
-const ON = "#ffffff"
+const INK = "#0B1F3F"
+const MUTED = "#55627A"
+const LINE = "#E1E5EC"
+const ACCENT = "#F25C05"
+const ON = "#0B1F3F"
 
 type Props = {
   params: Promise<{ slug: string }>
@@ -58,7 +59,7 @@ export default async function MenuPage({ params, searchParams }: Props) {
     waNumber: c.whatsappNumber,
     currency: site.currency,
     items: site.catalogue.flatMap((g) =>
-      g.items.map((i) => ({ id: i.id, name: i.name, price: i.price, max: i.max ?? 50, restricted: g.ageRestricted })),
+      g.items.map((i) => ({ id: i.id, name: i.name, price: i.price, max: i.max ?? 50, restricted: g.ageRestricted, image: i.imageUrl })),
     ),
     areas: methods.includes("delivery") ? site.deliveryAreas : [],
     methods,
@@ -68,6 +69,7 @@ export default async function MenuPage({ params, searchParams }: Props) {
     maxOrder: info?.maxOrder ?? null,
     minAge,
     displayClass: grotesk.className,
+    variant: "page",
   }
 
   const tagFor = new Map(c.menuTags.map((t) => [t.productId, t]))
@@ -79,8 +81,8 @@ export default async function MenuPage({ params, searchParams }: Props) {
     "--sh-ink": INK,
     "--sh-muted": MUTED,
     "--sh-line": LINE,
-    "--sh-header": CARD,
-    "--sh-on-header": INK,
+    "--sh-header": INK,
+    "--sh-on-header": CARD,
     "--sh-accent": ACCENT,
     "--sh-on-accent": ON,
     "--sh-button": ACCENT,
@@ -95,27 +97,16 @@ export default async function MenuPage({ params, searchParams }: Props) {
     <div className={`${inter.className} min-h-screen scroll-smooth antialiased`} style={vars}>
       <ShopProvider options={shop} initialTable={table}>
         {/* Header */}
-        <header className="mx-auto max-w-2xl px-5 pb-2 pt-7">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: MUTED }}>
-                Menu
-              </p>
-              <h1 className={`${grotesk.className} text-[1.85rem] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]`}>
-                {site.name}
-              </h1>
-            </div>
-            <div className="flex flex-none items-center gap-2 pt-1">
-              {table && (
-                <span
-                  className="rounded-full border px-3.5 py-1.5 text-sm font-semibold"
-                  style={{ borderColor: `${ACCENT}44`, color: ACCENT, background: `${ACCENT}12` }}
-                >
-                  Table {table}
-                </span>
-              )}
+        <header className="px-5 pb-5 pt-7" style={{ background: INK, color: CARD }}>
+          <div className="mx-auto max-w-2xl space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h1 className={`${grotesk.className} text-3xl font-bold leading-tight [overflow-wrap:anywhere]`}>{site.name}</h1>
+                <p className="mt-1 text-sm opacity-80">{table ? `Dine in, table ${table}` : "Tap a photo for a closer look"}</p>
+              </div>
               {!viewOnly && <CartButton />}
             </div>
+            <MenuSearch />
           </div>
         </header>
 
@@ -137,6 +128,7 @@ export default async function MenuPage({ params, searchParams }: Props) {
 
         <main className="mx-auto max-w-2xl px-5 pb-32 pt-2">
           <section>
+            {!viewOnly && <div className="mb-4 empty:hidden"><OrderAgain /></div>}
             {showFilter && <MenuFilterBar p={pal} accent={ACCENT} on={ON} />}
             {site.catalogue.length === 0 && (
               <p className="py-16 text-center text-sm" style={{ color: MUTED }}>
@@ -144,102 +136,42 @@ export default async function MenuPage({ params, searchParams }: Props) {
               </p>
             )}
 
-            {site.catalogue.map((g) => {
-              const hero = g.items.find((i) => i.imageUrl)?.id
-              return (
-                <div key={g.key} id={`cat-${g.key}`} data-cat={showFilter ? "" : undefined} className="mb-10 scroll-mt-24">
-                  <div className="mb-4 flex items-baseline gap-2">
-                    <h2 className={`${grotesk.className} text-xl font-bold tracking-tight`}>{g.label}</h2>
-                    {g.ageRestricted && (
-                      <span
-                        className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold"
-                        style={{ background: `${ACCENT}18`, color: ACCENT }}
-                      >
-                        {minAge}+
-                      </span>
-                    )}
-                  </div>
-
-                  <ul className="grid gap-3.5">
-                    {g.items.map((it) => {
-                      const tag = tagFor.get(it.id)
-                      const facts = showFilter
-                        ? encodeFacts({ diet: tag?.diet ?? [], allergens: tag ? tag.allergens : null })
-                        : null
-                      const big = it.id === hero
-                      return (
-                        <li
-                          key={it.id}
-                          data-diet={facts?.diet}
-                          data-allergens={facts?.allergens}
-                          className="overflow-hidden rounded-2xl border shadow-sm"
-                          style={{ background: CARD, borderColor: LINE }}
-                        >
-                          {big && it.imageUrl ? (
-                            <div>
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={it.imageUrl} alt="" loading="lazy" className="h-48 w-full object-cover sm:h-56" />
-                              <div className="flex flex-col gap-2 p-4">
-                                <h3 className={`${grotesk.className} text-lg font-bold leading-snug`}>
-                                  {it.name}
-                                  {c.show.menuBadges && tag?.badge ? (
-                                    <ItemBadge id={tag.badge} accent={ACCENT} on={ON} />
-                                  ) : null}
-                                </h3>
-                                {it.description && (
-                                  <p className="text-sm leading-relaxed" style={{ color: MUTED }}>
-                                    {it.description}
-                                  </p>
-                                )}
-                                {showFilter && tag ? <ItemMeta tag={tag} /> : null}
-                                <div className="mt-1 flex items-center justify-between gap-3">
-                                  <b className="text-[1.05rem] tabular-nums">{money(it.price, site.currency)}</b>
-                                  {!viewOnly && (
-                                    <AddToCart id={it.id} name={it.name} max={it.max ?? 50} label={c.buttons.item || "Add"} />
-                                  )}
-                                </div>
-                              </div>
+            {site.catalogue.map((g) => (
+              <div key={g.key} id={`cat-${g.key}`} data-group="" data-cat={showFilter ? "" : undefined} className="mb-9 scroll-mt-24">
+                <h2 className={`${grotesk.className} mb-3 text-xl font-bold`}>
+                  {g.label}
+                  {g.ageRestricted && <span className="ml-2 text-sm">{minAge}+</span>}
+                </h2>
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {g.items.map((it) => {
+                    const tag = tagFor.get(it.id)
+                    const facts = showFilter ? encodeFacts({ diet: tag?.diet ?? [], allergens: tag ? tag.allergens : null }) : null
+                    const price = money(it.price, site.currency)
+                    const add = !viewOnly && <AddToCart id={it.id} name={it.name} max={it.max ?? 50} label={c.buttons.item || "Add"} />
+                    return (
+                      <li key={it.id} data-name={it.name.toLowerCase()} data-diet={facts?.diet} data-allergens={facts?.allergens}
+                        className="overflow-hidden rounded-2xl" style={{ background: CARD }}>
+                        <div className="flex h-full flex-col">
+                          <ItemPhoto name={it.name} src={it.imageUrl} description={it.description} price={price}>{add}</ItemPhoto>
+                          <div className="flex flex-1 flex-col gap-1 p-3">
+                            <h3 className={`${grotesk.className} text-[0.95rem] font-bold leading-snug`}>
+                              {it.name}
+                              {c.show.menuBadges && tag?.badge ? <ItemBadge id={tag.badge} accent={ACCENT} on={ON} /> : null}
+                            </h3>
+                            {it.description && <p className="line-clamp-2 text-xs" style={{ color: MUTED }}>{it.description}</p>}
+                            {showFilter && tag ? <ItemMeta tag={tag} /> : null}
+                            <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
+                              <b className="tabular-nums">{price}</b>
+                              {add}
                             </div>
-                          ) : (
-                            <div className="flex gap-3.5 p-3">
-                              {it.imageUrl && (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={it.imageUrl}
-                                  alt=""
-                                  loading="lazy"
-                                  className="h-[5.5rem] w-[5.5rem] flex-none rounded-xl object-cover"
-                                />
-                              )}
-                              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                                <h3 className={`${grotesk.className} text-[0.95rem] font-bold leading-snug`}>
-                                  {it.name}
-                                  {c.show.menuBadges && tag?.badge ? (
-                                    <ItemBadge id={tag.badge} accent={ACCENT} on={ON} />
-                                  ) : null}
-                                </h3>
-                                {it.description && (
-                                  <p className="line-clamp-2 text-sm leading-relaxed" style={{ color: MUTED }}>
-                                    {it.description}
-                                  </p>
-                                )}
-                                {showFilter && tag ? <ItemMeta tag={tag} /> : null}
-                                <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-                                  <b className="text-sm tabular-nums">{money(it.price, site.currency)}</b>
-                                  {!viewOnly && (
-                                    <AddToCart id={it.id} name={it.name} max={it.max ?? 50} label={c.buttons.item || "Add"} />
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </div>
-              )
-            })}
+                          </div>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            ))}
           </section>
         </main>
       </ShopProvider>

@@ -17,6 +17,7 @@ export interface ShopItem {
   price: number
   max: number
   restricted: boolean
+  image?: string | null
 }
 export interface ShopArea {
   id: string
@@ -38,6 +39,8 @@ export interface ShopOptions {
   minAge: number
   /** The look's heading font, for the cart's own headings. */
   displayClass: string
+  /** "page": the digital menu's full-screen checkout. Default: the side drawer. */
+  variant?: "page"
 }
 
 function money(amount: number, currency: string): string {
@@ -59,6 +62,8 @@ interface Shop {
   total: number
   open: () => void
   fmt: (n: number) => string
+  last: Record<string, number> | null
+  reorder: () => void
 }
 const ShopContext = createContext<Shop | null>(null)
 const useShop = () => {
@@ -116,6 +121,8 @@ export function ShopProvider({
   const [adult, setAdult] = useState(false)
   const [pending, setPending] = useState<{ id: string; by: number }[] | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const [last, setLast] = useState<Record<string, number> | null>(null)
+  const page = options.variant === "page"
   const key = `shop-cart:${options.slug}`
 
   // Storage can be blocked (private windows): the cart then just lasts while the page is open.
@@ -128,6 +135,7 @@ export function ShopProvider({
         if (n > 0) clean[it.id] = Math.min(n, it.max)
       }
       setCart(clean)
+      setLast(JSON.parse(localStorage.getItem(`${key}:last`) ?? "null"))
       if (sessionStorage.getItem(`${key}:adult`) === "1") setAdult(true)
     } catch {}
     setLoaded(true)
@@ -204,6 +212,20 @@ export function ShopProvider({
         pay,
       })
 
+  const reorder = () => {
+    if (!last) return
+    change(Object.entries(last).map(([id, n]) => ({ id, by: n - (cart[id] ?? 0) })).filter((c) => c.by > 0))
+    setOpen(true)
+  }
+  const remember = () => {
+    setLast(cart)
+    try {
+      localStorage.setItem(`${key}:last`, JSON.stringify(cart))
+    } catch {}
+  }
+  const extras = items.filter((i) => !cart[i.id] && i.image).slice(0, 4)
+  const freeLeft = method === "delivery" && area?.freeOver ? area.freeOver - subtotal : 0
+
   const choice = <T extends string>(value: T, current: T | null, set: (v: T) => void, label: string) => (
     <button
       key={value}
@@ -218,7 +240,7 @@ export function ShopProvider({
   )
 
   return (
-    <ShopContext.Provider value={{ qty: (id) => cart[id] ?? 0, change, count, total: subtotal, open: () => setOpen(true), fmt }}>
+    <ShopContext.Provider value={{ qty: (id) => cart[id] ?? 0, change, count, total: subtotal, open: () => setOpen(true), fmt, last, reorder }}>
       {children}
 
       {/* Floating cart bar */}
@@ -256,17 +278,17 @@ export function ShopProvider({
             role="dialog"
             aria-modal="true"
             aria-label="Your order"
-            className="flex h-full w-full max-w-md flex-col shadow-2xl"
+            className={`flex h-full w-full flex-col shadow-2xl ${page ? "mx-auto max-w-2xl" : "max-w-md"}`}
             style={{ background: "var(--sh-card)", color: "var(--sh-ink)" }}
           >
             <div
               className="flex items-center justify-between gap-3 px-5 py-4"
-              style={{ borderBottom: "1px solid var(--sh-line)" }}
+              style={page ? { background: "var(--sh-header)", color: "var(--sh-on-header)" } : { borderBottom: "1px solid var(--sh-line)" }}
             >
               <div>
                 <p className={`${options.displayClass} text-xl font-bold tracking-tight`}>Your order</p>
                 {count > 0 && (
-                  <p className="text-xs" style={{ color: "var(--sh-muted)" }}>
+                  <p className="text-xs" style={{ color: page ? "inherit" : "var(--sh-muted)" }}>
                     {count} item{count === 1 ? "" : "s"}
                   </p>
                 )}
@@ -275,8 +297,8 @@ export function ShopProvider({
                 type="button"
                 onClick={() => setOpen(false)}
                 className={`${btn} h-10 w-10 rounded-full border text-lg`}
-                style={{ borderColor: "var(--sh-line)", color: "var(--sh-ink)" }}
-                aria-label="Close cart"
+                style={{ borderColor: "var(--sh-line)", color: page ? "inherit" : "var(--sh-ink)" }}
+                aria-label="Back to menu"
               >
                 ×
               </button>
@@ -291,6 +313,10 @@ export function ShopProvider({
 
               {lines.map((l) => (
                 <div key={l.id} className="flex items-center gap-3">
+                  {page && l.image && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={l.image} alt="" className="h-16 w-16 flex-none rounded-xl object-cover" />
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold leading-snug">{l.name}</p>
                     <p className="mt-0.5 text-sm tabular-nums" style={{ color: "var(--sh-muted)" }}>
@@ -301,12 +327,28 @@ export function ShopProvider({
                 </div>
               ))}
 
+              {page && lines.length > 0 && extras.length > 0 && (
+                <div>
+                  <p className="mb-2 text-sm font-semibold">Add something extra</p>
+                  <div className="flex gap-3 overflow-x-auto pb-1">
+                    {extras.map((x) => (
+                      <button key={x.id} type="button" onClick={() => change([{ id: x.id, by: 1 }])} className="w-28 flex-none text-left text-xs font-semibold">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={x.image!} alt="" className="mb-1 aspect-square w-full rounded-xl object-cover" />
+                        <span className="line-clamp-2">{x.name}</span>
+                        <span>+ {fmt(x.price)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {methods.length > 0 && (
                 <fieldset>
                   <legend className="mb-2.5 text-sm font-semibold" style={{ color: "var(--sh-muted)" }}>
                     How do you want it?
                   </legend>
-                  <div className="flex gap-2">{methods.map((m) => choice(m, method, setMethod, METHOD_LABEL[m]))}</div>
+                  <div className="flex gap-2">{methods.map((m) => choice(m, method, setMethod, page && m === "dine_in" ? "Dine in" : METHOD_LABEL[m]))}</div>
                 </fieldset>
               )}
 
@@ -356,6 +398,13 @@ export function ShopProvider({
                 </label>
               )}
 
+              {page && freeLeft > 0 && area?.freeOver && (
+                <label className="block text-sm font-semibold">
+                  Add {fmt(freeLeft)} more for free delivery
+                  <progress value={subtotal} max={area.freeOver} className="mt-1.5 h-2 w-full" style={{ accentColor: "var(--sh-accent)" }} />
+                </label>
+              )}
+
               {payMethods.length > 1 && (
                 <fieldset>
                   <legend className="mb-2.5 text-sm font-semibold" style={{ color: "var(--sh-muted)" }}>
@@ -367,6 +416,20 @@ export function ShopProvider({
                     )}
                   </div>
                 </fieldset>
+              )}
+
+              {page && lines.length > 0 && (
+                <div>
+                  <p className="mb-2 text-sm font-semibold">What happens next</p>
+                  <ol className="space-y-2">
+                    {["Send your order on WhatsApp", "We check it and reply", method === "delivery" ? "We deliver to you" : method === "dine_in" ? "We bring it to your table" : "You collect it"].map((t, n) => (
+                      <li key={t} className="flex items-center gap-3 text-sm">
+                        <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full font-bold" style={solid}>{n + 1}</span>
+                        {t}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
               )}
             </div>
 
@@ -397,6 +460,7 @@ export function ShopProvider({
                 <a
                   href={href}
                   target="_blank"
+                  onClick={remember}
                   rel="noopener noreferrer"
                   className={`${btn} min-h-14 w-full text-base`}
                   style={solid}
@@ -512,6 +576,16 @@ export function AddManyToCart({ lines, label, name }: { lines: { id: string; qty
       style={solid}
     >
       {label}
+    </button>
+  )
+}
+
+export function OrderAgain() {
+  const shop = useShop()
+  if (shop.count > 0 || !shop.last || Object.keys(shop.last).length === 0) return null
+  return (
+    <button type="button" onClick={shop.reorder} className={`${btn} w-full px-4 text-sm`} style={outline}>
+      Order the same as last time
     </button>
   )
 }
